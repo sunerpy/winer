@@ -11,6 +11,8 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+# A PNG the window exports (a share card) arrives as base64 (`export`).
+base64.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 lcu.workspace = true

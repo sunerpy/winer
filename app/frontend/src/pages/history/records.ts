@@ -1,6 +1,8 @@
 // The History page's sums and files: each champion's games over what the list has loaded, and the
 // games as CSV or JSON for the user's Downloads (`save_export`). Remakes count toward nothing.
-import type { MatchSummary } from "@winer/shared";
+import { GRADE_LETTERS, type MatchSummary } from "@winer/shared";
+
+import { championOf } from "./filters";
 
 export interface ChampionRow {
   championId: number;
@@ -17,15 +19,16 @@ export interface ChampionRow {
   last: number;
 }
 
-/** Each champion's games among `games`, remakes left out: the most played first, then the most
- *  recently played, then by id. */
+/** Each champion's games among `games`, remakes left out, a mode's copy of a champion counted as
+ *  the champion: the most played first, then the most recently played, then by id. */
 export function championRows(games: readonly MatchSummary[]): ChampionRow[] {
   const rows = new Map<number, ChampionRow & { scored: number; total: number }>();
   for (const game of games) {
     const line = game.line;
     if (line.remake) continue;
-    const row = rows.get(line.championId) ?? {
-      championId: line.championId,
+    const championId = championOf(line.championId);
+    const row = rows.get(championId) ?? {
+      championId,
       games: 0,
       wins: 0,
       kills: 0,
@@ -50,7 +53,7 @@ export function championRows(games: readonly MatchSummary[]): ChampionRow[] {
     if (line.award === "mvp") row.mvp += 1;
     if (line.award === "svp") row.svp += 1;
     row.last = Math.max(row.last, game.startedAt);
-    rows.set(line.championId, row);
+    rows.set(championId, row);
   }
   return [...rows.values()]
     .map(({ scored, total, ...row }) => ({ ...row, score: scored > 0 ? total / scored : null }))
@@ -63,7 +66,8 @@ export function csvField(value: string | number | null): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-/** What one exported game says, in the order of the CSV's columns. */
+/** What one exported game says, in the order of the CSV's columns. Columns added later go last,
+ *  so a file read by column number before still reads. */
 interface ExportedGame {
   startedAt: string;
   queue: string;
@@ -76,6 +80,10 @@ interface ExportedGame {
   cs: number;
   minutes: number;
   gameId: number;
+  /** `MVP`, `SVP` or nothing. */
+  award: string;
+  /** The single-game grade's letter, `S+` … `F`, or nothing. */
+  grade: string;
 }
 
 export interface ExportWords {
@@ -100,6 +108,8 @@ function exported(game: MatchSummary, words: ExportWords): ExportedGame {
     cs: line.cs,
     minutes: Math.round(game.duration / 6) / 10,
     gameId: game.gameId,
+    award: line.award?.toUpperCase() ?? "",
+    grade: line.grade === null ? "" : (GRADE_LETTERS[line.grade] ?? ""),
   };
 }
 

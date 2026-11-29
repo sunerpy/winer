@@ -99,7 +99,10 @@ an emblem stroke next to the tier's name, never as text.
   traffic lights (80px).
 - **Only the page content scrolls.** The title bar, status bar and sidebar never do; the sidebar's
   nav list scrolls on its own only if it overflows. Every flex/grid child on the way to a scroller
-  has `min-h-0`; grid tracks are `minmax(0, 1fr)`.
+  has `min-h-0`; grid tracks are `minmax(0, 1fr)`. The one exception is 战绩: from 932px of content
+  width it fills the page body's height and its two panes, the game list and the selected game,
+  scroll on their own (the player strip and the filter bar stay put); below 932px it is one column
+  and the page scrolls as everywhere else.
 - Page body: `max-w-[1280px]` centred, cards in a 12-column grid that collapses to one column below
   1100px of content width (container queries, not viewport queries).
 - Window minimum 1000×660, so there is no mobile layout to maintain.
@@ -194,9 +197,11 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   the game's highest) · taken · healing (healing done as the client counts it, the champion's own
   included; under it, in 10.5px `fg-subtle` with a 10px Lucide hand-heart, the healing and shields
   given to teammates, where the server's copy says and it is above zero) · KP · gold · CS · items.
-  Taken, healing and gold drop out below 860px of scoreboard width (container query); where they
-  show, 48px each, the other numbers keep their narrow widths, so the player's column has 172px at
-  860px. A header row names every column; the score header carries the formula as its
+  Taken, healing and gold drop out below 790px of scoreboard width (container query); where they
+  show, 48px each, the other numbers keep their narrow widths (damage 108px, items at 18px, 6px
+  gaps), so the player's column has 136px at 790px. The team of the player whose history is open
+  comes first. On a map of two sides each team's header is its side's dot, 蓝色方 or 红色方, 胜利 or
+  失败 in the result's colour and its bans greyed on the right; Arena's squads keep their own heads. A header row names every column; the score header carries the formula as its
   tooltip, the healing header what it counts. `MVP` is a solid accent chip, `SVP` a neutral
   `fg/15` chip; the MVP's score is drawn in `accent-text`, a score under 4.5 in `fg-subtle`. The
   row of the player whose history is open is `accent-soft`. The game's best values (most damage,
@@ -204,26 +209,58 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   that says what it is best at as its tooltip; a stat everyone ties on, a remake and a game of one
   pick out nobody. Dragons and barons are counted only where someone took one. While titles are
   on, the title a line earned sits under the name as a title chip.
-- **History.** A row's champion carries its MVP or SVP in the top-left corner, both solid (accent
-  and `raised` with a hairline): a translucent chip on artwork cannot be read. Pages of 10, 15, 25
-  or 50 games (remembered); the first page appears at once while every available page is read in the
-  background, establishing a stable total and the complete source for the champion summary. Under
-  the list: 首页, numbered Pager, 尾页 and a numeric jump field; the range and total (第 11–20 场 ·
-  共 N 场) sit beside the filters. Turning a page closes the open scoreboard and brings the list's
-  head into view. Without a client, the page can search and show players cached during this process,
-  but says plainly that a new lookup needs the client's sign-in credentials. Beside the filters a
-  Toggle, 隐藏自定义对局 (on
-  by default, kept in the settings), with what it hides as a mono count; a page of nothing but
-  custom games says so and offers to show them. A player seen a moment ago is drawn at once from
-  what was shown, on the page left, and checked for new games behind it; a scoreboard opened
-  before opens without a skeleton.
-- **Player header.** The profile, both ranks, then recent form under a label that says what it
-  counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint giving the rule: the
-  games looked at, the modes counted, the remakes and the games passed over. Then 近期战力: the
-  tier Badge and title chip of champ select and the quip as a `fg-subtle` line, with a Hint saying
-  how one player's tier is read. A summary of form anywhere (the overview's 近期状态, a team
-  board's 近 N 场) names the same scope, as a label or a tooltip; ranked wins and losses say they
-  are the queue's.
+- **History.** A list beside the selected game, as WeGame shows it. From 932px of content width the
+  page is a 64px player strip, one 28px filter bar, then two panes: the game list (288px, 320px from
+  1200px) and the selected game, each scrolling on its own; below 932px one column, where choosing a
+  game swaps the list for it under a 返回列表 bar (Esc goes back). The filter bar: the mode Segmented
+  (全部 · 排位 · 匹配 · 大乱斗 · 其他), 胜利 / 失败, MVP / SVP as pill toggles, an 英雄 popover listing the
+  champions played with games and win rate, and 更多 (时间, 高光, 隐藏自定义对局, kept in the settings),
+  whose conditions show as chips from 1100px; 清除筛选 when anything is narrowed; 对局 | 英雄 at the
+  right. Each pill's count is its tooltip; a pill that would leave nothing is disabled unless it is
+  on. The list's head gives the range (第 1–10 场 · 共 N 场), export and 分享近期战绩, and one summary
+  line for what the filters leave (N 胜 M 负 · 胜率 · KDA · MVP n · SVP n). A row is 52px: the
+  result's 4px edge, the 36px champion with its MVP or SVP in the corner (solid accent and `raised`
+  with a hairline: a translucent chip on artwork cannot be read), result and short queue name, time
+  and length with at most two feat marks, K/D/A, the score and its grade's letter. The selected row
+  has an accent border with an inset accent line; exactly one row is selected. The list is a
+  listbox: ↑ / ↓ move across pages, PageUp / PageDown, Home / End. Under it a compact pager
+  (‹‹ ‹ 3 / 16 › ››, the readout opens a page field) and 每页: 自动 (as many rows as fit), 10, 15,
+  25, 50, remembered. Every available page is read in the background, 50 a request; while the
+  server is busy and sends short pages, reading stops once the page in view is full whatever the
+  filters leave, and 战绩服务器繁忙 · 继续读取 reads one batch a click. A game from the client's own
+  copy lacks score and award in the list, so MVP / SVP are disabled there; its scoreboard is
+  complete. The selected game's 48px head holds the result Badge, the queue, when, how long and
+  the patch, the game id to copy, newer / older, and 分享; then 本局表现, 双方对比 (kills, gold,
+  towers, dragons and barons as a : b over an accent bar, two-sided maps only) and the scoreboard.
+  A teammate's line opens their history with a way back to this game; the overview's recent games
+  open on the game clicked. Without a client, the page can search and show players cached during
+  this process, but says plainly that a new lookup needs the client's sign-in credentials. A player
+  seen a moment ago is drawn at once from what was shown, with the filters and the game left
+  selected, and checked for new games behind it.
+- **Share cards.** 分享这一局 and 分享近期战绩 open one Dialog (lg) whose preview is the PNG itself, with
+  the card's options, the text and 复制文字 · 保存图片 · 复制图片 (primary). Three cards, drawn with
+  Canvas 2D at 540 logical px and saved at twice that: 个人 (1080×1440), 全场 (1080×1920) and 近期战绩
+  (1080×1440). Whatever the window's theme, a card is the Hextech palette with the user's accent, so
+  a card looks the same in every chat: an opaque `canvas` ground, a 1px accent line 8px inside with a
+  2px bracket at each corner, the champion's base splash across the top fading into the ground (the
+  only place splash art is used), small dark plates over it for the queue, time and patch. The focal
+  point is a hexagon crest: the grade's letter (S+ in the accent's gradient, then the tier tones)
+  over the score, MVP as a solid accent tab or SVP as a neutral one on its top vertex. Under the
+  result a ribbon holds the 称号: a roast title with the `warning` flame and what earned it, or the
+  grade's name with a diamond and what the numbers say (全场输出、击杀、经济第一); then the grade's
+  quip in 「」. Every figure is mono; a game's figures carry the line's place in the game (第1 in
+  `best`). Text is 12px at least. A card never prints a #tag, a game id, a puuid or a note; the own
+  name is a switch (on for one's own history), other players' names a second one, off by default
+  and on the full-game card only; both reset each time the dialog opens.
+- **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
+  label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
+  giving the rule: the games looked at, the modes counted, the remakes and the games passed over.
+  Then 近期战力: the tier Badge and title chip of champ select and the quip as a `fg-subtle` line,
+  with a Hint saying how one player's tier is read. At the right end the search field from 1200px
+  of content width (a 查询 button with a popover below that); on someone else's history the note
+  and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
+  summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
+  as a label or a tooltip; ranked wins and losses say they are the queue's.
 - **Team board.** Champ select and the running game show one team at a time in a Panel (对局分析),
   the local player's team first; a Segmented switches to the other where both are known. One row
   per player: champion, name, tier and party badges, rank, recent win rate, KDA and streak on the

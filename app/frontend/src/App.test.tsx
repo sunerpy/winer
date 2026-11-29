@@ -2,7 +2,7 @@
 // boundary, and the settings that restyle or re-word the window take effect.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type {
   CalloutRule,
@@ -51,6 +51,30 @@ function demoWith(answers: Partial<Record<CommandName, (args: never) => unknown>
   };
 }
 
+/** A window whose page body is `width` px wide: the History page measures it, and below 932px it
+ *  is one column (jsdom lays nothing out, which reads as the widest). */
+function contentWidth(width: number) {
+  class Observer {
+    readonly #report: ResizeObserverCallback;
+    constructor(report: ResizeObserverCallback) {
+      this.#report = report;
+    }
+    observe(target: Element) {
+      const entry = {
+        target,
+        contentRect: { width, height: 600 },
+      } as unknown as ResizeObserverEntry;
+      this.#report([entry], this as unknown as ResizeObserver);
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", Observer);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+}
+
 describe("App", () => {
   it("opens every page from the sidebar", async () => {
     const { user, nav } = await renderApp();
@@ -79,6 +103,8 @@ describe("App", () => {
   });
 
   it("loads the total and supports first, last and numeric page jumps", async () => {
+    // One column, under the list: the full pager.
+    contentWidth(728);
     localStorage.removeItem("winer.history.pageSize");
     const { user, nav } = await renderApp();
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
@@ -110,6 +136,47 @@ describe("App", () => {
     expect(
       screen.getByText(/^第 1–\d+ 场 · 共 \d+ 场$/),
       "a filter starts at its first page",
+    ).toBeInTheDocument();
+  });
+
+  it("pages the list beside the game with first, last and a page field, its size remembered", async () => {
+    localStorage.removeItem("winer.history.pageSize");
+    const { user, nav } = await renderApp();
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+    const pages = screen.getByRole("navigation", { name: zhCN["history.pages"] });
+    const list = screen.getByRole("listbox", { name: zhCN["history.list"] });
+    expect(within(pages).getByRole("button", { name: "首页" })).toBeDisabled();
+
+    await user.click(within(pages).getByRole("button", { name: "尾页" }));
+    expect(screen.getByText("第 51–60 场 · 共 60 场")).toBeInTheDocument();
+    expect(within(pages).getByRole("button", { name: "尾页" })).toBeDisabled();
+    expect(
+      within(list).getAllByRole("option")[0],
+      "a page turned to selects its first game",
+    ).toHaveAttribute("aria-selected", "true");
+
+    await user.click(within(pages).getByTitle(/点击输入页码$/));
+    const jump = within(pages).getByRole("spinbutton", { name: "跳转页码" });
+    await user.clear(jump);
+    await user.type(jump, "2{Enter}");
+    expect(screen.getByText("第 11–20 场 · 共 60 场")).toBeInTheDocument();
+    expect(within(pages).getByTitle(/点击输入页码$/)).toHaveTextContent("2 / 6");
+
+    await user.click(within(pages).getByRole("button", { name: "首页" }));
+    expect(screen.getByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "每页 自动" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "25 场" }));
+    expect(screen.getByText("第 1–25 场 · 共 60 场")).toBeInTheDocument();
+    expect(localStorage.getItem("winer.history.pageSize")).toBe("25");
+    localStorage.setItem("winer.history.pageSize", "30");
+    cleanup();
+    await renderApp().then(({ user: again, nav: side }) =>
+      again.click(within(side).getByRole("button", { name: zhCN["nav.history"] })),
+    );
+    expect(
+      await screen.findByText("第 1–10 场 · 共 60 场"),
+      "a size this version does not offer is 自动",
     ).toBeInTheDocument();
   });
 
@@ -1161,6 +1228,8 @@ describe("social", () => {
     const { user, nav } = await renderApp(backend);
     await push({ type: "openHistory", data: { puuid: "demo-3" } });
     expect(await screen.findByText("野区观光客#10005")).toBeInTheDocument();
+    // The note opens from the player strip.
+    await user.click(await screen.findByRole("button", { name: zhCN["note.title"] }));
     const tags = await screen.findByRole("radiogroup", { name: zhCN["note.tag"] });
     await user.click(within(tags).getByRole("radio", { name: zhCN["note.tag.toxic"] }));
     await user.type(screen.getByRole("textbox", { name: zhCN["note.text"] }), "  打字很凶 ");
@@ -1194,6 +1263,7 @@ describe("social", () => {
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
     expect((await screen.findAllByText("暗夜里的光#10003")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("radiogroup", { name: zhCN["note.tag"] })).toBeNull();
+    expect(screen.queryByRole("button", { name: zhCN["note.title"] })).toBeNull();
   });
 
   it("opens the history the client asked for, over whatever was open", async () => {
@@ -2244,15 +2314,18 @@ describe("history", () => {
     expect(within(back).queryByRole("button", { name: zhCN["history.region.tj100"] })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "下一页" }));
-    const row = screen.getAllByRole("button", { pressed: false })[0] as HTMLElement;
+    const list = screen.getByRole("listbox", { name: zhCN["history.list"] });
+    const row = within(list).getAllByRole("option", { selected: false })[0] as HTMLElement;
     await user.click(row);
     const panel = await screen.findByLabelText(zhCN["history.detail"]);
-    const detail = call.mock.calls.find(([name]) => name === "get_match_detail")?.[1] as
-      | { gameId: number; platformId?: string }
-      | undefined;
+    // The scoreboard of the game clicked, asked for on the region shown.
+    const player = await within(panel).findAllByRole("button", { name: /^[^#]+#\d+$/ });
+    const details = call.mock.calls.filter(([name]) => name === "get_match_detail");
+    const detail = details.at(-1)?.[1] as { gameId: number; platformId?: string } | undefined;
     expect(detail?.platformId).toBe("TJ100");
+    expect(row).toHaveAttribute("aria-selected", "true");
     const gameId = detail!.gameId;
-    const player = await within(panel).findAllByRole("button");
+    expect(within(panel).getByText(`#${gameId}`)).toBeInTheDocument();
     const nextPuuid = (await demo.call("get_match_detail", { gameId })).teams[0]!.players[0]!.puuid;
     await user.click(player[0]!);
     await waitFor(() =>
@@ -2344,7 +2417,10 @@ describe("history", () => {
     expect(screen.getByText("统计最近可查的 60 场（不含重开局）")).toBeInTheDocument();
     expect(asked(call, "get_match_history", { begin: 50, count: 50 })).toBe(1);
 
-    await user.click(screen.getByRole("button", { name: zhCN["history.exportCsv"] }));
+    // Export sits over the game list: back there, its menu.
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.games"] }));
+    await user.click(screen.getByRole("button", { name: zhCN["history.exportFiltered"] }));
+    await user.click(screen.getByRole("menuitem", { name: zhCN["history.exportCsv"] }));
     const exported = call.mock.calls.find(([name]) => name === "save_export");
     expect(exported?.[1]).toMatchObject({ format: "csv" });
     const args = exported?.[1] as { stem: string; contents: string };
@@ -2370,16 +2446,25 @@ describe("history", () => {
         .map((args) => args.begin);
     const { user, nav } = await renderApp(backend);
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    // The list's head says so, the whole sentence its tooltip; the range moves to the pager's.
     expect(
-      await screen.findByText("第 1–10 场 · 战绩服务器繁忙，翻页时再继续读取（已读取 10 场）"),
-    ).toBeInTheDocument();
+      await screen.findByTitle("战绩服务器繁忙，翻页时再继续读取（已读取 10 场）"),
+    ).toHaveTextContent(zhCN["history.notice.busy"]);
     expect(begins(), "the first page fills the page in view: no more is read").toEqual([0]);
 
     const pages = screen.getByRole("navigation", { name: zhCN["history.pages"] });
+    expect(within(pages).getByTitle(/点击输入页码$/)).toHaveAttribute(
+      "title",
+      "第 1–10 场 · 已读 10 场 · 点击输入页码",
+    );
     await user.click(within(pages).getByRole("button", { name: zhCN["history.next"] }));
     expect(
-      await screen.findByText("第 11–20 场 · 战绩服务器繁忙，翻页时再继续读取（已读取 20 场）"),
-    ).toBeInTheDocument();
+      await screen.findByTitle("战绩服务器繁忙，翻页时再继续读取（已读取 20 场）"),
+    ).toHaveTextContent(zhCN["history.notice.busy"]);
+    expect(within(pages).getByTitle(/点击输入页码$/)).toHaveAttribute(
+      "title",
+      "第 11–20 场 · 已读 20 场 · 点击输入页码",
+    );
     expect(begins(), "each page starts where the last one ended").toEqual([0, 10]);
 
     // The champion view counts every game: it reads on to the end.
@@ -2461,22 +2546,31 @@ describe("history", () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     const user = await openHistory(backend);
-    await user.click(screen.getByRole("radio", { name: "50" }));
+    await user.click(screen.getByRole("button", { name: "每页 自动" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "50 场" }));
     await user.type(
       screen.getByRole("textbox", { name: zhCN["history.search"] }),
       "野区观光客#10005",
     );
     await user.click(screen.getByRole("button", { name: zhCN["history.find"] }));
-    expect(await screen.findByText("已隐藏 2 场")).toBeInTheDocument();
+    // The player found, not the list shown before it, which has as many games.
+    await screen.findByRole("button", { name: zhCN["history.mine"] });
     expect(await screen.findByText("第 1–50 场 · 共 60 场")).toBeInTheDocument();
-    expect(screen.queryByText("嚎哭深渊 全随机"), "custom games are hidden").toBeNull();
+    // The setting is under 更多, with what it hides.
+    await user.click(screen.getByRole("button", { name: zhCN["history.filter.moreLabel"] }));
+    expect(await screen.findByText("已隐藏 2 场")).toBeInTheDocument();
+    const list = () => screen.getByRole("listbox", { name: zhCN["history.list"] });
+    expect(within(list()).queryByTitle("嚎哭深渊 全随机"), "custom games are hidden").toBeNull();
     await user.click(screen.getByRole("radio", { name: zhCN["history.other"] }));
     await waitFor(() =>
-      expect(screen.getAllByText("入门级"), "a game against bots is listed").toHaveLength(1),
+      expect(within(list()).getAllByText("入门级"), "a game against bots is listed").toHaveLength(
+        1,
+      ),
     );
     const standing = await backend.call("get_player_standing", { puuid: "demo-3" });
     expect(standing.scope).toMatchObject({ custom: 2, bots: 1 });
 
+    await user.click(screen.getByRole("button", { name: zhCN["history.filter.moreLabel"] }));
     const hide = screen.getByRole("switch", { name: zhCN["history.hideCustom"] });
     expect(hide).toHaveAttribute("aria-checked", "true");
     await user.click(hide);
@@ -2485,7 +2579,8 @@ describe("history", () => {
         settings: expect.objectContaining({ history: { hideCustomGames: false } }),
       }),
     );
-    await waitFor(() => expect(screen.getAllByText("嚎哭深渊 全随机")).toHaveLength(2));
+    // A custom game's row says 自定义, its queue's own name the tooltip.
+    await waitFor(() => expect(within(list()).getAllByTitle("嚎哭深渊 全随机")).toHaveLength(2));
     await waitFor(() => expect(screen.queryByText("已隐藏 2 场")).toBeNull());
   });
 
@@ -2496,11 +2591,16 @@ describe("history", () => {
     const pages = screen.getByRole("navigation", { name: zhCN["history.pages"] });
     await user.click(within(pages).getByRole("button", { name: "下一页" }));
     expect(screen.getByText("第 11–20 场 · 共 60 场")).toBeInTheDocument();
-    const game = screen.getAllByRole("button", { pressed: false })[0] as HTMLElement;
+    const list = screen.getByRole("listbox", { name: zhCN["history.list"] });
+    const game = within(list).getAllByRole("option", { selected: false })[0] as HTMLElement;
+    const label = game.getAttribute("aria-label");
     await user.click(game);
     const scoreboard = await screen.findByLabelText(zhCN["history.detail"]);
     const opponent = await within(scoreboard).findAllByRole("button", { name: /·对手/ });
-    expect(asked(call, "get_match_detail")).toBe(1);
+    const last = call.mock.calls.filter(([name]) => name === "get_match_detail").at(-1);
+    const gameId = (last?.[1] as { gameId: number } | undefined)?.gameId;
+    expect(asked(call, "get_match_detail", { gameId }), "the game clicked, read once").toBe(1);
+    const read = asked(call, "get_match_detail");
 
     await user.click(opponent[0] as HTMLElement);
     await user.click(await screen.findByRole("button", { name: zhCN["history.mine"] }));
@@ -2511,11 +2611,31 @@ describe("history", () => {
     // The newest games asked for once more, in the background: the same ones, the list stays.
     await waitFor(() => expect(asked(call, "get_match_history", mine)).toBe(2));
     expect(screen.getByText("第 11–20 场 · 共 60 场")).toBeInTheDocument();
-    const again = screen.getAllByRole("button", { pressed: false })[0] as HTMLElement;
-    expect(again).toHaveTextContent(game.textContent ?? "");
-    await user.click(again);
-    expect(screen.getByLabelText(zhCN["history.detail"])).toBeInTheDocument();
-    expect(asked(call, "get_match_detail"), "a finished game is read once").toBe(1);
+    // The game left selected is selected again, its scoreboard open without a click.
+    const again = screen.getByRole("option", { selected: true });
+    expect(again).toHaveAttribute("aria-label", label ?? "");
+    const reopened = screen.getByLabelText(zhCN["history.detail"]);
+    expect(within(reopened).getByText(`#${gameId}`)).toBeInTheDocument();
+    expect(within(reopened).getAllByRole("button", { name: /·对手/ }).length).toBeGreaterThan(0);
+    expect(asked(call, "get_match_detail"), "a finished game is read once").toBe(read);
+  });
+
+  it("opens the history on the game clicked in the overview's recent games", async () => {
+    const backend = demoBackend();
+    const { user } = await renderApp(backend);
+    const recent = (await screen.findByText(zhCN["overview.recentMatches"])).closest(
+      "div.rounded-10",
+    ) as HTMLElement;
+    const rows = await within(recent).findAllByRole("button", { pressed: false });
+    await user.click(rows[2] as HTMLElement);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
+    const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });
+    const clicked = page.games.filter((game) => game.kind !== "custom")[2]!;
+    const panel = screen.getByLabelText(zhCN["history.detail"]);
+    expect(await within(panel).findByText(`#${clicked.gameId}`)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("listbox", { name: zhCN["history.list"] })).getAllByRole("option")[2],
+    ).toHaveAttribute("aria-selected", "true");
   });
 
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {

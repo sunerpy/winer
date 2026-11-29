@@ -1,5 +1,5 @@
 import type { MatchDetail, PlayerLine, RecentMatch, Seat } from "@winer/shared";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -248,10 +248,83 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={rift} />
       </StoreContext>,
     );
-    const headers = screen.getAllByText(/小龙/).map((element) => element.textContent);
-    expect(headers).toHaveLength(2);
-    expect(headers[0]).toMatch(/推塔 3 · 小龙 2 · 男爵 0$/);
-    expect(headers[1]).toMatch(/推塔 1 · 小龙 0 · 男爵 0$/);
+    // Both sides' totals are one bar over the teams, ours first: `a : b` a stat.
+    const sides = screen.getByRole("region", { name: "双方对比" });
+    const metric = (name: string) => within(sides).getByText(name).parentElement?.textContent;
+    expect(metric("击杀")).toBe("击杀30 : 20");
+    expect(metric("经济")).toBe("经济60k : 50k");
+    expect(metric("推塔")).toBe("推塔3 : 1");
+    expect(metric("小龙")).toBe("小龙2 : 0");
+    expect(metric("男爵")).toBe("男爵0 : 0");
+    expect(screen.getAllByText(/小龙/), "the teams' heads do not say it again").toHaveLength(1);
+  });
+
+  it("puts the player's side first under its side's name, and both sides in one bar", () => {
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={DETAIL} highlight="cy" />
+      </StoreContext>,
+    );
+    const heads = screen.getAllByRole("banner").map((head) => head.textContent);
+    expect(heads, "the red side, whose player is shown, first").toEqual([
+      "红色方失败",
+      "蓝色方胜利",
+    ]);
+    const sides = screen.getByRole("region", { name: "双方对比" });
+    expect(within(sides).getByText("击杀").parentElement).toHaveTextContent("击杀20 : 30");
+    expect(within(sides).getByText("我方")).toBeInTheDocument();
+    expect(within(sides).getByText("对方")).toBeInTheDocument();
+  });
+
+  it("keeps an Arena game's squads under their own heads, with no sides", () => {
+    const squad = (
+      teamId: number,
+      win: boolean,
+      names: string[],
+    ): MatchDetail["teams"][number] => ({
+      teamId,
+      win,
+      bans: [],
+      kills: 9,
+      gold: 21_000,
+      towers: 0,
+      dragons: 0,
+      barons: 0,
+      players: names.map((name) => ({ ...line(name, 6, null, 20_000, 0.5), placement: teamId })),
+    });
+    const arena: MatchDetail = {
+      ...DETAIL,
+      queueId: 1700,
+      gameMode: "CHERRY",
+      teams: [
+        squad(1, true, ["ann", "bo"]),
+        squad(2, false, ["cy", "di"]),
+        squad(3, false, ["ed", "fu"]),
+      ],
+    };
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={arena} highlight="cy" />
+      </StoreContext>,
+    );
+    expect(screen.queryByRole("region", { name: "双方对比" })).toBeNull();
+    expect(screen.queryByText(/蓝色方|红色方/), "no red or blue side in Arena").toBeNull();
+    const heads = screen.getAllByRole("banner").map((head) => head.textContent);
+    expect(heads).toHaveLength(3);
+    expect(heads[0], "the player's squad first, its result and totals").toMatch(
+      /^失败击杀 9 · 金币 21k · 推塔 0$/,
+    );
+    // Even two squads of a CHERRY game are squads, not sides.
+    cleanup();
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView
+          detail={{ ...arena, teams: [squad(100, true, ["ann"]), squad(200, false, ["bo"])] }}
+        />
+      </StoreContext>,
+    );
+    expect(screen.queryByRole("region", { name: "双方对比" })).toBeNull();
+    expect(screen.queryByText(/蓝色方|红色方/)).toBeNull();
   });
 });
 

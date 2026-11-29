@@ -464,7 +464,8 @@ function RecentMatches() {
               game={game}
               dense
               now={now}
-              onSelect={() => navigate({ page: "history" })}
+              // The history opens on the game clicked, its page turned to.
+              onSelect={() => navigate({ page: "history", gameId: game.gameId })}
             />
           ))}
         </div>

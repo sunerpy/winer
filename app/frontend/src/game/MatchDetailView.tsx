@@ -1,10 +1,11 @@
-// The scoreboard of one game: both teams, every player's line with winer's score, grade, MVP and
-// SVP, damage share, healing (with what went to teammates under it) and kill participation, the
-// game's best values picked out and, while titles are on, the roast title each line earned.
+// The scoreboard of one game: the teams, the player's first, every player's line with winer's
+// score, grade, MVP and SVP, damage share, healing (with what went to teammates under it) and kill
+// participation, the game's best values picked out and, while titles are on, the roast title each
+// line earned. On a map of two sides a bar compares both sides' totals and each team's head names
+// its side; Arena's squads keep heads of their own, with their totals.
 import {
   GRADE_LETTERS,
   compact,
-  duration,
   percent,
   riotId,
   type Award,
@@ -24,10 +25,11 @@ import { KdaValue, TitleChip } from "./stats";
 
 // Player · KDA · score · damage · taken · healing · KP · gold · CS · items. Taken, healing and gold
 // give way first when the scoreboard is narrow; where they show, the other columns keep their
-// narrow widths, which leaves the player's column 172px at 860px of scoreboard.
+// narrow widths: 654px of fixed columns, gaps and padding, which leaves the player's column 136px at
+// 790px of scoreboard (the History page's detail pane at 1440×900 has 832).
 const COLUMNS =
-  "grid-cols-[minmax(0,1fr)_76px_44px_116px_40px_36px_148px] @[860px]:grid-cols-[minmax(0,1fr)_76px_44px_116px_48px_48px_40px_48px_36px_148px]";
-const WIDE_ONLY = "hidden @[860px]:block";
+  "grid-cols-[minmax(0,1fr)_76px_44px_108px_40px_36px_140px] @[790px]:grid-cols-[minmax(0,1fr)_76px_44px_108px_48px_48px_40px_48px_36px_140px]";
+const WIDE_ONLY = "hidden @[790px]:block";
 
 function AwardBadge({ award }: { award: Award }) {
   return (
@@ -153,7 +155,7 @@ function HeaderRow() {
   const t = useT();
   const cell = "text-[10.5px] text-fg-subtle";
   return (
-    <div className={cx("grid items-center gap-x-2 px-1.5 pb-1", COLUMNS)} aria-hidden>
+    <div className={cx("grid items-center gap-x-1.5 px-1.5 pb-1", COLUMNS)} aria-hidden>
       <span className={cell}>{t("history.player")}</span>
       <span className={cx(cell, "text-right")}>KDA</span>
       <span className={cx(cell, "text-right")} title={t("history.scoreHint")}>
@@ -195,7 +197,7 @@ function PlayerRow({
   return (
     <li
       className={cx(
-        "grid items-center gap-x-2 rounded-6 px-1.5 py-1 text-[12px]",
+        "grid items-center gap-x-1.5 rounded-6 px-1.5 py-1 text-[12px]",
         COLUMNS,
         highlight ? "bg-accent-soft" : "bg-inset/60",
       )}
@@ -222,7 +224,7 @@ function PlayerRow({
             {player.award && <AwardBadge award={player.award} />}
           </span>
           {(player.augments.length > 0 || player.feats.length > 0 || title) && (
-            <span className="flex min-w-0 items-center gap-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1">
               {player.augments.length > 0 && (
                 <span className="flex shrink-0 gap-0.5">
                   {player.augments.map((id) => (
@@ -281,10 +283,90 @@ function PlayerRow({
       <span className="mono text-right text-fg-muted">{player.cs}</span>
       <span className="flex justify-end gap-0.5 pr-0.5">
         {player.items.map((item, slot) => (
-          <AssetIcon key={slot} kind="items" id={item} size={19} />
+          <AssetIcon key={slot} kind="items" id={item} size={18} />
         ))}
       </span>
     </li>
+  );
+}
+
+/** A map of two sides: exactly two teams, blue and red. Arena's squads are not sides, even two. */
+function twoSides(detail: MatchDetail): boolean {
+  if (detail.gameMode.toUpperCase() === "CHERRY" || detail.teams.length !== 2) return false;
+  const ids = detail.teams.map((team) => team.teamId).sort((a, b) => a - b);
+  return ids[0] === 100 && ids[1] === 200;
+}
+
+function SideDot({ teamId }: { teamId: number }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "size-2 shrink-0 rounded-full",
+        teamId === 100 ? "bg-side-blue" : "bg-side-red",
+      )}
+    />
+  );
+}
+
+/** Both sides at a glance: each total as `ours : theirs`, the bigger one in `fg`, over a track the
+ *  player's side fills in the accent (results keep the win and loss colours, sides only a dot). */
+function Sides({ mine, theirs }: { mine: TeamDetail; theirs: TeamDetail }) {
+  const t = useT();
+  // Dragons and barons are Summoner's Rift's: where neither side took one, as on every ARAM map,
+  // a pair of zeros would only be noise.
+  const objectives = [mine, theirs].some((team) => team.dragons > 0 || team.barons > 0);
+  const metrics: [string, number, number, (value: number) => string][] = [
+    [t("history.kills"), mine.kills, theirs.kills, String],
+    [t("history.economy"), mine.gold, theirs.gold, compact],
+    [t("history.towers"), mine.towers, theirs.towers, String],
+    ...(objectives
+      ? ([
+          [t("history.dragons"), mine.dragons, theirs.dragons, String],
+          [t("history.barons"), mine.barons, theirs.barons, String],
+        ] as [string, number, number, (value: number) => string][])
+      : []),
+  ];
+  return (
+    <section
+      aria-label={t("history.sides")}
+      className="grid min-h-11 shrink-0 grid-cols-[88px_minmax(0,1fr)] items-center px-1"
+    >
+      <span className="flex flex-col gap-1 text-[11px] text-fg-subtle">
+        <span className="flex items-center gap-1.5">
+          <SideDot teamId={mine.teamId} />
+          {t("history.us")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <SideDot teamId={theirs.teamId} />
+          {t("history.them")}
+        </span>
+      </span>
+      <span className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-3">
+        {metrics.map(([label, ours, others, format]) => (
+          <span key={label} className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[11px] leading-3 text-fg-subtle">{label}</span>
+            <span className="mono text-[12px] leading-4">
+              <span className={ours > others ? "font-semibold text-fg" : "text-fg-muted"}>
+                {format(ours)}
+              </span>
+              <span className="text-fg-subtle"> : </span>
+              <span className={others > ours ? "font-semibold text-fg" : "text-fg-muted"}>
+                {format(others)}
+              </span>
+            </span>
+            <span aria-hidden className="block h-[3px] overflow-hidden rounded-pill bg-inset2">
+              <span
+                className="block h-full rounded-pill bg-accent"
+                style={{
+                  width: `${ours + others > 0 ? (ours / (ours + others)) * 100 : 50}%`,
+                }}
+              />
+            </span>
+          </span>
+        ))}
+      </span>
+    </section>
   );
 }
 
@@ -294,6 +376,7 @@ function TeamTable({
   maxDamage,
   bests,
   objectives,
+  sided,
   titles,
   highlight,
   onPlayer,
@@ -305,32 +388,51 @@ function TeamTable({
   bests: Standouts;
   /** Whether to count dragons and barons. */
   objectives: boolean;
+  /** A map of two sides: the head names the side, and the totals are in the bar above. */
+  sided: boolean;
   /** Whether to name the title each line earned. */
   titles: boolean;
   highlight?: string;
   onPlayer?: (puuid: string) => void;
 }) {
   const t = useT();
+  const result = (
+    <span className={cx("font-semibold", team.win ? "text-win" : "text-loss")}>
+      {team.win ? t("history.victory") : t("history.defeat")}
+    </span>
+  );
   return (
     <section className="min-w-0">
-      <header className="mb-1.5 flex items-center gap-3 px-1 text-[12px]">
-        <span className={cx("font-semibold", team.win ? "text-win" : "text-loss")}>
-          {team.win ? t("history.victory") : t("history.defeat")}
-        </span>
-        <span className="mono text-fg-subtle">
-          {t("history.kills")} <span className="text-fg">{team.kills}</span> · {t("history.gold")}{" "}
-          <span className="text-fg">{compact(team.gold)}</span> · {t("history.towers")}{" "}
-          <span className="text-fg">{team.towers}</span>
-          {objectives && (
-            <>
-              {" "}
-              · {t("history.dragons")} <span className="text-fg">{team.dragons}</span> ·{" "}
-              {t("history.barons")} <span className="text-fg">{team.barons}</span>
-            </>
-          )}
-        </span>
+      <header
+        className={cx("mb-1.5 flex items-center px-1 text-[12px]", sided ? "gap-2" : "gap-3")}
+      >
+        {sided ? (
+          <>
+            <SideDot teamId={team.teamId} />
+            <span className="text-fg-muted">
+              {team.teamId === 100 ? t("live.blue") : t("live.red")}
+            </span>
+            {result}
+          </>
+        ) : (
+          <>
+            {result}
+            <span className="mono text-fg-subtle">
+              {t("history.kills")} <span className="text-fg">{team.kills}</span> ·{" "}
+              {t("history.gold")} <span className="text-fg">{compact(team.gold)}</span> ·{" "}
+              {t("history.towers")} <span className="text-fg">{team.towers}</span>
+              {objectives && (
+                <>
+                  {" "}
+                  · {t("history.dragons")} <span className="text-fg">{team.dragons}</span> ·{" "}
+                  {t("history.barons")} <span className="text-fg">{team.barons}</span>
+                </>
+              )}
+            </span>
+          </>
+        )}
         {team.bans.length > 0 && (
-          <span className="ml-auto flex items-center gap-1">
+          <span className="ml-auto flex items-center gap-1" title={t("live.bans")}>
             {team.bans.map((id) => (
               <ChampionIcon key={id} id={id} size={18} className="grayscale" />
             ))}
@@ -367,7 +469,6 @@ export function MatchDetailView({
   titles?: boolean;
   onPlayer?: (puuid: string) => void;
 }) {
-  const t = useT();
   const maxDamage = Math.max(
     0,
     ...detail.teams.flatMap((team) => team.players.map((player) => player.damage)),
@@ -376,13 +477,14 @@ export function MatchDetailView({
   // a pair of zeros would only be noise.
   const objectives = detail.teams.some((team) => team.dragons > 0 || team.barons > 0);
   const bests = standouts(detail);
+  // The team of the player whose history this is comes first; the rest keep their order.
+  const mine = (team: TeamDetail) => team.players.some((player) => player.puuid === highlight);
+  const teams = [...detail.teams].sort((a, b) => Number(mine(b)) - Number(mine(a)));
+  const sided = twoSides(detail);
   return (
     <div className="@container flex flex-col gap-4">
-      <p className="mono text-[11px] text-fg-subtle">
-        {t("history.duration")} {duration(detail.duration)} · {t("history.version")}{" "}
-        {detail.gameVersion.split(".").slice(0, 2).join(".")} · #{detail.gameId}
-      </p>
-      {detail.teams.map((team) => (
+      {sided && teams[0] && teams[1] && <Sides mine={teams[0]} theirs={teams[1]} />}
+      {teams.map((team) => (
         <TeamTable
           key={team.teamId}
           team={team}
@@ -390,6 +492,7 @@ export function MatchDetailView({
           maxDamage={maxDamage}
           bests={bests}
           objectives={objectives}
+          sided={sided}
           titles={titles}
           highlight={highlight}
           onPlayer={onPlayer}

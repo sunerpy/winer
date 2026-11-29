@@ -40,7 +40,9 @@ export class Lru<K, V> {
   }
 }
 
-/** One player's list as the History page left it. */
+/** One player's list as the History page left it: the games, the filters and the game selected.
+ *  The filters are kept as plain values; the page takes back only those it knows
+ *  (`pages/history/filters.ts`, `filtersFrom`). */
 export interface HistoryList {
   /** Every game read so far, newest first. */
   games: MatchSummary[];
@@ -49,7 +51,15 @@ export interface HistoryList {
   more: boolean;
   source: HistorySource | null;
   page: number;
+  /** 模式. */
   filter: string;
+  result: string | null;
+  awards: string[];
+  champion: number | null;
+  time: string;
+  highlights: string[];
+  /** The game selected beside the list, if any. */
+  selected: number | null;
 }
 
 export class HistoryCache {
