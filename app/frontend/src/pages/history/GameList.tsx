@@ -132,39 +132,36 @@ interface RowPick {
   onToggle: () => void;
 }
 
-/** 多选's checkbox: a real one, named for its game, that a click on it or on its row turns. The
- *  list keeps the focus (Space picks the game in focus there), so the box never takes it. A
- *  remake has nothing to share and cannot be picked. */
-function PickBox({ pick, disabled, label }: { pick: RowPick; disabled: boolean; label: string }) {
+/** 多选's box before a row. It is drawn only: an option may hold no control of its own, and the
+ *  row says whether it is picked (`aria-checked` on an option, `aria-pressed` on a one-column
+ *  row's button). A click on it picks as a click on its row does, and the focus stays with the
+ *  list (Space picks the game in focus there). A remake has nothing to share and cannot be
+ *  picked. */
+function PickBox({ pick, disabled }: { pick: RowPick; disabled: boolean }) {
   const t = useT();
   return (
     <span
+      aria-hidden
+      data-pick-box
       title={disabled ? t("history.shareRemake") : undefined}
-      className="relative grid size-4 shrink-0 place-items-center"
+      // The row's own click would pick it a second time.
+      onClick={(event) => {
+        event.stopPropagation();
+        pick.onToggle();
+      }}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.currentTarget
+          .closest<HTMLElement>('[role="listbox"]')
+          ?.focus({ preventScroll: true });
+      }}
+      className={cx(
+        "grid size-4 shrink-0 place-items-center rounded-4 transition-colors duration-150 hairline",
+        pick.picked ? "border-accent! bg-accent" : "bg-inset",
+        disabled && "opacity-40",
+      )}
     >
-      <input
-        type="checkbox"
-        tabIndex={-1}
-        checked={pick.picked}
-        disabled={disabled}
-        aria-label={label}
-        onChange={pick.onToggle}
-        // The row's own click would turn it a second time.
-        onClick={(event) => event.stopPropagation()}
-        onMouseDown={(event) => {
-          event.preventDefault();
-          event.currentTarget
-            .closest<HTMLElement>('[role="listbox"]')
-            ?.focus({ preventScroll: true });
-        }}
-        className="peer size-4 appearance-none rounded-4 bg-inset transition-colors duration-150 hairline checked:border-accent! checked:bg-accent disabled:opacity-40"
-      />
-      <Check
-        aria-hidden
-        size={12}
-        strokeWidth={3}
-        className="pointer-events-none absolute hidden text-accent-fg peer-checked:block"
-      />
+      {pick.picked && <Check size={12} strokeWidth={3} className="text-accent-fg" />}
     </span>
   );
 }
@@ -201,13 +198,14 @@ function MatchListItem({
   const queue = queueShort(game, catalog, t);
   const time = when(game, now, language, t, wide);
   const said = rowLabel(game, fresh, now, { t, language, catalog });
-  const label = pick?.picked ? `${t("history.pick.picked")}${t("history.rowJoin")}${said}` : said;
   return (
     <div
       id={id}
       role="option"
       aria-selected={selected}
-      aria-label={label}
+      // In 多选 whether it is picked, apart from the game in focus; a remake cannot be.
+      aria-checked={pick && !line.remake ? pick.picked : undefined}
+      aria-label={said}
       onClick={pick ? pick.onToggle : onPick}
       className={cx(
         "grid h-[52px] w-full min-w-0 shrink-0 items-center gap-x-2 rounded-6 py-2 pr-2.5 pl-0 text-left transition-[border-color,box-shadow] duration-150 ease-out hairline",
@@ -235,13 +233,7 @@ function MatchListItem({
               : "bg-border-strong",
         )}
       />
-      {pick && (
-        <PickBox
-          pick={pick}
-          disabled={line.remake}
-          label={t("history.pick.game", { game: said })}
-        />
-      )}
+      {pick && <PickBox pick={pick} disabled={line.remake} />}
       <span className="relative" aria-hidden>
         <ChampionIcon id={line.championId} size={36} />
         {line.award && (
@@ -803,8 +795,6 @@ export function GameList({
   pick: Picking;
 }) {
   const t = useT();
-  const language = useLanguage();
-  const catalog = useCatalog();
   const body = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const now = Date.now();
@@ -934,26 +924,11 @@ export function GameList({
               onSelect={picked ? picked.onToggle : () => onPick(game.gameId)}
             />
           );
+          // One shape in and out of 多选, so the row's button, which may have the focus, stays.
           return (
-            <li
-              key={game.gameId}
-              data-game={game.gameId}
-              className={picked ? "flex items-center gap-2" : undefined}
-            >
-              {picked ? (
-                <>
-                  <PickBox
-                    pick={picked}
-                    disabled={game.line.remake}
-                    label={t("history.pick.game", {
-                      game: rowLabel(game, false, now, { t, language, catalog }),
-                    })}
-                  />
-                  <div className="min-w-0 flex-1">{row}</div>
-                </>
-              ) : (
-                row
-              )}
+            <li key={game.gameId} data-game={game.gameId} className="flex items-center gap-2">
+              {picked && <PickBox pick={picked} disabled={game.line.remake} />}
+              <div className="min-w-0 flex-1">{row}</div>
             </li>
           );
         })}

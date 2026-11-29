@@ -3047,7 +3047,15 @@ impl Service {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        self.expire_players(&[puuid]);
+        lock(&self.inner.history).expire_newest([puuid]);
+        // Aged just past the window's freshness, not cleared as after a game: champ select and the
+        // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
+        // showing it rather than load it again, and perhaps fail, over the window's refresh.
+        if let Some(PlayerEntry::Ready(_, Some(at))) = lock(&self.inner.players).get_mut(puuid)
+            && let Some(aged) = Instant::now().checked_sub(NEWEST_TTL)
+        {
+            *at = (*at).min(aged);
+        }
         Ok(())
     }
 
@@ -5446,6 +5454,12 @@ mod tests {
             assert!(
                 matches!(entry, Some(PlayerEntry::Ready(..))),
                 "the views keep {puuid}'s until the new one arrives"
+            );
+            // Champ select and the lobby read the same table on their own clock: the window's
+            // refresh must not turn their card back into loading, nor risk a failure over it.
+            assert!(
+                entry.and_then(|entry| entry.fresh(PLAYER_TTL)).is_some(),
+                "champ select still counts {puuid}'s record as fresh"
             );
         }
         assert!(

@@ -156,11 +156,13 @@ const options = () => within(list()).getAllByRole("option");
 const chosen = () => within(list()).getByRole("option", { selected: true });
 const detail = () => screen.getByLabelText(zhCN["history.detail"]);
 const pager = () => screen.getByRole("navigation", { name: zhCN["history.pages"] });
-/** 多选: the list head's switch, the bar over the pager, a row's checkbox. */
+/** 多选: the list head's switch, the bar over the pager, a row's box. The box is drawn only, and
+ *  hidden from assistive technology: the row says whether it is picked. */
 const pickMode = () => screen.getByRole("button", { name: zhCN["history.pick.mode"] });
 const pickBar = () => screen.getByRole("group", { name: zhCN["history.pick.actions"] });
 const pickButton = (name: string) => within(pickBar()).getByRole("button", { name });
-const box = (row: HTMLElement) => within(row).getByRole("checkbox");
+const box = (row: HTMLElement) => row.querySelector<HTMLElement>("[data-pick-box]");
+const picked = (row: HTMLElement) => row.getAttribute("aria-checked") === "true";
 const pickedCount = (n: number) => within(pickBar()).getByText(`已选 ${n} 场`);
 /** Lets the page's effects and the answers they wait for run out. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -573,6 +575,41 @@ describe("the History page", () => {
     expect(screen.getByRole("button", { name: zhCN["history.refresh"] })).toBeEnabled();
   });
 
+  it("asks for the standing again only once 刷新战绩's record is in, so the core reads the player once", async () => {
+    const demo = demoBackend();
+    let release: () => void = () => undefined;
+    let hold = false;
+    const backend = backendWith({
+      get_player_summary: async (args: { puuid: string; platformId?: string }) => {
+        if (hold) {
+          hold = false;
+          await new Promise<void>((resolve) => (release = resolve));
+        }
+        // Each answer a new object, as one through IPC is.
+        return { ...(await demo.call("get_player_summary", args)) };
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    await settle();
+    const count = (name: CommandName) => call.mock.calls.filter(([asked]) => asked === name).length;
+    const [summaries, standings] = [count("get_player_summary"), count("get_player_standing")];
+    expect(standings, "asked once the record was in").toBe(1);
+
+    hold = true;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    await waitFor(() => expect(count("get_player_summary")).toBe(summaries + 1));
+    await settle();
+    expect(count("get_player_standing"), "not beside the record's own read").toBe(standings);
+
+    act(() => release());
+    await waitFor(() => expect(count("get_player_standing")).toBe(standings + 1));
+    await settle();
+    expect(count("get_player_standing")).toBe(standings + 1);
+    expect(count("get_player_summary")).toBe(summaries + 1);
+  });
+
   it("reads again from 刷新战绩 when the core could not let its copies go, and says why", async () => {
     const backend = backendWith({
       refresh_player: () => {
@@ -620,6 +657,37 @@ describe("the History page", () => {
     expect(await screen.findByRole("button", { name: zhCN["history.refresh"] })).toBeEnabled();
     // The games themselves are the news.
     expect(screen.queryByText(zhCN["history.upToDate"])).toBeNull();
+  });
+
+  it("stops turning when the newest games 刷新战绩 asks for do not come, and says so", async () => {
+    const demo = demoBackend();
+    let failing = false;
+    const backend = backendWith({
+      get_match_history: (args: { puuid: string; begin: number; count: number }) => {
+        if (failing && args.begin === 0)
+          throw { code: "unavailable", message: "the match-history server is busy (503)" };
+        return demo.call("get_match_history", args);
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const before = begins(call).length;
+
+    failing = true;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    await waitFor(() => expect(begins(call).length).toBe(before + 1));
+    expect(begins(call).at(-1)).toBe(0);
+    // The list as it was, a word that the newest did not come, and the button back to pressing.
+    expect(await screen.findByText(zhCN["history.notice.staleTop"])).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: zhCN["history.refresh"] })).toBeEnabled();
+    expect(screen.queryByText(zhCN["history.upToDate"])).toBeNull();
+
+    // Pressed again once the server answers: read, and nothing new.
+    failing = false;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    expect(await screen.findByText(zhCN["history.upToDate"])).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: zhCN["history.refresh"] })).toBeEnabled();
   });
 
   it("reads the newest games again once a game ends, the new one marked until looked at", async () => {
@@ -1027,23 +1095,25 @@ describe("the History page", () => {
     const games = await myGames();
     const { user } = await renderPage();
     await screen.findByText("第 1–10 场 · 共 60 场");
-    expect(within(list()).queryAllByRole("checkbox"), "none outside 多选").toHaveLength(0);
+    expect(box(options()[2]!), "none outside 多选").toBeNull();
+    expect(options()[2]).not.toHaveAttribute("aria-checked");
     expect(screen.queryByRole("group", { name: zhCN["history.pick.actions"] })).toBeNull();
 
     await user.click(pickMode());
     expect(pickMode()).toHaveAttribute("aria-pressed", "true");
-    // A checkbox on every row, named for its game; the rows are still the list's options.
+    // Every row says whether it is picked, and draws a box no reader is given: an option holds no
+    // control of its own.
     expect(options()).toHaveLength(10);
-    expect(within(list()).getAllByRole("checkbox")).toHaveLength(10);
+    for (const row of options()) expect(row).toHaveAttribute("aria-checked", "false");
+    expect(within(list()).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(box(options()[2]!)).toHaveAttribute("aria-hidden", "true");
     const label = options()[2]!.getAttribute("aria-label") ?? "";
-    expect(box(options()[2]!)).toHaveAccessibleName(`选择：${label}`);
-    expect(box(options()[2]!)).not.toBeChecked();
     expect(pickedCount(0)).toBeInTheDocument();
 
     // A click picks the game, and the game is the one shown.
     await user.click(options()[2]!);
-    expect(box(options()[2]!)).toBeChecked();
-    expect(options()[2]).toHaveAccessibleName(`已选，${label}`);
+    expect(options()[2]).toHaveAttribute("aria-checked", "true");
+    expect(options()[2], "the name stays the game's").toHaveAccessibleName(label);
     expect(chosen()).toBe(options()[2]);
     expect(within(detail()).getByText(`#${games[2]!.gameId}`)).toBeInTheDocument();
 
@@ -1051,23 +1121,24 @@ describe("the History page", () => {
     list().focus();
     await user.keyboard("{ArrowDown} ");
     expect(chosen()).toBe(options()[3]);
-    expect(box(options()[3]!)).toBeChecked();
+    expect(options()[3]).toHaveAttribute("aria-checked", "true");
     expect(within(detail()).getByText(`#${games[3]!.gameId}`)).toBeInTheDocument();
     expect(pickedCount(2)).toBeInTheDocument();
     await user.keyboard(" ");
-    expect(box(options()[3]!)).not.toBeChecked();
+    expect(options()[3]).toHaveAttribute("aria-checked", "false");
     expect(pickedCount(1)).toBeInTheDocument();
 
-    // The checkbox picks too, once, and the keys stay the list's.
+    // The box picks too, once, and the keys stay the list's.
     pickMode().focus();
-    await user.click(box(options()[5]!));
-    expect(box(options()[5]!)).toBeChecked();
+    await user.click(box(options()[5]!)!);
+    expect(options()[5]).toHaveAttribute("aria-checked", "true");
     expect(pickedCount(2)).toBeInTheDocument();
     expect(list()).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(pickMode()).toHaveAttribute("aria-pressed", "false");
-    expect(within(list()).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(box(options()[2]!)).toBeNull();
+    expect(options()[2]).not.toHaveAttribute("aria-checked");
     expect(screen.queryByRole("group", { name: zhCN["history.pick.actions"] })).toBeNull();
     expect(options()[2], "the rows as before").toHaveAccessibleName(label);
     await user.click(pickMode());
@@ -1092,14 +1163,15 @@ describe("the History page", () => {
     const { user } = await renderPage({ page: "history" }, backend);
     await screen.findByText("第 1–10 场 · 共 60 场");
     await user.click(pickMode());
-    expect(box(options()[0]!), "a remake has nothing to share").toBeDisabled();
+    expect(options()[0], "a remake has nothing to share").not.toHaveAttribute("aria-checked");
+    expect(box(options()[0]!)).toHaveAttribute("title", zhCN["history.shareRemake"]);
     await user.click(options()[0]!);
-    expect(box(options()[0]!)).not.toBeChecked();
+    expect(picked(options()[0]!)).toBe(false);
     expect(pickedCount(0)).toBeInTheDocument();
 
     await user.click(pickButton(zhCN["history.pick.page"]));
     expect(pickedCount(9)).toBeInTheDocument();
-    for (const row of options().slice(1)) expect(box(row)).toBeChecked();
+    for (const row of options().slice(1)) expect(picked(row)).toBe(true);
     expect(pickButton(zhCN["history.pick.page"]), "nothing left to pick here").toBeDisabled();
 
     // The next page: the nine kept, room for one more.
@@ -1110,17 +1182,17 @@ describe("the History page", () => {
     expect(pickedCount(10)).toBeInTheDocument();
     await user.click(options()[1]!);
     expect(await screen.findByText("最多选 10 场")).toBeInTheDocument();
-    expect(box(options()[1]!)).not.toBeChecked();
+    expect(picked(options()[1]!)).toBe(false);
     await user.click(pickButton(zhCN["history.pick.page"]));
     expect(pickedCount(10), "本页全选 stops at ten too").toBeInTheDocument();
-    expect(within(list()).getAllByRole("checkbox", { checked: true })).toHaveLength(1);
+    expect(options().filter(picked)).toHaveLength(1);
 
     await user.click(within(pager()).getByRole("button", { name: zhCN["history.previous"] }));
-    for (const row of options().slice(1)) expect(box(row)).toBeChecked();
+    for (const row of options().slice(1)) expect(picked(row)).toBe(true);
 
     await user.click(pickButton(zhCN["history.pick.clear"]));
     expect(pickedCount(0)).toBeInTheDocument();
-    expect(within(list()).queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
+    expect(options().filter(picked)).toHaveLength(0);
   });
 
   it("drops the picks a filter change no longer shows", async () => {
@@ -1138,8 +1210,8 @@ describe("the History page", () => {
     expect(pickedCount(1)).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: zhCN["history.all"] }));
     expect(pickedCount(1), "dropped, not hidden").toBeInTheDocument();
-    expect(box(options()[ranked]!)).toBeChecked();
-    expect(box(options()[other]!)).not.toBeChecked();
+    expect(picked(options()[ranked]!)).toBe(true);
+    expect(picked(options()[other]!)).toBe(false);
   });
 
   it("opens 分享所选 on the games picked, newest first, the detail left on the game in focus", async () => {
@@ -1174,19 +1246,39 @@ describe("the History page", () => {
     await user.click(pickMode());
     await user.click(rows().getAllByRole("button")[2]!);
     expect(screen.queryByLabelText(zhCN["history.detail"]), "no game opened").toBeNull();
-    expect(rows().getAllByRole("checkbox")[2]).toBeChecked();
     expect(rows().getAllByRole("button")[2], "the row says it is picked").toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await user.click(rows().getAllByRole("checkbox")[4]!);
+    // The box beside a row picks it too, and is drawn only: the row's button is the control.
+    expect(rows().queryAllByRole("checkbox")).toHaveLength(0);
+    const fifth = box(rows().getAllByRole("listitem")[4]!)!;
+    expect(fifth).toHaveAttribute("aria-hidden", "true");
+    await user.click(fifth);
+    expect(rows().getAllByRole("button")[4]).toHaveAttribute("aria-pressed", "true");
     expect(pickedCount(2)).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: zhCN["history.pick.actions"] })).toBeNull();
-    expect(rows().queryAllByRole("checkbox")).toHaveLength(0);
+    expect(box(rows().getAllByRole("listitem")[4]!)).toBeNull();
     await user.click(rows().getAllByRole("button")[2]!);
     expect(detail()).toBeInTheDocument();
+  });
+
+  it("keeps the focus on the row it was on when Esc leaves 多选 in one column", async () => {
+    contentWidth(728);
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const rows = () => within(screen.getByRole("list", { name: zhCN["history.list"] }));
+    await user.click(pickMode());
+    rows().getAllByRole("button")[2]!.focus();
+    await user.keyboard(" ");
+    expect(rows().getAllByRole("button")[2]).toHaveAttribute("aria-pressed", "true");
+
+    await user.keyboard("{Escape}");
+    expect(pickMode()).toHaveAttribute("aria-pressed", "false");
+    // The same row, out of 多选: the next Tab goes on from it, not from the top of the page.
+    expect(rows().getAllByRole("button")[2]).toHaveFocus();
   });
 
   it("leaves 多选 with Esc from its bar, the focus on 多选, and not when Esc closes a menu", async () => {

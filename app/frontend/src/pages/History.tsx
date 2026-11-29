@@ -283,7 +283,9 @@ function HistoryView({
       });
   }, [store, puuid, platformId, reading.fresh.length, games.length, loaded.more, refresh]);
   useEffect(() => {
-    if (asked === null || !asked.reading || loaded.stale || loaded.loading) return;
+    // A re-read that failed leaves the list stale until 重试: the press is over all the same.
+    if (asked === null || !asked.reading || loaded.loading) return;
+    if (loaded.stale && !loaded.error) return;
     // The first page, still to come.
     if (games.length === 0 && loaded.more && !loaded.error) return;
     setAsked(null);

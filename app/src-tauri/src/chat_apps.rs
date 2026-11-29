@@ -149,14 +149,19 @@ mod imp {
     use windows_sys::{
         Win32::{
             Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
-            System::Diagnostics::ToolHelp::{
-                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
-                TH32CS_SNAPPROCESS,
+            System::{
+                Diagnostics::ToolHelp::{
+                    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+                    TH32CS_SNAPPROCESS,
+                },
+                RemoteDesktop::ProcessIdToSessionId,
+                Threading::GetCurrentProcessId,
             },
             UI::WindowsAndMessaging::{
                 EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowPlacement,
-                GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-                SW_RESTORE, SetForegroundWindow, ShowWindow, WINDOWPLACEMENT, WS_EX_TOOLWINDOW,
+                GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic,
+                IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindowAsync, WINDOWPLACEMENT,
+                WS_EX_TOOLWINDOW,
             },
         },
         core::BOOL,
@@ -164,9 +169,21 @@ mod imp {
 
     use super::Window;
 
-    /// Every running process: its pid and its executable's file name. Nothing where the system
-    /// gives no snapshot.
+    /// The session `pid` runs in; none for a process the system will not say of.
+    fn session_of(pid: u32) -> Option<u32> {
+        let mut session = 0;
+        // SAFETY: `session` is a writable u32.
+        (unsafe { ProcessIdToSessionId(pid, &mut session) } != 0).then_some(session)
+    }
+
+    /// Every process running in winer's own session: its pid and its executable's file name.
+    /// Another signed-in user's chat app has no window on this desktop to bring forward. Nothing
+    /// where the system gives no snapshot.
     pub(super) fn processes() -> Vec<(u32, String)> {
+        // SAFETY: takes no arguments.
+        let Some(own) = session_of(unsafe { GetCurrentProcessId() }) else {
+            return Vec::new();
+        };
         // SAFETY: no pointers are passed; the handle is checked before use.
         let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
         if snapshot == INVALID_HANDLE_VALUE {
@@ -185,7 +202,9 @@ mod imp {
                 .iter()
                 .position(|&unit| unit == 0)
                 .unwrap_or(name.len());
-            processes.push((entry.th32ProcessID, String::from_utf16_lossy(&name[..len])));
+            if session_of(entry.th32ProcessID) == Some(own) {
+                processes.push((entry.th32ProcessID, String::from_utf16_lossy(&name[..len])));
+            }
             // SAFETY: as above.
             more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
         }
@@ -225,7 +244,7 @@ mod imp {
 
     /// What [`super::pick`] goes by. Nothing here sends the window a message (another process's
     /// title is read from the system, not asked of the window), so an app that hangs cannot hold
-    /// winer up; nor is the title kept, a chat window's names a contact.
+    /// this up; nor is the title kept, a chat window's names a contact.
     fn describe(window: HWND) -> Window {
         // SAFETY: queries of a window handle, writing only into the buffers passed, which are as
         // large as they say; a window gone since answers zero.
@@ -256,12 +275,17 @@ mod imp {
     }
 
     /// Restores `window` when it is minimized and makes it the foreground window. Whether it came
-    /// to the front: the system lets only the foreground process hand the front over.
+    /// to the front: the system lets only the foreground process hand the front over. An app that
+    /// does not answer is left alone (it would not come up anyway), and the restore is posted, not
+    /// waited for, so a window that hangs on it cannot hold the command up.
     pub(super) fn bring_forward(window: HWND) -> bool {
         // SAFETY: plain calls on a window handle; a window gone since makes them fail.
         unsafe {
+            if IsHungAppWindow(window) != 0 {
+                return false;
+            }
             if IsIconic(window) != 0 {
-                ShowWindow(window, SW_RESTORE);
+                ShowWindowAsync(window, SW_RESTORE);
             }
             SetForegroundWindow(window) != 0
         }

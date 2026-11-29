@@ -875,8 +875,6 @@ export const en: Record<MessageKey, string> = {
   "history.pick.clear": "Clear",
   "history.pick.share": "Share",
   "history.pick.full": "Up to {n} games",
-  "history.pick.game": "Select: {game}",
-  "history.pick.picked": "Selected",
   "history.emptyFiltered": "No game matches the filters",
   "history.emptyFilteredHint": "None of the {n} games read. Try removing a condition.",
   "history.suggestRemove": "Remove {name} (+{n})",

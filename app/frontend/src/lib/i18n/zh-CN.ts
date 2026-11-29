@@ -843,8 +843,6 @@ export const zhCN = {
   "history.pick.clear": "清空",
   "history.pick.share": "分享所选",
   "history.pick.full": "最多选 {n} 场",
-  "history.pick.game": "选择：{game}",
-  "history.pick.picked": "已选",
   "history.emptyFiltered": "没有符合筛选的对局",
   "history.emptyFilteredHint": "已读取的 {n} 场里没有。去掉一个条件试试。",
   "history.suggestRemove": "去掉 {name}（+{n} 场）",

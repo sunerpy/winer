@@ -322,13 +322,13 @@ export function PlayerStrip({
       enabled: connected && Boolean(puuid),
     },
   );
-  // The tier and its words follow the rating settings; asked once the record is in, so the core
-  // reads the player once.
+  // The tier and its words follow the rating settings; asked again once each new answer for the
+  // record is in (a 刷新战绩's too), so the core reads the player once.
   const { tiers, customTiers } = settings.automation.callout;
   const { language, titles } = settings.general;
   const standing = useAsync(
     () => store.backend.call("get_player_standing", { puuid: shown, ...regionArgs(platformId) }),
-    [puuid, platformId, tiers, customTiers.join("\n"), language, titles, refresh?.refreshes ?? 0],
+    [puuid, platformId, tiers, customTiers.join("\n"), language, titles, summary.data],
     connected && Boolean(puuid) && summary.data !== undefined,
   );
   const player = summary.data;

@@ -225,11 +225,12 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   has an accent border with an inset accent line; exactly one row is selected. The list is a
   listbox: ↑ / ↓ move across pages, PageUp / PageDown, Home / End. Under it a compact pager
   (‹‹ ‹ 3 / 16 › ››, the readout opens a page field) and 每页: 自动 (as many rows as fit), 10, 15,
-  25, 50, remembered. 多选 (ListChecks, `aria-pressed`) in the list's head puts a checkbox before
-  every row: a click or Space picks the row, Esc leaves; a bar above the pager reads 已选 N 场 ·
-  本页全选 · 清空 · 分享所选. At most 10 games, kept across pages, dropped when the filters no longer
-  show them; a remake cannot be picked. Every available page is read in the background, 50 a request; while the
-  server is busy and sends short pages, reading stops once the page in view is full whatever the
+  25, 50, remembered. 多选 (ListChecks, `aria-pressed`) in the list's head puts a box before every
+  row, drawn only: the row says whether it is picked (`aria-checked` on an option, `aria-pressed`
+  on a one-column row). A click or Space picks the row, Esc leaves; a bar above the pager reads
+  已选 N 场 · 本页全选 · 清空 · 分享所选. At most 10 games, kept across pages, dropped when the
+  filters no longer show them; a remake cannot be picked. Every available page is read in the
+  background, 50 a request; while the server is busy and sends short pages, reading stops once the page in view is full whatever the
   filters leave, and 战绩服务器繁忙 · 继续读取 reads one batch a click. A game from the client's own
   copy lacks score and award in the list, so MVP / SVP are disabled there; its scoreboard is
   complete. The selected game's 48px head holds the result Badge, the queue, when, how long and
