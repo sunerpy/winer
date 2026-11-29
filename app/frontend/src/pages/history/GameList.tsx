@@ -1,16 +1,9 @@
 // The History page's game column (DESIGN.md › History): a head with the range, or the one notice
 // that matters now, export and 分享近期战绩 over one line of sums for what the filters leave; the
-// page's 52px rows as a listbox; a compact pager and 每页. In one column the rows are the app's
-// MatchRow and the pager its full one, and the page scrolls.
-import {
-  GRADE_LETTERS,
-  type ExportFormat,
-  type Feat,
-  type Language,
-  type MatchSummary,
-  gameLength,
-  relativeTime,
-} from "@winer/shared";
+// page's 56px rows as a listbox, edge to edge with a hairline between them; a compact pager and
+// 每页. In one column the rows are the app's MatchRow and the pager its full one, and the page
+// scrolls.
+import { type ExportFormat, type Language, type MatchSummary } from "@winer/shared";
 import {
   Check,
   ChevronDown,
@@ -36,16 +29,23 @@ import {
   useState,
 } from "react";
 
-import { FeatMarks } from "../../game/Feats";
-import { MatchRow, queueName } from "../../game/MatchRow";
-import { ChampionIcon } from "../../game/icons";
+import {
+  GradeLetter,
+  KdaLine,
+  MatchRow,
+  MatchRowSkeleton,
+  Played,
+  Portrait,
+  playedAt,
+  queueName,
+} from "../../game/MatchRow";
+import { AwardChip, FeatPips, ResultDot, resultText } from "../../game/marks";
 import { KdaValue, WinRate } from "../../game/stats";
 import { cx } from "../../lib/cx";
 import { FEATS } from "../../lib/feats";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { queueShort } from "../../lib/queues";
 import { useCatalog } from "../../lib/store";
-import { TIER_NAMES } from "../../lib/tiers";
 import {
   Button,
   Card,
@@ -61,46 +61,6 @@ import type { Sums } from "./filters";
 import { outcome, scoreTone } from "./look";
 import { PAGE_SIZES, type PageSize, fitRows } from "./paging";
 import { PICK_LIMIT, canPickPage } from "./picking";
-
-const DAY = 86_400_000;
-
-/** `3 小时前 · 23分`: the age inside a week, the date after it; the full length in the wide
- *  column. */
-function when(game: MatchSummary, now: number, language: Language, t: Translate, wide: boolean) {
-  let at: string;
-  if (now - game.startedAt < 7 * DAY) at = relativeTime(game.startedAt, now, language);
-  else {
-    const date = new Date(game.startedAt);
-    const day = `${date.getMonth() + 1}-${String(date.getDate()).padStart(2, "0")}`;
-    at = date.getFullYear() === new Date(now).getFullYear() ? day : `${date.getFullYear()}-${day}`;
-  }
-  const length = wide
-    ? gameLength(game.duration, language)
-    : t("history.lengthShort", { m: Math.floor(game.duration / 60) });
-  return { at, length };
-}
-
-/** The scoreboard's 18px feat marks, two places at most: past that the second is `+N`, the rest
- *  named on hover. */
-function Marks({ feats }: { feats: readonly Feat[] }) {
-  const t = useT();
-  if (feats.length === 0) return null;
-  const shown = feats.length > 2 ? feats.slice(0, 1) : feats;
-  const rest = feats.slice(shown.length);
-  return (
-    <span className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-      <FeatMarks feats={shown} />
-      {rest.length > 0 && (
-        <span
-          title={rest.map((feat) => t(FEATS[feat].name)).join(" · ")}
-          className="mono inline-grid h-[18px] shrink-0 place-items-center rounded-4 bg-inset px-1 text-[10.5px] text-fg-muted hairline"
-        >
-          +{rest.length}
-        </span>
-      )}
-    </span>
-  );
-}
 
 /** What a row says, in words: `新对局，胜利，单双排，阿狸，5/2/7，评分 8.1，MVP，三杀，3 小时前`. */
 function rowLabel(
@@ -120,7 +80,7 @@ function rowLabel(
     line.score !== null ? t("history.rowScore", { score: line.score.toFixed(1) }) : null,
     line.award?.toUpperCase(),
     ...line.feats.map((feat) => t(FEATS[feat].name)),
-    when(game, now, language, t, false).at,
+    playedAt(game.startedAt, now, language),
   ]
     .filter(Boolean)
     .join(t("history.rowJoin"));
@@ -166,9 +126,12 @@ function PickBox({ pick, disabled }: { pick: RowPick; disabled: boolean }) {
   );
 }
 
-/** One game of the column: the result's edge and tint, the champion with its award and level,
- *  result and short queue, age and length with two feat marks, K/D/A and the score; in 多选 a
- *  checkbox after the edge, and a click picks the game rather than only showing it. */
+/** One game of the column, 56px with the hairline under it: the champion with its level inside the
+ *  picture; the result's dot and word, MVP or SVP right after it, the short queue (cut first, and
+ *  kept 8px clear of the K/D/A) and K/D/A; the time with two feat marks, the score and its grade's
+ *  letter. Selected, it is `accent-soft` with the accent's bar inset on its left. In 多选 a box
+ *  before the champion, the award moves down before the score, the time leaves the length to its
+ *  tooltip, and a click picks the game rather than only showing it. */
 function MatchListItem({
   game,
   id,
@@ -195,9 +158,8 @@ function MatchListItem({
   const catalog = useCatalog();
   const line = game.line;
   const result = outcome(game, t);
-  const queue = queueShort(game, catalog, t);
-  const time = when(game, now, language, t, wide);
   const said = rowLabel(game, fresh, now, { t, language, catalog });
+  const award = line.award && <AwardChip award={line.award} />;
   return (
     <div
       id={id}
@@ -208,106 +170,80 @@ function MatchListItem({
       aria-label={said}
       onClick={pick ? pick.onToggle : onPick}
       className={cx(
-        "grid h-[52px] w-full min-w-0 shrink-0 items-center gap-x-2 rounded-6 py-2 pr-2.5 pl-0 text-left transition-[border-color,box-shadow] duration-150 ease-out hairline",
-        pick
-          ? "grid-cols-[4px_16px_36px_minmax(0,1fr)_auto]"
-          : "grid-cols-[4px_36px_minmax(0,1fr)_auto]",
-        result.tone === "win"
-          ? "bg-win-soft"
-          : result.tone === "loss"
-            ? "bg-loss-soft"
-            : "bg-surface",
+        // 56px a row, its hairline included: `fitRows` counts the same pitch.
+        "relative grid h-14 w-full min-w-0 shrink-0 items-center gap-x-2.5 border-b border-border pr-3 pl-3.5 text-left transition-colors duration-150 ease-out last:border-b-0",
+        pick ? "grid-cols-[16px_36px_minmax(0,1fr)]" : "grid-cols-[36px_minmax(0,1fr)]",
         selected
-          ? "border-accent! shadow-[inset_0_0_0_1px_var(--accent)] group-focus-visible/list:outline-2 group-focus-visible/list:outline-offset-1 group-focus-visible/list:outline-accent-text"
-          : "hover:border-border-strong",
+          ? "bg-accent-soft group-focus-visible/list:outline-2 group-focus-visible/list:-outline-offset-2 group-focus-visible/list:outline-accent-text"
+          : "hover-wash",
       )}
     >
-      <span
-        aria-hidden
-        className={cx(
-          "h-[50px] w-1 self-center rounded-r-[3px]",
-          result.tone === "win"
-            ? "bg-win"
-            : result.tone === "loss"
-              ? "bg-loss"
-              : "bg-border-strong",
-        )}
-      />
-      {pick && <PickBox pick={pick} disabled={line.remake} />}
-      <span className="relative" aria-hidden>
-        <ChampionIcon id={line.championId} size={36} />
-        {line.award && (
-          <span
-            title={t(line.award === "mvp" ? "history.awardMvp" : "history.awardSvp")}
-            className={cx(
-              "absolute -top-1.5 -left-1.5 rounded-4 px-1 text-[9.5px] leading-3.5 font-bold tracking-wide",
-              line.award === "mvp" ? "bg-accent text-accent-fg" : "bg-raised text-fg hairline",
-            )}
-          >
-            {line.award === "mvp" ? "MVP" : "SVP"}
-          </span>
-        )}
-        <span className="mono absolute -right-1 -bottom-1 rounded-4 bg-raised px-0.5 text-[10px] leading-3.5 text-fg-muted hairline">
-          {line.championLevel}
-        </span>
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5" aria-hidden>
+      {/* The selection: the accent's soft fill and its bar inset on the left, no outline. */}
+      {selected && (
         <span
-          className="flex h-[18px] min-w-0 items-center gap-1.5"
-          title={queueName(game.queueId, game.gameMode, catalog, t("common.unknownQueue"))}
-        >
-          <span
-            className={cx(
-              "shrink-0 text-[13px] font-semibold",
-              result.tone === "win"
-                ? "text-win"
-                : result.tone === "loss"
-                  ? "text-loss"
-                  : "text-fg-muted",
-            )}
-          >
-            {result.word}
-          </span>
-          <span className="truncate text-[12px] text-fg-muted">{queue}</span>
-        </span>
-        <span className="flex h-4 min-w-0 items-center gap-1.5">
-          <span className="mono flex shrink-0 items-center gap-1 text-[11px] text-fg-subtle">
-            {fresh && <Lamp tone="accent" size={6} />}
-            {time.at} · {time.length}
-          </span>
-          <Marks feats={line.feats} />
-        </span>
-      </span>
-      <span className="flex flex-col items-end gap-0.5" aria-hidden>
-        <span className="mono text-[13px] leading-[18px] text-fg">
-          {line.kills}
-          <span className="text-fg-subtle">/</span>
-          <span className="text-loss">{line.deaths}</span>
-          <span className="text-fg-subtle">/</span>
-          {line.assists}
-        </span>
-        {line.score !== null ? (
-          <span className="flex h-4 items-baseline gap-1">
-            <span className={cx("mono text-[12px] font-medium", scoreTone(line.score, line.award))}>
-              {line.score.toFixed(1)}
+          aria-hidden
+          className="absolute top-3 bottom-3 left-1 w-[3px] rounded-pill bg-accent"
+        />
+      )}
+      {pick && <PickBox pick={pick} disabled={line.remake} />}
+      <Portrait championId={line.championId} level={line.championLevel} size={36} aria-hidden />
+      <span className="flex min-w-0 flex-col gap-1" aria-hidden>
+        <span className="flex h-[18px] min-w-0 items-center gap-2">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <ResultDot tone={result.tone} />
+            <span
+              className={cx(
+                "shrink-0 text-[13px] leading-none font-semibold",
+                resultText(result.tone),
+              )}
+            >
+              {result.word}
             </span>
-            {line.grade !== null && (
-              <span
-                title={t("rating.grade", {
-                  grade: GRADE_LETTERS[line.grade] ?? "",
-                  name: TIER_NAMES.grades[language][line.grade] ?? "",
-                })}
-                className="text-[11px] font-semibold text-fg-subtle"
-              >
-                {GRADE_LETTERS[line.grade]}
+            {!pick && award}
+            <span
+              title={queueName(game.queueId, game.gameMode, catalog, t("common.unknownQueue"))}
+              className="min-w-0 truncate text-[12px] text-fg-muted"
+            >
+              {queueShort(game, catalog, t)}
+            </span>
+          </span>
+          <KdaLine line={line} className="shrink-0" />
+        </span>
+        <span className="flex h-4 min-w-0 items-center gap-1">
+          {fresh && <Lamp tone="accent" size={6} />}
+          <Played
+            game={game}
+            now={now}
+            length={pick ? null : wide ? "full" : "short"}
+            className="min-w-0 truncate"
+          />
+          <FeatPips feats={line.feats} limit={2} />
+          <span className="ml-auto flex shrink-0 items-baseline gap-1">
+            {pick && award}
+            {line.score !== null ? (
+              <>
+                <span
+                  className={cx(
+                    "mono text-[12px] leading-none font-medium",
+                    scoreTone(line.score, line.award),
+                  )}
+                >
+                  {line.score.toFixed(1)}
+                </span>
+                {line.grade !== null && (
+                  <GradeLetter
+                    grade={line.grade}
+                    className="w-[15px] text-[11px] leading-none text-fg-subtle"
+                  />
+                )}
+              </>
+            ) : (
+              <span className="text-[11px] leading-none text-fg-subtle">
+                KDA <KdaValue kills={line.kills} deaths={line.deaths} assists={line.assists} />
               </span>
             )}
           </span>
-        ) : (
-          <span className="h-4 text-[11px] text-fg-subtle">
-            KDA <KdaValue kills={line.kills} deaths={line.deaths} assists={line.assists} />
-          </span>
-        )}
+        </span>
       </span>
     </div>
   );
@@ -661,51 +597,50 @@ function PickBar({
   );
 }
 
-function AwardChip({ award }: { award: "mvp" | "svp" }) {
-  return (
-    <span
-      className={cx(
-        "rounded-4 px-1 text-[10px] leading-4 font-bold tracking-wide",
-        award === "mvp" ? "bg-accent text-accent-fg" : "bg-fg/15 text-fg",
-      )}
-    >
-      {award === "mvp" ? "MVP" : "SVP"}
-    </span>
-  );
-}
+/** One of the summary's readouts: it never shrinks or breaks, so it shows whole or not at all. */
+const READOUT = "flex shrink-0 items-baseline whitespace-nowrap";
 
-/** `23胜14负 · 62% · KDA 3.4 · MVP 6 · SVP 2` for every game the filters leave, not this page's;
- *  its scope in words is the tooltip and what a screen reader hears first. */
+/** `23胜 14负  62%  KDA 3.4  MVP 6  SVP 2` for every game the filters leave, not this page's: the
+ *  readouts spaced apart rather than chained with dots, on one 18px line that wraps out of sight,
+ *  so a readout the column has no room for drops out whole, the last first (SVP, then MVP), and no
+ *  number is ever cut. Its scope in words is the tooltip and what a screen reader hears first. */
 function Summary({ totals, awards, scope }: { totals: Sums; awards: boolean; scope: string }) {
   const t = useT();
   return (
     <p
       title={scope}
-      className="relative flex h-[18px] min-w-0 items-center gap-1 overflow-hidden text-[12px] whitespace-nowrap text-fg-muted"
+      className="relative flex h-[18px] min-w-0 flex-wrap items-center gap-x-2 overflow-hidden text-[11.5px] text-fg-subtle"
     >
       <span className="sr-only">{scope}</span>
-      <span>
-        <span className="mono text-fg">{totals.wins}</span>
+      <span className={cx(READOUT, "gap-px")}>
+        <span className="mono text-[12px] text-fg">{totals.wins}</span>
         {t("common.win")}
-        <span className="mono text-fg">{totals.games - totals.wins}</span>
+        <span className="mono ml-1 text-[12px] text-fg">{totals.games - totals.wins}</span>
         {t("common.loss")}
       </span>
-      <span aria-hidden>·</span>
-      <WinRate wins={totals.wins} games={totals.games} />
-      <span aria-hidden>·</span>
-      <span>
-        KDA <KdaValue kills={totals.kills} deaths={totals.deaths} assists={totals.assists} />
+      <WinRate
+        wins={totals.wins}
+        games={totals.games}
+        className="shrink-0 text-[12px] whitespace-nowrap"
+      />
+      <span className={cx(READOUT, "gap-1")}>
+        KDA
+        <KdaValue
+          kills={totals.kills}
+          deaths={totals.deaths}
+          assists={totals.assists}
+          className="text-[12px]"
+        />
       </span>
       {awards && (
         <>
-          <span aria-hidden>·</span>
-          <span className="flex items-center gap-0.5">
-            <AwardChip award="mvp" />
-            <span className="mono text-fg">{totals.mvp}</span>
+          <span className={cx(READOUT, "gap-1")} title={t("history.awardMvp")}>
+            <span className="text-[11px] font-bold text-accent-text">MVP</span>
+            <span className="mono text-[12px] text-fg">{totals.mvp}</span>
           </span>
-          <span className="ml-0.5 flex items-center gap-0.5">
-            <AwardChip award="svp" />
-            <span className="mono text-fg">{totals.svp}</span>
+          <span className={cx(READOUT, "gap-1")} title={t("history.awardSvp")}>
+            <span className="text-[11px] font-bold text-fg-muted">SVP</span>
+            <span className="mono text-[12px] text-fg">{totals.svp}</span>
           </span>
         </>
       )}
@@ -912,7 +847,7 @@ export function GameList({
       : null;
   const rows =
     visible.length === 0 ? null : flow ? (
-      <ul aria-label={t("history.list")} className="flex flex-col gap-1.5">
+      <ul aria-label={t("history.list")} className="flex flex-col">
         {visible.map((game) => {
           const picked = rowPick(game);
           // In 多选 the row picks the game and says whether it is picked; nothing opens.
@@ -920,14 +855,23 @@ export function GameList({
             <MatchRow
               game={game}
               now={now}
+              fresh={fresh.has(game.gameId)}
               selected={picked ? picked.picked : game.gameId === selected}
               onSelect={picked ? picked.onToggle : () => onPick(game.gameId)}
             />
           );
           // One shape in and out of 多选, so the row's button, which may have the focus, stays.
           return (
-            <li key={game.gameId} data-game={game.gameId} className="flex items-center gap-2">
-              {picked && <PickBox pick={picked} disabled={game.line.remake} />}
+            <li
+              key={game.gameId}
+              data-game={game.gameId}
+              className="flex items-center border-b border-border last:border-b-0"
+            >
+              {picked && (
+                <span className="pl-4">
+                  <PickBox pick={picked} disabled={game.line.remake} />
+                </span>
+              )}
               <div className="min-w-0 flex-1">{row}</div>
             </li>
           );
@@ -956,7 +900,7 @@ export function GameList({
       aria-label={t("history.list")}
       onKeyDown={pick.on ? onPickKeys : undefined}
     >
-      <header className="flex h-16 shrink-0 flex-col justify-center gap-1 border-b border-border px-3 py-2">
+      <header className="flex h-16 shrink-0 flex-col justify-center gap-1 border-b border-border py-2 pr-2.5 pl-3.5">
         <div className="flex h-6 items-center justify-between gap-2">
           {notice ? (
             <NoticeLine notice={notice} />
@@ -995,22 +939,29 @@ export function GameList({
         <Summary totals={totals} awards={awards} scope={scope} />
       </header>
 
-      {/* One element whatever it holds, so 自动 measures the same box from the first paint. */}
-      <div
-        ref={body}
-        className={cx(
-          "p-1",
-          !flow && "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]",
-        )}
-      >
+      {/* One element whatever it holds, so 自动 measures the same box from the first paint. The
+          rows run edge to edge, a hairline between them. */}
+      <div ref={body} className={cx(!flow && "min-h-0 flex-1 overflow-y-auto overscroll-contain")}>
         {waiting ? (
-          <div aria-busy className="flex flex-col gap-1">
-            {Array.from({ length: perPage }, (_, key) => (
-              <Skeleton
-                key={key}
-                className={cx("w-full shrink-0", flow ? "h-14 rounded-10!" : "h-[52px]")}
-              />
-            ))}
+          <div aria-busy className="flex flex-col">
+            {Array.from({ length: perPage }, (_, key) =>
+              flow ? (
+                <div key={key} className="border-b border-border last:border-b-0">
+                  <MatchRowSkeleton />
+                </div>
+              ) : (
+                <div
+                  key={key}
+                  className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border pr-3 pl-3.5 last:border-b-0"
+                >
+                  <Skeleton className="size-9 shrink-0" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Skeleton className="h-3 w-3/5" />
+                    <Skeleton className="h-2.5 w-2/5" />
+                  </span>
+                </div>
+              ),
+            )}
           </div>
         ) : rows === null ? (
           empty
@@ -1025,7 +976,7 @@ export function GameList({
             aria-activedescendant={listed && selected !== null ? rowId(selected) : undefined}
             tabIndex={0}
             onKeyDown={onKeyDown}
-            className="group/list flex flex-col gap-1 outline-none"
+            className="group/list flex flex-col outline-none"
           >
             {rows}
           </div>

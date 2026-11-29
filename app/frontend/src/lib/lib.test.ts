@@ -101,7 +101,10 @@ const SETTINGS = {
     hextechFallback: true,
     recommend: true,
   },
-  history: { hideCustomGames: true },
+  history: {
+    hideCustomGames: true,
+    share: { ownName: true, otherNames: false, card: "personal" },
+  },
   comeback: {
     lines: [],
     hotkey: null,

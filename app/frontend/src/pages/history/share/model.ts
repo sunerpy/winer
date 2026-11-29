@@ -164,6 +164,35 @@ export interface Comparison {
   share: number;
 }
 
+/** One of the personal card's six figures on the full-game card, with what follows its value. */
+export interface BoardFigure extends StatCell {
+  /** Smaller, after the value: the damage's share of the team's (the personal card's 伤害占比).
+   *  Not `note`, which the cards keep for the user's note on a player and never print. */
+  aside: string | null;
+}
+
+/** The sharing player's own block on the full-game card: the personal card's reading of the same
+ *  line, taken from `matchCard` itself, so both cards say the same things for the same game. */
+export interface BoardPlayer {
+  champion: Picture;
+  championName: string;
+  /** `18 级`. */
+  level: string;
+  /** The player's own name, while 显示我的名字 is on. */
+  name: string | null;
+  kda: MatchCard["kda"];
+  /** `null` for a line without a score: the crest shows the champion, and no ribbon, reason or
+   *  quip is printed. */
+  crest: MatchCard["crest"];
+  award: Award | null;
+  medals: Medal[];
+  ribbon: MatchCard["ribbon"];
+  why: MatchCard["why"];
+  evaluation: MatchCard["evaluation"];
+  /** The personal card's six figures, each with the line's place in the game. */
+  grid: BoardFigure[];
+}
+
 export interface BoardCard {
   kind: "board";
   art: number;
@@ -174,10 +203,17 @@ export interface BoardCard {
   result: { text: string; ink: "win" | "loss" };
   /** The player's side first. */
   sides: [BoardSide, BoardSide];
+  /** The teams' kills as the first of the band's columns; `comparison` holds the rest. */
+  kills: Comparison;
   comparison: Comparison[];
+  /** `null` only where the player is not on the scoreboard. */
+  player: BoardPlayer | null;
   name: string | null;
   region: string;
   words: {
+    /** The eyebrows over the player's six figures and over the teams' band. */
+    figures: string;
+    sides: string;
     patch: string;
     duration: string;
     player: string;
@@ -862,6 +898,8 @@ export function boardCard(context: GameContext): BoardCard | null {
       : []),
   ];
   const line = mine.players.find((entry) => entry.puuid === puuid);
+  // The personal card of the same line: its crest, 称号, reason, quip and places, word for word.
+  const personal = matchCard(context);
   return {
     kind: "board",
     art: folded(line?.championId ?? 0),
@@ -874,10 +912,32 @@ export function boardCard(context: GameContext): BoardCard | null {
       ink: mine.win ? "win" : "loss",
     },
     sides: [side(mine, true), side(theirs, false)],
+    kills: compare("share.kills", mine.kills, theirs.kills, String),
     comparison,
+    player: personal
+      ? {
+          champion: personal.champion,
+          championName: personal.championName,
+          level: personal.level,
+          name: personal.name,
+          kda: personal.kda,
+          crest: personal.crest,
+          award: personal.award,
+          medals: personal.medals,
+          ribbon: personal.ribbon,
+          why: personal.why,
+          evaluation: personal.evaluation,
+          grid: personal.grid.map((cell) => ({
+            ...cell,
+            aside: cell.label === t("share.stat.damage") ? personal.damageShare : null,
+          })),
+        }
+      : null,
     name: context.showMine ? (line?.name?.gameName ?? null) : null,
     region: context.region,
     words: {
+      figures: t("share.figures"),
+      sides: t("share.sides"),
       patch: t("share.patch"),
       duration: t("share.duration"),
       player: t("share.player"),

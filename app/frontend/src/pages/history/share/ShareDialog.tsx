@@ -42,15 +42,16 @@ import { shareText } from "./text";
 export type ShareKind = "match" | "board" | "record" | "picked";
 
 export interface ShareDialogProps {
-  /** The card the dialog shows; `null` while it is closed. */
+  /** What the dialog shares, `null` while it is closed: the selected game ("match" and "board"
+   *  alike, on the card 设置 › 通用 › 分享图 names), the recent record, or the picked games. */
   kind: ShareKind | null;
-  onKind: (kind: ShareKind) => void;
   onClose: () => void;
   /** Whose history: the cards read this player's line. */
   puuid: string;
   /** The region the history is shown from; absent for the connected one. */
   platformId?: string;
-  /** The user's own history: 显示我的名字 starts on. */
+  /** The user's own history: 显示我的名字 starts from 默认显示我的名字. On someone else's the card's
+   *  subject is another player, so it starts from 默认显示其他玩家名字. */
   isMe: boolean;
   /** The selected game, for 个人 and 全场. */
   game: MatchSummary | null;
@@ -139,9 +140,11 @@ const CHAT: Record<ChatApp, { label: MessageKey; open: MessageKey }> = {
   qq: { label: "share.copyToQq", open: "share.openQq" },
 };
 
+/** 分享这一局's two cards. */
+type GameCard = "match" | "board";
+
 function OpenShare({
   kind,
-  onKind,
   onClose,
   puuid,
   platformId,
@@ -163,10 +166,12 @@ function OpenShare({
     snapshot.connection.status === "connected" ? snapshot.connection.platformId : "",
   );
   const viewer = me ?? store.history.viewer ?? "";
-  // Back to the defaults each time the dialog opens: a name shown once for a friend never rides
-  // along afterwards. The card is the page's to remember.
-  const [showMine, setShowMine] = useState(isMe);
-  const [showOthers, setShowOthers] = useState(false);
+  // Back to the defaults (设置 › 通用 › 分享图) each time the dialog opens, its switches changing
+  // this share only: a name shown once for a friend never rides along afterwards.
+  const defaults = settings.history.share;
+  const [showMine, setShowMine] = useState(isMe ? defaults.ownName : defaults.otherNames);
+  const [showOthers, setShowOthers] = useState(defaults.otherNames);
+  const [gameCard, setGameCard] = useState<GameCard>(defaults.card === "full" ? "board" : "match");
   const [now] = useState(() => Date.now());
   const [fitWidth, setFitWidth] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -214,8 +219,9 @@ function OpenShare({
   const boardOk = detail.data
     ? boardAvailable(detail.data)
     : game?.gameMode.toUpperCase() !== "CHERRY";
-  // Of a game's two cards, the one shown: 全场 waits for a board of two sides.
-  const shown = kind === "board" && boardOk ? "board" : "match";
+  // Of a game's two cards, the one shown: 全场 waits for a board of two sides, so a game without
+  // one (Arena) shows 个人 whatever the default says.
+  const shown: GameCard = gameCard === "board" && boardOk ? "board" : "match";
 
   const card = useMemo<ShareCard | null>(() => {
     if (!single) {
@@ -569,11 +575,11 @@ function OpenShare({
           {single && (
             <section className="flex flex-col gap-2">
               <h3 className="eyebrow">{t("share.card")}</h3>
-              <Segmented<ShareKind>
+              <Segmented<GameCard>
                 size="sm"
                 label={t("share.card")}
                 value={shown}
-                onChange={onKind}
+                onChange={setGameCard}
                 options={[
                   { value: "match", label: t("share.card.personal") },
                   {

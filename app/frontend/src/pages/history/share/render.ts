@@ -26,8 +26,11 @@ import {
 } from "./canvas";
 import {
   type BoardCard,
+  type BoardFigure,
+  type BoardPlayer,
   type BoardRow,
   type BoardSide,
+  type Comparison,
   type CountTone,
   type Figures,
   type Grade,
@@ -45,11 +48,11 @@ import {
 
 export const HEIGHT = { match: 720, board: 960, record: 720 } as const;
 
-/** The picked card's first row, one every 56 (48 tall, 8 apart), and the 60 under the last for
- *  the gap and the footer: ten rows make it 940, within the board card's 960. */
+/** The picked card's rows, one card of 44px rows from y 320 as the full-game card's teams are, and
+ *  the 64 under the last for the gap and the footer: ten rows make it 824, within the board's 960. */
 const PICKED_TOP = 320;
-const PICKED_ROW = 56;
-const PICKED_FOOT = 60;
+const PICKED_ROW = 44;
+const PICKED_FOOT = 64;
 
 /** The picked card's height for `games` rows. */
 export function pickedHeight(games: number): number {
@@ -74,8 +77,8 @@ const FACES: readonly Face[] = [
   ...[12, 13, 14, 15, 16].map((size) => sans(400, size)),
   ...[12, 13, 14, 20, 24, 28, 32, 40, 52, 60].map((size) => sans(700, size)),
   ...[12, 13, 14].map((size) => mono(400, size)),
-  ...[12, 13, 14, 15, 18, 20, 22, 36].map((size) => mono(600, size)),
-  ...[40, 48].map((size) => mono(700, size)),
+  ...[12, 13, 14, 15, 16, 18, 20, 22, 28, 36].map((size) => mono(600, size)),
+  mono(700, 40),
 ];
 
 const TONE_TOKEN: Record<TierTone, Token> = {
@@ -129,6 +132,16 @@ class Painter {
     return this.ctx.measureText(text).width;
   }
 
+  /** `face` at the largest size from its own down to `min`, in half pixels, at which `text` fits
+   *  `max`; `null` when it is too wide even at `min`. */
+  shrunk(text: string, face: Face, max: number, min: number): Face | null {
+    for (let size = face.size; size >= min; size -= 0.5) {
+      const tried = { ...face, size };
+      if (this.width(text, tried) <= max) return tried;
+    }
+    return null;
+  }
+
   /** `text`, cut with … until it fits `max`. */
   fit(text: string, face: Face, max: number): string {
     if (this.width(text, face) <= max) return text;
@@ -148,18 +161,31 @@ class Painter {
     {
       align = "left",
       max,
+      shrink,
       baseline = "middle",
       alpha = 1,
     }: {
       align?: Align;
       max?: number;
+      /** The smallest size `text` may take to fit `max` whole before it is cut: a player's name,
+       *  which the game keeps to 16 characters (a Chinese one counting two), is drawn whole. */
+      shrink?: number;
       baseline?: CanvasTextBaseline;
       alpha?: number;
     } = {},
   ): number {
-    const shown = max === undefined ? text : this.fit(text, face, max);
+    let shown = text;
+    let drawn = face;
+    if (max !== undefined && this.width(text, face) > max) {
+      const smaller = shrink === undefined ? null : this.shrunk(text, face, max, shrink);
+      if (smaller) drawn = smaller;
+      else {
+        if (shrink !== undefined) drawn = { ...face, size: Math.min(face.size, shrink) };
+        shown = this.fit(text, drawn, max);
+      }
+    }
     const { ctx } = this;
-    ctx.font = font(face);
+    ctx.font = font(drawn);
     ctx.fillStyle = this.color(ink, alpha);
     ctx.textAlign = align;
     ctx.textBaseline = baseline;
@@ -348,13 +374,15 @@ class Painter {
     return w;
   }
 
-  /** The splash across the top and the scrim that fades it into the card (ART_STACK). */
+  /** The splash across the top and the scrim that fades it into the card (ART_STACK); where it
+   *  did not load, the champion's icon in `box` (96px from (222, 72) unless a card says). */
   art(
     image: HTMLImageElement | null,
     height: number,
     vignette: [cx: number, cy: number, inner: number, outer: number],
     fade: number,
     fallback: Picture | null,
+    box: { x: number; y: number; size: number } = { x: 222, y: 72, size: 96 },
   ): void {
     const { ctx } = this;
     if (image) {
@@ -376,8 +404,10 @@ class Painter {
       ctx.fillStyle = this.color("inset2");
       ctx.fillRect(0, 0, WIDTH, height);
       if (fallback) {
-        this.picture(fallback, 222, 72, 96, 10, { hairline: false });
-        roundPath(ctx, 221, 71, 98, 98, 11);
+        const { x, y, size } = box;
+        const radius = Math.round(size / 9.6);
+        this.picture(fallback, x, y, size, radius, { hairline: false });
+        roundPath(ctx, x - 1, y - 1, size + 2, size + 2, radius + 1);
         ctx.lineWidth = 2;
         ctx.strokeStyle = this.color("accent", 0.5);
         ctx.stroke();
@@ -698,7 +728,10 @@ function picturesOf(card: ShareCard): Picture[] {
         ...card.build.items,
       ];
     case "board":
-      return card.sides.flatMap((side) => [...side.bans, ...side.rows.map((row) => row.champion)]);
+      return [
+        ...(card.player ? [card.player.champion] : []),
+        ...card.sides.flatMap((side) => [...side.bans, ...side.rows.map((row) => row.champion)]),
+      ];
     case "record":
       return [
         card.profile,
@@ -982,10 +1015,40 @@ function medals(p: Painter, list: readonly Medal[], cx: number, top: number, roo
 
 // ---- 全场卡 -------------------------------------------------------------------------------------
 
+/** The full-game card, top to bottom (540 × 960): the splash with the sharing player's block over
+ *  its fade (the personal card's crest, result, 称号, reason and quip), their six figures under the
+ *  本局表现 eyebrow, the teams' band under 双方对比, then each team as one card of five 38px rows. */
+const BOARD = {
+  art: 220,
+  /** Where the splash starts fading: the scrim is about 0.7 at the top of the result's word, 0.8
+   *  at its middle and 0.9 at its baseline, and 0.96 from the meta line down. */
+  fade: 60,
+  /** Where the champion's icon stands in for a splash that did not load: above the result. */
+  fallback: { x: 234, y: 48, size: 72 },
+  crest: { cx: 444, cy: 200, r: 54, inner: 48 },
+  /** The left column, 348 wide: the result's baseline, then the lines' middles. */
+  left: { result: 172, meta: 198, ribbon: 214, why: 266, quip: 290, max: 348 },
+  /** Without a score there is no ribbon, reason or quip: the result and the meta stand on the
+   *  quip's two lines, and the crest (and its feats) ends here, beside them. */
+  crestFoot: 302,
+  figuresHead: 316,
+  figures: 328,
+  sidesHead: 390,
+  band: 410,
+  header: 444,
+  teams: [454, 680],
+  footer: 912,
+} as const;
+const TEAM_HEAD = 26;
+const TEAM_ROW = 38;
+
 function drawBoard(p: Painter, card: BoardCard, art: HTMLImageElement | null): void {
   const [mine, theirs] = card.sides;
+  const { player } = card;
   const own = mine.rows.find((row) => row.own);
-  p.art(art, 184, [270, 72, 140, 400], 88, own?.champion ?? null);
+  p.art(art, BOARD.art, [270, 76, 140, 400], BOARD.fade, own?.champion ?? null, BOARD.fallback);
+  const crestY = player ? crestCentre(player) : BOARD.crest.cy;
+  if (player) p.glow(BOARD.crest.cx, crestY, BOARD.crest.r, player.award === "mvp" ? 0.3 : 0.22);
   p.plate(24, "left", [
     { text: card.queue, face: sans(700, 12) },
     { text: card.time, face: mono(400, 12) },
@@ -995,105 +1058,250 @@ function drawBoard(p: Painter, card: BoardCard, art: HTMLImageElement | null): v
     { text: card.patch, face: mono(400, 12) },
   ]);
 
-  // The score plaque: the player's side on the left, the winner's number in fg.
-  const big = mono(700, 48);
-  const ownWidth = p.text(
-    String(mine.kills),
-    254,
-    216,
-    big,
-    mine.result.ink === "win" ? "fg" : "fg-muted",
-    {
-      align: "right",
-    },
-  );
-  p.text(":", 270, 214, mono(700, 40), "fg-muted", { align: "center" });
-  const enemyWidth = p.text(
-    String(theirs.kills),
-    286,
-    216,
-    big,
-    theirs.result.ink === "win" ? "fg" : "fg-muted",
-  );
-  sideBlock(p, mine, 254 - ownWidth - 14, "right");
-  sideBlock(p, theirs, 286 + enemyWidth + 14, "left");
-  p.figures(
-    `${card.words.duration} ${card.length}`,
-    270,
-    256,
-    sans(400, 12),
-    mono(400, 12),
-    "fg-muted",
-    {
-      align: "center",
-    },
+  if (player) {
+    boardHero(p, card, player, crestY);
+    if (player.grid.length > 0) {
+      sectionHead(p, card.words.figures, BOARD.figuresHead);
+      figureStrip(p, player.grid, BOARD.figures);
+    }
+  }
+  sectionHead(p, card.words.sides, BOARD.sidesHead);
+  band(p, [card.kills, ...card.comparison], BOARD.band);
+
+  const header = sans(400, 12);
+  const y = BOARD.header;
+  p.text(card.words.player, 72, y, header, "fg-muted");
+  p.text(card.words.kdaColumn, 300, y, header, "fg-muted", { align: "right" });
+  p.text(card.words.score, 312, y, header, "fg-muted");
+  p.text(card.words.damage, 386, y, header, "fg-muted");
+  p.text(card.words.gold, 506, y, header, "fg-muted", { align: "right" });
+
+  teamCard(p, card, mine, BOARD.teams[0]);
+  teamCard(p, card, theirs, BOARD.teams[1]);
+  p.footer(BOARD.footer, card.words.brand, signature(card));
+}
+
+/** The crest's centre: the personal card's place with a score; without one it comes down beside
+ *  the result and the meta, its feats (when it has any) still above the first eyebrow. */
+function crestCentre(player: BoardPlayer): number {
+  if (player.ribbon) return BOARD.crest.cy;
+  return BOARD.crestFoot - BOARD.crest.r - (player.medals.length > 0 ? 28 : 0);
+}
+
+/** The sharing player over the splash's fade, as the personal card says it: the result with the
+ *  line's K/D/A and KDA, who (the name while it is shown) and on what, the 称号 ribbon, its reason,
+ *  the quip, and on the right the crest with the award on its top vertex and the feats under it.
+ *  A line without a score has no ribbon, reason or quip: its two lines stand where the quip's
+ *  would, over the first eyebrow, so no band is left empty above the figures. */
+function boardHero(p: Painter, card: BoardCard, player: BoardPlayer, crestY: number): void {
+  const { ctx } = p;
+  const { left } = BOARD;
+  const lift = player.ribbon ? 0 : left.quip - left.meta;
+
+  const baseline = left.result + lift;
+  const resultWidth = p.text(card.result.text, 24, baseline, sans(700, 40), card.result.ink, {
+    baseline: "alphabetic",
+    max: 160,
+  });
+  const face = mono(600, 28);
+  const slash = { face, ink: "fg-muted" as Token, pad: 6 };
+  const line: Segment[] = [
+    { text: String(player.kda.kills), face, ink: "fg" },
+    { text: "/", ...slash },
+    { text: String(player.kda.deaths), face, ink: "loss" },
+    { text: "/", ...slash },
+    { text: String(player.kda.assists), face, ink: "fg" },
+  ];
+  let x = 24 + resultWidth + 16;
+  x += p.segments(line, x, baseline, "left", "alphabetic") + 14;
+  const ratio: Segment[] = [
+    { text: `${card.words.kda} `, face: sans(400, 12), ink: "fg-muted" },
+    { text: player.kda.value, face: mono(600, 16), ink: player.kda.ink },
+  ];
+  // KDA only where it fits beside them (a long result word in English).
+  if (x + p.segmentsWidth(ratio) <= 24 + left.max)
+    p.segments(ratio, x, baseline, "left", "alphabetic");
+
+  // Who: the name while it is shown, else the champion, in fg; then the rest of the line.
+  metaLine(
+    p,
+    player.name ?? player.championName,
+    [player.name ? player.championName : null, player.level, card.length],
+    24,
+    left.meta + lift,
+    left.max,
   );
 
-  const columns = card.comparison;
-  const width = (492 - 20 * (columns.length - 1)) / columns.length;
+  if (player.ribbon) p.ribbon(24, left.ribbon, player.ribbon, left.max);
+  if (player.why)
+    p.text(player.why.text, 24, left.why, sans(400, 13), "fg-muted", { max: left.max });
+  if (player.evaluation) {
+    const segments: Segment[] = [];
+    if (player.evaluation.grade)
+      segments.push(
+        {
+          text: player.evaluation.grade.text,
+          face: sans(700, 14),
+          ink: player.evaluation.grade.ink,
+        },
+        { text: " · ", face: sans(400, 14), ink: "fg-muted" },
+      );
+    segments.push({ text: player.evaluation.quoted, face: sans(400, 16), ink: "fg" });
+    fitLast(p, segments, left.max);
+    p.segments(segments, 24, left.quip);
+  }
+
+  // The crest: the grade's letter over the score, or the champion where there is no score.
+  const { cx, r, inner } = BOARD.crest;
+  const cy = crestY;
+  p.seal(cx, cy, r, inner, player.award === "mvp");
+  if (player.crest) {
+    p.crestLetter(player.crest.grade, cx, cy + 16, 52, { size: 28, baseline: cy - 3 });
+    p.text(player.crest.score, cx, cy + 36, mono(600, 18), "fg", { align: "center" });
+  } else {
+    ctx.save();
+    hexPath(ctx, cx, cy, inner);
+    ctx.clip();
+    p.picture(player.champion, cx - inner, cy - inner, inner * 2, 0, { hairline: false });
+    ctx.restore();
+  }
+  p.awardTab(cx, cy - r, player.award);
+  medals(p, player.medals, cx, cy + r + 8, 128);
+}
+
+/** `暗夜里的光 · 阿狸 · 18 级 · 31分42秒`: the lead in fg, cut first, then the rest as `meta` has them. */
+function metaLine(
+  p: Painter,
+  lead: string,
+  rest: readonly (string | null)[],
+  x: number,
+  y: number,
+  max: number,
+): void {
+  const words = sans(400, 14);
+  const figures = mono(400, 13);
+  const shown = rest.filter((piece): piece is string => Boolean(piece));
+  const segmentsOf = (text: string): Segment[] =>
+    splitFigures(text).map((part) => ({
+      text: part.text,
+      face: part.figure ? figures : words,
+      ink: "fg-muted",
+    }));
+  const dot = { text: "·", face: words, ink: "fg-subtle" as Token };
+  const restWidth = shown.reduce(
+    (sum, piece) => sum + 12 + p.width("·", words) + p.segmentsWidth(segmentsOf(piece)),
+    0,
+  );
+  let at =
+    x + p.text(lead, x, y, sans(700, 14), "fg", { max: Math.max(48, max - restWidth), shrink: 12 });
+  for (const piece of shown) {
+    at += 6;
+    at += p.segments([dot], at, y);
+    at += 6;
+    at += p.segments(segmentsOf(piece), at, y);
+  }
+}
+
+/** A part of the full-game card under its name: an accent diamond, the words in 12px bold with a
+ *  little tracking (as the recent card's scope), and a hairline on to the margin. The player's
+ *  figures and the teams' band are told apart by these as much as by their form. */
+function sectionHead(p: Painter, text: string, y: number): void {
+  const { ctx } = p;
+  diamond(ctx, 27, y, 6, p.color("accent"));
+  ctx.letterSpacing = "0.04em";
+  const width = p.text(text, 36, y, sans(700, 12), "fg-muted", { max: 240 });
+  ctx.letterSpacing = "0px";
+  const start = Math.ceil(36 + width + 10);
+  ctx.fillStyle = p.color("border");
+  ctx.fillRect(start, y - 0.5, 516 - start, 1);
+}
+
+/** The personal card's six figures in one row of tiles: the label and the place (第1 on a `best`
+ *  pill), the value with its aside where it fits (the damage's share), and a bar against the
+ *  game's highest. Tiles 8 apart and the pill's 4px a side leave a label 48.9px beside #1, where
+ *  English's widest, Damage, needs 46.8. */
+function figureStrip(p: Painter, grid: readonly BoardFigure[], top: number): void {
+  const gap = 8;
+  const w = (492 - gap * (grid.length - 1)) / grid.length;
+  grid.forEach((cell, index) => {
+    const x = 24 + index * (w + gap);
+    const placeFace = mono(600, 12);
+    let placeWidth = 0;
+    if (cell.place) {
+      if (cell.best) {
+        placeWidth = p.width(cell.place, placeFace) + 8;
+        p.fillRound(x + w - placeWidth, top - 1, placeWidth, 18, 4, p.color("best", 0.16));
+        p.text(cell.place, x + w - 4, top + 8, placeFace, "best", { align: "right" });
+      } else
+        placeWidth = p.text(
+          cell.place,
+          x + w,
+          top + 8,
+          placeFace,
+          (cell.rank ?? 99) <= 3 ? "fg" : "fg-muted",
+          { align: "right" },
+        );
+    }
+    p.text(cell.label, x, top + 8, sans(400, 12), "fg-muted", {
+      max: Math.max(24, w - placeWidth - 4),
+    });
+    const valueWidth = p.text(cell.value, x, top + 29, mono(600, 18), cell.best ? "best" : "fg", {
+      max: w,
+    });
+    const asideFace = mono(400, 12);
+    if (cell.aside && valueWidth + 4 + p.width(cell.aside, asideFace) <= w)
+      p.text(cell.aside, x + valueWidth + 4, top + 30, asideFace, "fg-muted");
+    p.fillRound(x, top + 42, w, 3, 1.5, p.color("inset2"));
+    if (cell.ratio !== null && cell.ratio > 0)
+      p.fillRound(
+        x,
+        top + 42,
+        Math.max(3, w * cell.ratio),
+        3,
+        1.5,
+        cell.best ? p.color("best") : p.color("accent", 0.45),
+      );
+  });
+}
+
+/** The teams side by side, a column each: the player's side's value on the left, the label, the
+ *  other's on the right, the larger in fg; under them the tug bar, the player's part in accent. */
+function band(p: Painter, columns: readonly Comparison[], y: number): void {
+  const gap = 12;
+  const width = (492 - gap * (columns.length - 1)) / columns.length;
+  // Five columns (the Rift with a dragon and a baron) are 88 wide: their figures a size smaller.
+  const size = width < 100 ? 13 : 14;
   columns.forEach((column, index) => {
-    const x = 24 + index * (width + 20);
-    const strong = (lead: boolean) => (lead ? mono(600, 14) : mono(400, 14));
+    const x = 24 + index * (width + gap);
+    const strong = (lead: boolean) => (lead ? mono(600, size) : mono(400, size));
     p.text(
       column.own,
       x,
-      288,
+      y,
       strong(column.lead === "own"),
       column.lead === "own" ? "fg" : "fg-muted",
     );
-    p.text(column.label, x + width / 2, 288, sans(400, 12), "fg-muted", { align: "center" });
+    p.text(column.label, x + width / 2, y, sans(400, 12), "fg-muted", { align: "center" });
     p.text(
       column.enemy,
       x + width,
-      288,
+      y,
       strong(column.lead === "enemy"),
       column.lead === "enemy" ? "fg" : "fg-muted",
-      {
-        align: "right",
-      },
+      { align: "right" },
     );
-    // The tug bar: the player's side's part in accent, a 2px gap, the rest.
     const part = Math.round((width - 2) * column.share);
-    if (part > 0) p.fillRound(x, 300, part, 4, 2, p.color("accent"));
+    if (part > 0) p.fillRound(x, y + 12, part, 4, 2, p.color("accent"));
     if (part < width - 2)
       p.fillRound(
         x + part + (part > 0 ? 2 : 0),
-        300,
+        y + 12,
         width - part - (part > 0 ? 2 : 0),
         4,
         2,
         p.color("border-strong"),
       );
   });
-
-  const header = sans(400, 12);
-  p.text(card.words.player, 80, 332, header, "fg-muted");
-  p.text(card.words.kdaColumn, 300, 332, header, "fg-muted", { align: "right" });
-  p.text(card.words.score, 312, 332, header, "fg-muted");
-  p.text(card.words.damage, 388, 332, header, "fg-muted");
-  p.text(card.words.gold, 508, 332, header, "fg-muted", { align: "right" });
-
-  teamBlock(p, card, mine, 356, 372);
-  teamBlock(p, card, theirs, 632, 648);
-  p.footer(912, card.words.brand, signature(card));
-}
-
-/** `我方 · 蓝色方 ●` over 胜利, beside its side's number. */
-function sideBlock(p: Painter, side: BoardSide, edge: number, align: "left" | "right"): void {
-  const label = sans(400, 12);
-  const room = align === "right" ? edge - 24 : 516 - edge;
-  const text = p.fit(side.label, label, Math.max(24, room - (side.side ? 14 : 0)));
-  const dotToken: Token | null =
-    side.side === "blue" ? "side-blue" : side.side === "red" ? "side-red" : null;
-  // The dot sits next to the number on either side.
-  if (align === "right") {
-    p.text(text, edge - (dotToken ? 14 : 0), 200, label, "fg-muted", { align: "right" });
-    if (dotToken) dot(p, edge - 4, 200, dotToken);
-  } else {
-    if (dotToken) dot(p, edge + 4, 200, dotToken);
-    p.text(text, edge + (dotToken ? 14 : 0), 200, label, "fg-muted");
-  }
-  p.text(side.result.text, edge, 228, sans(700, 24), side.result.ink, { align });
 }
 
 function dot(p: Painter, cx: number, cy: number, token: Token): void {
@@ -1103,70 +1311,91 @@ function dot(p: Painter, cx: number, cy: number, token: Token): void {
   p.ctx.fill();
 }
 
-function teamBlock(p: Painter, card: BoardCard, side: BoardSide, mid: number, top: number): void {
+/** One team as a card: its head (the side's dot and name, the result, the bans greyed on the
+ *  right) over five rows split by hairlines; the player's row tinted, with an accent mark. */
+function teamCard(p: Painter, card: BoardCard, side: BoardSide, top: number): void {
+  const { ctx } = p;
+  const rows = side.rows.slice(0, 5);
+  const height = TEAM_HEAD + TEAM_ROW * rows.length;
+  p.fillRound(24, top, 492, height, 10, p.color("surface"));
+  ctx.save();
+  roundPath(ctx, 24, top, 492, height, 10);
+  ctx.clip();
+  rows.forEach((row, index) => {
+    if (!row.own) return;
+    ctx.fillStyle = p.color("accent", 0.12);
+    ctx.fillRect(24, top + TEAM_HEAD + index * TEAM_ROW, 492, TEAM_ROW);
+  });
+  ctx.fillStyle = p.color("border");
+  for (let index = 0; index < rows.length; index += 1)
+    ctx.fillRect(24, top + TEAM_HEAD + index * TEAM_ROW, 492, 1);
+  ctx.restore();
+
+  const mid = top + TEAM_HEAD / 2;
   const token: Token | null =
     side.side === "blue" ? "side-blue" : side.side === "red" ? "side-red" : null;
-  if (token) dot(p, 32, mid, token);
-  const labelX = token ? 42 : 28;
+  if (token) dot(p, 40, mid, token);
+  const labelX = token ? 50 : 36;
   const labelWidth = p.text(side.label, labelX, mid, sans(700, 13), "fg");
   p.text(side.result.text, labelX + labelWidth + 8, mid, sans(700, 13), side.result.ink);
   const bans = side.bans.slice(0, 5);
   if (bans.length > 0) {
-    const start = 516 - (bans.length * 20 + (bans.length - 1) * 4);
+    const start = 506 - (bans.length * 18 + (bans.length - 1) * 4);
     bans.forEach((ban, index) =>
-      p.picture(ban, start + index * 24, mid - 10, 20, 4, { gray: true }),
+      p.picture(ban, start + index * 22, mid - 9, 18, 4, { gray: true }),
     );
     p.text(card.words.bans, start - 8, mid, sans(400, 12), "fg-muted", { align: "right" });
   }
-  side.rows.slice(0, 5).forEach((row, index) => boardRow(p, card, row, top + index * 48));
+  rows.forEach((row, index) => boardRow(p, card, row, top + TEAM_HEAD + index * TEAM_ROW));
+  p.hairline(24, top, 492, height, 10, "border");
 }
 
+/** One player, 38 tall from `y`: the champion, the name (the award after it) over the title or
+ *  the grade's name; K/D/A over KDA, ending at 300; the grade and the score, or — without one;
+ *  the damage with its bar, the gold. A name too wide for the award's side even at 12px (a
+ *  16-character Latin one) has its line to itself, and the award leads the second line. */
 function boardRow(p: Painter, card: BoardCard, row: BoardRow, y: number): void {
   const { ctx } = p;
-  if (row.own) {
-    p.fillRound(24, y, 492, 44, 6, p.color("accent", 0.12));
-    ctx.save();
-    roundPath(ctx, 24, y, 492, 44, 6);
-    ctx.clip();
-    ctx.fillStyle = p.color("accent");
-    ctx.fillRect(24, y, 3, 44);
-    ctx.restore();
-  } else p.fillRound(24, y, 492, 44, 6, p.color("surface"));
-  p.picture(row.champion, 32, y + 4, 36, 6);
+  // The player's row: an accent mark inside the card's edge, clear of its corners.
+  if (row.own) p.fillRound(28, y + 8, 3, TEAM_ROW - 16, 1.5, p.color("accent"));
+  p.picture(row.champion, 36, y + 5, 28, 6);
 
   // The name, then the award; on the rows only fg and fg-muted read well enough.
   const nameFace = row.own ? sans(700, 14) : sans(400, 14);
-  const chipWidth = row.award
-    ? p.chip(row.award.toUpperCase(), "accent", 0, 0, { height: 18, measure: true }) + 6
-    : 0;
+  const kdaFace = mono(400, 14);
+  const kdaWidth = p.width(`${row.kills}/${row.deaths}/${row.assists}`, kdaFace);
+  const room = 300 - kdaWidth - 10 - 72;
+  const award = row.award?.toUpperCase();
+  const chipWidth = award ? p.chip(award, "accent", 0, 0, { height: 16, measure: true }) + 6 : 0;
+  const under =
+    award !== undefined && p.width(row.name, { ...nameFace, size: 12 }) > room - chipWidth;
   const nameWidth = p.text(
     row.name,
-    80,
-    y + 14,
+    72,
+    y + 13,
     nameFace,
     row.own || row.named ? "fg" : "fg-muted",
     {
-      max: 136 - chipWidth,
+      max: under ? room : room - chipWidth,
+      shrink: 12,
     },
   );
-  if (row.award)
-    p.chip(
-      row.award.toUpperCase(),
-      row.award === "mvp" ? "accent" : "soft",
-      80 + nameWidth + 6,
-      y + 5,
-      {
-        height: 18,
-      },
-    );
+  if (award) {
+    const look = row.award === "mvp" ? "accent" : "soft";
+    // On the second line it is centred on that line's middle, as the title is.
+    if (under) p.chip(award, look, 72, y + 20, { height: 16 });
+    else p.chip(award, look, 72 + nameWidth + 6, y + 5, { height: 16 });
+  }
   if (row.second) {
+    const x = under ? 72 + chipWidth : 72;
+    const max = room - (x - 72);
     if (row.second.roast) {
-      p.glyph("flame", 80, y + 26, 12, "warning");
-      p.text(row.second.text, 96, y + 32, sans(400, 12), "fg-muted", { max: 140 });
-    } else p.text(row.second.text, 80, y + 32, sans(400, 12), "fg-muted", { max: 156 });
+      p.glyph("flame", x, y + 22, 12, "warning");
+      p.text(row.second.text, x + 16, y + 28, sans(400, 12), "fg-muted", { max: max - 16 });
+    } else p.text(row.second.text, x, y + 28, sans(400, 12), "fg-muted", { max });
   }
 
-  p.kda(row.kills, row.deaths, row.assists, 300, y + 14, mono(400, 14), {
+  p.kda(row.kills, row.deaths, row.assists, 300, y + 13, kdaFace, {
     pad: 0,
     slash: "fg-muted",
     align: "right",
@@ -1177,40 +1406,41 @@ function boardRow(p: Painter, card: BoardCard, row: BoardRow, y: number): void {
       { text: row.kda.value, face: mono(400, 12), ink: row.kda.ink },
     ],
     300,
-    y + 32,
+    y + 28,
     "right",
   );
 
+  const mid = y + TEAM_ROW / 2;
   if (row.grade) {
-    hexPath(ctx, 324, y + 22, 12);
+    hexPath(ctx, 323, mid, 11);
     ctx.fillStyle = p.color("raised");
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = p.color(row.grade.tone === "best" ? "accent" : "border-strong");
     ctx.stroke();
-    p.text(row.grade.letter, 324, y + 22, sans(700, 12), TONE_TOKEN[row.grade.tone], {
+    p.text(row.grade.letter, 323, mid, sans(700, 12), TONE_TOKEN[row.grade.tone], {
       align: "center",
     });
   }
+  const face = mono(600, 15);
   if (row.score) {
-    const face = mono(600, 15);
     if (row.score.best)
-      p.fillRound(338, y + 11, p.width(row.score.text, face) + 8, 22, 4, p.color("best", 0.16));
-    p.text(row.score.text, 342, y + 22, face, row.score.ink);
-  }
+      p.fillRound(336, mid - 11, p.width(row.score.text, face) + 8, 22, 4, p.color("best", 0.16));
+    p.text(row.score.text, 340, mid, face, row.score.ink);
+  } else p.text("—", 340, mid, face, "fg-muted");
 
   p.text(
     row.damage.text,
-    388,
-    y + 16,
+    386,
+    y + 14,
     row.damage.best ? mono(600, 13) : mono(400, 13),
     row.damage.best ? "best" : "fg",
   );
-  p.fillRound(388, y + 27, 64, 4, 2, p.color("inset2"));
+  p.fillRound(386, y + 25, 64, 4, 2, p.color("inset2"));
   if (row.damage.ratio > 0)
     p.fillRound(
-      388,
-      y + 27,
+      386,
+      y + 25,
       Math.max(4, 64 * row.damage.ratio),
       4,
       2,
@@ -1218,13 +1448,11 @@ function boardRow(p: Painter, card: BoardCard, row: BoardRow, y: number): void {
     );
   p.text(
     row.gold.text,
-    508,
-    y + 22,
+    506,
+    mid,
     row.gold.best ? mono(600, 13) : mono(400, 13),
     row.gold.best ? "best" : "fg-muted",
-    {
-      align: "right",
-    },
+    { align: "right" },
   );
 }
 
@@ -1382,7 +1610,7 @@ function identity(
   p.hairline(60 - levelWidth / 2, 212, levelWidth, 20, 4, "accent", 0.6);
   p.text(card.level, 60, 222, levelFace, "fg", { align: "center" });
   const [first, second] = [card.name, card.region].filter(Boolean);
-  if (first) p.text(first, 112, 170, sans(700, 24), "fg", { max: 268 });
+  if (first) p.text(first, 112, 170, sans(700, 24), "fg", { max: 268, shrink: 16 });
   if (second) p.text(second, 112, 198, sans(400, 13), "fg-muted", { max: 268 });
 }
 
@@ -1458,9 +1686,7 @@ function drawPicked(p: Painter, card: PickedCard, art: HTMLImageElement | null):
   identity(p, card);
   if (card.awards) awardCounts(p, card.awards);
   headline(p, card.figures, card.words, 280);
-  card.rows
-    .slice(0, PICKED_LIMIT)
-    .forEach((row, index) => pickedRow(p, row, PICKED_TOP + index * PICKED_ROW, card.words.kda));
+  pickedRows(p, card.rows.slice(0, PICKED_LIMIT), card.words.kda);
   p.footer(heightOf(card) - 48, card.words.brand, card.asOf);
 }
 
@@ -1480,22 +1706,35 @@ function awardCounts(p: Painter, awards: { mvp: number; svp: number }): void {
   }
 }
 
-/** One picked game, 48 tall from `y`: an edge in its result's colour and the champion; the result
- *  and the queue over the date and the chips; K/D/A over KDA, ending at 412; the grade and the
- *  score, or — without one. */
+/** The picked games as one card of rows split by hairlines, as the full-game card's teams are. */
+function pickedRows(p: Painter, rows: readonly PickedRow[], kdaWord: string): void {
+  if (rows.length === 0) return;
+  const { ctx } = p;
+  const height = PICKED_ROW * rows.length;
+  p.fillRound(24, PICKED_TOP, 492, height, 10, p.color("surface"));
+  ctx.save();
+  roundPath(ctx, 24, PICKED_TOP, 492, height, 10);
+  ctx.clip();
+  ctx.fillStyle = p.color("border");
+  for (let index = 1; index < rows.length; index += 1)
+    ctx.fillRect(24, PICKED_TOP + index * PICKED_ROW, 492, 1);
+  ctx.restore();
+  rows.forEach((row, index) => pickedRow(p, row, PICKED_TOP + index * PICKED_ROW, kdaWord));
+  p.hairline(24, PICKED_TOP, 492, height, 10, "border");
+}
+
+/** One picked game, 44 tall from `y`, in the full-game card's row style: a mark in its result's
+ *  colour inside the card's edge and the 28px champion; the result and the queue over the date
+ *  and the chips; K/D/A over KDA, ending at 412; the grade and the score, or — without one. */
 function pickedRow(p: Painter, row: PickedRow, y: number, kdaWord: string): void {
   const { ctx } = p;
-  p.fillRound(24, y, 492, 48, 6, p.color("surface"));
-  ctx.save();
-  roundPath(ctx, 24, y, 492, 48, 6);
-  ctx.clip();
-  ctx.fillStyle = p.color(row.result.ink);
-  ctx.fillRect(24, y, 3, 48);
-  ctx.restore();
-  p.picture(row.champion, 32, y + 6, 36, 6);
+  const mid = y + PICKED_ROW / 2;
+  const [top, bottom] = [y + 15, y + 31];
+  p.fillRound(28, mid - 12, 3, 24, 1.5, p.color(row.result.ink));
+  p.picture(row.champion, 36, mid - 14, 28, 6);
 
   const kdaFace = mono(400, 14);
-  p.kda(row.kills, row.deaths, row.assists, 412, y + 16, kdaFace, {
+  p.kda(row.kills, row.deaths, row.assists, 412, top, kdaFace, {
     pad: 0,
     slash: "fg-muted",
     align: "right",
@@ -1506,41 +1745,41 @@ function pickedRow(p: Painter, row: PickedRow, y: number, kdaWord: string): void
       { text: row.kda.value, face: mono(400, 12), ink: row.kda.ink },
     ],
     412,
-    y + 33,
+    bottom,
     "right",
   );
 
-  const resultWidth = p.text(row.result.text, 80, y + 16, sans(700, 14), row.result.ink);
-  const queueX = 80 + resultWidth + 8;
+  const resultWidth = p.text(row.result.text, 72, top, sans(700, 14), row.result.ink);
+  const queueX = 72 + resultWidth + 8;
   const lineWidth = p.width(`${row.kills}/${row.deaths}/${row.assists}`, kdaFace);
-  p.text(row.queue, queueX, y + 16, sans(400, 12), "fg-muted", {
+  p.text(row.queue, queueX, top, sans(400, 12), "fg-muted", {
     max: Math.max(24, 412 - lineWidth - 12 - queueX),
   });
-  const dateWidth = p.text(row.date, 80, y + 33, mono(400, 12), "fg-muted");
-  rowChips(p, row, 80 + dateWidth + 8, y + 24, 412 - ratioWidth - 12);
+  const dateWidth = p.text(row.date, 72, bottom, mono(400, 12), "fg-muted");
+  rowChips(p, row, 72 + dateWidth + 8, bottom - 8, 412 - ratioWidth - 12);
 
   // The grade's hexagon and the score, as on the full-game card's rows.
   if (row.grade) {
-    hexPath(ctx, 436, y + 24, 12);
+    hexPath(ctx, 436, mid, 11);
     ctx.fillStyle = p.color("raised");
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = p.color(row.grade.tone === "best" ? "accent" : "border-strong");
     ctx.stroke();
-    p.text(row.grade.letter, 436, y + 24, sans(700, 12), TONE_TOKEN[row.grade.tone], {
+    p.text(row.grade.letter, 436, mid, sans(700, 12), TONE_TOKEN[row.grade.tone], {
       align: "center",
     });
   }
   const face = mono(600, 15);
   if (row.score) {
     if (row.score.best)
-      p.fillRound(450, y + 13, p.width(row.score.text, face) + 8, 22, 4, p.color("best", 0.16));
-    p.text(row.score.text, 454, y + 24, face, row.score.ink);
-  } else p.text("—", 454, y + 24, face, "fg-muted");
+      p.fillRound(449, mid - 11, p.width(row.score.text, face) + 8, 22, 4, p.color("best", 0.16));
+    p.text(row.score.text, 453, mid, face, row.score.ink);
+  } else p.text("—", 453, mid, face, "fg-muted");
 }
 
-/** The award, then the feats, 18 tall from `top`, while they fit before `right`: the first that
- *  does not, and any after it, are left out. */
+/** The award, then the feats, 16 tall from `top` as the full-game card's award chip, while they
+ *  fit before `right`: the first that does not, and any after it, are left out. */
 function rowChips(p: Painter, row: PickedRow, x: number, top: number, right: number): void {
   const chips: { text: string; look: ChipLook; glyph?: string }[] = [
     ...(row.award
@@ -1554,9 +1793,9 @@ function rowChips(p: Painter, row: PickedRow, x: number, top: number, right: num
   ];
   let at = x;
   for (const chip of chips) {
-    const w = p.chip(chip.text, chip.look, 0, 0, { height: 18, glyph: chip.glyph, measure: true });
+    const w = p.chip(chip.text, chip.look, 0, 0, { height: 16, glyph: chip.glyph, measure: true });
     if (at + w > right) break;
-    p.chip(chip.text, chip.look, at, top, { height: 18, glyph: chip.glyph });
+    p.chip(chip.text, chip.look, at, top, { height: 16, glyph: chip.glyph });
     at += w + 6;
   }
 }

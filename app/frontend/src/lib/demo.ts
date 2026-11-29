@@ -1010,7 +1010,11 @@ const DEFAULT_SETTINGS: Settings = {
     hextechFallback: true,
     recommend: true,
   },
-  history: { hideCustomGames: true },
+  history: {
+    hideCustomGames: true,
+    // Where the share dialog starts (`ShareDefaults::default`).
+    share: { ownName: true, otherNames: false, card: "personal" },
+  },
   // The Quick chat page: none of the user's lines or messages, no shortcut, no library in use.
   comeback: {
     lines: [],

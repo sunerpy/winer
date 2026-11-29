@@ -30,9 +30,13 @@ describe("history paging", () => {
     expect(readPageSize()).toBe("50");
   });
 
-  it("fits as many 52px rows as the column shows whole, five at least", () => {
+  it("fits as many 56px rows, hairline included, as a body with no padding shows whole, five at least", () => {
     // The column's body at 1240×800, 1366×768, 1440×900 and 1920×1080 (design-spec.json).
     expect([474, 442, 574, 754].map(fitRows)).toEqual([8, 7, 10, 13]);
+    // A body exactly ten or eleven rows tall shows them all: nothing is kept back for padding.
+    expect(fitRows(560)).toBe(10);
+    expect(fitRows(559)).toBe(9);
+    expect(fitRows(616)).toBe(11);
     expect(fitRows(120)).toBe(5);
     expect(rowsPerPage("auto", 8, false)).toBe(8);
     expect(rowsPerPage("auto", 8, true), "one column pages by ten").toBe(10);

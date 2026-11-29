@@ -1,7 +1,7 @@
 // The share dialog's buttons: what each hands over, and when. The card is drawn by a stand-in, as
 // jsdom has no Canvas (render.test.ts reads the layout); the clipboard is one that waits for the
 // image it is given, as a browser's does.
-import type { MatchSummary, SkinChoice } from "@winer/shared";
+import type { MatchDetail, MatchSummary, Settings, ShareDefaults, SkinChoice } from "@winer/shared";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +11,7 @@ import type { MessageKey } from "../../../lib/i18n";
 import { zhCN } from "../../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../../lib/store";
 import { toast } from "../../../ui";
-import { ME, picks, sampleDetail, summaryOf } from "./fixtures";
+import { ME, MY_NAME, picks, sampleDetail, summaryOf } from "./fixtures";
 import { type Rendered, renderCard } from "./render";
 import { ShareDialog, type ShareKind } from "./ShareDialog";
 
@@ -89,51 +89,79 @@ interface Opening {
   apps?: ChatApp[];
   /** What focus_chat_app answers for an app. */
   focus?: (app: ChatApp) => Promise<ChatFocus>;
+  /** 设置 › 通用 › 分享图, over the demo's defaults. */
+  share?: Partial<ShareDefaults>;
+  /** The user's own history: yes unless said. */
+  isMe?: boolean;
+  /** The game's scoreboard: the sample game unless said. */
+  detail?: MatchDetail;
 }
 
-/** Opens 分享这一局 on the sample game (or `kind`), the splashes answered by `skins`. */
+/** Opens 分享这一局 on the sample game (or `kind`), the splashes answered by `skins`; `reopen`
+ *  closes the dialog and opens it again, as the page does for the next share. */
 async function openShare(
   skins: Promise<SkinChoice[]>,
-  { kind = "match", picked = [], apps = ["wechat", "qq"], focus }: Opening = {},
+  {
+    kind = "match",
+    picked = [],
+    apps = ["wechat", "qq"],
+    focus,
+    share = {},
+    isMe = true,
+    detail = sampleDetail(),
+  }: Opening = {},
 ) {
   const backend = demoBackend();
   const call = backend.call.bind(backend) as (
     command: CommandName,
     ...args: unknown[]
   ) => Promise<unknown>;
-  const store = new AppStore({
-    ...backend,
-    call: ((command: CommandName, ...args: unknown[]) => {
-      if (command === "get_skins") return skins;
-      if (command === "get_match_detail") return Promise.resolve(sampleDetail());
-      if (command === "get_chat_apps") return Promise.resolve(apps);
-      if (command === "focus_chat_app") {
-        const { app } = args[0] as { app: ChatApp };
-        asked.push(`focus:${app}`);
-        return focus ? focus(app) : Promise.resolve("focused");
-      }
-      return call(command, ...args);
-    }) as Backend["call"],
+  const asking = vi.fn((command: CommandName, ...args: unknown[]): Promise<unknown> => {
+    if (command === "get_settings")
+      return call(command, ...args).then((value) => {
+        const settings = value as Settings;
+        return {
+          ...settings,
+          history: { ...settings.history, share: { ...settings.history.share, ...share } },
+        };
+      });
+    if (command === "get_skins") return skins;
+    if (command === "get_match_detail") return Promise.resolve(detail);
+    if (command === "get_chat_apps") return Promise.resolve(apps);
+    if (command === "focus_chat_app") {
+      const { app } = args[0] as { app: ChatApp };
+      asked.push(`focus:${app}`);
+      return focus ? focus(app) : Promise.resolve("focused");
+    }
+    return call(command, ...args);
   });
+  const store = new AppStore({ ...backend, call: asking as Backend["call"] });
   await store.start();
   await waitFor(() => expect(store.catalog.get()).not.toBeNull());
-  render(
+  const dialog = (open: ShareKind | null) => (
     <StoreContext value={store}>
       <ShareDialog
-        kind={kind}
-        onKind={() => undefined}
+        kind={open}
         onClose={() => undefined}
         puuid={ME}
-        isMe
-        game={summaryOf(sampleDetail())}
+        isMe={isMe}
+        game={summaryOf(detail)}
         games={[]}
         scope=""
         champion={null}
         picked={picked}
         awardsKnown
       />
-    </StoreContext>,
+    </StoreContext>
   );
+  const { rerender } = render(dialog(kind));
+  return {
+    asking,
+    reopen: () => {
+      rerender(dialog(null));
+      rerender(dialog(kind));
+    },
+  };
 }
 
 const button = (label: MessageKey) => screen.getByRole("button", { name: zhCN[label] });
@@ -297,5 +325,89 @@ describe("the share dialog's picked games", () => {
         scope: "已选 3 场",
       }),
     );
+  });
+});
+
+describe("the share dialog's defaults", () => {
+  const toggle = (label: MessageKey) => screen.getByRole("switch", { name: zhCN[label] });
+  const card = (label: MessageKey) => screen.getByRole("radio", { name: zhCN[label] });
+  const drawnCard = () => vi.mocked(renderCard).mock.lastCall?.[0];
+
+  it("open one's own game with my name, no other names and the personal card", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]));
+    await drawable();
+    expect(toggle("share.showMine")).toHaveAttribute("aria-checked", "true");
+    expect(toggle("share.showOthers")).toHaveAttribute("aria-checked", "false");
+    expect(card("share.card.personal")).toHaveAttribute("aria-checked", "true");
+    expect(drawnCard()).toMatchObject({ kind: "match", name: MY_NAME });
+  });
+
+  it("start from 分享图 as it is set: the full-game card, other names on, mine off", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]), {
+      share: { ownName: false, otherNames: true, card: "full" },
+    });
+    await drawable();
+    expect(card("share.card.full")).toHaveAttribute("aria-checked", "true");
+    expect(toggle("share.showMine")).toHaveAttribute("aria-checked", "false");
+    expect(toggle("share.showOthers")).toHaveAttribute("aria-checked", "true");
+    const board = drawnCard();
+    expect(board).toMatchObject({ kind: "board", name: null, player: { name: null } });
+    expect(board?.kind === "board" && board.sides[1].rows.map((row) => row.name)).toEqual([
+      "对面上单",
+      "对面打野",
+      "对面中单",
+      "对面射手",
+      "对面辅助",
+    ]);
+  });
+
+  it("start someone else's history from 其他玩家名字, whatever 我的名字 says", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]), { isMe: false });
+    await drawable();
+    expect(toggle("share.showMine")).toHaveAttribute("aria-checked", "false");
+    expect(drawnCard()).toMatchObject({ kind: "match", name: null });
+  });
+
+  it("name the player whose history it is where other players' names start on", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]), {
+      isMe: false,
+      share: { ownName: false, otherNames: true },
+    });
+    await drawable();
+    expect(toggle("share.showMine")).toHaveAttribute("aria-checked", "true");
+    expect(drawnCard()).toMatchObject({ kind: "match", name: MY_NAME });
+  });
+
+  it("open Arena on the personal card while the default is the full-game one", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]), {
+      share: { card: "full" },
+      detail: { ...sampleDetail(), queueId: 1700, gameMode: "CHERRY" },
+    });
+    await drawable();
+    expect(card("share.card.personal")).toHaveAttribute("aria-checked", "true");
+    expect(card("share.card.full")).toBeDisabled();
+    expect(drawnCard()).toMatchObject({ kind: "match" });
+  });
+
+  it("keep a switch to that share: nothing is saved, and the next share starts over", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    const { asking, reopen } = await openShare(Promise.resolve([]));
+    await drawable();
+    fireEvent.click(card("share.card.full"));
+    fireEvent.click(toggle("share.showOthers"));
+    fireEvent.click(toggle("share.showMine"));
+    await waitFor(() => expect(drawnCard()).toMatchObject({ kind: "board", name: null }));
+    expect(asking).not.toHaveBeenCalledWith("set_settings", expect.anything());
+
+    reopen();
+    expect(card("share.card.personal")).toHaveAttribute("aria-checked", "true");
+    expect(toggle("share.showMine")).toHaveAttribute("aria-checked", "true");
+    expect(toggle("share.showOthers")).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(drawnCard()).toMatchObject({ kind: "match", name: MY_NAME }));
   });
 });

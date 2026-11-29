@@ -70,29 +70,6 @@ const WIDE = 1200;
 /** The page body's widest content, 1280px less 24px either side: assumed until measured. */
 const FULLEST = 1232;
 
-/** The card 分享 opens on, the one chosen last time (share-spec.json); 近期战绩 and 分享所选 are
- *  entries of their own and are not remembered. */
-const SHARE_CARD_KEY = "winer.share.card";
-
-/** 个人 for none, or for a card this version does not draw. */
-function readShareCard(): "match" | "board" {
-  try {
-    return localStorage.getItem(SHARE_CARD_KEY) === "board" ? "board" : "match";
-  } catch {
-    return "match";
-  }
-}
-
-function saveShareCard(kind: ShareKind): void {
-  // 近期战绩 and 分享所选 are entries of their own.
-  if (kind !== "match" && kind !== "board") return;
-  try {
-    localStorage.setItem(SHARE_CARD_KEY, kind);
-  } catch {
-    // A view preference only; losing it costs one click.
-  }
-}
-
 /** The page body's content width, measured before anything is painted and again on every
  *  change; the 字号 setting zooms the window, which CSS pixels already account for. */
 function useContentWidth(frame: RefObject<HTMLDivElement | null>): number {
@@ -741,7 +718,7 @@ function HistoryView({
       platformId={platformId}
       flow={!split}
       shareId={shareId}
-      onShare={() => setShare(readShareCard())}
+      onShare={() => setShare("match")}
       onPlayer={openPlayer}
       onNewer={index > 0 ? () => step(-1) : undefined}
       onOlder={index >= 0 && index < shown.length - 1 ? () => step(1) : undefined}
@@ -883,10 +860,6 @@ function HistoryView({
       )}
       <ShareDialog
         kind={share}
-        onKind={(kind) => {
-          saveShareCard(kind);
-          setShare(kind);
-        }}
         onClose={() => setShare(null)}
         puuid={puuid}
         platformId={platformId}

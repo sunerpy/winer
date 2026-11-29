@@ -23,7 +23,7 @@ export function savePageSize(size: PageSize): void {
   }
 }
 
-/** A 52px row and the 4px under it; the list's body has 4px of padding at either end. */
+/** A row is 56px including the hairline under it; the list's body has no padding. */
 export const ROW_PITCH = 56;
 export const MIN_ROWS = 5;
 /** The rows of 自动 while the column has not been measured: what 1440×900 fits. */
@@ -31,7 +31,7 @@ export const DEFAULT_ROWS = 10;
 
 /** 自动: as many rows as a column body `height` px tall shows whole, five at least. */
 export function fitRows(height: number): number {
-  return Math.max(MIN_ROWS, Math.floor((height - 4) / ROW_PITCH));
+  return Math.max(MIN_ROWS, Math.floor(height / ROW_PITCH));
 }
 
 /** The rows a page holds: 自动 fits the column beside the game, and ten in one column, where the

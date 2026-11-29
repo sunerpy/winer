@@ -9,11 +9,13 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { Backend, CommandName } from "../../lib/backend";
 import { demoBackend } from "../../lib/demo";
+import { translate } from "../../lib/i18n";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
 import { type Route, ShellContext } from "../../shell/navigation";
 import { Toaster } from "../../ui";
 import { HistoryPage } from "../History";
+import { matchCard } from "./share/model";
 import type { ShareDialogProps } from "./share/ShareDialog";
 
 const share = vi.hoisted(() => ({ props: null as ShareDialogProps | null }));
@@ -86,7 +88,6 @@ function Shell({
 
 async function renderPage(start: HistoryRoute = { page: "history" }, backend = demoBackend()) {
   localStorage.removeItem("winer.history.pageSize");
-  localStorage.removeItem("winer.share.card");
   share.props = null;
   const store = new AppStore(backend);
   await store.start();
@@ -384,6 +385,76 @@ describe("the History page", () => {
     expect(list()).toHaveFocus();
   });
 
+  it("puts a row's award right after its result, and before its score in 多选", async () => {
+    const games = (await myGames()).slice(0, 10);
+    const at = games.findIndex(
+      ({ line }) => line.award !== null && line.score !== null && line.placement === null,
+    );
+    expect(at, "an award on the first page").toBeGreaterThanOrEqual(0);
+    const { line } = games[at]!;
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const row = () => options()[at]!;
+    const chip = () => within(row()).getByText(line.award === "mvp" ? "MVP" : "SVP");
+    const result = () =>
+      within(row()).getByText(line.win ? zhCN["history.victory"] : zhCN["history.defeat"]);
+    const score = () => within(row()).getByText(line.score!.toFixed(1));
+    const follows = (first: Element, then: Element) =>
+      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(chip().parentElement, "on the result's line").toBe(result().parentElement);
+    expect(follows(result(), chip()), "after the result").toBe(true);
+
+    // 多选's box takes room from the first line: the award moves down, before the score, and the
+    // queue's name keeps the room.
+    await user.click(pickMode());
+    expect(chip().parentElement, "on the score's line").toBe(score().parentElement);
+    expect(follows(chip(), score()), "before the score").toBe(true);
+    await user.keyboard("{Escape}");
+    expect(chip().parentElement, "back after the result").toBe(result().parentElement);
+  });
+
+  it("says on a row's time when its game started, to the minute, and how long it ran", async () => {
+    const demo = demoBackend();
+    // Another year's game: the date says which.
+    const startedAt = new Date(2025, 10, 28, 23, 24, 30).getTime();
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        return {
+          ...page,
+          games: page.games.map((game, index) =>
+            index === 0 && args.begin === 0 ? { ...game, startedAt, duration: 999 } : game,
+          ),
+        };
+      },
+    });
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const time = () => within(options()[0]!).getByTitle("2025-11-28 23:24 · 16分39秒");
+    expect(time()).toHaveTextContent(/^2025-11-28\s*·\s*16分39秒$/);
+    // 多选 leaves the length to the tooltip: the award and the score share its line.
+    await user.click(pickMode());
+    expect(time()).toHaveTextContent(/^2025-11-28$/);
+  });
+
+  it("lets a summary readout the list's head has no room for drop out whole, never cut", async () => {
+    await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const summary = screen.getByTitle("已读取的全部 60 场");
+    // jsdom lays nothing out, so the line's own rules stand in: one 18px line that wraps what does
+    // not fit out of sight, readouts that neither shrink nor break, the last of them first to go.
+    expect(summary).toHaveClass("flex", "flex-wrap", "h-[18px]", "overflow-hidden");
+    const readouts = [...summary.children].filter((child) => !child.classList.contains("sr-only"));
+    expect(readouts.map((readout) => readout.textContent)).toEqual([
+      expect.stringMatching(/^\d+胜\d+负$/),
+      expect.stringMatching(/^\d+%$/),
+      expect.stringMatching(/^KDA\d+(\.\d+)?$/),
+      expect.stringMatching(/^MVP\d+$/),
+      expect.stringMatching(/^SVP\d+$/),
+    ]);
+    for (const readout of readouts) expect(readout).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+
   it("swaps the list for the game in one column, and goes back to it with Esc", async () => {
     contentWidth(728);
     const { user } = await renderPage();
@@ -427,8 +498,6 @@ describe("the History page", () => {
     });
     expect(share.props?.platformId).toBeUndefined();
     expect(share.props?.games).toHaveLength(60);
-    act(() => share.props?.onKind("board"));
-    expect(share.props?.kind).toBe("board");
     act(() => share.props?.onClose());
     expect(share.props?.kind).toBeNull();
 
@@ -731,6 +800,33 @@ describe("the History page", () => {
     expect(options()[0], "looked at").not.toHaveAccessibleName(/^新对局/);
   });
 
+  it("names a new game in one column too, where only a dot marks it", async () => {
+    contentWidth(728);
+    const demo = demoBackend();
+    const games = await myGames();
+    const played = { ...games[0]!, gameId: 9_100_000_002, startedAt: Date.now() - 60_000 };
+    let ended = false;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        if (!ended || args.begin > 0) return page;
+        return { ...page, games: [played, ...page.games.slice(0, -1)] };
+      },
+    });
+    const { user, store } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const rows = () =>
+      within(screen.getByRole("list", { name: zhCN["history.list"] })).getAllByRole("button");
+    // A game chosen and left, so the new one is not selected (and so looked at) when it comes.
+    await user.click(rows()[2]!);
+    await user.keyboard("{Escape}");
+    ended = true;
+    act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
+    expect(await screen.findByText("有 1 场新对局")).toBeInTheDocument();
+    expect(rows()[0], "the new game's dot says so").toHaveAccessibleName(/新对局/);
+    expect(rows()[1]).not.toHaveAccessibleName(/新对局/);
+  });
+
   it("has nothing to share for a remake", async () => {
     const demo = demoBackend();
     const backend = backendWith({
@@ -752,6 +848,103 @@ describe("the History page", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("title", zhCN["history.shareRemake"]);
     expect(within(detail()).getByText(zhCN["history.remakeNoScore"])).toBeInTheDocument();
+  });
+
+  /** 本局表现 of the selected game. */
+  const hero = () => within(detail()).getByRole("region", { name: zhCN["history.hero"] });
+
+  /** What the personal card says of the demo player's line in `game`. */
+  async function cardOf(store: AppStore, game: MatchSummary) {
+    const scoreboard = await demoBackend().call("get_match_detail", { gameId: game.gameId });
+    const card = matchCard({
+      game,
+      detail: scoreboard,
+      puuid: "demo-me",
+      catalog: store.catalog.get(),
+      titles: true,
+      showMine: false,
+      showOthers: false,
+      region: "",
+      t: (key, params) => translate("zh-CN", key, params),
+      language: "zh-CN",
+    });
+    if (!card) throw new Error(`no card for ${game.gameId}`);
+    return card;
+  }
+
+  it("reads 本局表现 as the personal card does: the crest, the 称号, its reason, the quip and the six figures in their places", async () => {
+    const { store } = await renderPage({ page: "history" });
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const card = await cardOf(store, (await myGames())[0]!);
+    // The reason and the places come with the scoreboard.
+    expect(await within(hero()).findByText(card.why!.text)).toBeInTheDocument();
+    const { grade, score } = card.crest!;
+    expect(
+      within(hero()).getByRole("img", {
+        name: (name) =>
+          name.startsWith(`单局评级 ${grade.letter} · `) && name.endsWith(`评分 ${score}`),
+      }),
+    ).toBeInTheDocument();
+    expect(within(hero()).getByText(card.ribbon!.text)).toBeInTheDocument();
+    expect(within(hero()).getByText(card.evaluation!.quoted)).toBeInTheDocument();
+    for (const cell of card.grid) {
+      const figure = within(hero()).getByRole("group", { name: cell.label });
+      expect(figure, cell.label).toHaveTextContent(cell.value);
+      if (cell.place) expect(within(figure).getByText(cell.place)).toBeInTheDocument();
+    }
+    // The game's highest, held alone, is the card's amber 第1.
+    const top = card.grid.find((cell) => cell.best)!;
+    expect(
+      within(within(hero()).getByRole("group", { name: top.label })).getByText(top.place!),
+    ).toHaveClass("text-best");
+  });
+
+  it("leads the quip with the grade's own name under a roast title", async () => {
+    const { user, store } = await renderPage({ page: "history" });
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const games = (await myGames()).slice(0, 10);
+    const cards = await Promise.all(games.map((game) => cardOf(store, game)));
+    const roasted = cards.findIndex((card) => card.ribbon?.roast);
+    expect(roasted, "a roast title among the first page's games").not.toBe(-1);
+    const card = cards[roasted]!;
+    await user.click(options()[roasted]!);
+    expect(await within(hero()).findByText(card.why!.text)).toBeInTheDocument();
+    expect(within(hero()).getByText(card.ribbon!.text)).toBeInTheDocument();
+    expect(within(hero()).getByText(card.evaluation!.grade!.text)).toBeInTheDocument();
+    expect(within(hero()).getByText(card.evaluation!.quoted)).toBeInTheDocument();
+  });
+
+  it("counts healing and assists among the six outside the Rift, as the personal card does, and names the augments", async () => {
+    const demo = demoBackend();
+    const backend = backendWith({
+      get_match_detail: async (args: { gameId: number }) => {
+        const scoreboard = await demo.call("get_match_detail", args);
+        return {
+          ...scoreboard,
+          queueId: 2400,
+          gameMode: "KIWI",
+          teams: scoreboard.teams.map((team) => ({
+            ...team,
+            players: team.players.map((player) =>
+              player.puuid === "demo-me" ? { ...player, augments: [1004, 2103] } : player,
+            ),
+          })),
+        };
+      },
+    });
+    await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    // Once the scoreboard is in, the figures carry the line's places.
+    await within(hero()).findAllByText(/^第\d+$/);
+    for (const label of ["伤害", "承伤", "经济", "参团", "治疗", "助攻"])
+      expect(within(hero()).getByRole("group", { name: label })).toBeInTheDocument();
+    expect(within(hero()).queryByRole("group", { name: "补刀" })).toBeNull();
+    expect(within(hero()).queryByRole("group", { name: "视野" })).toBeNull();
+    expect(within(hero()).queryByText(/\/分$/), "nor CS a minute").toBeNull();
+    // CS stays the scoreboard's.
+    expect(within(detail()).getAllByText(zhCN["history.cs"]).length).toBeGreaterThan(0);
+    expect(within(hero()).getByText("回归基本功")).toBeInTheDocument();
+    expect(within(hero()).getByText("狙神飞星")).toBeInTheDocument();
   });
 
   /** The demo history, `played` on top of it once `ended()` says so, every other game one place
@@ -1063,32 +1256,22 @@ describe("the History page", () => {
     await waitFor(() => expect(chosen()).toBe(options()[0]));
   });
 
-  it("opens 分享 on the card chosen last time, unknown cards and 近期战绩 apart", async () => {
+  it("opens 分享 on a game's cards, whose first card the share defaults choose, and 近期战绩 apart", async () => {
     const { user } = await renderPage();
     await screen.findByText("第 1–10 场 · 共 60 场");
     const button = within(detail()).getByRole("button", { name: zhCN["history.shareGame"] });
     await waitFor(() => expect(button).toBeEnabled());
     await user.click(button);
-    expect(share.props?.kind, "nothing chosen before: 个人").toBe("match");
-    act(() => share.props?.onKind("board"));
+    // 个人 or 全场 is the dialog's own choice, from settings.history.share.card (ShareDialog.test).
+    expect(share.props?.kind).toBe("match");
     act(() => share.props?.onClose());
-    expect(localStorage.getItem("winer.share.card")).toBe("board");
-
     await user.click(button);
-    expect(share.props?.kind).toBe("board");
+    expect(share.props?.kind, "every time, whatever was shown before").toBe("match");
     act(() => share.props?.onClose());
     const recent = screen.getByRole("button", { name: zhCN["history.shareRecent"] });
     await waitFor(() => expect(recent).toBeEnabled());
     await user.click(recent);
     expect(share.props?.kind).toBe("record");
-    act(() => share.props?.onClose());
-    expect(localStorage.getItem("winer.share.card"), "近期战绩 is not a choice of card").toBe(
-      "board",
-    );
-
-    localStorage.setItem("winer.share.card", "poster");
-    await user.click(button);
-    expect(share.props?.kind, "a card this version does not draw").toBe("match");
   });
 
   it("picks games in 多选 by a click or Space, shows the game in focus, and leaves with Esc", async () => {
@@ -1231,10 +1414,8 @@ describe("the History page", () => {
     expect(share.props?.picked).toEqual([games[1], games[4], games[12]]);
     expect(within(detail()).getByText(`#${games[1]!.gameId}`)).toBeInTheDocument();
 
-    // Not a card for 分享 to open on next time; the picks stay for another card.
-    act(() => share.props?.onKind("picked"));
+    // The picks stay for another card.
     act(() => share.props?.onClose());
-    expect(localStorage.getItem("winer.share.card")).toBeNull();
     expect(pickedCount(3)).toBeInTheDocument();
   });
 

@@ -388,6 +388,51 @@ describe("share cards: the full-game card", () => {
     expect(sett).toMatchObject({ name: "瑟提", named: false, award: "svp" });
     expect(sett?.score).toEqual({ text: "4.7", ink: "fg-muted", best: false });
   });
+
+  it("heads the card with the player's block, read as the personal card reads the same line", () => {
+    const card = boardCard(context());
+    const personal = matchCard(context());
+    expect(card?.player).toMatchObject({
+      championName: "阿狸",
+      level: "18 级",
+      name: MY_NAME,
+      award: "mvp",
+    });
+    for (const part of ["kda", "crest", "medals", "ribbon", "why", "evaluation"] as const)
+      expect(card?.player?.[part], part).toEqual(personal?.[part]);
+    // The personal card's six figures and places; the damage's share after its value alone.
+    expect(
+      card?.player?.grid.map((cell) => [cell.label, cell.value, cell.place, cell.best, cell.aside]),
+    ).toEqual([
+      ["伤害", "53k", "第1", true, "37%"],
+      ["承伤", "20k", "第6", false, null],
+      ["经济", "20k", "第1", true, null],
+      ["参团", "56%", "第5", false, null],
+      ["补刀", "262", "第2", false, null],
+      ["视野", "25", "第5", false, null],
+    ]);
+    // The teams' kills lead the band, the rest as before; each part under its own eyebrow.
+    expect(card?.kills).toEqual({
+      label: "击杀",
+      own: "36",
+      enemy: "16",
+      lead: "own",
+      share: 0.6923,
+    });
+    expect(card?.words).toMatchObject({ figures: "本局表现", sides: "双方对比" });
+  });
+
+  it("names nobody in the block with 显示我的名字 off, and says nothing a missing score would", () => {
+    const unnamed = boardCard(context({ showMine: false, showOthers: true }));
+    expect(unnamed?.player?.name).toBeNull();
+    expect(unnamed?.player?.championName).toBe("阿狸");
+    const detail = sampleDetail(mine({ score: null, grade: null }));
+    const card = boardCard(context({ detail, game: summaryOf(detail) }));
+    expect(card?.player).toMatchObject({ crest: null, ribbon: null, why: null, evaluation: null });
+    expect(card?.player?.champion).toEqual({ kind: "champion", id: 103, initial: "阿" });
+    // The player's own row has no score either: the card prints — for it.
+    expect(card?.sides[0].rows[2]).toMatchObject({ own: true, grade: null, score: null });
+  });
 });
 
 describe("share cards: the recent card", () => {

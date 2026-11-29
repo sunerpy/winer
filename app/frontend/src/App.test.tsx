@@ -2576,7 +2576,13 @@ describe("history", () => {
     await user.click(hide);
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
-        settings: expect.objectContaining({ history: { hideCustomGames: false } }),
+        // The share defaults beside it stay as they were.
+        settings: expect.objectContaining({
+          history: {
+            hideCustomGames: false,
+            share: { ownName: true, otherNames: false, card: "personal" },
+          },
+        }),
       }),
     );
     // A custom game's row says 自定义, its queue's own name the tooltip.
@@ -2627,6 +2633,13 @@ describe("history", () => {
       "div.rounded-10",
     ) as HTMLElement;
     const rows = await within(recent).findAllByRole("button", { pressed: false });
+    // The history's own row: its time says when the game started, to the minute, and how long it
+    // ran.
+    expect(
+      within(rows[2] as HTMLElement).getByTitle(
+        /^(\d{4}-)?\d{1,2}-\d{2} \d{2}:\d{2} · \d+分\d+秒$/,
+      ),
+    ).toBeInTheDocument();
     await user.click(rows[2] as HTMLElement);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
     const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });

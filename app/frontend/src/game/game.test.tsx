@@ -91,7 +91,8 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={DETAIL} highlight="bo" />
       </StoreContext>,
     );
-    const row = (name: string) => screen.getByText(`${name}#1`).closest("li") as HTMLElement;
+    // A line by its Riot ID, the name's tooltip: the tag is drawn apart from the name.
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
     expect(within(row("ann")).getByText("MVP")).toBeInTheDocument();
     expect(within(row("ann")).getByText("8.6")).toBeInTheDocument();
     expect(within(row("ann")).getByText("31%")).toBeInTheDocument();
@@ -124,7 +125,8 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={varied} />
       </StoreContext>,
     );
-    const row = (name: string) => screen.getByText(`${name}#1`).closest("li") as HTMLElement;
+    // A line by its Riot ID, the name's tooltip: the tag is drawn apart from the name.
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
     const picked = (name: string) =>
       [...row(name).querySelectorAll("[title^='全场']")].map((element) =>
         element.getAttribute("title"),
@@ -162,7 +164,8 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={graded} />
       </StoreContext>,
     );
-    const row = (name: string) => screen.getByText(`${name}#1`).closest("li") as HTMLElement;
+    // A line by its Riot ID, the name's tooltip: the tag is drawn apart from the name.
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
     expect(within(row("ann")).getByTitle("单局评级 S · 人形防御塔")).toHaveTextContent("S");
     expect(within(row("bo")).getByTitle("单局评级 B · 有用之人")).toBeInTheDocument();
     expect(within(row("cy")).queryByTitle(/^单局评级/), "no grade, no letter").toBeNull();
@@ -211,7 +214,8 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={healed} />
       </StoreContext>,
     );
-    const row = (name: string) => screen.getByText(`${name}#1`).closest("li") as HTMLElement;
+    // A line by its Riot ID, the name's tooltip: the tag is drawn apart from the name.
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
     // The most healing is the champion's own healing too, as in the client.
     expect(within(row("cy")).getByTitle("全场治疗最多")).toHaveTextContent("163k");
     expect(within(row("bo")).getByText("61k")).toBeInTheDocument();
@@ -248,15 +252,22 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={rift} />
       </StoreContext>,
     );
-    // Both sides' totals are one bar over the teams, ours first: `a : b` a stat.
+    // Both sides' totals are tug bars over the teams: ours on the left of each stat's name,
+    // theirs on the right, and both said in words to a screen reader.
     const sides = screen.getByRole("region", { name: "双方对比" });
     const metric = (name: string) => within(sides).getByText(name).parentElement?.textContent;
-    expect(metric("击杀")).toBe("击杀30 : 20");
-    expect(metric("经济")).toBe("经济60k : 50k");
-    expect(metric("推塔")).toBe("推塔3 : 1");
-    expect(metric("小龙")).toBe("小龙2 : 0");
-    expect(metric("男爵")).toBe("男爵0 : 0");
-    expect(screen.getAllByText(/小龙/), "the teams' heads do not say it again").toHaveLength(1);
+    expect(metric("击杀")).toBe("30击杀20");
+    expect(metric("经济")).toBe("60k经济50k");
+    expect(metric("推塔")).toBe("3推塔1");
+    expect(metric("小龙")).toBe("2小龙0");
+    expect(metric("男爵")).toBe("0男爵0");
+    expect(within(sides).getByText("小龙：我方 2，对方 0")).toBeInTheDocument();
+    expect(within(sides).getAllByText("小龙"), "one bar a stat").toHaveLength(1);
+    for (const head of screen.getAllByRole("banner"))
+      expect(
+        within(head).queryByText(/小龙|男爵/),
+        "the teams' heads do not say it again",
+      ).toBeNull();
   });
 
   it("puts the player's side first under its side's name, and both sides in one bar", () => {
@@ -265,13 +276,15 @@ describe("MatchDetailView", () => {
         <MatchDetailView detail={DETAIL} highlight="cy" />
       </StoreContext>,
     );
+    // Each head names its side, 我方 on the player's, the result, then the team's kills and gold.
     const heads = screen.getAllByRole("banner").map((head) => head.textContent);
     expect(heads, "the red side, whose player is shown, first").toEqual([
-      "红色方失败",
-      "蓝色方胜利",
+      "红色方我方失败击杀 20 · 金币 50k",
+      "蓝色方胜利击杀 30 · 金币 60k",
     ]);
     const sides = screen.getByRole("region", { name: "双方对比" });
-    expect(within(sides).getByText("击杀").parentElement).toHaveTextContent("击杀20 : 30");
+    expect(within(sides).getByText("击杀").parentElement).toHaveTextContent(/^20击杀30$/);
+    expect(within(sides).getByText("击杀：我方 20，对方 30")).toBeInTheDocument();
     expect(within(sides).getByText("我方")).toBeInTheDocument();
     expect(within(sides).getByText("对方")).toBeInTheDocument();
   });
@@ -326,6 +339,97 @@ describe("MatchDetailView", () => {
     expect(screen.queryByRole("region", { name: "双方对比" })).toBeNull();
     expect(screen.queryByText(/蓝色方|红色方/)).toBeNull();
   });
+
+  it("shows a tag only where the whole line fits, judged by the widest its glyphs are drawn", () => {
+    // Drawn widths: the name at 13px from the bundled Instrument Sans's advances, kerning left out
+    // (M .906, O .786, N .736, W 1.089, A .728, L .588, K .692, E .638, R .656), a full-width
+    // glyph an em in Microsoft YaHei; the tag at 11px in JetBrains Mono; MVP's chip 33.32px.
+    const moonwalker = 129.675;
+    const xiaoming = 5 * 13;
+    const tag = 6 * 6.6;
+    const named = (gameName: string, award: PlayerLine["award"]): PlayerLine => ({
+      ...line(gameName, 6.1, award, 20_000, 0.2),
+      name: { gameName, tagLine: "55821" },
+    });
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView
+          detail={{
+            ...DETAIL,
+            teams: [
+              {
+                ...DETAIL.teams[0]!,
+                players: [named("MOONWALKERMAN", null), named("︶ㄣ灬小明", "mvp")],
+              },
+              DETAIL.teams[1]!,
+            ],
+          }}
+        />
+      </StoreContext>,
+    );
+    // jsdom lays nothing out, so the room a line waits for is read from the tag's style: its width
+    // is pushed below zero, the tag hidden, while the name's column is no wider than that room.
+    const tagOf = (gameName: string) =>
+      within(screen.getByTitle(`${gameName}#55821`)).getByText("#55821");
+    const room = (gameName: string) =>
+      Number(/100cqw - (\d+)px/.exec(tagOf(gameName).style.maxWidth)?.[1] ?? Number.NaN);
+    expect(room("MOONWALKERMAN"), "all of the line as drawn").toBeGreaterThanOrEqual(
+      moonwalker + tag,
+    );
+    expect(room("MOONWALKERMAN"), "the name's 145px in the 1240 × 800 pane").toBeGreaterThanOrEqual(
+      145,
+    );
+    expect(room("︶ㄣ灬小明"), "Bopomofo and compatibility forms are an em").toBeGreaterThanOrEqual(
+      xiaoming + tag + 6 + 33.32,
+    );
+    // A tag cut by a face wider still ends in an ellipsis, so it never reads as a whole one.
+    expect(tagOf("MOONWALKERMAN")).toHaveClass("truncate");
+  });
+
+  it("draws a grade's letter at 11px in a hexagon that holds S+ with room to spare", () => {
+    const graded: MatchDetail = {
+      ...DETAIL,
+      teams: [
+        {
+          ...DETAIL.teams[0]!,
+          players: DETAIL.teams[0]!.players.map((player) => ({ ...player, grade: 0 })),
+        },
+        DETAIL.teams[1]!,
+      ],
+    };
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={graded} />
+      </StoreContext>,
+    );
+    const hex = within(screen.getByTitle("ann#1").closest("li")!).getByTitle(/^单局评级 S\+ ·/);
+    expect(hex).toHaveStyle({ width: "20px", height: "22px" });
+    expect(within(hex).getByText("S+")).toHaveClass("text-[11px]");
+  });
+
+  it("keeps a best 10.0 beside its hexagon inside the score's 60px, in a tighter pill", () => {
+    const perfect: MatchDetail = {
+      ...DETAIL,
+      teams: [
+        {
+          ...DETAIL.teams[0]!,
+          players: DETAIL.teams[0]!.players.map((player, index) =>
+            index === 0 ? { ...player, score: 10, grade: 0 } : player,
+          ),
+        },
+        DETAIL.teams[1]!,
+      ],
+    };
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={perfect} />
+      </StoreContext>,
+    );
+    // 20 (hexagon) + 4 + 2 + 31.2 ("10.0" at 13px mono) + 2 = 59.2px, inside 60.
+    const pill = screen.getByText("10.0").closest("span[title]")!;
+    expect(pill).toHaveClass("px-0.5");
+    expect(pill).not.toHaveClass("px-1");
+  });
 });
 
 /** A store that knows two augments and what one of them does. */
@@ -374,7 +478,7 @@ describe("augments", () => {
     );
   });
 
-  it("leave the award on the champion's corner in a history row", () => {
+  it("put a history row's award right after its result, before the queue", () => {
     const game = (award: PlayerLine["award"]) => ({
       gameId: 1,
       queueId: 2400,
@@ -384,24 +488,64 @@ describe("augments", () => {
       line: line("ann", 8.6, award, 45_000, 0.31),
       kind: "matched" as const,
     });
+    const follows = (first: Element, then: Element) =>
+      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+    /** The award's chip sits on the result's line, between the result and the queue's name. */
+    const afterResult = (chip: HTMLElement, result: string) => {
+      const word = screen.getByText(result);
+      expect(chip.parentElement, "on the result's line").toBe(word.parentElement);
+      expect(follows(word, chip), "after the result").toBe(true);
+      expect(follows(chip, screen.getByText("海克斯大乱斗")), "before the queue").toBe(true);
+    };
     const { rerender } = render(
       <StoreContext value={augmentStore()}>
         <MatchRow game={game("mvp")} now={0} />
       </StoreContext>,
     );
     expect(screen.getByText("MVP")).toHaveAttribute("title", "MVP：胜方本局评分最高");
+    afterResult(screen.getByText("MVP"), "胜利");
     rerender(
       <StoreContext value={augmentStore()}>
         <MatchRow game={game("svp")} now={0} />
       </StoreContext>,
     );
     expect(screen.getByText("SVP")).toHaveAttribute("title", "SVP：败方本局评分最高");
+    afterResult(screen.getByText("SVP"), "失败");
     rerender(
       <StoreContext value={augmentStore()}>
         <MatchRow game={game(null)} now={0} />
       </StoreContext>,
     );
     expect(screen.queryByText(/^[MS]VP$/)).toBeNull();
+  });
+
+  it("say on a history row's time when its game started, to the minute, and how long it ran", () => {
+    const startedAt = new Date(2026, 10, 28, 23, 24, 30).getTime();
+    const row = (now: number) => (
+      <StoreContext value={augmentStore()}>
+        <MatchRow
+          now={now}
+          game={{
+            gameId: 1,
+            queueId: 2400,
+            gameMode: "KIWI",
+            startedAt,
+            duration: 999,
+            line: line("ann", 8.6, null, 45_000, 0.31),
+            kind: "matched",
+          }}
+        />
+      </StoreContext>
+    );
+    const { rerender } = render(row(startedAt + 3 * 3_600_000));
+    expect(screen.getByTitle("11-28 23:24 · 16分39秒")).toHaveTextContent(
+      /^3 小时前\s*·\s*16分39秒$/,
+    );
+    // Past a week the date, as the list beside the game has it; another year's says which.
+    rerender(row(new Date(2027, 0, 2, 12).getTime()));
+    expect(screen.getByTitle("2026-11-28 23:24 · 16分39秒")).toHaveTextContent(
+      /^2026-11-28\s*·\s*16分39秒$/,
+    );
   });
 
   it("name a history row's feats, the first three as chips and the rest on hover", () => {
@@ -457,7 +601,8 @@ describe("augments", () => {
         <MatchDetailView detail={marked} />
       </StoreContext>,
     );
-    const row = (name: string) => screen.getByText(`${name}#1`).closest("li") as HTMLElement;
+    // A line by its Riot ID, the name's tooltip: the tag is drawn apart from the name.
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
     const triple = within(row("ann")).getByTitle("三杀：本局最多一次三杀。");
     expect(triple).toHaveTextContent("3");
     expect(within(row("ann")).getByTitle("输出最高：全场对英雄伤害最高。")).toBeInTheDocument();

@@ -280,6 +280,8 @@ export const zhCN = {
   "history.aram": "大乱斗",
   "history.other": "其他",
   "history.detail": "对局详情",
+  // 双方对比: a tug bar's two totals, as a screen reader hears them.
+  "history.sideMetric": "{label}：我方 {ours}，对方 {theirs}",
   "history.damage": "伤害",
   "history.gold": "金币",
   "history.cs": "补刀",
@@ -693,6 +695,15 @@ export const zhCN = {
     "从 ARAM.GG 读取海克斯大乱斗各符文的效果（第三方数据，可能晚于版本更新）；关闭后只显示名称和图标。",
   "settings.autostart": "开机自动启动",
   "settings.autostartHint": "登录 Windows 后在托盘里启动，不弹出窗口。",
+  // 设置 › 通用 › 分享图: where the share dialog starts each time it opens.
+  "settings.share": "分享图",
+  "settings.share.ownName": "默认显示我的名字",
+  "settings.share.ownNameHint": "分享自己的战绩时印上你的游戏名，从不印 #编号。",
+  "settings.share.otherNames": "默认显示其他玩家名字",
+  "settings.share.otherNamesHint": "全场卡上的其他玩家；分享别人的战绩时也包括那位玩家。",
+  "settings.share.card": "分享这一局默认卡片",
+  "settings.share.cardHint":
+    "每次打开分享都从这里起步，窗口里的切换只管这一次；斗魂竞技场只有个人卡。",
   "diag.title": "诊断",
   "diag.hint":
     "检查客户端、它的接口、战绩服务器、数据源、客户端插件、快捷键和更新，只读不写。客户端更新后 winer 会自动检查一次。",
@@ -1392,6 +1403,9 @@ export const zhCN = {
   "share.card.arena": "斗魂竞技场暂不提供全场卡",
   "share.card.list": "列表",
   "share.card.summary": "汇总",
+  // The full-game card's eyebrows: the player's six figures, then the teams' band.
+  "share.figures": "本局表现",
+  "share.sides": "双方对比",
   "share.names": "名字",
   "share.showMine": "显示我的名字",
   "share.showOthers": "显示其他玩家名字",

@@ -291,6 +291,8 @@ export const en: Record<MessageKey, string> = {
   "history.aram": "ARAM",
   "history.other": "Other",
   "history.detail": "Game details",
+  // Both sides: a tug bar's two totals, as a screen reader hears them.
+  "history.sideMetric": "{label}: us {ours}, them {theirs}",
   "history.damage": "Damage",
   "history.gold": "Gold",
   "history.cs": "CS",
@@ -724,6 +726,16 @@ export const en: Record<MessageKey, string> = {
     "Reads what each Hextech ARAM augment does from ARAM.GG (third-party, may lag a patch); off shows names and icons only.",
   "settings.autostart": "Start with Windows",
   "settings.autostartHint": "Starts in the tray after you sign in to Windows, without a window.",
+  // Settings › General › Share images: where the share dialog starts each time it opens.
+  "settings.share": "Share images",
+  "settings.share.ownName": "Show my name by default",
+  "settings.share.ownNameHint": "Your game name on cards of your own history, never the #tag.",
+  "settings.share.otherNames": "Show other players' names by default",
+  "settings.share.otherNamesHint":
+    "The other players on the full-game card, and the player whose history you share.",
+  "settings.share.card": "Default card for Share this game",
+  "settings.share.cardHint":
+    "Each share starts here and a switch in the dialog changes that share only; Arena has the personal card only.",
   "diag.title": "Diagnostics",
   "diag.hint":
     "Checks the client, its routes, the match-history server, the data sources, the in-client plugin, the shortcuts and updates; it only reads. winer runs it once by itself after the client updates.",
@@ -1451,6 +1463,9 @@ export const en: Record<MessageKey, string> = {
   "share.card.arena": "No full-game card for Arena yet",
   "share.card.list": "List",
   "share.card.summary": "Summary",
+  // The full-game card's eyebrows: the player's six figures, then the teams' band.
+  "share.figures": "Performance",
+  "share.sides": "Both sides",
   "share.names": "Names",
   "share.showMine": "Show my name",
   "share.showOthers": "Show other players' names",
