@@ -1,15 +1,16 @@
-// 分享这一局 / 分享近期战绩: one dialog whose preview is the PNG it copies or saves (the personal card,
-// the whole game, or the recent record for the page's filters) with the text beside it. The cards
-// are worked out in ./model and drawn in ./render; none prints a #tag, a game id, a puuid or a note.
+// 分享这一局 / 分享近期战绩 / 分享所选对局: one dialog whose preview is the PNG it copies or saves (the
+// personal card, the whole game, the recent record for the page's filters, or the games picked in
+// the list) with the text beside it. The cards are worked out in ./model and drawn in ./render;
+// none prints a #tag, a game id, a puuid or a note.
 import type { MatchSummary } from "@winer/shared";
-import { Copy, Download, Flame, TriangleAlert, Type } from "lucide-react";
+import { Copy, Download, Flame, MessageCircle, TriangleAlert, Type } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { errorMessage } from "../../../lib/backend";
+import { type ChatApp, errorMessage } from "../../../lib/backend";
 import { cx } from "../../../lib/cx";
 import { FEATS } from "../../../lib/feats";
 import { useCached } from "../../../lib/historyCache";
-import { useLanguage, useT } from "../../../lib/i18n";
+import { type MessageKey, useLanguage, useT } from "../../../lib/i18n";
 import { type AppStore, useCatalog, useLive, useSettings, useStore } from "../../../lib/store";
 import { useAsync } from "../../../lib/useAsync";
 import { Logo } from "../../../shell/Logo";
@@ -26,11 +27,19 @@ import {
 import { exportStem } from "../records";
 import { regionArgs, regionName } from "../regions";
 import { SCALE, WIDTH, readKit } from "./canvas";
-import { type ShareCard, boardAvailable, boardCard, matchCard, recordCard } from "./model";
-import { HEIGHT, type Rendered, renderCard } from "./render";
+import {
+  type ShareCard,
+  boardAvailable,
+  boardCard,
+  matchCard,
+  pickedCard,
+  pickedGames,
+  recordCard,
+} from "./model";
+import { HEIGHT, type Rendered, heightOf, pickedHeight, renderCard } from "./render";
 import { shareText } from "./text";
 
-export type ShareKind = "match" | "board" | "record";
+export type ShareKind = "match" | "board" | "record" | "picked";
 
 export interface ShareDialogProps {
   /** The card the dialog shows; `null` while it is closed. */
@@ -51,6 +60,11 @@ export interface ShareDialogProps {
   scope: string;
   /** The champion the filters pick, if any: 近期战绩's art. */
   champion: number | null;
+  /** The games picked in the list's 多选, newest first, for kind "picked". */
+  picked: MatchSummary[];
+  /** Whether a game without an award is known to have none: false for the client's own copy of
+   *  the games, which carries no awards (`awardsUnknown`). */
+  awardsKnown: boolean;
 }
 
 export function ShareDialog(props: ShareDialogProps) {
@@ -114,6 +128,17 @@ type Drawn =
   | { card: ShareCard; rendered: Rendered; url: string }
   | { card: ShareCard; error: unknown };
 
+/** The picked games as their rows, or as the recent card over them. */
+type PickedView = "list" | "summary";
+
+/** The chat apps a card can be pasted into, in the order their buttons stand, with the words of
+ *  each button and of the toast that says to open the app where it shows no window. */
+const CHAT_APPS: readonly ChatApp[] = ["wechat", "qq"];
+const CHAT: Record<ChatApp, { label: MessageKey; open: MessageKey }> = {
+  wechat: { label: "share.copyToWechat", open: "share.openWechat" },
+  qq: { label: "share.copyToQq", open: "share.openQq" },
+};
+
 function OpenShare({
   kind,
   onKind,
@@ -125,6 +150,8 @@ function OpenShare({
   games,
   scope,
   champion,
+  picked,
+  awardsKnown,
 }: ShareDialogProps & { kind: ShareKind }) {
   const t = useT();
   const language = useLanguage();
@@ -143,7 +170,12 @@ function OpenShare({
   const [now] = useState(() => Date.now());
   const [fitWidth, setFitWidth] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pickedView, setPickedView] = useState<PickedView>("list");
   const recent = kind === "record";
+  const picking = kind === "picked";
+  // 个人 and 全场 read one game's scoreboard; 近期战绩 and the picked games read the player's record.
+  const single = !recent && !picking;
+  const chosen = useMemo(() => pickedGames(picked), [picked]);
   const region = regionName(t, platformId ?? current);
   const { titles } = settings.general;
   const { tiers, customTiers } = settings.automation.callout;
@@ -154,43 +186,64 @@ function OpenShare({
     game ? store.history.detail(viewer, game.gameId, platformId) : undefined,
     () => store.backend.call("get_match_detail", { gameId, ...regionArgs(platformId) }),
     (value) => store.history.putDetail(viewer, value, platformId),
-    { refresh: false, deps: [gameId, platformId], enabled: !recent && game !== null },
+    { refresh: false, deps: [gameId, platformId], enabled: single && game !== null },
   );
   const summary = useCached(
     store.history.summary(viewer, puuid, platformId),
     () => store.backend.call("get_player_summary", { puuid, ...regionArgs(platformId) }),
     (value) => store.history.putSummary(viewer, value, platformId),
-    { refresh: false, deps: [puuid, platformId], enabled: recent },
+    { refresh: false, deps: [puuid, platformId], enabled: !single },
   );
-  // Asked as the page asks it, once the record is in, so its words follow the rating settings.
+  // Asked as the page asks it, once the record is in, so its words follow the rating settings. The
+  // picked games ask it with the dialog, so that 汇总 is there as soon as it is chosen.
   const standing = useAsync(
     () => store.backend.call("get_player_standing", { puuid, ...regionArgs(platformId) }),
     [puuid, platformId, tiers, customTiers.join("\n"), language, titles],
-    recent && summary.data !== undefined,
+    !single && summary.data !== undefined,
   );
+  // The chat apps running as the dialog opens, a button each; none where none runs (or the
+  // platform has none to bring forward).
+  const chats = useAsync(() => store.backend.call("get_chat_apps"), [store]);
+  const apps = CHAT_APPS.filter((app) => chats.data?.includes(app));
   const standingRead = standing.data !== undefined || standing.error !== undefined;
 
   const line = detail.data?.teams
     .flatMap((team) => team.players)
     .find((entry) => entry.puuid === puuid);
-  const remake = !recent && Boolean(game?.line.remake || line?.remake);
+  const remake = single && Boolean(game?.line.remake || line?.remake);
   const boardOk = detail.data
     ? boardAvailable(detail.data)
     : game?.gameMode.toUpperCase() !== "CHERRY";
-  const shown: ShareKind = kind === "board" && !boardOk ? "match" : kind;
+  // Of a game's two cards, the one shown: 全场 waits for a board of two sides.
+  const shown = kind === "board" && boardOk ? "board" : "match";
 
   const card = useMemo<ShareCard | null>(() => {
-    if (recent) {
-      if (!summary.data || !standingRead) return null;
+    if (!single) {
+      if (!summary.data) return null;
+      if (picking && pickedView === "list")
+        return pickedCard({
+          games: chosen,
+          summary: summary.data,
+          region,
+          showMine,
+          awardsKnown,
+          now,
+          catalog,
+          t,
+          language,
+        });
+      if (!standingRead) return null;
+      // 近期战绩 over the filters' games, or 汇总 over the picked ones.
       return recordCard({
-        games,
-        scope,
-        champion,
+        games: picking ? chosen : games,
+        scope: picking ? t("share.pickedScope", { n: chosen.length }) : scope,
+        champion: picking ? null : champion,
         summary: summary.data,
         standing: standing.data ?? null,
         crossRegion: platformId !== undefined,
         region,
         showMine,
+        awardsKnown,
         now,
         catalog,
         t,
@@ -212,7 +265,11 @@ function OpenShare({
     };
     return shown === "board" ? boardCard(context) : matchCard(context);
   }, [
-    recent,
+    single,
+    picking,
+    pickedView,
+    chosen,
+    awardsKnown,
     summary.data,
     standingRead,
     standing.data,
@@ -235,7 +292,14 @@ function OpenShare({
     shown,
   ]);
   const text = useMemo(() => (card ? shareText(card, t) : ""), [card, t]);
-  const height = HEIGHT[card?.kind ?? (recent ? "record" : shown)];
+  // The card's own height, or, until it is worked out, the one it will have.
+  const height = card
+    ? heightOf(card)
+    : single
+      ? HEIGHT[shown]
+      : picking && pickedView === "list"
+        ? pickedHeight(chosen.length)
+        : HEIGHT.record;
 
   const art = card?.art ?? null;
   const skins = useAsync(() => baseSplashes(store), [store], art !== null);
@@ -289,7 +353,7 @@ function OpenShare({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const imageHeight = image ? HEIGHT[image.card.kind] : height;
+  const imageHeight = image ? heightOf(image.card) : height;
   const scale = fitWidth
     ? box.width / WIDTH
     : Math.min(box.width / WIDTH, box.height / imageHeight);
@@ -298,14 +362,15 @@ function OpenShare({
   // The image buttons hand over a drawing, which starts once the splashes have answered (or
   // failed to); one that failed is the well's to say and to draw again.
   const drawable = ready && splashRead && !failed;
-  const copyImage = () => {
+  /** Hands the newest drawing to the clipboard; `copied` follows once the clipboard has it. */
+  const writeImage = (copied: () => void) => {
     const blob = pending.current;
     if (!drawable || !blob) return;
     try {
       // The promise itself goes to the clipboard inside the click, so a card still being drawn
       // keeps the click's permission to write.
       navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
-        () => toast(t("share.imageCopied"), "ok"),
+        copied,
         // Refused because the drawing failed, or by the clipboard itself.
         () =>
           blob.then(
@@ -317,6 +382,19 @@ function OpenShare({
       toast(t("share.imageRefused"), "danger");
     }
   };
+  const copyImage = () => writeImage(() => toast(t("share.imageCopied"), "ok"));
+  // 复制并切到微信 / QQ: the image as 复制图片 copies it, then the app's window comes forward. winer
+  // starts no program: an app without a window to show is the user's to open.
+  const copyTo = (app: ChatApp) =>
+    writeImage(() => {
+      store.backend.call("focus_chat_app", { app }).then(
+        (focus) =>
+          focus === "focused"
+            ? toast(t("share.pasteInChat"), "ok")
+            : toast(t(CHAT[app].open), "info"),
+        () => toast(t(CHAT[app].open), "info"),
+      );
+    });
   const saveImage = async () => {
     const blob = pending.current;
     if (!card || !drawable || !blob || saving) return;
@@ -327,13 +405,9 @@ function OpenShare({
           ? card.championName
           : card.kind === "board"
             ? (card.sides[0].rows.find((row) => row.own)?.championName ?? "")
-            : t("share.recentStem");
+            : t(picking ? "share.pickedStem" : "share.recentStem");
       const file = await store.backend.call("save_export", {
-        stem: exportStem(
-          t("share.brand"),
-          name,
-          new Date(card.kind === "record" ? now : (game?.startedAt ?? now)),
-        ),
+        stem: exportStem(t("share.brand"), name, new Date(single ? (game?.startedAt ?? now) : now)),
         format: "png",
         contents: await base64(await blob),
       });
@@ -354,13 +428,13 @@ function OpenShare({
     }
   };
 
-  const loadError = recent
-    ? summary.data
+  const loadError = single
+    ? detail.data
       ? null
-      : summary.error
-    : detail.data
+      : detail.error
+    : summary.data
       ? null
-      : detail.error;
+      : summary.error;
   const [metaBefore = "", metaAfter = ""] = t("share.meta", { size: "{size}" }).split("{size}");
   const idle = ready ? undefined : true;
   const undrawn = drawable ? undefined : true;
@@ -369,10 +443,25 @@ function OpenShare({
       open
       onClose={onClose}
       size="lg"
-      title={t(recent ? "share.recentTitle" : "share.gameTitle")}
+      title={t(recent ? "share.recentTitle" : picking ? "share.pickedTitle" : "share.gameTitle")}
       closeLabel={t("common.close")}
       footer={
         <>
+          {apps.length > 0 && (
+            <div className="mr-auto flex items-center gap-2">
+              {apps.map((app) => (
+                <Button
+                  key={app}
+                  icon={MessageCircle}
+                  aria-disabled={undrawn}
+                  className="aria-disabled:opacity-50"
+                  onClick={() => copyTo(app)}
+                >
+                  {t(CHAT[app].label)}
+                </Button>
+              ))}
+            </div>
+          )}
           <Button
             icon={Type}
             aria-disabled={idle}
@@ -439,8 +528,8 @@ function OpenShare({
                   retryLabel={t("common.retry")}
                   onRetry={() => {
                     if (failed) setNonce((value) => value + 1);
-                    else if (recent) summary.reload();
-                    else detail.reload();
+                    else if (single) detail.reload();
+                    else summary.reload();
                   }}
                 />
               ) : (
@@ -462,7 +551,22 @@ function OpenShare({
           )}
         </div>
         <aside className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto">
-          {!recent && (
+          {picking && (
+            <section className="flex flex-col gap-2">
+              <h3 className="eyebrow">{t("share.card")}</h3>
+              <Segmented<PickedView>
+                size="sm"
+                label={t("share.card")}
+                value={pickedView}
+                onChange={setPickedView}
+                options={[
+                  { value: "list", label: t("share.card.list") },
+                  { value: "summary", label: t("share.card.summary") },
+                ]}
+              />
+            </section>
+          )}
+          {single && (
             <section className="flex flex-col gap-2">
               <h3 className="eyebrow">{t("share.card")}</h3>
               <Segmented<ShareKind>
@@ -491,7 +595,7 @@ function OpenShare({
               {t("share.showMine")}
               <Toggle checked={showMine} onChange={setShowMine} label={t("share.showMine")} />
             </label>
-            {!recent && (
+            {single && (
               <label
                 className={cx(
                   "flex items-center justify-between gap-3 text-[12.5px]",

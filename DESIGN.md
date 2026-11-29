@@ -225,7 +225,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   has an accent border with an inset accent line; exactly one row is selected. The list is a
   listbox: ↑ / ↓ move across pages, PageUp / PageDown, Home / End. Under it a compact pager
   (‹‹ ‹ 3 / 16 › ››, the readout opens a page field) and 每页: 自动 (as many rows as fit), 10, 15,
-  25, 50, remembered. Every available page is read in the background, 50 a request; while the
+  25, 50, remembered. 多选 (ListChecks, `aria-pressed`) in the list's head puts a checkbox before
+  every row: a click or Space picks the row, Esc leaves; a bar above the pager reads 已选 N 场 ·
+  本页全选 · 清空 · 分享所选. At most 10 games, kept across pages, dropped when the filters no longer
+  show them; a remake cannot be picked. Every available page is read in the background, 50 a request; while the
   server is busy and sends short pages, reading stops once the page in view is full whatever the
   filters leave, and 战绩服务器繁忙 · 继续读取 reads one batch a click. A game from the client's own
   copy lacks score and award in the list, so MVP / SVP are disabled there; its scoreboard is
@@ -233,7 +236,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   the patch, the game id to copy, newer / older, and 分享; then 本局表现, 双方对比 (kills, gold,
   towers, dragons and barons as a : b over an accent bar, two-sided maps only) and the scoreboard.
   A teammate's line opens their history with a way back to this game; the overview's recent games
-  open on the game clicked. Without a client, the page can search and show players cached during
+  open on the game clicked. 刷新战绩 (RefreshCw) in the player strip lets the core's copies of the
+  player's newest games and record go, then reads them again; it turns while it reads, a read with
+  nothing new says 已是最新. Without a client, the page can search and show players cached during
   this process, but says plainly that a new lookup needs the client's sign-in credentials. A player
   seen a moment ago is drawn at once from what was shown, with the filters and the game left
   selected, and checked for new games behind it.
@@ -251,7 +256,13 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   quip in 「」. Every figure is mono; a game's figures carry the line's place in the game (第1 in
   `best`). Text is 12px at least. A card never prints a #tag, a game id, a puuid or a note; the own
   name is a switch (on for one's own history), other players' names a second one, off by default
-  and on the full-game card only; both reset each time the dialog opens.
+  and on the full-game card only; both reset each time the dialog opens. 分享所选 has a fourth card,
+  540 wide and 380 + 56 a game tall (940 for ten): the recent card's head, a summary of the picked
+  games, and one row a game in the full-game card's row style; its 卡片 switch is 列表 · 汇总, 汇总
+  being the recent card over the picked games. Where the client's own copy left awards unknown,
+  no card counts or draws MVP and SVP, and an empty score is —. When WeChat or QQ runs, the footer
+  offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
+  front, to be pasted with Ctrl+V; winer never starts a program for it.
 - **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
   label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
   giving the rule: the games looked at, the modes counted, the remakes and the games passed over.

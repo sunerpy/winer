@@ -1,8 +1,9 @@
 // Everything a share card prints, worked out before anything is drawn: the personal card and the
 // full-game card from the game's scoreboard (never the history list's row, which lacks a client
 // copy's score and award), the recent card from the games the filters leave and the player's
-// standing. The user's choices about names are applied here, so the renderer and the text only
-// lay the result out. Nothing here carries a #tag, a game id, a puuid or a note.
+// standing, the picked card from the games picked in the list (their rows, as the list has them).
+// The user's choices about names are applied here, so the renderer and the text only lay the
+// result out. Nothing here carries a #tag, a game id, a puuid or a note.
 import {
   GRADE_LETTERS,
   compact,
@@ -209,6 +210,20 @@ export interface ChampionTile {
 
 export type CountTone = "accent" | "neutral" | "penta" | "quadra" | "legend";
 
+/** A record's headline over its games: the win rate, the wins and losses, KDA, the average. */
+export interface Figures {
+  rate: string;
+  rateInk: Ink;
+  wins: number;
+  losses: number;
+  record: string;
+  games: string;
+  kda: string;
+  kdaInk: Ink;
+  average: string;
+  grade: Grade | null;
+}
+
 export interface RecordCard {
   kind: "record";
   /** The champion whose splash heads the card: the filters' one, else the most played. */
@@ -240,18 +255,7 @@ export interface RecordCard {
     quip: string | null;
   } | null;
   scope: string;
-  figures: {
-    rate: string;
-    rateInk: Ink;
-    wins: number;
-    losses: number;
-    record: string;
-    games: string;
-    kda: string;
-    kdaInk: Ink;
-    average: string;
-    grade: Grade | null;
-  };
+  figures: Figures;
   /** The scope's newest games, at most 50, and where the best game sits among them. */
   strip: { results: ("win" | "loss" | "remake")[]; best: number | null };
   streak: { text: string; ink: "win" | "loss" } | null;
@@ -279,7 +283,56 @@ export interface RecordCard {
   };
 }
 
-export type ShareCard = MatchCard | BoardCard | RecordCard;
+/** One picked game: what the list's row knows of it. */
+export interface PickedRow {
+  champion: Picture;
+  /** For the text: the card shows the champion's icon alone. */
+  championName: string;
+  /** `胜`, `负`, or Arena's `第 3 名`. */
+  result: { text: string; ink: "win" | "loss" };
+  queue: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  kda: { value: string; ink: Ink };
+  grade: Grade | null;
+  /** `null` for a game without a score: the card prints —. `best` marks the best of several. */
+  score: { text: string; ink: Ink; best: boolean } | null;
+  /** `null` where the game has none, or where it is not known (`PickedContext.awardsKnown`). */
+  award: Award | null;
+  /** The game's feats, most telling first: two at most. */
+  medals: Medal[];
+  /** `11-29`. */
+  date: string;
+}
+
+export interface PickedCard {
+  kind: "picked";
+  /** The champion whose splash heads the card: the most played of the games. */
+  art: number | null;
+  /** That champion's icon, where the splash does not load. */
+  artIcon: Picture | null;
+  profile: Picture;
+  level: string;
+  name: string | null;
+  region: string;
+  figures: Figures;
+  /** How many MVPs and SVPs, none included; `null` where the games cannot say. */
+  awards: { mvp: number; svp: number } | null;
+  /** Newest first, ten at most. */
+  rows: PickedRow[];
+  asOf: string;
+  words: {
+    plate: string;
+    rate: string;
+    kda: string;
+    average: string;
+    score: string;
+    brand: string;
+  };
+}
+
+export type ShareCard = MatchCard | BoardCard | RecordCard | PickedCard;
 
 export interface GameContext {
   game: MatchSummary;
@@ -309,11 +362,31 @@ export interface RecordContext {
   crossRegion: boolean;
   region: string;
   showMine: boolean;
+  /** Whether a game without an award is known to have none (ShareDialogProps.awardsKnown): when
+   *  not, the card counts no MVP or SVP and names no award. */
+  awardsKnown: boolean;
   now: number;
   catalog: Catalog | null;
   t: Translate;
   language: Language;
 }
+
+export interface PickedContext {
+  /** The games picked in the list, newest first. */
+  games: readonly MatchSummary[];
+  summary: PlayerSummary;
+  region: string;
+  showMine: boolean;
+  /** As on the recent card: when not known, no MVP or SVP is counted or drawn. */
+  awardsKnown: boolean;
+  now: number;
+  catalog: Catalog | null;
+  t: Translate;
+  language: Language;
+}
+
+/** At most this many games on the picked card: ten rows keep it within the board card's 960. */
+export const PICKED_LIMIT = 10;
 
 /** A game's grade floors, S+ to E, as the core sets them (`rating::GAME_GRADES`); under them F. */
 const GAME_GRADES = [9, 8, 7, 6, 5, 4, 3] as const;
@@ -820,6 +893,80 @@ export function boardCard(context: GameContext): BoardCard | null {
   };
 }
 
+// ---- The record over many games ------------------------------------------------------------------
+
+/** The headline over `played` (no remake among them), and its average as the card rounds it. */
+function figuresOf(
+  played: readonly MatchSummary[],
+  t: Translate,
+): { figures: Figures; average: number | null } {
+  const wins = played.filter((game) => game.line.win).length;
+  const ratio = played.length > 0 ? wins / played.length : null;
+  const sum = (read: (line: PlayerLine) => number) =>
+    played.reduce((total, game) => total + read(game.line), 0);
+  const value = kda(
+    sum((line) => line.kills),
+    sum((line) => line.deaths),
+    sum((line) => line.assists),
+  );
+  const scores = played.flatMap((game) => (game.line.score === null ? [] : [game.line.score]));
+  // To one place before it is graded, as the card prints it and as the core rounds a game's score
+  // (`rating::round1`): 6.96 is 7.0, an A.
+  const average =
+    scores.length > 0
+      ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
+      : null;
+  return {
+    average,
+    figures: {
+      rate: percent(ratio),
+      rateInk: rateInk(ratio),
+      wins,
+      losses: played.length - wins,
+      record: t("share.record", { wins, losses: played.length - wins }),
+      games: t("share.gamesTotal", { n: played.length }),
+      kda: formatKda(value),
+      kdaInk: kdaInk(value),
+      average: average !== null ? average.toFixed(1) : "—",
+      grade: average !== null ? gradeAt(gradeOf(average)) : null,
+    },
+  };
+}
+
+/** The highest-scored of `played`, which come newest first: on a tie the newer game. */
+function bestOf(played: readonly MatchSummary[]): MatchSummary | null {
+  let best: MatchSummary | null = null;
+  for (const game of played)
+    if (game.line.score !== null && (best === null || game.line.score > (best.line.score ?? 0)))
+      best = game;
+  return best;
+}
+
+interface Played {
+  games: number;
+  wins: number;
+  k: number;
+  d: number;
+  a: number;
+}
+
+/** The champions of `played`, the most played first, then the most won, then the newest. */
+function favourites(played: readonly MatchSummary[]): [number, Played][] {
+  const pool = new Map<number, Played>();
+  for (const game of played) {
+    // A mode's copy counts as its champion, as the page's champion filter counts it.
+    const id = folded(game.line.championId);
+    const entry = pool.get(id) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
+    entry.games += 1;
+    entry.wins += game.line.win ? 1 : 0;
+    entry.k += game.line.kills;
+    entry.d += game.line.deaths;
+    entry.a += game.line.assists;
+    pool.set(id, entry);
+  }
+  return [...pool.entries()].sort(([, a], [, b]) => b.games - a.games || b.wins - a.wins);
+}
+
 // ---- The recent card ----------------------------------------------------------------------------
 
 function rankCell(label: string, rank: Rank | null, context: RecordContext): RankCell {
@@ -844,30 +991,10 @@ function rankCell(label: string, rank: Rank | null, context: RecordContext): Ran
 
 /** The recent card: the scope's own numbers, under the standing the core rates on its own scope. */
 export function recordCard(context: RecordContext): RecordCard {
-  const { games, catalog, summary, t, language } = context;
+  const { games, catalog, summary, t, language, awardsKnown } = context;
   const played = games.filter((game) => !game.line.remake);
-  const wins = played.filter((game) => game.line.win).length;
-  const ratio = played.length > 0 ? wins / played.length : null;
-  const sum = (read: (line: PlayerLine) => number) =>
-    played.reduce((total, game) => total + read(game.line), 0);
-  const value = kda(
-    sum((line) => line.kills),
-    sum((line) => line.deaths),
-    sum((line) => line.assists),
-  );
-  const scores = played.flatMap((game) => (game.line.score === null ? [] : [game.line.score]));
-  // To one place before it is graded, as the card prints it and as the core rounds a game's score
-  // (`rating::round1`): 6.96 is 7.0, an A.
-  const average =
-    scores.length > 0
-      ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
-      : null;
-
-  // Newest first: on a tie the newer game stays the best one.
-  let best: MatchSummary | null = null;
-  for (const game of played)
-    if (game.line.score !== null && (best === null || game.line.score > (best.line.score ?? 0)))
-      best = game;
+  const { figures, average } = figuresOf(played, t);
+  const best = bestOf(played);
   const strip = games.slice(0, 50);
   const marker = best ? strip.indexOf(best) : -1;
 
@@ -881,34 +1008,23 @@ export function recordCard(context: RecordContext): RecordCard {
 
   const count = (test: (line: PlayerLine) => boolean) =>
     played.filter((game) => test(game.line)).length;
-  const counts = (
-    [
-      ["MVP", "accent", count((line) => line.award === "mvp")],
-      ["SVP", "neutral", count((line) => line.award === "svp")],
-      [t("feat.penta"), "penta", count((line) => line.feats.includes("penta"))],
-      [t("feat.quadra"), "quadra", count((line) => line.feats.includes("quadra"))],
-      [t("feat.legendary"), "legend", count((line) => line.feats.includes("legendary"))],
-    ] as const
-  )
-    .filter(([, , n]) => n > 0)
-    .map(([label, tone, n]) => ({ label, tone, n }));
+  // The client's own copy of the games carries no award: none is counted where none can be known.
+  const awards: [string, CountTone, number][] = awardsKnown
+    ? [
+        ["MVP", "accent", count((line) => line.award === "mvp")],
+        ["SVP", "neutral", count((line) => line.award === "svp")],
+      ]
+    : [];
+  const tallies: [string, CountTone, number][] = [
+    ...awards,
+    [t("feat.penta"), "penta", count((line) => line.feats.includes("penta"))],
+    [t("feat.quadra"), "quadra", count((line) => line.feats.includes("quadra"))],
+    [t("feat.legendary"), "legend", count((line) => line.feats.includes("legendary"))],
+  ];
+  const counts = tallies.filter(([, , n]) => n > 0).map(([label, tone, n]) => ({ label, tone, n }));
 
-  const pool = new Map<number, { games: number; wins: number; k: number; d: number; a: number }>();
-  for (const game of played) {
-    // A mode's copy counts as its champion, as the page's champion filter counts it.
-    const id = folded(game.line.championId);
-    const entry = pool.get(id) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
-    entry.games += 1;
-    entry.wins += game.line.win ? 1 : 0;
-    entry.k += game.line.kills;
-    entry.d += game.line.deaths;
-    entry.a += game.line.assists;
-    pool.set(id, entry);
-  }
-  const favourites = [...pool.entries()].sort(
-    ([, a], [, b]) => b.games - a.games || b.wins - a.wins,
-  );
-  const champions = favourites.slice(0, 3).map(([id, entry]): ChampionTile => {
+  const pool = favourites(played);
+  const champions = pool.slice(0, 3).map(([id, entry]): ChampionTile => {
     const rate = entry.wins / entry.games;
     const tileKda = kda(entry.k, entry.d, entry.a);
     return {
@@ -921,7 +1037,7 @@ export function recordCard(context: RecordContext): RecordCard {
       kdaInk: kdaInk(tileKda),
     };
   });
-  const art = context.champion ?? favourites[0]?.[0] ?? null;
+  const art = context.champion ?? pool[0]?.[0] ?? null;
 
   const rating = context.standing?.rating ?? null;
   const band = context.standing?.band ?? null;
@@ -982,18 +1098,7 @@ export function recordCard(context: RecordContext): RecordCard {
           }
         : null,
     scope: context.scope,
-    figures: {
-      rate: percent(ratio),
-      rateInk: rateInk(ratio),
-      wins,
-      losses: played.length - wins,
-      record: t("share.record", { wins, losses: played.length - wins }),
-      games: t("share.gamesTotal", { n: played.length }),
-      kda: formatKda(value),
-      kdaInk: kdaInk(value),
-      average: average !== null ? average.toFixed(1) : "—",
-      grade: average !== null ? gradeAt(gradeOf(average)) : null,
-    },
+    figures,
     strip: {
       results: strip.map((game) => (game.line.remake ? "remake" : game.line.win ? "win" : "loss")),
       best: marker >= 0 ? marker : null,
@@ -1009,7 +1114,7 @@ export function recordCard(context: RecordContext): RecordCard {
             line: `${best.line.kills}/${best.line.deaths}/${best.line.assists}`,
             score: best.line.score.toFixed(1),
             grade: best.line.grade !== null ? gradeAt(best.line.grade) : null,
-            award: best.line.award,
+            award: awardsKnown ? best.line.award : null,
             date: monthDay(best.startedAt),
           }
         : null,
@@ -1021,6 +1126,95 @@ export function recordCard(context: RecordContext): RecordCard {
       average: t("share.average"),
       latest: t("share.latest"),
       best: t("share.best"),
+      score: t("share.score"),
+      brand: t("share.brand"),
+    },
+  };
+}
+
+// ---- The picked card ----------------------------------------------------------------------------
+
+/** The games a picked card shows: newest first, ten at most, and no remake (one cannot be picked,
+ *  and counts toward nothing). */
+export function pickedGames(games: readonly MatchSummary[]): MatchSummary[] {
+  return games
+    .filter((game) => !game.line.remake)
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, PICKED_LIMIT);
+}
+
+function pickedRow(game: MatchSummary, best: boolean, context: PickedContext): PickedRow {
+  const { catalog, t } = context;
+  const { line } = game;
+  const value = kda(line.kills, line.deaths, line.assists);
+  const award = context.awardsKnown ? line.award : null;
+  return {
+    champion: championPicture(catalog, line.championId),
+    championName: championName(catalog, line.championId),
+    result: {
+      text:
+        line.placement !== null
+          ? t("history.placement", { n: line.placement })
+          : t(line.win ? "common.win" : "common.loss"),
+      ink: line.win ? "win" : "loss",
+    },
+    queue: queueShort(game, catalog, t),
+    kills: line.kills,
+    deaths: line.deaths,
+    assists: line.assists,
+    kda: { value: formatKda(value), ink: kdaInk(value) },
+    grade: line.score !== null && line.grade !== null ? gradeAt(line.grade) : null,
+    // As the full-game card's scores: the best in `best`, an MVP's in the accent, a high one in fg.
+    score:
+      line.score === null
+        ? null
+        : {
+            text: line.score.toFixed(1),
+            ink: best
+              ? "best"
+              : award === "mvp"
+                ? "accent-text"
+                : line.score >= 7.5
+                  ? "fg"
+                  : "fg-muted",
+            best,
+          },
+    award,
+    medals: line.feats
+      .slice(0, 2)
+      .map((feat) => ({ feat, tone: FEATS[feat].tone, text: t(FEATS[feat].name) })),
+    date: monthDay(game.startedAt),
+  };
+}
+
+/** The picked card: the games picked in the list, each its row, under their record. Each game is
+ *  what the list's row knows: a client's own copy has no score, and its awards may not be known. */
+export function pickedCard(context: PickedContext): PickedCard {
+  const { catalog, summary, t } = context;
+  const games = pickedGames(context.games);
+  const { figures } = figuresOf(games, t);
+  // The best game is worth marking among several scored ones only.
+  const scored = games.filter((game) => game.line.score !== null).length;
+  const best = scored > 1 ? bestOf(games) : null;
+  const art = favourites(games)[0]?.[0] ?? null;
+  const count = (award: Award) => games.filter((game) => game.line.award === award).length;
+  return {
+    kind: "picked",
+    art,
+    artIcon: art === null ? null : championPicture(catalog, art),
+    profile: { kind: "profile", id: summary.iconId, initial: "" },
+    level: String(summary.level),
+    name: context.showMine ? (summary.name?.gameName ?? null) : null,
+    region: context.region,
+    figures,
+    awards: context.awardsKnown ? { mvp: count("mvp"), svp: count("svp") } : null,
+    rows: games.map((game) => pickedRow(game, game === best, context)),
+    asOf: t("share.asOf", { date: day(context.now) }),
+    words: {
+      plate: t("share.picked"),
+      rate: t("common.winRate"),
+      kda: t("common.kda"),
+      average: t("share.average"),
       score: t("share.score"),
       brand: t("share.brand"),
     },

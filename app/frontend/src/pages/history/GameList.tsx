@@ -21,12 +21,14 @@ import {
   CircleAlert,
   Download,
   Info,
+  ListChecks,
   Share2,
   TriangleAlert,
 } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -58,6 +60,7 @@ import {
 import type { Sums } from "./filters";
 import { outcome, scoreTone } from "./look";
 import { PAGE_SIZES, type PageSize, fitRows } from "./paging";
+import { PICK_LIMIT, canPickPage } from "./picking";
 
 const DAY = 86_400_000;
 
@@ -99,8 +102,76 @@ function Marks({ feats }: { feats: readonly Feat[] }) {
   );
 }
 
+/** What a row says, in words: `新对局，胜利，单双排，阿狸，5/2/7，评分 8.1，MVP，三杀，3 小时前`. */
+function rowLabel(
+  game: MatchSummary,
+  fresh: boolean,
+  now: number,
+  words: { t: Translate; language: Language; catalog: ReturnType<typeof useCatalog> },
+): string {
+  const { t, language, catalog } = words;
+  const line = game.line;
+  return [
+    fresh ? t("history.newGame") : null,
+    outcome(game, t).word,
+    queueShort(game, catalog, t),
+    catalog?.champions.get(line.championId)?.shortName,
+    `${line.kills}/${line.deaths}/${line.assists}`,
+    line.score !== null ? t("history.rowScore", { score: line.score.toFixed(1) }) : null,
+    line.award?.toUpperCase(),
+    ...line.feats.map((feat) => t(FEATS[feat].name)),
+    when(game, now, language, t, false).at,
+  ]
+    .filter(Boolean)
+    .join(t("history.rowJoin"));
+}
+
+/** A row's place in 多选: picked or not, and the click that changes it. */
+interface RowPick {
+  picked: boolean;
+  onToggle: () => void;
+}
+
+/** 多选's checkbox: a real one, named for its game, that a click on it or on its row turns. The
+ *  list keeps the focus (Space picks the game in focus there), so the box never takes it. A
+ *  remake has nothing to share and cannot be picked. */
+function PickBox({ pick, disabled, label }: { pick: RowPick; disabled: boolean; label: string }) {
+  const t = useT();
+  return (
+    <span
+      title={disabled ? t("history.shareRemake") : undefined}
+      className="relative grid size-4 shrink-0 place-items-center"
+    >
+      <input
+        type="checkbox"
+        tabIndex={-1}
+        checked={pick.picked}
+        disabled={disabled}
+        aria-label={label}
+        onChange={pick.onToggle}
+        // The row's own click would turn it a second time.
+        onClick={(event) => event.stopPropagation()}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.currentTarget
+            .closest<HTMLElement>('[role="listbox"]')
+            ?.focus({ preventScroll: true });
+        }}
+        className="peer size-4 appearance-none rounded-4 bg-inset transition-colors duration-150 hairline checked:border-accent! checked:bg-accent disabled:opacity-40"
+      />
+      <Check
+        aria-hidden
+        size={12}
+        strokeWidth={3}
+        className="pointer-events-none absolute hidden text-accent-fg peer-checked:block"
+      />
+    </span>
+  );
+}
+
 /** One game of the column: the result's edge and tint, the champion with its award and level,
- *  result and short queue, age and length with two feat marks, K/D/A and the score. */
+ *  result and short queue, age and length with two feat marks, K/D/A and the score; in 多选 a
+ *  checkbox after the edge, and a click picks the game rather than only showing it. */
 function MatchListItem({
   game,
   id,
@@ -108,6 +179,7 @@ function MatchListItem({
   fresh,
   wide,
   now,
+  pick,
   onPick,
 }: {
   game: MatchSummary;
@@ -117,6 +189,8 @@ function MatchListItem({
   fresh: boolean;
   wide: boolean;
   now: number;
+  /** In 多选: whether the game is picked. */
+  pick: RowPick | null;
   onPick: () => void;
 }) {
   const t = useT();
@@ -125,30 +199,21 @@ function MatchListItem({
   const line = game.line;
   const result = outcome(game, t);
   const queue = queueShort(game, catalog, t);
-  const champion = catalog?.champions.get(line.championId);
   const time = when(game, now, language, t, wide);
-  const label = [
-    fresh ? t("history.newGame") : null,
-    result.word,
-    queue,
-    champion?.shortName,
-    `${line.kills}/${line.deaths}/${line.assists}`,
-    line.score !== null ? t("history.rowScore", { score: line.score.toFixed(1) }) : null,
-    line.award?.toUpperCase(),
-    ...line.feats.map((feat) => t(FEATS[feat].name)),
-    time.at,
-  ]
-    .filter(Boolean)
-    .join(t("history.rowJoin"));
+  const said = rowLabel(game, fresh, now, { t, language, catalog });
+  const label = pick?.picked ? `${t("history.pick.picked")}${t("history.rowJoin")}${said}` : said;
   return (
     <div
       id={id}
       role="option"
       aria-selected={selected}
       aria-label={label}
-      onClick={onPick}
+      onClick={pick ? pick.onToggle : onPick}
       className={cx(
-        "grid h-[52px] w-full min-w-0 shrink-0 grid-cols-[4px_36px_minmax(0,1fr)_auto] items-center gap-x-2 rounded-6 py-2 pr-2.5 pl-0 text-left transition-[border-color,box-shadow] duration-150 ease-out hairline",
+        "grid h-[52px] w-full min-w-0 shrink-0 items-center gap-x-2 rounded-6 py-2 pr-2.5 pl-0 text-left transition-[border-color,box-shadow] duration-150 ease-out hairline",
+        pick
+          ? "grid-cols-[4px_16px_36px_minmax(0,1fr)_auto]"
+          : "grid-cols-[4px_36px_minmax(0,1fr)_auto]",
         result.tone === "win"
           ? "bg-win-soft"
           : result.tone === "loss"
@@ -170,6 +235,13 @@ function MatchListItem({
               : "bg-border-strong",
         )}
       />
+      {pick && (
+        <PickBox
+          pick={pick}
+          disabled={line.remake}
+          label={t("history.pick.game", { game: said })}
+        />
+      )}
       <span className="relative" aria-hidden>
         <ChampionIcon id={line.championId} size={36} />
         {line.award && (
@@ -520,6 +592,83 @@ function NoticeLine({ notice }: { notice: ListNotice }) {
   );
 }
 
+/** 多选: the list head's switch; while it is on each row has a checkbox, a click or Space picks a
+ *  game, Esc leaves, and a bar over the pager holds the count, 本页全选, 清空 and 分享所选. */
+export interface Picking {
+  on: boolean;
+  /** The games picked, on every page. */
+  picked: ReadonlySet<number>;
+  /** How many of them the filters leave. */
+  count: number;
+  onMode: (on: boolean) => void;
+  onToggle: (gameId: number) => void;
+  onPage: () => void;
+  onClear: () => void;
+  onShare: () => void;
+}
+
+function PickBar({
+  pick,
+  visible,
+  bar,
+}: {
+  pick: Picking;
+  visible: readonly MatchSummary[];
+  bar: RefObject<HTMLDivElement | null>;
+}) {
+  const t = useT();
+  return (
+    <div
+      ref={bar}
+      role="group"
+      aria-label={t("history.pick.actions")}
+      className="flex h-10 shrink-0 items-center gap-1 border-t border-border pr-2 pl-3"
+    >
+      <span
+        aria-live="polite"
+        title={t("history.pick.full", { n: PICK_LIMIT })}
+        className="text-[12px] whitespace-nowrap text-fg"
+      >
+        {t("history.pick.count", { n: pick.count })}
+      </span>
+      <span aria-hidden className="text-[12px] text-fg-subtle">
+        ·
+      </span>
+      <Button
+        size="sm"
+        variant="link"
+        className="h-6"
+        disabled={!canPickPage(pick.picked, visible)}
+        onClick={pick.onPage}
+      >
+        {t("history.pick.page")}
+      </Button>
+      <span aria-hidden className="text-[12px] text-fg-subtle">
+        ·
+      </span>
+      <Button
+        size="sm"
+        variant="link"
+        className="h-6"
+        disabled={pick.count === 0}
+        onClick={pick.onClear}
+      >
+        {t("history.pick.clear")}
+      </Button>
+      <Button
+        size="sm"
+        variant="accent"
+        icon={Share2}
+        className="ml-auto"
+        disabled={pick.count === 0}
+        onClick={pick.onShare}
+      >
+        {t("history.pick.share")}
+      </Button>
+    </div>
+  );
+}
+
 function AwardChip({ award }: { award: "mvp" | "svp" }) {
   return (
     <span
@@ -605,6 +754,7 @@ export function GameList({
   onFit,
   onExport,
   onShareRecent,
+  pick,
 }: {
   /** This page's games, of those the filters leave. */
   visible: MatchSummary[];
@@ -650,9 +800,13 @@ export function GameList({
   onFit: (rows: number) => void;
   onExport: (format: ExportFormat) => void;
   onShareRecent: () => void;
+  pick: Picking;
 }) {
   const t = useT();
+  const language = useLanguage();
+  const catalog = useCatalog();
   const body = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const now = Date.now();
   const rowId = (gameId: number) => `${listId}-${gameId}`;
   // A page whose games are still to be read has no listbox: the focus it had comes back with it,
@@ -695,6 +849,7 @@ export function GameList({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the id follows `selected`
   }, [selected, flow]);
 
+  const listed = visible.some((game) => game.gameId === selected);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // The shell's own shortcuts carry a modifier: those are not the list's.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -707,10 +862,24 @@ export function GameList({
       End: () => onEdge("last"),
       Enter: onEnter,
     };
+    // 多选: Space picks the game in focus. A checkbox that has the focus turns on its own.
+    if (pick.on && event.target === event.currentTarget)
+      keys[" "] = () => listed && selected !== null && pick.onToggle(selected);
     const run = keys[event.key];
     if (!run) return;
     event.preventDefault();
     run();
+  };
+  // Esc leaves 多选 from anywhere in the column, not from a menu over it (the menus close on
+  // their own Esc). The focus goes back to 多选 from the bar, which leaves with the mode.
+  const onPickKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (!(target instanceof Node) || !event.currentTarget.contains(target)) return;
+    event.preventDefault();
+    if (bar.current?.contains(target))
+      event.currentTarget.querySelector<HTMLElement>("[data-pick-mode]")?.focus();
+    pick.onMode(false);
   };
 
   const exportMenu = (
@@ -747,19 +916,47 @@ export function GameList({
     </Menu>
   );
 
+  const rowPick = (game: MatchSummary): RowPick | null =>
+    pick.on
+      ? { picked: pick.picked.has(game.gameId), onToggle: () => pick.onToggle(game.gameId) }
+      : null;
   const rows =
     visible.length === 0 ? null : flow ? (
       <ul aria-label={t("history.list")} className="flex flex-col gap-1.5">
-        {visible.map((game) => (
-          <li key={game.gameId} data-game={game.gameId}>
+        {visible.map((game) => {
+          const picked = rowPick(game);
+          // In 多选 the row picks the game and says whether it is picked; nothing opens.
+          const row = (
             <MatchRow
               game={game}
               now={now}
-              selected={game.gameId === selected}
-              onSelect={() => onPick(game.gameId)}
+              selected={picked ? picked.picked : game.gameId === selected}
+              onSelect={picked ? picked.onToggle : () => onPick(game.gameId)}
             />
-          </li>
-        ))}
+          );
+          return (
+            <li
+              key={game.gameId}
+              data-game={game.gameId}
+              className={picked ? "flex items-center gap-2" : undefined}
+            >
+              {picked ? (
+                <>
+                  <PickBox
+                    pick={picked}
+                    disabled={game.line.remake}
+                    label={t("history.pick.game", {
+                      game: rowLabel(game, false, now, { t, language, catalog }),
+                    })}
+                  />
+                  <div className="min-w-0 flex-1">{row}</div>
+                </>
+              ) : (
+                row
+              )}
+            </li>
+          );
+        })}
       </ul>
     ) : (
       visible.map((game) => (
@@ -771,17 +968,18 @@ export function GameList({
           wide={wide}
           selected={game.gameId === selected}
           fresh={fresh.has(game.gameId)}
+          pick={rowPick(game)}
           onPick={() => onPick(game.gameId)}
         />
       ))
     );
-  const listed = visible.some((game) => game.gameId === selected);
 
   return (
     <Card
       padding="none"
       className={cx("flex flex-col overflow-hidden", !flow && "min-h-0")}
       aria-label={t("history.list")}
+      onKeyDown={pick.on ? onPickKeys : undefined}
     >
       <header className="flex h-16 shrink-0 flex-col justify-center gap-1 border-b border-border px-3 py-2">
         <div className="flex h-6 items-center justify-between gap-2">
@@ -797,6 +995,17 @@ export function GameList({
             </span>
           )}
           <span className="flex shrink-0 items-center">
+            <IconButton
+              icon={ListChecks}
+              size={24}
+              label={t("history.pick.mode")}
+              title={pick.on ? t("history.pick.leave") : t("history.pick.mode")}
+              aria-pressed={pick.on}
+              data-pick-mode
+              disabled={!pick.on && totals.rows === 0}
+              className={pick.on ? "bg-accent-soft text-accent-text!" : undefined}
+              onClick={() => pick.onMode(!pick.on)}
+            />
             {exportMenu}
             <IconButton
               icon={Share2}
@@ -848,6 +1057,7 @@ export function GameList({
         )}
       </div>
 
+      {pick.on && <PickBar pick={pick} visible={visible} bar={bar} />}
       {flow ? (
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-3 py-2">
           <HistoryPager page={page} pages={pages} more={more} onPage={onTurn} />

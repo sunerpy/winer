@@ -1,7 +1,8 @@
-// 复制文字: what a card says, as lines to paste into a chat (the formats of share-spec.json). Built
-// from the card's model, so the names the switches left off the card stay out of the text too.
+// 复制文字: what a card says, as lines to paste into a chat (the formats of share-spec.json; the
+// picked card's is its own: the record, then a line a game). Built from the card's model, so the
+// names the switches left off the card stay out of the text too.
 import type { Translate } from "../../../lib/i18n";
-import type { BoardCard, BoardRow, MatchCard, RecordCard, ShareCard } from "./model";
+import type { BoardCard, BoardRow, MatchCard, PickedCard, RecordCard, ShareCard } from "./model";
 
 /** ` · ` between facts, without the space a full-width bracket already leaves: `（37%）· 参团`. */
 function facts(parts: readonly (string | null)[]): string {
@@ -143,6 +144,37 @@ function recordText(card: RecordCard, t: Translate): string {
     .join("\n");
 }
 
+/** The picked games' record on one line, then a line a game, newest first. */
+function pickedText(card: PickedCard, t: Translate): string {
+  const { figures, awards } = card;
+  return [
+    t("share.bracket", { text: card.words.plate }) +
+      facts([
+        t("share.games", { n: card.rows.length }),
+        t("share.wl", { wins: figures.wins, losses: figures.losses }),
+        `${card.words.rate} ${figures.rate}`,
+        `${card.words.kda} ${figures.kda}`,
+        `${card.words.average} ${figures.average}`,
+        // Not where the games cannot say: a client's own copy carries no award.
+        ...(awards ? [`MVP ${awards.mvp}`, `SVP ${awards.svp}`] : []),
+      ]),
+    ...card.rows.map((row) =>
+      facts([
+        `${row.date} ${row.result.text} ${row.queue}`,
+        [row.championName, `${row.kills}/${row.deaths}/${row.assists}`].filter(Boolean).join(" "),
+        row.score
+          ? `${card.words.score} ${row.score.text}${
+              row.grade ? t("share.paren", { text: row.grade.letter }) : ""
+            }`
+          : null,
+        row.award?.toUpperCase() ?? null,
+        ...row.medals.map((medal) => medal.text),
+      ]),
+    ),
+    sign(card.name, card.words.brand, t),
+  ].join("\n");
+}
+
 /** The text 复制文字 copies for `card`. */
 export function shareText(card: ShareCard, t: Translate): string {
   switch (card.kind) {
@@ -152,5 +184,7 @@ export function shareText(card: ShareCard, t: Translate): string {
       return boardText(card, t);
     case "record":
       return recordText(card, t);
+    case "picked":
+      return pickedText(card, t);
   }
 }

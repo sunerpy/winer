@@ -54,6 +54,7 @@ import {
   savePageSize,
   stepFrom,
 } from "./history/paging";
+import { PICK_LIMIT, keepShown, pickPage, pickedGames, togglePick } from "./history/picking";
 import { type Found, PlayerStrip } from "./history/PlayerStrip";
 import { regionArgs } from "./history/regions";
 import { useReading } from "./history/reading";
@@ -69,8 +70,8 @@ const WIDE = 1200;
 /** The page body's widest content, 1280px less 24px either side: assumed until measured. */
 const FULLEST = 1232;
 
-/** The card 分享 opens on, the one chosen last time (share-spec.json); 近期战绩 is an entry of its
- *  own and is not remembered. */
+/** The card 分享 opens on, the one chosen last time (share-spec.json); 近期战绩 and 分享所选 are
+ *  entries of their own and are not remembered. */
 const SHARE_CARD_KEY = "winer.share.card";
 
 /** 个人 for none, or for a card this version does not draw. */
@@ -83,7 +84,8 @@ function readShareCard(): "match" | "board" {
 }
 
 function saveShareCard(kind: ShareKind): void {
-  if (kind === "record") return;
+  // 近期战绩 and 分享所选 are entries of their own.
+  if (kind !== "match" && kind !== "board") return;
   try {
     localStorage.setItem(SHARE_CARD_KEY, kind);
   } catch {
@@ -252,21 +254,51 @@ function HistoryView({
     lastPhase.current = phase;
   }, [phase, refresh]);
 
-  // 刷新战绩: the same read as after a game, and the strip's record again. While it runs the
-  // button turns and waits; a read that found nothing new says so, new games have their notice
-  // and a failure its own.
+  // 刷新战绩: the core keeps the newest page and the record for a while (a game over lets them
+  // go), so it lets this player's go first, failed or not; then the same read as after a game,
+  // and the strip's record again. Until that read is done the button turns and waits; one that
+  // found nothing new says so, new games have their notice and a failure its own. A first page
+  // that had failed is simply read again: the games are the news.
   const [refreshes, setRefreshes] = useState(0);
-  const [asked, setAsked] = useState<{ fresh: number } | null>(null);
+  const [asked, setAsked] = useState<{
+    fresh: number;
+    /** Something was read before: the newest games are read again. */
+    had: boolean;
+    /** The core has let go, the read is asked for. */
+    reading: boolean;
+  } | null>(null);
   const pressRefresh = useCallback(() => {
-    setAsked({ fresh: reading.fresh.length });
-    setRefreshes((count) => count + 1);
-    refresh();
-  }, [reading.fresh.length, refresh]);
+    setAsked({
+      fresh: reading.fresh.length,
+      had: games.length > 0 || !loaded.more,
+      reading: false,
+    });
+    void store.backend
+      .call("refresh_player", { puuid, ...regionArgs(platformId) })
+      .catch((error: unknown) => toast(errorMessage(error), "danger"))
+      .then(() => {
+        setAsked((before) => before && { ...before, reading: true });
+        setRefreshes((count) => count + 1);
+        refresh();
+      });
+  }, [store, puuid, platformId, reading.fresh.length, games.length, loaded.more, refresh]);
   useEffect(() => {
-    if (asked === null || loaded.stale || loaded.loading) return;
+    if (asked === null || !asked.reading || loaded.stale || loaded.loading) return;
+    // The first page, still to come.
+    if (games.length === 0 && loaded.more && !loaded.error) return;
     setAsked(null);
-    if (!loaded.error && reading.fresh.length <= asked.fresh) toast(t("history.upToDate"), "ok");
-  }, [asked, loaded.stale, loaded.loading, loaded.error, reading.fresh.length, t]);
+    if (asked.had && !loaded.error && reading.fresh.length <= asked.fresh)
+      toast(t("history.upToDate"), "ok");
+  }, [
+    asked,
+    games.length,
+    loaded.stale,
+    loaded.loading,
+    loaded.more,
+    loaded.error,
+    reading.fresh.length,
+    t,
+  ]);
 
   // New games on top of a list from the cache: the newest is selected for a user who had not
   // chosen one; a row stays marked until it has been looked at.
@@ -393,6 +425,38 @@ function HistoryView({
         history: { ...settings.history, hideCustomGames: next },
       }))
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  };
+
+  // 多选: games picked for one card, ten at most, kept across pages. A click picks a game and shows
+  // it, so the detail is the game in focus; a filter change drops the picks it no longer shows;
+  // leaving the mode lets them all go.
+  const [picking, setPicking] = useState(false);
+  const [picks, setPicks] = useState<ReadonlySet<number>>(() => new Set());
+  useEffect(() => setPicks((before) => keepShown(before, shown)), [shown]);
+  const picked = useMemo(() => pickedGames(shown, picks), [shown, picks]);
+  const full = () => toast(t("history.pick.full", { n: PICK_LIMIT }));
+  const pick = {
+    on: picking,
+    picked: picks,
+    count: picked.length,
+    onMode: (on: boolean) => {
+      setPicking(on);
+      setPicks(new Set());
+    },
+    onToggle: (id: number) => {
+      select(id);
+      const entry = shown.find((candidate) => candidate.gameId === id);
+      const next = entry ? togglePick(picks, entry) : picks;
+      if (next === "full") full();
+      else setPicks(next);
+    },
+    onPage: () => {
+      const next = pickPage(picks, visible);
+      setPicks(next.picked);
+      if (next.full) full();
+    },
+    onClear: () => setPicks(new Set()),
+    onShare: () => setShare("picked"),
   };
 
   // What the filters leave, in numbers and in words.
@@ -662,6 +726,7 @@ function HistoryView({
       onFit={setFit}
       onExport={(format) => void exportGames(format)}
       onShareRecent={() => setShare("record")}
+      pick={pick}
     />
   );
   const detail = (
@@ -828,6 +893,8 @@ function HistoryView({
         games={shown}
         scope={shareScope(parts, totals.games, shown.length, t)}
         champion={filters.champion}
+        picked={picked}
+        awardsKnown={!awardsLocked}
       />
     </>
   );

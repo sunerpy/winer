@@ -10,21 +10,25 @@ import {
   STARTED,
   SUMMARY,
   catalog,
+  clientPicks,
   en,
   listed,
+  picks,
   sampleDetail,
   summaryOf,
   zh,
 } from "./fixtures";
 import {
   type GameContext,
+  type PickedContext,
   type RecordContext,
   type ShareCard,
   boardCard,
   matchCard,
+  pickedCard,
   recordCard,
 } from "./model";
-import { renderCard } from "./render";
+import { pickedHeight, renderCard } from "./render";
 
 vi.mock("./canvas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./canvas")>()),
@@ -67,6 +71,22 @@ function recent(overrides: Partial<RecordContext> = {}): RecordContext {
     crossRegion: false,
     region: "黑色玫瑰",
     showMine: true,
+    awardsKnown: true,
+    now: STARTED,
+    catalog,
+    t: zh,
+    language: "zh-CN",
+    ...overrides,
+  };
+}
+
+function chosen(overrides: Partial<PickedContext> = {}): PickedContext {
+  return {
+    games: picks(),
+    summary: SUMMARY,
+    region: "黑色玫瑰",
+    showMine: true,
+    awardsKnown: true,
     now: STARTED,
     catalog,
     t: zh,
@@ -104,11 +124,13 @@ interface Drawn {
   boxes: { x: number; y: number; w: number; h: number }[];
   /** Every translation: a diamond's centre among them. */
   moves: { x: number; y: number }[];
+  /** The canvas's own size: the PNG's, in its pixels. */
+  canvas: { width: number; height: number };
 }
 
 /** A 2D context that keeps the texts, boxes and translations it is given. */
 function recorder(): { ctx: CanvasRenderingContext2D; drawn: Drawn } {
-  const drawn: Drawn = { texts: [], boxes: [], moves: [] };
+  const drawn: Drawn = { texts: [], boxes: [], moves: [], canvas: { width: 0, height: 0 } };
   const state: Record<PropertyKey, unknown> = { font: "400 10px sans-serif", textAlign: "start" };
   const gradient = { addColorStop: () => undefined };
   const calls: Record<PropertyKey, unknown> = {
@@ -148,7 +170,12 @@ const KIT: Kit = {
 async function draw(card: ShareCard | null): Promise<Drawn> {
   if (!card) throw new Error("no card");
   const { ctx, drawn } = recorder();
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (
+    this: HTMLCanvasElement,
+  ) {
+    drawn.canvas = { width: this.width, height: this.height };
+    return ctx as never;
+  });
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob()));
   await renderCard(card, KIT, null);
   return drawn;
@@ -234,5 +261,69 @@ describe("share cards: a region winer does not know", () => {
       { text: "暗夜里的光", y: 170 },
     ]);
     expect(identity(await draw(recordCard(recent({ region: "", showMine: false }))))).toEqual([]);
+  });
+});
+
+describe("share cards: the picked card", () => {
+  /** The rows' boxes, each drawn and clipped once: their tops. */
+  const rowTops = (drawn: Drawn) => [
+    ...new Set(
+      drawn.boxes
+        .filter((box) => box.x === 24 && box.w === 492 && box.h === 48)
+        .map((box) => box.y),
+    ),
+  ];
+
+  it("puts a 48px row every 56px from y 320, and grows 56 a game to 940 for ten", async () => {
+    const games = Array.from({ length: 10 }, (_, index) =>
+      listed(index + 1, 103, { win: index % 2 === 0, score: 7, grade: 2 }, index),
+    );
+    const drawn = await draw(pickedCard(chosen({ games })));
+    expect(rowTops(drawn)).toEqual([320, 376, 432, 488, 544, 600, 656, 712, 768, 824]);
+    expect(drawn.canvas).toEqual({ width: 1080, height: 1880 });
+    // The footer's line 48 above the bottom, 20 under the last row.
+    expect(drawn.texts.filter((text) => text.y === 916).map((text) => text.text)).toEqual([
+      "winer 战绩",
+      "截至 ",
+      "2026-11-29",
+    ]);
+    expect([1, 3, 10].map(pickedHeight)).toEqual([436, 548, 940]);
+    expect(pickedHeight(12)).toBe(940);
+
+    const three = await draw(pickedCard(chosen()));
+    expect(rowTops(three)).toEqual([320, 376, 432]);
+    expect(three.canvas).toEqual({ width: 1080, height: 1096 });
+  });
+
+  it("lays a row out: result and queue over the date and chips, K/D/A to 412, the score", async () => {
+    const drawn = await draw(pickedCard(chosen()));
+    const at = (text: string, y: number) =>
+      drawn.texts.find((entry) => entry.text === text && entry.y === y);
+    expect(at("胜", 336)).toMatchObject({ x: 80, align: "left" });
+    // 14px of 胜 and 8 apart.
+    expect(at("单双排", 336)).toMatchObject({ x: 102 });
+    expect(at("11-29", 353)).toMatchObject({ x: 80 });
+    // 11/2/9 in 14px mono, ending at 412; KDA 10 under it.
+    expect(at("11", 336)?.x).toBeCloseTo(412 - 6 * 8.4);
+    expect(at("10", 353)?.x).toBeCloseTo(412 - 2 * 7.2);
+    expect(at("S+", 344)).toMatchObject({ x: 436, align: "center" });
+    expect(at("9.2", 344)).toMatchObject({ x: 454 });
+    // The chips 8 after the date (36 wide), 6 apart: MVP, 三杀, then 杀人最多 with its glyph.
+    expect(at("MVP", 353)).toMatchObject({ x: 130 });
+    expect(at("三杀", 353)?.x).toBeCloseTo(124 + 31.8 + 6 + 6);
+    expect(at("杀人最多", 353)?.x).toBeCloseTo(124 + 31.8 + 6 + 36 + 6 + 6 + 16);
+    // The second row's score, and the award counts beside the name and the region.
+    expect(at("4.6", 400)).toMatchObject({ x: 454 });
+    expect(drawn.texts).toContainEqual({ text: "1", x: 516, y: 170, align: "right" });
+    expect(drawn.texts).toContainEqual({ text: "1", x: 516, y: 198, align: "right" });
+    expect(drawn.texts).toContainEqual({ text: "暗夜里的光", x: 112, y: 170, align: "left" });
+    expect(drawn.texts).toContainEqual({ text: "黑色玫瑰", x: 112, y: 198, align: "left" });
+  });
+
+  it("draws — for a score it does not have, and no award where none is known", async () => {
+    const drawn = await draw(pickedCard(chosen({ games: clientPicks(), awardsKnown: false })));
+    for (const y of [344, 400, 456])
+      expect(drawn.texts).toContainEqual({ text: "—", x: 454, y, align: "left" });
+    expect(drawn.texts.filter((text) => ["MVP", "SVP"].includes(text.text))).toEqual([]);
   });
 });

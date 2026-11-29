@@ -1,7 +1,8 @@
 // Draws a share card's model with Canvas 2D at the coordinates of share-spec.json's craft section,
 // in logical pixels 540 wide, and returns the PNG at twice that. The order is the spec's: ground,
 // art and its scrim, glows, plates and panels, text and pictures, the crest, the ribbon, the
-// footer, and the frame last.
+// footer, and the frame last. The picked card, which the spec does not draw, is made of the same
+// parts: the recent card's art, plate and identity, the board card's rows, the shared footer.
 import { TIER_COLORS, type TierTone } from "@winer/shared";
 
 import { assetUrl } from "../../../lib/assets";
@@ -23,22 +24,42 @@ import {
   sans,
   splitFigures,
 } from "./canvas";
-import type {
-  BoardCard,
-  BoardRow,
-  BoardSide,
-  CountTone,
-  Grade,
-  Ink,
-  MatchCard,
-  Medal,
-  Picture,
-  RankCell,
-  RecordCard,
-  ShareCard,
+import {
+  type BoardCard,
+  type BoardRow,
+  type BoardSide,
+  type CountTone,
+  type Figures,
+  type Grade,
+  type Ink,
+  type MatchCard,
+  type Medal,
+  PICKED_LIMIT,
+  type PickedCard,
+  type PickedRow,
+  type Picture,
+  type RankCell,
+  type RecordCard,
+  type ShareCard,
 } from "./model";
 
 export const HEIGHT = { match: 720, board: 960, record: 720 } as const;
+
+/** The picked card's first row, one every 56 (48 tall, 8 apart), and the 60 under the last for
+ *  the gap and the footer: ten rows make it 940, within the board card's 960. */
+const PICKED_TOP = 320;
+const PICKED_ROW = 56;
+const PICKED_FOOT = 60;
+
+/** The picked card's height for `games` rows. */
+export function pickedHeight(games: number): number {
+  return PICKED_TOP + PICKED_ROW * Math.min(games, PICKED_LIMIT) + PICKED_FOOT;
+}
+
+/** A card's height in logical pixels: fixed, but for the picked card's, which follows its rows. */
+export function heightOf(card: ShareCard): number {
+  return card.kind === "picked" ? pickedHeight(card.rows.length) : HEIGHT[card.kind];
+}
 
 export interface Rendered {
   blob: Blob;
@@ -685,6 +706,12 @@ function picturesOf(card: ShareCard): Picture[] {
         ...card.champions.map((tile) => tile.champion),
         ...(card.best ? [card.best.champion] : []),
       ];
+    case "picked":
+      return [
+        card.profile,
+        ...(card.artIcon ? [card.artIcon] : []),
+        ...card.rows.map((row) => row.champion),
+      ];
   }
 }
 
@@ -708,7 +735,7 @@ export async function renderCard(
     splashUrl ? loadImage(splashUrl) : Promise.resolve(null),
   ]);
   const images = new Map(loaded);
-  const height = HEIGHT[card.kind];
+  const height = heightOf(card);
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH * SCALE;
   canvas.height = height * SCALE;
@@ -723,7 +750,8 @@ export async function renderCard(
   ctx.fillRect(0, 0, WIDTH, height);
   if (card.kind === "match") drawMatch(painter, card, art);
   else if (card.kind === "board") drawBoard(painter, card, art);
-  else drawRecord(painter, card, art);
+  else if (card.kind === "record") drawRecord(painter, card, art);
+  else drawPicked(painter, card, art);
   painter.frame(height);
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
@@ -1208,27 +1236,7 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   p.glow(444, 184, 56, 0.22);
   p.plate(24, "left", [{ text: card.words.plate, face: sans(700, 12) }]);
 
-  // Who: the profile icon in a ring with its level, the name or the region.
-  ctx.beginPath();
-  ctx.arc(60, 184, 40, 0, Math.PI * 2);
-  ctx.fillStyle = p.color("canvas");
-  ctx.fill();
-  p.picture(card.profile, 24, 148, 72, 36, { circle: true, hairline: false });
-  ctx.beginPath();
-  ctx.arc(60, 184, 38, 0, Math.PI * 2);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = p.color("accent");
-  ctx.stroke();
-  const levelFace = mono(600, 12);
-  const levelWidth = p.width(card.level, levelFace) + 12;
-  p.fillRound(60 - levelWidth / 2, 212, levelWidth, 20, 4, p.color("raised"));
-  p.hairline(60 - levelWidth / 2, 212, levelWidth, 20, 4, "accent", 0.6);
-  p.text(card.level, 60, 222, levelFace, "fg", { align: "center" });
-  // The name, or the region with the name off, on the 24px line; the region under a name. A
-  // region not known (no client connected) leaves its line out.
-  const [first, second] = [card.name, card.region].filter(Boolean);
-  if (first) p.text(first, 112, 170, sans(700, 24), "fg", { max: 268 });
-  if (second) p.text(second, 112, 198, sans(400, 13), "fg-muted", { max: 268 });
+  identity(p, card);
 
   // The ranks, or what a cross-region record says instead.
   if (card.ranks) card.ranks.forEach((cell, index) => rankCell(p, cell, 24 + index * 176));
@@ -1259,34 +1267,7 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   ctx.letterSpacing = "0.04em";
   p.text(card.scope, 36, 392, sans(700, 12), "fg-muted", { max: 480 });
   ctx.letterSpacing = "0px";
-  const { figures } = card;
-  p.text(figures.rate, 24, 440, mono(700, 40), figures.rateInk, { baseline: "alphabetic" });
-  p.figures(figures.record, 148, 440, sans(400, 14), mono(600, 22), "fg-muted", {
-    figureInk: "fg",
-    baseline: "alphabetic",
-  });
-  p.text(figures.kda, 288, 440, mono(600, 22), figures.kdaInk, { baseline: "alphabetic" });
-  const averageWidth = p.text(figures.average, 392, 440, mono(600, 22), "fg", {
-    baseline: "alphabetic",
-  });
-  if (figures.grade)
-    p.text(
-      figures.grade.letter,
-      392 + averageWidth + 4,
-      440,
-      sans(700, 14),
-      TONE_TOKEN[figures.grade.tone],
-      {
-        baseline: "alphabetic",
-      },
-    );
-  for (const [x, label] of [
-    [24, card.words.rate],
-    [148, figures.games],
-    [288, card.words.kda],
-    [392, card.words.average],
-  ] as const)
-    p.figures(label, x, 456, sans(400, 12), mono(400, 12), "fg-muted");
+  headline(p, card.figures, card.words, 440);
 
   // The newest games as ticks, the best one marked under its own. They start at least 8px after
   // the label as measured, on a whole pixel, and at 56 where it is no wider than 最新.
@@ -1377,6 +1358,69 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   p.footer(672, card.words.brand, card.asOf);
 }
 
+/** Who, on the recent and the picked cards: the profile icon in a ring with its level; the name, or
+ *  the region with the name off, on the 24px line; the region under a name. A region not known (no
+ *  client connected) leaves its line out. */
+function identity(
+  p: Painter,
+  card: { profile: Picture; level: string; name: string | null; region: string },
+): void {
+  const { ctx } = p;
+  ctx.beginPath();
+  ctx.arc(60, 184, 40, 0, Math.PI * 2);
+  ctx.fillStyle = p.color("canvas");
+  ctx.fill();
+  p.picture(card.profile, 24, 148, 72, 36, { circle: true, hairline: false });
+  ctx.beginPath();
+  ctx.arc(60, 184, 38, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = p.color("accent");
+  ctx.stroke();
+  const levelFace = mono(600, 12);
+  const levelWidth = p.width(card.level, levelFace) + 12;
+  p.fillRound(60 - levelWidth / 2, 212, levelWidth, 20, 4, p.color("raised"));
+  p.hairline(60 - levelWidth / 2, 212, levelWidth, 20, 4, "accent", 0.6);
+  p.text(card.level, 60, 222, levelFace, "fg", { align: "center" });
+  const [first, second] = [card.name, card.region].filter(Boolean);
+  if (first) p.text(first, 112, 170, sans(700, 24), "fg", { max: 268 });
+  if (second) p.text(second, 112, 198, sans(400, 13), "fg-muted", { max: 268 });
+}
+
+/** The record's big figures on one alphabetic baseline, their labels 16 under it: the win rate,
+ *  the wins and losses, KDA, and the average with its grade. */
+function headline(
+  p: Painter,
+  figures: Figures,
+  words: { rate: string; kda: string; average: string },
+  baseline: number,
+): void {
+  p.text(figures.rate, 24, baseline, mono(700, 40), figures.rateInk, { baseline: "alphabetic" });
+  p.figures(figures.record, 148, baseline, sans(400, 14), mono(600, 22), "fg-muted", {
+    figureInk: "fg",
+    baseline: "alphabetic",
+  });
+  p.text(figures.kda, 288, baseline, mono(600, 22), figures.kdaInk, { baseline: "alphabetic" });
+  const averageWidth = p.text(figures.average, 392, baseline, mono(600, 22), "fg", {
+    baseline: "alphabetic",
+  });
+  if (figures.grade)
+    p.text(
+      figures.grade.letter,
+      392 + averageWidth + 4,
+      baseline,
+      sans(700, 14),
+      TONE_TOKEN[figures.grade.tone],
+      { baseline: "alphabetic" },
+    );
+  for (const [x, label] of [
+    [24, words.rate],
+    [148, figures.games],
+    [288, words.kda],
+    [392, words.average],
+  ] as const)
+    p.figures(label, x, baseline + 16, sans(400, 12), mono(400, 12), "fg-muted");
+}
+
 /** One rank's cell: the queue, the tier's emblem (a stroke, never text), the rank, LP, and the
  *  queue's own record. */
 function rankCell(p: Painter, cell: RankCell, x: number): void {
@@ -1403,4 +1447,116 @@ function rankCell(p: Painter, cell: RankCell, x: number): void {
     "fg-muted",
   );
   p.text(cell.rank.rate, x + 12 + record, y + 45, mono(400, 12), cell.rank.ink);
+}
+
+// ---- 精选战绩卡 ---------------------------------------------------------------------------------
+
+function drawPicked(p: Painter, card: PickedCard, art: HTMLImageElement | null): void {
+  // The recent card's top: the splash and its fade, the plate, the identity.
+  p.art(art, 228, [270, 96, 150, 400], 96, card.artIcon);
+  p.plate(24, "left", [{ text: card.words.plate, face: sans(700, 12) }]);
+  identity(p, card);
+  if (card.awards) awardCounts(p, card.awards);
+  headline(p, card.figures, card.words, 280);
+  card.rows
+    .slice(0, PICKED_LIMIT)
+    .forEach((row, index) => pickedRow(p, row, PICKED_TOP + index * PICKED_ROW, card.words.kda));
+  p.footer(heightOf(card) - 48, card.words.brand, card.asOf);
+}
+
+/** The MVPs and the SVPs, a chip and its count each, at the right of the name's and the region's
+ *  lines; a count of none in fg-muted. */
+function awardCounts(p: Painter, awards: { mvp: number; svp: number }): void {
+  const face = mono(600, 14);
+  const room = Math.max(p.width(String(awards.mvp), face), p.width(String(awards.svp), face));
+  const right = 516 - room - 6;
+  for (const [label, look, n, mid] of [
+    ["MVP", "accent", awards.mvp, 170],
+    ["SVP", "neutral", awards.svp, 198],
+  ] as const) {
+    const w = p.chip(label, look, 0, 0, { measure: true });
+    p.chip(label, look, right - w, mid - 10);
+    p.text(String(n), 516, mid, face, n > 0 ? "fg" : "fg-muted", { align: "right" });
+  }
+}
+
+/** One picked game, 48 tall from `y`: an edge in its result's colour and the champion; the result
+ *  and the queue over the date and the chips; K/D/A over KDA, ending at 412; the grade and the
+ *  score, or — without one. */
+function pickedRow(p: Painter, row: PickedRow, y: number, kdaWord: string): void {
+  const { ctx } = p;
+  p.fillRound(24, y, 492, 48, 6, p.color("surface"));
+  ctx.save();
+  roundPath(ctx, 24, y, 492, 48, 6);
+  ctx.clip();
+  ctx.fillStyle = p.color(row.result.ink);
+  ctx.fillRect(24, y, 3, 48);
+  ctx.restore();
+  p.picture(row.champion, 32, y + 6, 36, 6);
+
+  const kdaFace = mono(400, 14);
+  p.kda(row.kills, row.deaths, row.assists, 412, y + 16, kdaFace, {
+    pad: 0,
+    slash: "fg-muted",
+    align: "right",
+  });
+  const ratioWidth = p.segments(
+    [
+      { text: `${kdaWord} `, face: sans(400, 12), ink: "fg-muted" },
+      { text: row.kda.value, face: mono(400, 12), ink: row.kda.ink },
+    ],
+    412,
+    y + 33,
+    "right",
+  );
+
+  const resultWidth = p.text(row.result.text, 80, y + 16, sans(700, 14), row.result.ink);
+  const queueX = 80 + resultWidth + 8;
+  const lineWidth = p.width(`${row.kills}/${row.deaths}/${row.assists}`, kdaFace);
+  p.text(row.queue, queueX, y + 16, sans(400, 12), "fg-muted", {
+    max: Math.max(24, 412 - lineWidth - 12 - queueX),
+  });
+  const dateWidth = p.text(row.date, 80, y + 33, mono(400, 12), "fg-muted");
+  rowChips(p, row, 80 + dateWidth + 8, y + 24, 412 - ratioWidth - 12);
+
+  // The grade's hexagon and the score, as on the full-game card's rows.
+  if (row.grade) {
+    hexPath(ctx, 436, y + 24, 12);
+    ctx.fillStyle = p.color("raised");
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = p.color(row.grade.tone === "best" ? "accent" : "border-strong");
+    ctx.stroke();
+    p.text(row.grade.letter, 436, y + 24, sans(700, 12), TONE_TOKEN[row.grade.tone], {
+      align: "center",
+    });
+  }
+  const face = mono(600, 15);
+  if (row.score) {
+    if (row.score.best)
+      p.fillRound(450, y + 13, p.width(row.score.text, face) + 8, 22, 4, p.color("best", 0.16));
+    p.text(row.score.text, 454, y + 24, face, row.score.ink);
+  } else p.text("—", 454, y + 24, face, "fg-muted");
+}
+
+/** The award, then the feats, 18 tall from `top`, while they fit before `right`: the first that
+ *  does not, and any after it, are left out. */
+function rowChips(p: Painter, row: PickedRow, x: number, top: number, right: number): void {
+  const chips: { text: string; look: ChipLook; glyph?: string }[] = [
+    ...(row.award
+      ? [{ text: row.award.toUpperCase(), look: row.award === "mvp" ? "accent" : "soft" } as const]
+      : []),
+    ...row.medals.map((medal) => ({
+      text: medal.text,
+      look: medal.tone,
+      glyph: typeof FEATS[medal.feat].icon === "number" ? undefined : medal.feat,
+    })),
+  ];
+  let at = x;
+  for (const chip of chips) {
+    const w = p.chip(chip.text, chip.look, 0, 0, { height: 18, glyph: chip.glyph, measure: true });
+    if (at + w > right) break;
+    p.chip(chip.text, chip.look, at, top, { height: 18, glyph: chip.glyph });
+    at += w + 6;
+  }
 }

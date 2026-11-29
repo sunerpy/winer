@@ -5,12 +5,15 @@ import {
   GAME_ID,
   ME,
   MY_NAME,
+  MY_TAG,
   STANDING,
   STARTED,
   SUMMARY,
   catalog,
+  clientPicks,
   listed,
   mine,
+  picks,
   player,
   sampleDetail,
   summaryOf,
@@ -18,12 +21,16 @@ import {
 } from "./fixtures";
 import {
   type GameContext,
+  type PickedContext,
   type RecordContext,
   boardAvailable,
   boardCard,
   matchCard,
+  pickedCard,
+  pickedGames,
   recordCard,
 } from "./model";
+import { awardsUnknown } from "../filters";
 import { regionName } from "../regions";
 
 function context(overrides: Partial<GameContext> = {}): GameContext {
@@ -60,6 +67,22 @@ function recent(overrides: Partial<RecordContext> = {}): RecordContext {
     crossRegion: false,
     region: "黑色玫瑰",
     showMine: true,
+    awardsKnown: true,
+    now: STARTED,
+    catalog,
+    t: zh,
+    language: "zh-CN",
+    ...overrides,
+  };
+}
+
+function chosen(overrides: Partial<PickedContext> = {}): PickedContext {
+  return {
+    games: picks(),
+    summary: SUMMARY,
+    region: "黑色玫瑰",
+    showMine: true,
+    awardsKnown: true,
     now: STARTED,
     catalog,
     t: zh,
@@ -473,5 +496,173 @@ describe("share cards: the recent card", () => {
     expect(regionName(zh, "hn1")).toBe("艾欧尼亚");
     expect(regionName(zh, "XX9")).toBe("XX9");
     expect(regionName(zh, "")).toBe("");
+  });
+
+  it("counts no MVP or SVP, and names no award, where the games cannot say", () => {
+    const card = recordCard(recent({ awardsKnown: false }));
+    expect(card.counts.map((count) => [count.label, count.n])).toEqual([
+      ["五杀", 1],
+      ["四杀", 1],
+    ]);
+    expect(card.best).toMatchObject({ score: "9.2", award: null });
+  });
+});
+
+describe("share cards: the picked card", () => {
+  it("never carries a #tag, a game id, a puuid or a note, and the name only while asked", () => {
+    const games = picks();
+    for (const card of [pickedCard(chosen()), pickedCard(chosen({ showMine: false }))]) {
+      const printed = JSON.stringify(card);
+      for (const secret of [MY_TAG, ME, ...games.map((game) => String(game.gameId))])
+        expect(printed).not.toContain(secret);
+      expect(keys(card).filter((key) => /puuid|gameId|tag|note/i.test(key))).toEqual([]);
+    }
+    expect(pickedCard(chosen()).name).toBe(MY_NAME);
+    expect(JSON.stringify(pickedCard(chosen({ showMine: false })))).not.toContain(MY_NAME);
+  });
+
+  it("sums the picked games and gives each its row, newest first", () => {
+    const card = pickedCard(chosen());
+    expect(card).toMatchObject({
+      kind: "picked",
+      art: 103,
+      profile: { kind: "profile", id: 4568 },
+      level: "101",
+      name: MY_NAME,
+      region: "黑色玫瑰",
+      figures: {
+        wins: 2,
+        losses: 1,
+        record: "2胜 1负",
+        games: "共 3 场",
+        rate: "67%",
+        rateInk: "win",
+        kda: "4.8",
+        average: "7.7",
+        grade: { letter: "A", tone: "good" },
+      },
+      awards: { mvp: 1, svp: 1 },
+      asOf: "截至 2026-11-29",
+    });
+    expect(
+      card.rows.map((row) => [
+        row.date,
+        row.result.text,
+        row.result.ink,
+        row.queue,
+        `${row.kills}/${row.deaths}/${row.assists}`,
+        row.kda.value,
+        row.grade?.letter ?? null,
+        row.score,
+        row.award,
+        row.medals.map((medal) => medal.text),
+      ]),
+    ).toEqual([
+      [
+        "11-29",
+        "胜",
+        "win",
+        "单双排",
+        "11/2/9",
+        "10",
+        "S+",
+        // 9.2 twice: the newer game is the best one, as on the recent card.
+        { text: "9.2", ink: "best", best: true },
+        "mvp",
+        ["三杀", "杀人最多"],
+      ],
+      [
+        "11-28",
+        "负",
+        "loss",
+        "极地大乱斗",
+        "3/7/5",
+        "1.1",
+        "D",
+        { text: "4.6", ink: "fg-muted", best: false },
+        "svp",
+        [],
+      ],
+      [
+        "11-27",
+        "胜",
+        "win",
+        "单双排",
+        "19/2/6",
+        "13",
+        "S+",
+        { text: "9.2", ink: "fg", best: false },
+        null,
+        ["五杀"],
+      ],
+    ]);
+    expect(card.rows[0]?.champion).toEqual({ kind: "champion", id: 103, initial: "阿" });
+    expect(card.rows.map((row) => row.championName)).toEqual(["阿狸", "菲奥娜", "永恩"]);
+  });
+
+  it("keeps ten games at most, newest first, and no remake", () => {
+    const games = Array.from({ length: 12 }, (_, index) =>
+      listed(index + 1, 103, { remake: index === 4, score: 6 + index / 10, grade: 3 }, index),
+    ).reverse();
+    const kept = pickedGames(games);
+    expect(kept.map((game) => game.gameId)).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+    expect(pickedCard(chosen({ games })).rows.map((row) => row.date)).toEqual(
+      kept.map((game) => {
+        const date = new Date(game.startedAt);
+        return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      }),
+    );
+  });
+
+  it("shows awards from the server's games, MVPs and SVPs counted even when none", () => {
+    const games = picks();
+    const card = pickedCard(chosen({ games, awardsKnown: !awardsUnknown(games, "server") }));
+    expect(card.awards).toEqual({ mvp: 1, svp: 1 });
+    expect(card.rows.map((row) => row.award)).toEqual(["mvp", "svp", null]);
+    const none = games.map((game) => ({ ...game, line: { ...game.line, award: null } }));
+    expect(
+      pickedCard(chosen({ games: none, awardsKnown: !awardsUnknown(none, "server") })).awards,
+    ).toEqual({ mvp: 0, svp: 0 });
+  });
+
+  it("counts no award and prints — for a score the client's own copy does not have", () => {
+    const games = clientPicks();
+    const card = pickedCard(chosen({ games, awardsKnown: !awardsUnknown(games, "client") }));
+    expect(card.awards).toBeNull();
+    expect(card.figures).toMatchObject({ average: "—", grade: null, rate: "67%", kda: "4.8" });
+    expect(card.rows.map((row) => [row.score, row.grade, row.award])).toEqual([
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+    ]);
+    // The player's own feats stay: a client's copy names them.
+    expect(card.rows.map((row) => row.medals.map((medal) => medal.feat))).toEqual([
+      ["triple"],
+      [],
+      ["penta"],
+    ]);
+  });
+
+  it("shows the awards the client's scoreboard did give, the other games' scores as —", () => {
+    const games = clientPicks([0]);
+    const card = pickedCard(chosen({ games, awardsKnown: !awardsUnknown(games, "client") }));
+    expect(card.awards).toEqual({ mvp: 1, svp: 0 });
+    expect(card.rows.map((row) => [row.score?.text ?? null, row.award])).toEqual([
+      ["9.2", "mvp"],
+      [null, null],
+      [null, null],
+    ]);
+    // One scored game is no "best" of several; an MVP's score is in the accent.
+    expect(card.rows[0]?.score).toEqual({ text: "9.2", ink: "accent-text", best: false });
+    expect(card.figures).toMatchObject({ average: "9.2", grade: { letter: "S+", tone: "best" } });
+  });
+
+  it("drops the awards it is told are not known, even where a game carries one", () => {
+    const card = pickedCard(chosen({ awardsKnown: false }));
+    expect(card.awards).toBeNull();
+    expect(card.rows.map((row) => row.award)).toEqual([null, null, null]);
+    expect(recordCard(recent({ games: picks(), awardsKnown: false })).counts).toEqual([
+      { label: "五杀", tone: "penta", n: 1 },
+    ]);
   });
 });

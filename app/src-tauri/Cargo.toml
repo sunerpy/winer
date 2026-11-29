@@ -59,6 +59,8 @@ winer-core.workspace = true
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Security",
+  # The chat apps a share card is pasted into (`chat_apps.rs`): the running processes' names.
+  "Win32_System_Diagnostics_ToolHelp",
   # The keyboard hook that hears winer's shortcuts in the game (`game_keys.rs`): its module handle.
   "Win32_System_LibraryLoader",
   "Win32_System_Registry",

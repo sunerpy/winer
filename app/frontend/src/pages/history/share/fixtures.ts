@@ -332,6 +332,77 @@ export function listed(
   };
 }
 
+/** Three games picked in the list, newest first, each under a game id no card may print: an MVP
+ *  阿狸 on 单双排, an SVP 菲奥娜 on ARAM, and a 永恩 penta without an award. */
+export function picks(): MatchSummary[] {
+  return [
+    {
+      ...listed(1, 103, { win: true, award: "mvp", feats: ["triple", "mostKills", "mostDamage"] }),
+      gameId: GAME_ID + 1,
+    },
+    {
+      ...listed(
+        2,
+        114,
+        {
+          win: false,
+          kills: 3,
+          deaths: 7,
+          assists: 5,
+          score: 4.6,
+          grade: 5,
+          award: "svp",
+          feats: [],
+        },
+        1,
+      ),
+      gameId: GAME_ID + 2,
+      queueId: 450,
+      gameMode: "ARAM",
+    },
+    {
+      ...listed(
+        3,
+        777,
+        {
+          win: true,
+          kills: 19,
+          deaths: 2,
+          assists: 6,
+          score: 9.2,
+          grade: 0,
+          award: null,
+          feats: ["penta"],
+        },
+        2,
+      ),
+      gameId: GAME_ID + 3,
+    },
+  ];
+}
+
+/** The feats a client's own copy of a game still names: the player's own (`analysis::own_feats`). */
+const OWN_FEATS = new Set(["penta", "quadra", "triple", "legendary", "firstBlood"]);
+
+/** `picks()` as the client's own copy lists them: no score and no award, only the player's own
+ *  feats. With `scored`, the games the client's scoreboard did rate keep their score and award. */
+export function clientPicks(scored: readonly number[] = []): MatchSummary[] {
+  return picks().map((game, index) =>
+    scored.includes(index)
+      ? game
+      : {
+          ...game,
+          line: {
+            ...game.line,
+            score: null,
+            grade: null,
+            award: null,
+            feats: game.line.feats.filter((feat) => OWN_FEATS.has(feat)),
+          },
+        },
+  );
+}
+
 export const SUMMARY: PlayerSummary = {
   puuid: ME,
   name: { gameName: MY_NAME, tagLine: MY_TAG },

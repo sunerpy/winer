@@ -56,6 +56,12 @@ import type {
 
 type Command<Args, Result> = { args: Args; result: Result };
 
+/** A desktop chat app a share card can be pasted into. */
+export type ChatApp = "wechat" | "qq";
+/** What bringing a chat app forward came to: its window is in front, it runs without a window
+ *  to show (only in the tray), or it does not run. */
+export type ChatFocus = "focused" | "noWindow" | "notRunning";
+
 export interface Commands {
   get_snapshot: Command<undefined, Snapshot>;
   get_settings: Command<undefined, Settings>;
@@ -164,6 +170,13 @@ export interface Commands {
   save_export: Command<{ stem: string; format: ExportFormat; contents: string }, string>;
   /** Asks again for a player whose record failed to load; nothing for one that loaded. */
   retry_player: Command<{ puuid: string }, null>;
+  /** 刷新战绩: the player's newest page of games and record are no longer kept as fresh, in the
+   *  region the history is shown from, so the next reads ask the server. */
+  refresh_player: Command<{ puuid: string; platformId?: string }, null>;
+  /** The chat apps running now that a share card can be pasted into (Windows only). */
+  get_chat_apps: Command<undefined, ChatApp[]>;
+  /** Brings a running chat app's window to the front; never starts a program. */
+  focus_chat_app: Command<{ app: ChatApp }, ChatFocus>;
   // The Comebacks page (反击).
   /** Posts quick phrase `index` (the user's, or the language's default) to champ select's chat for
    *  the teammate in `cellId` of champ select `gameId`; answers the message sent. Refused outside

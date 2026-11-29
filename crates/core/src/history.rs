@@ -217,7 +217,8 @@ impl HistoryCache {
         }
     }
 
-    /// `puuids` have just finished a game: their newest pages are asked for again.
+    /// `puuids` have just finished a game, or the user asked for theirs again (the History page's
+    /// refresh): their newest pages are asked for again.
     pub fn expire_newest<'a>(&mut self, puuids: impl IntoIterator<Item = &'a str>) {
         for puuid in puuids {
             if let Some(player) = self.players.get_mut(puuid) {

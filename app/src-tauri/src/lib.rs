@@ -2,6 +2,7 @@
 //! commands the frontend calls. Everything about the League client itself lives in `winer-core`.
 
 mod assets;
+mod chat_apps;
 mod commands;
 mod diagnostics;
 mod elevation;

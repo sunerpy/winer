@@ -74,7 +74,8 @@ export interface Reading {
   readMore: () => void;
   /** Asks again after a failed request. */
   retry: () => void;
-  /** Asks for the newest games again, as on a visit from the cache: a game has ended. */
+  /** Asks for the newest games again, as on a visit from the cache: a game has ended, or 刷新战绩.
+   *  A first page that failed is asked for again. */
   refresh: () => void;
 }
 
@@ -112,6 +113,9 @@ export function useReading({
   const [extra, setExtra] = useState(0);
   const [fresh, setFresh] = useState<number[]>([]);
   const inFlight = useRef(false);
+  // Refreshes asked for: one asked while a re-read of the newest games is on its way (begun before
+  // the core let its copies go) is not answered by it, and reads again once it lands.
+  const asks = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -129,6 +133,7 @@ export function useReading({
     if (!connected || loaded.error || inFlight.current || !due) return;
     inFlight.current = true;
     const revalidating = loaded.stale;
+    const asked = asks.current;
     const begin = revalidating ? 0 : loaded.next;
     const before = { games: loaded.games, next: loaded.next };
     if (!revalidating && paused) setExtra((n) => Math.max(0, n - 1));
@@ -146,7 +151,11 @@ export function useReading({
         if (revalidating) {
           const merged = mergeTop(before, result);
           if (merged === "same") {
-            setLoaded((previous) => ({ ...previous, loading: false, stale: false }));
+            setLoaded((previous) => ({
+              ...previous,
+              loading: false,
+              stale: asks.current !== asked,
+            }));
             return;
           }
           if (merged) {
@@ -156,7 +165,7 @@ export function useReading({
               next: merged.next,
               loading: false,
               error: null,
-              stale: false,
+              stale: asks.current !== asked,
             }));
             setFresh((before) => [...merged.added, ...before]);
             return;
@@ -169,7 +178,7 @@ export function useReading({
             loading: false,
             error: null,
             source: result.source,
-            stale: false,
+            stale: asks.current !== asked,
             short,
           });
           setFresh(
@@ -206,6 +215,8 @@ export function useReading({
     loaded.next,
     loaded.stale,
     loaded.games,
+    // A read that lands with a refresh still asked for changes nothing else this effect reads.
+    loaded.loading,
     puuid,
     platformId,
     store,
@@ -218,17 +229,18 @@ export function useReading({
     setExtra((n) => n + 1);
   }, []);
   const retry = useCallback(() => setLoaded((previous) => ({ ...previous, error: null })), []);
-  // Nothing read yet: the first page is on its way anyway. A history read to its end with no game
-  // in it is asked for again like any other.
-  const refresh = useCallback(
-    () =>
-      setLoaded((previous) =>
-        previous.games.length > 0 || !previous.more
-          ? { ...previous, stale: true, error: null }
+  // Nothing read yet: the first page is on its way anyway, or is asked for again once it failed.
+  // A history read to its end with no game in it is asked for again like any other.
+  const refresh = useCallback(() => {
+    asks.current += 1;
+    setLoaded((previous) =>
+      previous.games.length > 0 || !previous.more
+        ? { ...previous, stale: true, error: null }
+        : previous.error
+          ? { ...previous, error: null }
           : previous,
-      ),
-    [],
-  );
+    );
+  }, []);
   return {
     loaded,
     filling: connected && !loaded.error && due,

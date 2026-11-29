@@ -4,18 +4,29 @@ import { describe, expect, it } from "vitest";
 import {
   ME,
   MY_NAME,
+  MY_TAG,
   STANDING,
   STARTED,
   SUMMARY,
   catalog,
+  clientPicks,
   en,
   listed,
   mine,
+  picks,
   sampleDetail,
   summaryOf,
   zh,
 } from "./fixtures";
-import { type GameContext, type RecordContext, boardCard, matchCard, recordCard } from "./model";
+import {
+  type GameContext,
+  type PickedContext,
+  type RecordContext,
+  boardCard,
+  matchCard,
+  pickedCard,
+  recordCard,
+} from "./model";
 import { shareText } from "./text";
 
 function context(overrides: Partial<GameContext> = {}): GameContext {
@@ -52,6 +63,22 @@ function recent(overrides: Partial<RecordContext> = {}): RecordContext {
     crossRegion: false,
     region: "黑色玫瑰",
     showMine: true,
+    awardsKnown: true,
+    now: STARTED,
+    catalog,
+    t: zh,
+    language: "zh-CN",
+    ...overrides,
+  };
+}
+
+function chosen(overrides: Partial<PickedContext> = {}): PickedContext {
+  return {
+    games: picks(),
+    summary: SUMMARY,
+    region: "黑色玫瑰",
+    showMine: true,
+    awardsKnown: true,
     now: STARTED,
     catalog,
     t: zh,
@@ -157,5 +184,49 @@ describe("share text", () => {
     }
     const named = boardCard(context({ showMine: false, showOthers: true }));
     expect(named && shareText(named, zh)).toContain("对面上单（瑟提） 5/4/4 4.7 SVP");
+  });
+
+  it("writes the picked games as their sum and then one line a game", () => {
+    expect(shareText(pickedCard(chosen()), zh)).toBe(
+      [
+        "【精选战绩】3 场 · 2 胜 1 负 · 胜率 67% · KDA 4.8 · 平均评分 7.7 · MVP 1 · SVP 1",
+        "11-29 胜 单双排 · 阿狸 11/2/9 · 评分 9.2（S+）· MVP · 三杀 · 杀人最多",
+        "11-28 负 极地大乱斗 · 菲奥娜 3/7/5 · 评分 4.6（D）· SVP",
+        "11-27 胜 单双排 · 永恩 19/2/6 · 评分 9.2（S+）· 五杀",
+        "—— 暗夜里的光 · winer 战绩",
+      ].join("\n"),
+    );
+    expect(shareText(pickedCard(chosen({ t: en, language: "en" })), en).split("\n")).toEqual([
+      "[Picked games] 3 games · 2W 1L · Win rate 67% · KDA 4.8 · Avg score 7.7 · MVP 1 · SVP 1",
+      "11-29 W Solo/Duo · 阿狸 11/2/9 · Score 9.2 (S+) · MVP · Triple kill · Most kills",
+      "11-28 L ARAM · 菲奥娜 3/7/5 · Score 4.6 (D) · SVP",
+      "11-27 W Solo/Duo · 永恩 19/2/6 · Score 9.2 (S+) · Penta kill",
+      "— 暗夜里的光 · winer history",
+    ]);
+  });
+
+  it("writes no MVP, SVP or score the client's own copy of the games does not have", () => {
+    expect(shareText(pickedCard(chosen({ games: clientPicks(), awardsKnown: false })), zh)).toBe(
+      [
+        "【精选战绩】3 场 · 2 胜 1 负 · 胜率 67% · KDA 4.8 · 平均评分 —",
+        "11-29 胜 单双排 · 阿狸 11/2/9 · 三杀",
+        "11-28 负 极地大乱斗 · 菲奥娜 3/7/5",
+        "11-27 胜 单双排 · 永恩 19/2/6 · 五杀",
+        "—— 暗夜里的光 · winer 战绩",
+      ].join("\n"),
+    );
+    // Awards the client's scoreboard did give are counted and named as usual.
+    const scored = shareText(pickedCard(chosen({ games: clientPicks([0]) })), zh).split("\n");
+    expect(scored[0]).toBe(
+      "【精选战绩】3 场 · 2 胜 1 负 · 胜率 67% · KDA 4.8 · 平均评分 9.2 · MVP 1 · SVP 0",
+    );
+    expect(scored[1]).toBe("11-29 胜 单双排 · 阿狸 11/2/9 · 评分 9.2（S+）· MVP · 三杀 · 杀人最多");
+  });
+
+  it("never writes a picked game's id, the #tag or a hidden name", () => {
+    const text = shareText(pickedCard(chosen({ showMine: false })), zh);
+    for (const secret of [MY_TAG, ME, MY_NAME, ...picks().map((game) => String(game.gameId))])
+      expect(text).not.toContain(secret);
+    expect(text.split("\n").at(-1)).toBe("—— winer 战绩");
   });
 });
