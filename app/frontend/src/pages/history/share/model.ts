@@ -856,7 +856,12 @@ export function recordCard(context: RecordContext): RecordCard {
     sum((line) => line.assists),
   );
   const scores = played.flatMap((game) => (game.line.score === null ? [] : [game.line.score]));
-  const average = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  // To one place before it is graded, as the card prints it and as the core rounds a game's score
+  // (`rating::round1`): 6.96 is 7.0, an A.
+  const average =
+    scores.length > 0
+      ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
+      : null;
 
   // Newest first: on a tie the newer game stays the best one.
   let best: MatchSummary | null = null;
@@ -890,13 +895,15 @@ export function recordCard(context: RecordContext): RecordCard {
 
   const pool = new Map<number, { games: number; wins: number; k: number; d: number; a: number }>();
   for (const game of played) {
-    const entry = pool.get(game.line.championId) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
+    // A mode's copy counts as its champion, as the page's champion filter counts it.
+    const id = folded(game.line.championId);
+    const entry = pool.get(id) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
     entry.games += 1;
     entry.wins += game.line.win ? 1 : 0;
     entry.k += game.line.kills;
     entry.d += game.line.deaths;
     entry.a += game.line.assists;
-    pool.set(game.line.championId, entry);
+    pool.set(id, entry);
   }
   const favourites = [...pool.entries()].sort(
     ([, a], [, b]) => b.games - a.games || b.wins - a.wins,

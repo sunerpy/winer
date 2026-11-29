@@ -2,7 +2,7 @@
 // busy server, a client's copy of the games, the list's keyboard, one column, and how the share
 // dialog is opened (the dialog itself is the share work's, tested there).
 import type { MatchPage, MatchSummary } from "@winer/shared";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useMemo, useState } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -12,6 +12,7 @@ import { demoBackend } from "../../lib/demo";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
 import { type Route, ShellContext } from "../../shell/navigation";
+import { Toaster } from "../../ui";
 import { HistoryPage } from "../History";
 import type { ShareDialogProps } from "./share/ShareDialog";
 
@@ -76,6 +77,8 @@ function Shell({
             riotId={route.riotId}
           />
         )}
+        {/* The shell's toasts, which the page's words go to. */}
+        <Toaster closeLabel="关闭" />
       </ShellContext>
     </StoreContext>
   );
@@ -83,6 +86,7 @@ function Shell({
 
 async function renderPage(start: HistoryRoute = { page: "history" }, backend = demoBackend()) {
   localStorage.removeItem("winer.history.pageSize");
+  localStorage.removeItem("winer.share.card");
   share.props = null;
   const store = new AppStore(backend);
   await store.start();
@@ -92,6 +96,35 @@ async function renderPage(start: HistoryRoute = { page: "history" }, backend = d
   render(<Shell store={store} start={start} routes={routes} />);
   return { user, routes, store };
 }
+
+/** Another visit to the page, with the same store and so the same cache. */
+function visit(store: AppStore, start: HistoryRoute) {
+  cleanup();
+  render(<Shell store={store} start={start} routes={[]} />);
+}
+
+/** jsdom lays nothing out and has no scrollIntoView: what each call asked, of which element,
+ *  stands in for where the page would scroll. */
+function scrolls() {
+  const calls: { element: Element; options: unknown }[] = [];
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    configurable: true,
+    writable: true,
+    value(this: Element, options?: unknown) {
+      calls.push({ element: this, options });
+    },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+  return calls;
+}
+
+/** Where each history request began, in order. */
+const begins = (call: { mock: { calls: unknown[][] } }) =>
+  call.mock.calls
+    .filter(([name]) => name === "get_match_history")
+    .map(([, args]) => (args as { begin: number }).begin);
 
 /** A page body `width` px wide: below 932px the page is one column. */
 function contentWidth(width: number) {
@@ -399,6 +432,67 @@ describe("the History page", () => {
     expect(share.props?.games).toEqual(ranked);
   });
 
+  it("reads the newest games and the player's record again from 刷新战绩", async () => {
+    const demo = demoBackend();
+    const games = await myGames();
+    const played = { ...games[0]!, gameId: 9_100_000_001, startedAt: Date.now() - 60_000 };
+    let ended = false;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        if (!ended || args.begin > 0) return page;
+        return { ...page, games: [played, ...page.games.slice(0, -1)] };
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const count = (name: CommandName) => call.mock.calls.filter(([asked]) => asked === name).length;
+    const refresh = screen.getByRole("button", { name: zhCN["history.refresh"] });
+
+    // Nothing new: one read of the newest page, the record read again, and a word that it is so.
+    const [histories, summaries] = [count("get_match_history"), count("get_player_summary")];
+    await user.click(refresh);
+    expect(await screen.findByText(zhCN["history.upToDate"])).toBeInTheDocument();
+    expect(count("get_match_history")).toBe(histories + 1);
+    expect(begins(call).at(-1)).toBe(0);
+    await waitFor(() => expect(count("get_player_summary")).toBe(summaries + 1));
+
+    // A game since: it comes in on top, marked, as after a game ends.
+    ended = true;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    expect(await screen.findByText("有 1 场新对局")).toBeInTheDocument();
+    expect(options()[0]).toHaveAccessibleName(/^新对局，/);
+  });
+
+  it("cannot be refreshed twice at once, nor without the client", async () => {
+    const demo = demoBackend();
+    let release: () => void = () => undefined;
+    let hold = false;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        if (hold && args.begin === 0) await new Promise<void>((resolve) => (release = resolve));
+        return demo.call("get_match_history", args);
+      },
+    });
+    const { user, store } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    hold = true;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    const busy = await screen.findByRole("button", { name: zhCN["history.refreshing"] });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    act(() => release());
+    expect(await screen.findByRole("button", { name: zhCN["history.refresh"] })).toBeEnabled();
+
+    act(() =>
+      store.live.set({ ...store.live.get(), connection: { status: "searching" } as never }),
+    );
+    expect(
+      await screen.findByRole("button", { name: zhCN["history.refreshOffline"] }),
+    ).toBeDisabled();
+  });
+
   it("reads the newest games again once a game ends, the new one marked until looked at", async () => {
     const demo = demoBackend();
     const games = await myGames();
@@ -461,5 +555,342 @@ describe("the History page", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("title", zhCN["history.shareRemake"]);
     expect(within(detail()).getByText(zhCN["history.remakeNoScore"])).toBeInTheDocument();
+  });
+
+  /** The demo history, `played` on top of it once `ended()` says so, every other game one place
+   *  down, as a game over leaves it. */
+  function playedSince(played: MatchSummary, ended: () => boolean) {
+    const demo = demoBackend();
+    return backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        if (!ended() || args.begin > 0) return page;
+        return { ...page, games: [played, ...page.games.slice(0, -1)] };
+      },
+    });
+  }
+
+  it("waits for the route's game while the cached list is read again, and opens on it", async () => {
+    const games = await myGames();
+    const played = { ...games[0]!, gameId: 9_100_000_000, startedAt: Date.now() - 60_000 };
+    let ended = false;
+    const { store } = await renderPage(
+      { page: "history" },
+      playedSince(played, () => ended),
+    );
+    await screen.findByText("第 1–10 场 · 共 60 场");
+
+    // A game played since, clicked in the overview: the page draws the cached list first.
+    ended = true;
+    visit(store, { page: "history", gameId: played.gameId });
+    expect(await within(detail()).findByText(`#${played.gameId}`)).toBeInTheDocument();
+    expect(chosen()).toBe(options()[0]);
+  });
+
+  it("lets the filters left on the last visit go when they would hide the route's game", async () => {
+    const games = await myGames();
+    const aram = games.find((game) => ![420, 440].includes(game.queueId))!;
+    const { user, store } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    await user.click(screen.getByRole("radio", { name: zhCN["history.ranked"] }));
+
+    // Read already: shown at once, the filters as they were before 排位.
+    visit(store, { page: "history", gameId: aram.gameId });
+    expect(within(detail()).getByText(`#${aram.gameId}`)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: zhCN["history.all"] })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    // Read only now, over a list left on 排位: the same.
+    cleanup();
+    const played = {
+      ...games[0]!,
+      gameId: 9_100_000_000,
+      queueId: 2400,
+      gameMode: "KIWI",
+      startedAt: Date.now() - 60_000,
+    };
+    let ended = false;
+    const second = await renderPage(
+      { page: "history" },
+      playedSince(played, () => ended),
+    );
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    await second.user.click(screen.getByRole("radio", { name: zhCN["history.ranked"] }));
+    ended = true;
+    visit(second.store, { page: "history", gameId: played.gameId });
+    expect(await within(detail()).findByText(`#${played.gameId}`)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: zhCN["history.all"] })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
+  it("scrolls one column to the game opened, and to the list's top when a page turns", async () => {
+    contentWidth(728);
+    const calls = scrolls();
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const rows = within(screen.getByRole("list", { name: zhCN["history.list"] })).getAllByRole(
+      "button",
+    );
+    await user.click(rows[7]!);
+    // The back bar and the game, from their top: taller than the window, `nearest` would leave
+    // the page where it was.
+    const opened = calls.at(-1);
+    expect(opened?.options).toEqual({ block: "start" });
+    expect(opened?.element).toContainElement(
+      screen.getByRole("button", { name: zhCN["history.backToList"] }),
+    );
+    expect(opened?.element).toContainElement(detail());
+    expect(opened?.element, "not the whole page, the player strip and all").not.toContainElement(
+      screen.getByRole("button", { name: zhCN["history.searchOpen"] }),
+    );
+
+    await user.keyboard("{Escape}");
+    calls.length = 0;
+    await user.click(within(pager()).getByRole("button", { name: zhCN["history.next"] }));
+    // A short mark over the list, which `nearest` brings back into view as the old page's
+    // toolbar row did; the list itself is taller than the window.
+    const turned = calls.at(-1);
+    expect(turned?.options).toEqual({ block: "nearest" });
+    expect(turned?.element.childElementCount).toBe(0);
+    expect(turned?.element).not.toContainElement(
+      screen.getByRole("list", { name: zhCN["history.list"] }),
+    );
+  });
+
+  it("gives the focus to 返回列表 when a game opens in one column", async () => {
+    contentWidth(728);
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const rows = within(screen.getByRole("list", { name: zhCN["history.list"] })).getAllByRole(
+      "button",
+    );
+    rows[2]!.focus();
+    await user.keyboard("{Enter}");
+    expect(detail()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: zhCN["history.backToList"] })).toHaveFocus();
+  });
+
+  it("keeps the list's focus across a page whose games are still to be read", async () => {
+    const demo = demoBackend();
+    // A busy server: ten games a page, so the second page is read once it is turned to.
+    const backend = backendWith({
+      get_match_history: (args: { puuid: string; begin: number; count: number }) =>
+        demo.call("get_match_history", { ...args, count: Math.min(args.count, 10) }),
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.notice.busy"])).toBeInTheDocument();
+    list().focus();
+    await user.keyboard("{PageDown}");
+    await waitFor(() => expect(begins(call)).toEqual([0, 10]));
+    await waitFor(() => expect(options()).toHaveLength(10));
+    expect(list()).toHaveFocus();
+    // The page's first game, selected once it is read; the keys go on from it.
+    await waitFor(() => expect(chosen()).toBe(options()[0]));
+    await user.keyboard("{ArrowDown}");
+    expect(chosen()).toBe(options()[1]);
+    expect(within(pager()).getByTitle(/点击输入页码$/)).toHaveTextContent(/^2 \//);
+  });
+
+  it("gives the focus back to the page readout once its field is done with", async () => {
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const readout = () => within(pager()).getByTitle(/点击输入页码$/);
+    await user.click(readout());
+    const jump = within(pager()).getByRole("spinbutton", { name: zhCN["history.jump"] });
+    await user.clear(jump);
+    await user.type(jump, "2{Enter}");
+    expect(readout()).toHaveTextContent("2 / 6");
+    expect(readout()).toHaveFocus();
+    await user.click(readout());
+    await user.keyboard("{Escape}");
+    expect(readout()).toHaveFocus();
+  });
+
+  it("reads on with 继续读取 after the newest games failed to come while reading was paused", async () => {
+    const demo = demoBackend();
+    let failing = false;
+    // A busy server, ten games a page, that refuses the newest page for a while.
+    const backend = backendWith({
+      get_match_history: (args: { puuid: string; begin: number; count: number }) => {
+        if (failing && args.begin === 0)
+          throw { code: "unavailable", message: "the match-history server is busy (503)" };
+        return demo.call("get_match_history", { ...args, count: Math.min(args.count, 10) });
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user, store } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.notice.busy"])).toBeInTheDocument();
+    failing = true;
+    act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
+    await waitFor(() => expect(begins(call)).toEqual([0, 0]));
+    await settle();
+
+    failing = false;
+    await user.click(screen.getByRole("button", { name: zhCN["history.notice.readMore"] }));
+    // The newest games asked for again, then the one batch the press was for, and no more.
+    await waitFor(() => expect(begins(call)).toEqual([0, 0, 0, 10]));
+    expect(
+      await screen.findByTitle("战绩服务器繁忙，翻页时再继续读取（已读取 20 场）"),
+    ).toBeInTheDocument();
+    await settle();
+    expect(begins(call)).toEqual([0, 0, 0, 10]);
+  });
+
+  it("closes a popover over the game open in one column with Esc, the game left open", async () => {
+    contentWidth(728);
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const rows = within(screen.getByRole("list", { name: zhCN["history.list"] })).getAllByRole(
+      "button",
+    );
+    await user.click(rows[2]!);
+    await user.click(screen.getByRole("button", { name: zhCN["history.searchOpen"] }));
+    expect(screen.getByRole("dialog", { name: zhCN["history.searchOpen"] })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: zhCN["history.searchOpen"] })).toBeNull();
+    expect(detail()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: zhCN["history.backToList"] })).toBeInTheDocument();
+  });
+
+  it("takes the focus into 更多 and the list's menus as they open, and back to their buttons", async () => {
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const more = screen.getByRole("button", { name: zhCN["history.filter.moreLabel"] });
+    more.focus();
+    await user.keyboard("{Enter}");
+    const panel = screen.getByRole("dialog", { name: zhCN["history.filter.moreLabel"] });
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    expect(document.activeElement).toHaveAttribute("role", "radio");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: zhCN["history.filter.moreLabel"] })).toBeNull();
+    expect(more).toHaveFocus();
+
+    const exporting = screen.getByRole("button", { name: zhCN["history.exportFiltered"] });
+    await waitFor(() => expect(exporting).toBeEnabled());
+    exporting.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("menuitem", { name: zhCN["history.exportCsv"] })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(exporting).toHaveFocus();
+
+    const sizes = screen.getByRole("button", { name: "每页 自动" });
+    sizes.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getAllByRole("menuitemradio")[0]).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("menu", { name: zhCN["history.pageSizeMenu"] })).toBeNull();
+    expect(sizes).toHaveFocus();
+  });
+
+  it("says the game selected once, not again each minute the page is drawn", async () => {
+    const games = await myGames();
+    const recent = { ...games[0]!, gameId: 9_100_000_000, startedAt: Date.now() - 5 * 60_000 };
+    const { store } = await renderPage(
+      { page: "history" },
+      playedSince(recent, () => true),
+    );
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    await within(detail()).findByText(`#${recent.gameId}`);
+    const said = detail().querySelector('[aria-live="polite"]');
+    expect(said).toHaveTextContent(/5 分钟前$/);
+
+    // A minute on the page is drawn again (useNow's tick; any redraw will do).
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    act(() => store.live.set({ ...store.live.get(), phase: "Lobby" }));
+    expect(said).toHaveTextContent(/5 分钟前$/);
+  });
+
+  it("reads a history that was empty again once its first game ends", async () => {
+    const demo = demoBackend();
+    const first = (await myGames())[0]!;
+    let ended = false;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        const games = ended && args.begin === 0 ? [first] : [];
+        return { ...page, games, next: args.begin + games.length, hasMore: false };
+      },
+    });
+    const { store } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.empty"])).toBeInTheDocument();
+    ended = true;
+    act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
+    expect(await within(detail()).findByText(`#${first.gameId}`)).toBeInTheDocument();
+    expect(options()).toHaveLength(1);
+  });
+
+  it("says a page past the games the filters leave waits for more, while reading is paused", async () => {
+    const demo = demoBackend();
+    // A busy server, ten games a page: the second ten are not ranked, the rest are.
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", {
+          ...args,
+          count: Math.min(args.count, 10),
+        });
+        return {
+          ...page,
+          games: page.games.map((game, at) => ({
+            ...game,
+            kind: "matched" as const,
+            queueId: Math.floor((args.begin + at) / 10) === 1 ? 430 : 420,
+            gameMode: "CLASSIC",
+          })),
+        };
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.notice.busy"])).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: zhCN["history.ranked"] }));
+    await user.click(within(pager()).getByRole("button", { name: zhCN["history.next"] }));
+    // Page 2 asks for twenty games read, and the ten that came are not ranked.
+    const said = await screen.findByText("还在读取更早的对局（已读 20 场）");
+    expect(begins(call)).toEqual([0, 10]);
+    const waiting = said.closest('[role="status"]');
+    expect(waiting, "said by the page, not under skeleton rows").not.toBeNull();
+    expect(screen.queryByText(/已读取的 20 场里没有/), "page 1 has ten ranked games").toBeNull();
+
+    await user.click(
+      within(waiting as HTMLElement).getByRole("button", {
+        name: zhCN["history.notice.readMore"],
+      }),
+    );
+    await waitFor(() => expect(begins(call)).toEqual([0, 10, 20]));
+    await waitFor(() => expect(options()).toHaveLength(10));
+    await waitFor(() => expect(chosen()).toBe(options()[0]));
+  });
+
+  it("opens 分享 on the card chosen last time, unknown cards and 近期战绩 apart", async () => {
+    const { user } = await renderPage();
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const button = within(detail()).getByRole("button", { name: zhCN["history.shareGame"] });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(share.props?.kind, "nothing chosen before: 个人").toBe("match");
+    act(() => share.props?.onKind("board"));
+    act(() => share.props?.onClose());
+    expect(localStorage.getItem("winer.share.card")).toBe("board");
+
+    await user.click(button);
+    expect(share.props?.kind).toBe("board");
+    act(() => share.props?.onClose());
+    const recent = screen.getByRole("button", { name: zhCN["history.shareRecent"] });
+    await waitFor(() => expect(recent).toBeEnabled());
+    await user.click(recent);
+    expect(share.props?.kind).toBe("record");
+    act(() => share.props?.onClose());
+    expect(localStorage.getItem("winer.share.card"), "近期战绩 is not a choice of card").toBe(
+      "board",
+    );
+
+    localStorage.setItem("winer.share.card", "poster");
+    await user.click(button);
+    expect(share.props?.kind, "a card this version does not draw").toBe("match");
   });
 });

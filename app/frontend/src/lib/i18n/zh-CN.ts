@@ -781,6 +781,10 @@ export const zhCN = {
   "history.result.win": "胜",
   "history.result.loss": "负",
   "history.result.remake": "重开",
+  "history.refresh": "刷新战绩",
+  "history.refreshing": "正在读取最新的对局",
+  "history.refreshOffline": "连接客户端后才能刷新",
+  "history.upToDate": "已是最新，没有新对局",
   // The History page as a list beside the selected game (DESIGN.md › History).
   "history.list": "对局列表",
   "history.filter.mode": "模式",

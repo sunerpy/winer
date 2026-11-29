@@ -421,6 +421,32 @@ describe("share cards: the recent card", () => {
     expect(card.evaluation).toBeNull();
   });
 
+  it("grades the average it prints: 6.96 shows as 7.0, A's floor, so the letter is A", () => {
+    const games = [7.0, 6.9, 7.0, 6.9, 7.0].map((score, index) =>
+      listed(index + 1, 103, { score, grade: score >= 7 ? 2 : 3 }, index),
+    );
+    const card = recordCard(recent({ games, standing: null }));
+    expect(card.figures).toMatchObject({ average: "7.0", grade: { letter: "A", tone: "good" } });
+    expect(card.crest).toMatchObject({ score: "7.0", grade: { letter: "A", tone: "good" } });
+  });
+
+  it("counts a mode's copy of a champion (60000 + its id) as the champion", () => {
+    const games = [
+      listed(5, 103, { win: true }, 0),
+      listed(4, 60_103, { win: true }, 1),
+      listed(3, 114, { win: false }, 1),
+      listed(2, 60_103, { win: false }, 2),
+      listed(1, 103, { win: true }, 3),
+    ];
+    const card = recordCard(recent({ games }));
+    expect(card.champions.map((tile) => [tile.champion, tile.name, tile.games, tile.rate])).toEqual(
+      [
+        [{ kind: "champion", id: 103, initial: "阿" }, "阿狸", "4 场", "75%"],
+        [{ kind: "champion", id: 114, initial: "菲" }, "菲奥娜", "1 场", "0%"],
+      ],
+    );
+  });
+
   it("names both ranks, or says a cross-region record has none", () => {
     expect(recordCard(recent()).ranks).toEqual([
       {

@@ -837,7 +837,13 @@ function drawMatch(p: Painter, card: MatchCard, art: HTMLImageElement | null): v
   medals(p, card.medals, 444, 368, 128);
 
   if (card.ribbon) p.ribbon(24, 332, card.ribbon, 348);
-  p.footer(672, card.words.brand, card.name ? `${card.name} · ${card.region}` : card.region);
+  p.footer(672, card.words.brand, signature(card));
+}
+
+/** The footer's right side on a game's cards: the name while it is shown, and the region, each
+ *  only when there is one (no region is known while no client is connected). */
+function signature(card: { name: string | null; region: string }): string {
+  return [card.name, card.region].filter(Boolean).join(" · ");
 }
 
 /** `阿狸 · 18 级 · 31分42秒 · 击杀 36:16`: figures in mono, the champion's name shortened before any
@@ -1041,7 +1047,7 @@ function drawBoard(p: Painter, card: BoardCard, art: HTMLImageElement | null): v
 
   teamBlock(p, card, mine, 356, 372);
   teamBlock(p, card, theirs, 632, 648);
-  p.footer(912, card.words.brand, card.name ? `${card.name} · ${card.region}` : card.region);
+  p.footer(912, card.words.brand, signature(card));
 }
 
 /** `我方 · 蓝色方 ●` over 胜利, beside its side's number. */
@@ -1218,8 +1224,11 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   p.fillRound(60 - levelWidth / 2, 212, levelWidth, 20, 4, p.color("raised"));
   p.hairline(60 - levelWidth / 2, 212, levelWidth, 20, 4, "accent", 0.6);
   p.text(card.level, 60, 222, levelFace, "fg", { align: "center" });
-  p.text(card.name ?? card.region, 112, 170, sans(700, 24), "fg", { max: 268 });
-  if (card.name) p.text(card.region, 112, 198, sans(400, 13), "fg-muted", { max: 268 });
+  // The name, or the region with the name off, on the 24px line; the region under a name. A
+  // region not known (no client connected) leaves its line out.
+  const [first, second] = [card.name, card.region].filter(Boolean);
+  if (first) p.text(first, 112, 170, sans(700, 24), "fg", { max: 268 });
+  if (second) p.text(second, 112, 198, sans(400, 13), "fg-muted", { max: 268 });
 
   // The ranks, or what a cross-region record says instead.
   if (card.ranks) card.ranks.forEach((cell, index) => rankCell(p, cell, 24 + index * 176));
@@ -1279,13 +1288,16 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   ] as const)
     p.figures(label, x, 456, sans(400, 12), mono(400, 12), "fg-muted");
 
-  // The newest games as ticks, the best one marked under its own.
-  p.text(card.words.latest, 24, 486, sans(400, 12), "fg-muted");
+  // The newest games as ticks, the best one marked under its own. They start at least 8px after
+  // the label as measured, on a whole pixel, and at 56 where it is no wider than 最新.
+  const latest = p.text(card.words.latest, 24, 486, sans(400, 12), "fg-muted");
+  const strip = Math.max(56, Math.ceil(24 + latest + 8));
   card.strip.results.forEach((result, index) => {
     const token: Token = result === "win" ? "win" : result === "loss" ? "loss" : "border-strong";
-    p.fillRound(56 + index * 9, 476, 6, 20, 1.5, p.color(token));
+    p.fillRound(strip + index * 9, 476, 6, 20, 1.5, p.color(token));
   });
-  if (card.strip.best !== null) diamond(ctx, 59 + card.strip.best * 9, 504, 8, p.color("accent"));
+  if (card.strip.best !== null)
+    diamond(ctx, strip + 3 + card.strip.best * 9, 504, 8, p.color("accent"));
 
   let x = 24;
   if (card.streak) x += p.chip(card.streak.text, card.streak.ink, x, 512) + 12;
@@ -1350,9 +1362,12 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
   p.seal(444, 184, 56, 50, false);
   if (card.crest.grade) p.crestLetter(card.crest.grade, 444, 200, 52, { size: 28, baseline: 181 });
   p.text(card.crest.score, 444, 220, mono(600, 18), "fg", { align: "center" });
-  p.fillRound(408, 116, 72, 24, 4, p.color("raised"));
-  p.hairline(408, 116, 72, 24, 4, "accent", 0.6);
-  p.text(card.crest.chip, 444, 128, sans(700, 12), "fg", { align: "center", max: 64 });
+  // The chip holds its whole word with 12px a side, as 近期战力 has in the 72 it never goes under.
+  const chipFace = sans(700, 12);
+  const chip = Math.max(72, Math.ceil(p.width(card.crest.chip, chipFace)) + 24);
+  p.fillRound(444 - chip / 2, 116, chip, 24, 4, p.color("raised"));
+  p.hairline(444 - chip / 2, 116, chip, 24, 4, "accent", 0.6);
+  p.text(card.crest.chip, 444, 128, chipFace, "fg", { align: "center" });
   p.figures(card.crest.scope, 444, 252, sans(400, 12), mono(400, 12), "fg-muted", {
     align: "center",
     max: 150,

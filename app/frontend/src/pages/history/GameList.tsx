@@ -27,6 +27,7 @@ import {
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -268,6 +269,14 @@ function CompactPager({
   const t = useT();
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
+  // Enter or Esc in the field gives the focus back to the readout it replaced.
+  const readout = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (typing || !refocus.current) return;
+    refocus.current = false;
+    readout.current?.focus();
+  }, [typing]);
   const jump = () => {
     const wanted = Number.parseInt(draft, 10);
     if (Number.isFinite(wanted)) onTurn(Math.min(pages, Math.max(1, wanted)));
@@ -303,9 +312,11 @@ function CompactPager({
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
+              refocus.current = true;
               jump();
             } else if (event.key === "Escape") {
               event.stopPropagation();
+              refocus.current = true;
               setTyping(false);
             }
           }}
@@ -313,6 +324,7 @@ function CompactPager({
         />
       ) : (
         <button
+          ref={readout}
           type="button"
           title={title}
           onClick={() => {
@@ -449,6 +461,7 @@ function Menu({
         placement={placement}
         className="w-44"
         label={label}
+        focus
       >
         <div role="menu" aria-label={label}>
           {children(close)}
@@ -642,6 +655,20 @@ export function GameList({
   const body = useRef<HTMLDivElement>(null);
   const now = Date.now();
   const rowId = (gameId: number) => `${listId}-${gameId}`;
+  // A page whose games are still to be read has no listbox: the focus it had comes back with it,
+  // or the keys would have nothing left to act on. Noted as the listbox goes, before it leaves
+  // the page and the focus with it.
+  const hadFocus = useRef(false);
+  const holdFocus = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return undefined;
+    const active = document.activeElement;
+    if (hadFocus.current && (!active || active === document.body))
+      element.focus({ preventScroll: true });
+    hadFocus.current = false;
+    return () => {
+      hadFocus.current = element.contains(document.activeElement);
+    };
+  }, []);
 
   // 自动: as many rows as the column's body shows whole, measured before anything is painted and
   // again whenever the window or the 字号 setting changes it.
@@ -807,6 +834,7 @@ export function GameList({
           rows
         ) : (
           <div
+            ref={holdFocus}
             id={listId}
             role="listbox"
             aria-label={t("history.list")}

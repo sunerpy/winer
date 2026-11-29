@@ -39,13 +39,17 @@ const CHAMPIONS: [number, string][] = [
 ];
 
 const GAME_DATA: GameData = {
-  champions: CHAMPIONS.map(([id, shortName]) => ({
-    id,
-    name: shortName,
-    shortName,
-    alias: `Champion${id}`,
-    icon: "",
-  })),
+  champions: [
+    ...CHAMPIONS.map(([id, shortName]) => ({
+      id,
+      name: shortName,
+      shortName,
+      alias: `Champion${id}`,
+      icon: "",
+    })),
+    // A mode's copy of 阿狸 (docs/platform-notes.md): 60000 + her id, under her own name.
+    { id: 60_103, name: "阿狸", shortName: "阿狸", alias: "Jade_Ahri", icon: "" },
+  ],
   items: [
     { id: 3089, name: "灭世者的死亡之帽", icon: "/lol-game-data/assets/items/3089.png" },
     { id: 3340, name: "监视图腾", icon: "/lol-game-data/assets/items/3340.png" },

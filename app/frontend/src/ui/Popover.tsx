@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,7 +11,8 @@ import { createPortal } from "react-dom";
 
 import { cx } from "../lib/cx";
 
-/** Closes when a pointer goes down outside `refs` or Escape is pressed. */
+/** Closes when a pointer goes down outside `refs` or Escape is pressed. The Escape is marked as
+ *  handled, so a page's own Esc (going back from a game) leaves it alone. */
 export function useDismiss(
   open: boolean,
   onClose: () => void,
@@ -27,7 +29,9 @@ export function useDismiss(
       onClose();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
     };
     document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("keydown", onKey);
@@ -96,6 +100,20 @@ export interface PopoverProps {
   children: ReactNode;
   className?: string;
   label?: string;
+  /** A panel of controls for the keyboard too: the focus goes to its first control as it opens
+   *  and, still inside as it closes, back to the anchor's. Drawn at the end of the page, the
+   *  panel is otherwise a page of Tab presses away from its button. */
+  focus?: boolean;
+}
+
+/** The first control in `root` that Tab stops at. */
+function firstControl(root: HTMLElement): HTMLElement | undefined {
+  return [
+    ...root.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]"),
+  ].find(
+    (element) =>
+      element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[hidden]"),
+  );
 }
 
 /**
@@ -111,10 +129,26 @@ export function Popover({
   children,
   className,
   label,
+  focus = false,
 }: PopoverProps) {
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   useDismiss(open, onClose, [panel, anchor]);
+  // The panel as it comes and goes. With `focus` it takes the focus as it comes, and gives it back
+  // as it goes: let go before the panel leaves the page, while the focus is still known to be in it.
+  const attach = useCallback(
+    (element: HTMLDivElement | null) => {
+      panel.current = element;
+      if (!element || !focus) return undefined;
+      (firstControl(element) ?? element).focus({ preventScroll: true });
+      return () => {
+        panel.current = null;
+        const back = anchor.current ? firstControl(anchor.current) : undefined;
+        if (element.contains(document.activeElement)) back?.focus({ preventScroll: true });
+      };
+    },
+    [focus, anchor],
+  );
 
   useLayoutEffect(() => {
     if (!open) {
@@ -151,10 +185,16 @@ export function Popover({
   if (!open) return null;
   return createPortal(
     <div
-      ref={panel}
+      ref={attach}
       role="dialog"
       aria-label={label}
-      className={cx("fixed z-[60] rounded-10 bg-raised p-1 shadow-pop hairline", className)}
+      // With no control of its own the panel itself takes the focus.
+      tabIndex={focus ? -1 : undefined}
+      className={cx(
+        "fixed z-[60] rounded-10 bg-raised p-1 shadow-pop hairline",
+        focus && "outline-none",
+        className,
+      )}
       // The first commit measures at the origin; the layout effect places it before anything is
       // painted. Not hidden meanwhile: a hidden field cannot take the autofocus it asks for.
       style={{

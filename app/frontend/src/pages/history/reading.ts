@@ -211,13 +211,21 @@ export function useReading({
     store,
   ]);
 
-  const readMore = useCallback(() => setExtra((n) => n + 1), []);
+  // A failed request stops all reading: a press asks again too (the newest games, failed while
+  // paused, are asked for first).
+  const readMore = useCallback(() => {
+    setLoaded((previous) => (previous.error ? { ...previous, error: null } : previous));
+    setExtra((n) => n + 1);
+  }, []);
   const retry = useCallback(() => setLoaded((previous) => ({ ...previous, error: null })), []);
-  // Nothing read yet: the first page is on its way anyway.
+  // Nothing read yet: the first page is on its way anyway. A history read to its end with no game
+  // in it is asked for again like any other.
   const refresh = useCallback(
     () =>
       setLoaded((previous) =>
-        previous.games.length > 0 ? { ...previous, stale: true, error: null } : previous,
+        previous.games.length > 0 || !previous.more
+          ? { ...previous, stale: true, error: null }
+          : previous,
       ),
     [],
   );

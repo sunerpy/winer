@@ -813,6 +813,10 @@ export const en: Record<MessageKey, string> = {
   "history.result.win": "Win",
   "history.result.loss": "Loss",
   "history.result.remake": "Remake",
+  "history.refresh": "Refresh",
+  "history.refreshing": "Reading the newest games",
+  "history.refreshOffline": "Connect the client to refresh",
+  "history.upToDate": "Up to date: no new games",
   // The History page as a list beside the selected game (DESIGN.md › History).
   "history.list": "Games",
   "history.filter.mode": "Mode",
@@ -1506,7 +1510,7 @@ export const en: Record<MessageKey, string> = {
   "share.record": "{wins}W {losses}L",
   "share.games": "{n} games",
   "share.gamesTotal": "{n} games",
-  "share.latest": "Newest",
+  "share.latest": "Latest",
   "share.best": "Best game",
   "share.asOf": "As of {date}",
   // The text beside a card, which Copy text copies.

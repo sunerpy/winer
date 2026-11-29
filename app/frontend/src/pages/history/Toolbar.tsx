@@ -282,6 +282,7 @@ function MoreFilters({
         placement="bottom-start"
         className="max-h-[min(520px,calc(100vh-96px))] w-[320px] overflow-y-auto"
         label={t("history.filter.moreLabel")}
+        focus
       >
         <div className="flex flex-col gap-3.5 p-2">
           <section className="flex flex-col gap-2">

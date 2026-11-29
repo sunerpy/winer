@@ -3,7 +3,7 @@
 // them; at the right end the note and 我的战绩 on someone else's history, and the search, a field
 // from 1200px of content width, a 查询 button with a popover below that.
 import { type PlayerNote, riotId } from "@winer/shared";
-import { ArrowLeft, NotebookPen, Search, UserRound } from "lucide-react";
+import { ArrowLeft, NotebookPen, RefreshCw, Search, UserRound } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { FormLabel, StandingRule } from "../../game/FormRules";
@@ -280,6 +280,7 @@ export function PlayerStrip({
   onMine,
   onRegion,
   onFound,
+  refresh,
 }: {
   /** The player shown; none while there is nothing to show but the search. */
   puuid?: string;
@@ -298,6 +299,9 @@ export function PlayerStrip({
   flow: boolean;
   /** The game a teammate was opened from, whose history the arrow goes back to. */
   back?: { name: string; onBack: () => void };
+  /** 刷新战绩: the page reads the newest games; the strip reads the record again on each press
+   *  (`refreshes` counts them). */
+  refresh?: { refreshes: number; busy: boolean; onRefresh: () => void };
   onMine: () => void;
   /** Shows the account from `region`: the connected one's own path where it is that one. */
   onRegion: (region: string) => void;
@@ -312,7 +316,11 @@ export function PlayerStrip({
     puuid ? store.history.summary(viewer, puuid, platformId) : undefined,
     () => store.backend.call("get_player_summary", { puuid: shown, ...regionArgs(platformId) }),
     (value) => store.history.putSummary(viewer, value, platformId),
-    { refresh: connected, deps: [puuid, platformId], enabled: connected && Boolean(puuid) },
+    {
+      refresh: connected,
+      deps: [puuid, platformId, refresh?.refreshes ?? 0],
+      enabled: connected && Boolean(puuid),
+    },
   );
   // The tier and its words follow the rating settings; asked once the record is in, so the core
   // reads the player once.
@@ -320,7 +328,7 @@ export function PlayerStrip({
   const { language, titles } = settings.general;
   const standing = useAsync(
     () => store.backend.call("get_player_standing", { puuid: shown, ...regionArgs(platformId) }),
-    [puuid, platformId, tiers, customTiers.join("\n"), language, titles],
+    [puuid, platformId, tiers, customTiers.join("\n"), language, titles, refresh?.refreshes ?? 0],
     connected && Boolean(puuid) && summary.data !== undefined,
   );
   const player = summary.data;
@@ -425,6 +433,22 @@ export function PlayerStrip({
         </span>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-2">
+        {puuid && refresh && (
+          <IconButton
+            icon={RefreshCw}
+            label={
+              !connected
+                ? t("history.refreshOffline")
+                : refresh.busy
+                  ? t("history.refreshing")
+                  : t("history.refresh")
+            }
+            disabled={!connected || refresh.busy}
+            aria-busy={refresh.busy || undefined}
+            className={refresh.busy ? "[&_svg]:animate-spin" : undefined}
+            onClick={refresh.onRefresh}
+          />
+        )}
         {puuid && !isMe && connected && player && <NoteButton puuid={puuid} name={player.name} />}
         {puuid && !isMe && (
           <Button size="sm" variant="outline" icon={UserRound} onClick={onMine}>

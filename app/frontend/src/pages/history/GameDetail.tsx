@@ -14,7 +14,7 @@ import {
   relativeTime,
 } from "@winer/shared";
 import { Check, ChevronDown, ChevronUp, Info, ListFilter, PlugZap, Share2 } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { FeatChips } from "../../game/Feats";
 import { MatchDetailView } from "../../game/MatchDetailView";
@@ -99,6 +99,17 @@ function Head({
   }, [copied]);
   const now = Date.now();
   const result = outcome(game, t);
+  // Worked out for the game alone: the page is drawn again every minute, and words changed with
+  // it (`6 分钟前`) would be said again each time.
+  const said = useMemo(
+    () =>
+      [
+        outcome(game, t).word,
+        queueShort(game, catalog, t),
+        relativeTime(game.startedAt, Date.now(), language),
+      ].join(" · "),
+    [game, catalog, t, language],
+  );
   const meta = [
     clock(game.startedAt, now),
     gameLength(game.duration, language),
@@ -136,11 +147,7 @@ function Head({
       </button>
       {/* What changed, said once: the scoreboard below is not read out with it. */}
       <p className="sr-only" aria-live="polite">
-        {[
-          result.word,
-          queueShort(game, catalog, t),
-          relativeTime(game.startedAt, now, language),
-        ].join(" · ")}
+        {said}
       </p>
       <span className="ml-auto flex shrink-0 items-center gap-2">
         <span className="flex">

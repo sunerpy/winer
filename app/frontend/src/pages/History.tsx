@@ -69,6 +69,28 @@ const WIDE = 1200;
 /** The page body's widest content, 1280px less 24px either side: assumed until measured. */
 const FULLEST = 1232;
 
+/** The card 分享 opens on, the one chosen last time (share-spec.json); 近期战绩 is an entry of its
+ *  own and is not remembered. */
+const SHARE_CARD_KEY = "winer.share.card";
+
+/** 个人 for none, or for a card this version does not draw. */
+function readShareCard(): "match" | "board" {
+  try {
+    return localStorage.getItem(SHARE_CARD_KEY) === "board" ? "board" : "match";
+  } catch {
+    return "match";
+  }
+}
+
+function saveShareCard(kind: ShareKind): void {
+  if (kind === "record") return;
+  try {
+    localStorage.setItem(SHARE_CARD_KEY, kind);
+  } catch {
+    // A view preference only; losing it costs one click.
+  }
+}
+
 /** The page body's content width, measured before anything is painted and again on every
  *  change; the 字号 setting zooms the window, which CSS pixels already account for. */
 function useContentWidth(frame: RefObject<HTMLDivElement | null>): number {
@@ -138,9 +160,14 @@ function HistoryView({
   const shareId = useId();
   const listTop = useRef<HTMLDivElement>(null);
 
-  // Where the list was left on the last visit, if it was this account's.
+  // Where the list was left on the last visit, if it was this account's. The route's game comes
+  // first: filters left that would hide it give way.
   const [kept] = useState(() => store.history.list(viewer, puuid, platformId));
-  const [filters, setFiltersNow] = useState<Filters>(() => filtersFrom(kept));
+  const [filters, setFiltersNow] = useState<Filters>(() => {
+    const left = filtersFrom(kept);
+    const routed = kept?.games.find((entry) => entry.gameId === gameId);
+    return routed && !matcher(left, scope, "hideCustom")(routed) ? NO_FILTERS : left;
+  });
   const [view, setView] = useState<View>("games");
   const [size, setSizeNow] = useState<PageSize>(readPageSize);
   const [fit, setFit] = useState(DEFAULT_ROWS);
@@ -154,6 +181,9 @@ function HistoryView({
   const touched = useRef(
     gameId !== undefined || (kept?.selected != null && kept.selected !== kept.games[0]?.gameId),
   );
+  // The route's game until it is shown or known not to come: a list from the cache is read again
+  // first, and the game may be one of the newest. Any choice of the user's lets it go.
+  const arriving = useRef(gameId);
   // One column opens on the route's game; side by side it is shown anyway. The width is not
   // measured yet on the first render, so this does not ask which layout it is.
   const [drilled, setDrilled] = useState(gameId !== undefined);
@@ -161,6 +191,9 @@ function HistoryView({
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   // One column: where the page was left for a game, and the game, for going back.
   const left = useRef<{ at: number; game: number | null } | null>(null);
+  // One column: the back bar and the game, and whether the list has just opened one.
+  const opened = useRef<HTMLDivElement>(null);
+  const opening = useRef(false);
 
   const perPage = rowsPerPage(size, fit, !split);
   const selected = selection.selected;
@@ -185,6 +218,9 @@ function HistoryView({
 
   // A selection the filters no longer show gives way to the first game they leave; a page turned
   // to selects its first game once it is read, or the last one there is once nothing more comes.
+  // The route's game is waited for while the newest games are read again, and filters left from
+  // the last visit give way to it once it is read.
+  const filling = reading.filling;
   useEffect(() => {
     if (selection.page !== null) {
       const first = edgeOf(shown, selection.page, perPage, "first");
@@ -193,9 +229,19 @@ function HistoryView({
         setSelection({ selected: shown.at(-1)?.gameId ?? selection.selected, page: null });
       return;
     }
+    const routed = arriving.current;
+    if (routed !== undefined) {
+      const found = games.find((entry) => entry.gameId === routed);
+      if (!found && loaded.stale && filling) return;
+      arriving.current = undefined;
+      if (found && index < 0 && !matcher(filters, scope, "hideCustom")(found)) {
+        setFiltersNow(NO_FILTERS);
+        return;
+      }
+    }
     if (shown.length > 0 && index < 0)
       setSelection({ selected: shown[0]?.gameId ?? null, page: null });
-  }, [shown, index, selection, perPage, loaded.more]);
+  }, [shown, index, selection, perPage, loaded.more, loaded.stale, filling, games, filters, scope]);
 
   // A game over is a new game on top of the history: the newest are read again.
   const phase = useLive((snapshot) => snapshot.phase);
@@ -205,6 +251,22 @@ function HistoryView({
     if (phase === "EndOfGame" && lastPhase.current !== "EndOfGame") refresh();
     lastPhase.current = phase;
   }, [phase, refresh]);
+
+  // 刷新战绩: the same read as after a game, and the strip's record again. While it runs the
+  // button turns and waits; a read that found nothing new says so, new games have their notice
+  // and a failure its own.
+  const [refreshes, setRefreshes] = useState(0);
+  const [asked, setAsked] = useState<{ fresh: number } | null>(null);
+  const pressRefresh = useCallback(() => {
+    setAsked({ fresh: reading.fresh.length });
+    setRefreshes((count) => count + 1);
+    refresh();
+  }, [reading.fresh.length, refresh]);
+  useEffect(() => {
+    if (asked === null || loaded.stale || loaded.loading) return;
+    setAsked(null);
+    if (!loaded.error && reading.fresh.length <= asked.fresh) toast(t("history.upToDate"), "ok");
+  }, [asked, loaded.stale, loaded.loading, loaded.error, reading.fresh.length, t]);
 
   // New games on top of a list from the cache: the newest is selected for a user who had not
   // chosen one; a row stays marked until it has been looked at.
@@ -257,6 +319,7 @@ function HistoryView({
 
   const select = useCallback((next: number | null) => {
     touched.current = true;
+    arriving.current = undefined;
     setSelection({ selected: next, page: null });
   }, []);
   const mainOf = () => frame.current?.closest("main") ?? null;
@@ -265,6 +328,7 @@ function HistoryView({
     select(next);
     if (split) return;
     left.current = { at: mainOf()?.scrollTop ?? 0, game: next };
+    opening.current = true;
     setDrilled(true);
   };
   const undrill = useCallback(() => {
@@ -290,9 +354,16 @@ function HistoryView({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [split, drilled, share, undrill]);
+  // A game opened from the list: shown from its top, the back bar's, the focus on 返回列表 (the row
+  // clicked went with the list). Taller than the window, the game would not move with `nearest`.
+  const showing = drilled && !split && game !== null;
   useLayoutEffect(() => {
-    if (drilled && !split) frame.current?.scrollIntoView?.({ block: "nearest" });
-  }, [drilled, split, frame]);
+    const element = opened.current;
+    if (!showing || !opening.current || !element) return;
+    opening.current = false;
+    element.scrollIntoView?.({ block: "start" });
+    element.querySelector("button")?.focus({ preventScroll: true });
+  }, [showing]);
 
   const step = (delta: number) => {
     const next = stepFrom(shown, selected, delta);
@@ -300,11 +371,13 @@ function HistoryView({
   };
   const turn = (target: number) => {
     touched.current = true;
+    arriving.current = undefined;
     const first = edgeOf(shown, target, perPage, "first");
     setSelection(first !== null ? { selected: first, page: null } : { selected, page: target });
     if (!split) listTop.current?.scrollIntoView?.({ block: "nearest" });
   };
   const setFilters = (next: Filters) => {
+    arriving.current = undefined;
     setFiltersNow(next);
     setSelection((before) => ({ selected: before.selected, page: null }));
   };
@@ -489,6 +562,24 @@ function HistoryView({
           ))}
         </div>
       );
+    // A page past the games the filters leave, the rest not read: paused for a busy server, a
+    // failed request, no client. The pages before it do have games.
+    if (loaded.more && shown.length > 0)
+      return (
+        <EmptyState
+          compact
+          title={t("history.readingOlder", { n: games.length })}
+          actions={
+            connected ? (
+              <Button size="sm" onClick={failure ? reading.retry : reading.readMore}>
+                {failure ? t("common.retry") : t("history.notice.readMore")}
+              </Button>
+            ) : undefined
+          }
+        >
+          {connected ? undefined : t("history.offlinePartial")}
+        </EmptyState>
+      );
     if (games.length === 0) return <EmptyState compact title={t("history.empty")} />;
     if (shown.length === 0 && hidden > 0 && !narrowed(filters))
       return (
@@ -583,7 +674,7 @@ function HistoryView({
       platformId={platformId}
       flow={!split}
       shareId={shareId}
-      onShare={() => setShare("match")}
+      onShare={() => setShare(readShareCard())}
       onPlayer={openPlayer}
       onNewer={index > 0 ? () => step(-1) : undefined}
       onOlder={index >= 0 && index < shown.length - 1 ? () => step(1) : undefined}
@@ -655,6 +746,7 @@ function HistoryView({
         inlineSearch={wide}
         flow={!split}
         back={back}
+        refresh={{ refreshes, busy: asked !== null, onRefresh: pressRefresh }}
         onMine={() => navigate({ page: "history" })}
         onRegion={(region) =>
           navigate({
@@ -702,7 +794,7 @@ function HistoryView({
           {detail}
         </div>
       ) : drilled && game ? (
-        <div className="flex flex-col gap-2">
+        <div ref={opened} className="flex scroll-mt-2 flex-col gap-2">
           <div className="flex h-10 shrink-0 items-center gap-2">
             <Button size="sm" variant="ghost" icon={ChevronLeft} onClick={undrill}>
               {t("history.backToList")}
@@ -715,13 +807,19 @@ function HistoryView({
           {detail}
         </div>
       ) : (
-        <div ref={listTop} className="scroll-mt-2">
+        <div>
+          {/* The list's top, a mark short enough for `nearest` to bring back into view when a
+              page turns, as the old page's toolbar row was; the list is taller than the window. */}
+          <div ref={listTop} className="scroll-mt-2" />
           {list}
         </div>
       )}
       <ShareDialog
         kind={share}
-        onKind={setShare}
+        onKind={(kind) => {
+          saveShareCard(kind);
+          setShare(kind);
+        }}
         onClose={() => setShare(null)}
         puuid={puuid}
         platformId={platformId}

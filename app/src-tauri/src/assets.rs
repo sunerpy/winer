@@ -20,7 +20,7 @@ use winer_core::{Asset, CoreError, Service};
 /// `tauri://localhost` on macOS and Linux. Both are accepted everywhere: only pages in winer's own
 /// webview reach this protocol, and on each platform the other origin is no page's.
 const APP_ORIGINS: [&str; 2] = ["http://tauri.localhost", "tauri://localhost"];
-/// The dev server a debug build's window loads (`devUrl` in tauri.conf.json).
+/// The dev server a window built without `custom-protocol` loads (`devUrl` in tauri.conf.json).
 const DEV_ORIGIN: &str = "http://localhost:7419";
 
 pub(crate) fn protocol<R: Runtime>(
@@ -39,7 +39,9 @@ pub(crate) fn protocol<R: Runtime>(
         .headers()
         .get(header::ORIGIN)
         .and_then(|origin| origin.to_str().ok());
-    let allowed = allowed_origin(origin, cfg!(debug_assertions));
+    // `dev` is tauri-build's: the window loads the dev server (no custom-protocol), whatever the
+    // profile, so `tauri dev --release` still reads its images and a debug bundle does not.
+    let allowed = allowed_origin(origin, cfg!(dev));
     let path = asset_path(request.uri()).to_owned();
     tauri::async_runtime::spawn(async move {
         responder.respond(answer(service.asset(&path).await, allowed));
@@ -54,13 +56,13 @@ fn asset_path(uri: &Uri) -> &str {
 }
 
 /// The origin a served asset lets read it: the request's, when that is one of winer's own pages,
-/// or the dev server's in a debug build. Any other page is named nothing, and neither is a request
-/// without an origin: an `<img>` loaded without CORS, which needs no header.
-fn allowed_origin(origin: Option<&str>, debug: bool) -> Option<&'static str> {
+/// or the dev server's while the window loads it (`dev`). Any other page is named nothing, and
+/// neither is a request without an origin: an `<img>` loaded without CORS, which needs no header.
+fn allowed_origin(origin: Option<&str>, dev: bool) -> Option<&'static str> {
     let origin = origin?;
     APP_ORIGINS
         .into_iter()
-        .chain(debug.then_some(DEV_ORIGIN))
+        .chain(dev.then_some(DEV_ORIGIN))
         .find(|own| *own == origin)
 }
 
@@ -131,7 +133,7 @@ mod tests {
             assert_eq!(allowed_origin(Some(own), false), Some(own), "{own}");
             assert_eq!(allowed_origin(Some(own), true), Some(own), "{own}");
         }
-        // The dev server only in a debug build.
+        // The dev server only while the window loads it.
         let dev = "http://localhost:7419";
         assert_eq!(allowed_origin(Some(dev), true), Some(dev));
         assert_eq!(allowed_origin(Some(dev), false), None);

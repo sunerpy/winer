@@ -295,15 +295,23 @@ function OpenShare({
     : Math.min(box.width / WIDTH, box.height / imageHeight);
 
   const ready = card !== null;
+  // The image buttons hand over a drawing, which starts once the splashes have answered (or
+  // failed to); one that failed is the well's to say and to draw again.
+  const drawable = ready && splashRead && !failed;
   const copyImage = () => {
     const blob = pending.current;
-    if (!ready || !blob) return;
+    if (!drawable || !blob) return;
     try {
       // The promise itself goes to the clipboard inside the click, so a card still being drawn
       // keeps the click's permission to write.
       navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
         () => toast(t("share.imageCopied"), "ok"),
-        () => toast(t("share.imageRefused"), "danger"),
+        // Refused because the drawing failed, or by the clipboard itself.
+        () =>
+          blob.then(
+            () => toast(t("share.imageRefused"), "danger"),
+            () => toast(t("share.failed"), "danger"),
+          ),
       );
     } catch {
       toast(t("share.imageRefused"), "danger");
@@ -311,7 +319,7 @@ function OpenShare({
   };
   const saveImage = async () => {
     const blob = pending.current;
-    if (!card || !blob || saving) return;
+    if (!card || !drawable || !blob || saving) return;
     setSaving(true);
     try {
       const name =
@@ -355,6 +363,7 @@ function OpenShare({
       : detail.error;
   const [metaBefore = "", metaAfter = ""] = t("share.meta", { size: "{size}" }).split("{size}");
   const idle = ready ? undefined : true;
+  const undrawn = drawable ? undefined : true;
   return (
     <Dialog
       open
@@ -375,7 +384,7 @@ function OpenShare({
           <Button
             icon={Download}
             loading={saving}
-            aria-disabled={idle}
+            aria-disabled={undrawn}
             className="aria-disabled:opacity-50"
             onClick={saveImage}
           >
@@ -385,7 +394,7 @@ function OpenShare({
             variant="primary"
             icon={Copy}
             data-autofocus
-            aria-disabled={idle}
+            aria-disabled={undrawn}
             className="aria-disabled:opacity-50"
             onClick={copyImage}
           >
