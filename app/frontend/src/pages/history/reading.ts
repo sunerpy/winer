@@ -62,6 +62,30 @@ export function mergeTop(
   };
 }
 
+/** Whether a request may go out now: connected, nothing failed, something due, none on its way,
+ *  and none whose answer this render has yet to show. An answer can land before the render of its
+ *  own request has run its effects; that render still says the list is stale, and asking on its
+ *  word would read the same page twice. The answer's own render says `loading: false`, and the
+ *  effect looks again then. */
+export function mayRead({
+  connected,
+  error,
+  loading,
+  due,
+  inFlight,
+}: {
+  connected: boolean;
+  /** The last request's failure, as this render shows it. */
+  error: unknown;
+  /** A request under way, as this render shows it. */
+  loading: boolean;
+  due: boolean;
+  /** A request is on its way now, whatever the render shows. */
+  inFlight: boolean;
+}): boolean {
+  return connected && !error && !inFlight && !loading && due;
+}
+
 export interface Reading {
   loaded: Loaded;
   /** A request is due or under way. */
@@ -130,7 +154,16 @@ export function useReading({
   // One request at a time. The same newest games keep a cached list as it was; new ones go on top
   // of it, or start it over from them when the page does not reach back into it.
   useEffect(() => {
-    if (!connected || loaded.error || inFlight.current || !due) return;
+    if (
+      !mayRead({
+        connected,
+        error: loaded.error,
+        loading: loaded.loading,
+        due,
+        inFlight: inFlight.current,
+      })
+    )
+      return;
     inFlight.current = true;
     const revalidating = loaded.stale;
     const asked = asks.current;
