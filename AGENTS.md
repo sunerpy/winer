@@ -152,9 +152,17 @@ game=Elevated` and the line reached the team chat. Do not drop the hook for the 
   and keep the hook procedure short (the system silently removes a hook that keeps the keyboard
   waiting).
 - **A game started from WeGame runs elevated**, so winer must too, or every key it types is
-  dropped without an error. winer asks once at connect when in-game typing is set up
-  (`elevation.rs`); an elevated SSH session can start it elevated on windows-home with a one-shot
-  `schtasks /RL HIGHEST /IT` task, which shows no UAC prompt over the owner's game.
+  dropped without an error. winer asks for the rights when it finds them missing (`elevation.rs`:
+  once at connect when in-game typing is set up, for an elevated client, for the loader's link),
+  and the window keeps 以管理员身份重启; the user answers the UAC prompt.
+- **Never make winer run as administrator on its own** (the owner's rule, 2026-11-29): no
+  elevated-by-default setting, no highest-privilege logon task, no `requireAdministrator` manifest,
+  no elevated restart through a scheduled task. When rights are missing, ask through UAC as above.
+  That day an agent had started a test build elevated on windows-home with a one-shot task, and the
+  owner got a five-minute ban in a game while it ran.
+- **Leave the owner's PC (windows-home) alone**: do not install, replace or restart winer there
+  unless the owner asks for it in the task at hand, and never while they queue, sit in champ select
+  or play.
 - Champ select's `trades` states come from the client's `/help` (`ChampSelectSwapState`). `SENT`,
   on the asked teammate's cell, was captured on 2026-11-06 with the other cells `INVALID`;
   `RECEIVED`, `ACCEPTED`, `DECLINED` and `CANCELLED` are not captured yet (`docs/platform-notes.md`).
