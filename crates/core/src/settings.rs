@@ -1074,14 +1074,50 @@ pub struct HistorySettings {
     /// Custom games stay out of the lists. On by default: practice and lobbies among friends are
     /// not the games a history is opened for, and they push those down the first page.
     pub hide_custom_games: bool,
+    /// Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+    pub share: ShareDefaults,
 }
 
 impl Default for HistorySettings {
     fn default() -> Self {
         Self {
             hide_custom_games: true,
+            share: ShareDefaults::default(),
         }
     }
+}
+
+/// The share dialog's switches as it opens; a switch in the dialog changes that share only. No
+/// card prints a #tag, a game id, a puuid or a note, whatever these say.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShareDefaults {
+    /// 显示我的名字 on one's own history.
+    pub own_name: bool,
+    /// 显示其他玩家名字: the other players on the full-game card, and the player whose history is
+    /// shared when it is not one's own.
+    pub other_names: bool,
+    /// The card 分享这一局 opens on; a game without a full-game card (Arena) opens on the personal one.
+    pub card: ShareGameCard,
+}
+
+impl Default for ShareDefaults {
+    fn default() -> Self {
+        Self {
+            own_name: true,
+            other_names: false,
+            card: ShareGameCard::Personal,
+        }
+    }
+}
+
+/// 分享这一局's two cards: the player's own (个人) or the whole game's (全场).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ShareGameCard {
+    #[default]
+    Personal,
+    Full,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -2314,5 +2350,57 @@ mod tests {
         let shown: Settings =
             serde_json::from_str(r#"{"history":{"hideCustomGames":false}}"#).unwrap();
         assert!(!shown.normalized().history.hide_custom_games);
+    }
+
+    #[test]
+    fn the_share_dialog_starts_with_the_own_name_and_the_personal_card() {
+        let share = Settings::default().history.share;
+        assert_eq!(
+            share,
+            ShareDefaults {
+                own_name: true,
+                other_names: false,
+                card: ShareGameCard::Personal,
+            }
+        );
+        // Files from before the defaults existed: without the history, or with it but no share.
+        for older in [
+            r#"{"general":{"titles":false}}"#,
+            r#"{"history":{"hideCustomGames":false}}"#,
+        ] {
+            let older: Settings = serde_json::from_str(older).unwrap();
+            assert_eq!(older.history.share, share, "{older:?}");
+        }
+        // A share block missing a field keeps the others and takes the default for it.
+        let partial: Settings =
+            serde_json::from_str(r#"{"history":{"share":{"otherNames":true}}}"#).unwrap();
+        assert_eq!(
+            partial.normalized().history,
+            HistorySettings {
+                hide_custom_games: true,
+                share: ShareDefaults {
+                    own_name: true,
+                    other_names: true,
+                    card: ShareGameCard::Personal,
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn the_share_defaults_are_written_as_the_window_reads_them() {
+        let mut settings = Settings::default();
+        settings.history.share = ShareDefaults {
+            own_name: false,
+            other_names: true,
+            card: ShareGameCard::Full,
+        };
+        let written = serde_json::to_value(&settings).unwrap();
+        assert_eq!(
+            written["history"]["share"],
+            serde_json::json!({ "ownName": false, "otherNames": true, "card": "full" })
+        );
+        let read: Settings = serde_json::from_value(written).unwrap();
+        assert_eq!(read.normalized().history.share, settings.history.share);
     }
 }

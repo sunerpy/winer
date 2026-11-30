@@ -372,8 +372,9 @@ the line was worth), goes into
 6.0: 1.25 averages score 8.0, 1.5 score 9.2, 0.75 score 3.6, half of one 1.7; the most is 10.
 
 - **MVP**: the best score on the winning side; **SVP**: the best on the losing side. It needs one
-  winning and one losing side; a tie goes to the earlier line. In the history list they sit on the
-  champion's top-left corner.
+  winning and one losing side; a tie goes to the earlier line. The MVP is marked in the gold of
+  winer's logo and the SVP in grey: after the result in the history list, on top of the grade crest
+  in **This game**, and after the name on the scoreboard.
 - **Game grade**:
 
   | Grade | S+    | S     | A     | B     | C     | D     | E     | F     |

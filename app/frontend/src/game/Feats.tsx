@@ -35,7 +35,7 @@ function FeatChip({ feat }: { feat: Feat }) {
     <span
       title={label(look)}
       className={cx(
-        "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-4 px-1.5 text-[10.5px] leading-none font-semibold whitespace-nowrap",
+        "inline-flex h-[18px] shrink-0 items-center gap-1 rounded-4 px-1.5 text-[11px] leading-none font-semibold whitespace-nowrap",
         TONE[look.tone],
       )}
     >
@@ -58,7 +58,7 @@ export function FeatChips({ feats, limit = 3 }: { feats: readonly Feat[]; limit?
       {rest.length > 0 && (
         <span
           title={rest.map((feat) => t(FEATS[feat].name)).join(" · ")}
-          className="mono inline-flex h-[18px] shrink-0 items-center rounded-4 bg-inset px-1.5 text-[10.5px] leading-none text-fg-muted hairline"
+          className="mono inline-flex h-[18px] shrink-0 items-center rounded-4 bg-inset px-1.5 text-[11px] leading-none text-fg-muted hairline"
         >
           +{rest.length}
         </span>

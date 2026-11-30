@@ -21,6 +21,12 @@ on the navy plate; below, it has no plate, fills the canvas with its vertical ed
 and carries a navy outline, which is what keeps it visible on a light taskbar (gold on `#f3f3f3` is
 1.6:1). The window's `Logo` draws the same two shapes.
 
+The mark's colours are also tokens of their own, the same whatever the theme and the accent: `brand`
+#e3bd66 with `brand-fg` #0f1a26 on it (9.8:1), and `brand-text` for words, the gold itself in dark
+mode and #7f5d14 in light mode, where #e3bd66 is under 1.8:1 (≥ 4.9:1 on every ground and selected
+row). They mark the MVP, and only the MVP: its chip, its score and its count, in the window, on the
+share cards and in the client.
+
 ## Themes
 
 `data-theme` on `<html>` selects one of four palettes; `data-mode` (`light` | `dark`) is derived
@@ -99,7 +105,10 @@ an emblem stroke next to the tier's name, never as text.
   traffic lights (80px).
 - **Only the page content scrolls.** The title bar, status bar and sidebar never do; the sidebar's
   nav list scrolls on its own only if it overflows. Every flex/grid child on the way to a scroller
-  has `min-h-0`; grid tracks are `minmax(0, 1fr)`.
+  has `min-h-0`; grid tracks are `minmax(0, 1fr)`. The one exception is 战绩: from 932px of content
+  width it fills the page body's height and its two panes, the game list and the selected game,
+  scroll on their own (the player strip and the filter bar stay put); below 932px it is one column
+  and the page scrolls as everywhere else.
 - Page body: `max-w-[1280px]` centred, cards in a 12-column grid that collapses to one column below
   1100px of content width (container queries, not viewport queries).
 - Window minimum 1000×660, so there is no mobile layout to maintain.
@@ -121,7 +130,9 @@ that takes the next combination, Esc cancelling, while the shell lets the old on
 turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. Under the
 配装推荐 and 选人推荐 switches, a 数据源 eyebrow heads where each mode's numbers come from: 召唤师峡谷 as a Segmented
 (腾讯 101 · OP.GG), 大乱斗 and 斗魂竞技场 as Segmented (OP.GG · 关闭), then the Hextech ARAM.GG fallback and
-the augment descriptions as switches; the hints name each source's terms. 关于 holds 交流群 (the QQ
+the augment descriptions as switches; the hints name each source's terms. 通用 ends with a 分享图
+eyebrow over 默认显示我的名字 (on), 默认显示其他玩家名字 (off) and 分享这一局默认卡片 (个人 | 全场,
+个人), kept in settings.json under `history.share`; a file without them reads the defaults. 关于 holds 交流群 (the QQ
 group's name and number, 加入 QQ 群 and 复制群号) and 诊断: 立即检查 lists
 one line a check (a lamp by status, the check's name, why, and in mono the routes a client lost), and
 复制 copies the report as text, falling back to a read-only text box when the clipboard refuses. 评级
@@ -184,46 +195,165 @@ Primitives (`app/frontend/src/ui`), each with its states:
 Game primitives (`app/frontend/src/game`): `ChampionIcon` (rounded square, hairline ring; initials
 while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, spells, runes),
 `RankBadge` (tier dot + tier name + division + LP), `ResultStrip` (last games as W/L ticks; `dense` packs the fifty-game window into about 300px: 4px ticks 2px apart),
-`KdaValue`, `WinRate`, `StreakBadge`, `TeamBoard` (a team in champ select or in game), `MatchRow`,
-`MatchDetailView` (the scoreboard) and `ChampionList` / `ChampionPoolEditor`.
+`KdaValue`, `WinRate`, `StreakBadge`, `TeamBoard` (a team in champ select or in game), `MatchRow`
+(with the pieces the list row shares: `Portrait`, `Played`, `KdaLine`, `GradeLetter`),
+`MatchDetailView` (the scoreboard), the marks in `marks.tsx` (`AwardChip`, `ResultDot`, `GradeHex`,
+`Crest`, `FeatPips`, `TugBar`) and `ChampionList` / `ChampionPoolEditor`.
 
 ### Game surfaces
 
-- **Scoreboard.** One grid row per player: player (champion, spells, name, award) · KDA · score
-  (the grade's letter under it, its name as the tooltip) · damage (number, team share, bar against
-  the game's highest) · taken · healing (healing done as the client counts it, the champion's own
-  included; under it, in 10.5px `fg-subtle` with a 10px Lucide hand-heart, the healing and shields
-  given to teammates, where the server's copy says and it is above zero) · KP · gold · CS · items.
-  Taken, healing and gold drop out below 860px of scoreboard width (container query); where they
-  show, 48px each, the other numbers keep their narrow widths, so the player's column has 172px at
-  860px. A header row names every column; the score header carries the formula as its
-  tooltip, the healing header what it counts. `MVP` is a solid accent chip, `SVP` a neutral
-  `fg/15` chip; the MVP's score is drawn in `accent-text`, a score under 4.5 in `fg-subtle`. The
-  row of the player whose history is open is `accent-soft`. The game's best values (most damage,
-  most taken, most healing, most gold, fewest deaths, best score) sit in an amber `best-soft` pill
-  that says what it is best at as its tooltip; a stat everyone ties on, a remake and a game of one
-  pick out nobody. Dragons and barons are counted only where someone took one. While titles are
-  on, the title a line earned sits under the name as a title chip.
-- **History.** A row's champion carries its MVP or SVP in the top-left corner, both solid (accent
-  and `raised` with a hairline): a translucent chip on artwork cannot be read. Pages of 10, 15, 25
-  or 50 games (remembered); the first page appears at once while every available page is read in the
-  background, establishing a stable total and the complete source for the champion summary. Under
-  the list: 首页, numbered Pager, 尾页 and a numeric jump field; the range and total (第 11–20 场 ·
-  共 N 场) sit beside the filters. Turning a page closes the open scoreboard and brings the list's
-  head into view. Without a client, the page can search and show players cached during this process,
-  but says plainly that a new lookup needs the client's sign-in credentials. Beside the filters a
-  Toggle, 隐藏自定义对局 (on
-  by default, kept in the settings), with what it hides as a mono count; a page of nothing but
-  custom games says so and offers to show them. A player seen a moment ago is drawn at once from
-  what was shown, on the page left, and checked for new games behind it; a scoreboard opened
-  before opens without a skeleton.
-- **Player header.** The profile, both ranks, then recent form under a label that says what it
-  counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint giving the rule: the
-  games looked at, the modes counted, the remakes and the games passed over. Then 近期战力: the
-  tier Badge and title chip of champ select and the quip as a `fg-subtle` line, with a Hint saying
-  how one player's tier is read. A summary of form anywhere (the overview's 近期状态, a team
-  board's 近 N 场) names the same scope, as a label or a tooltip; ranked wins and losses say they
-  are the queue's.
+- **Scoreboard.** One hairline table a team (radius 10); the team of the player whose history is
+  open comes first. Each team's 20px head: on a map of two sides the side's dot, 蓝色方 or 红色方,
+  我方 in 11px `fg-subtle` on the player's own team, 胜利 or 失败 in the result's colour, then after a
+  hairline the team's kills and gold in 12px mono, and the bans greyed at the right after 禁用;
+  Arena's squads lead with the result and add towers, and dragons and barons where taken. A 24px header
+  row on `inset` names every column in 11px; the score header carries the formula as its tooltip,
+  the healing header what it counts. Rows are 44px with a hairline between them. The player cell:
+  the 28px champion and its 13px spells, the name in 13px `fg`, the tag after it in 11px mono
+  `fg-subtle` only where the row has room for all of it (the tag gives way first and whole, judged
+  by an upper bound of each glyph's width, and a tag cut by a font wider still ends in … so it never
+  reads as a whole one; the name is cut only when it alone has no room; the Riot ID is the
+  tooltip), then MVP or
+  SVP, and in modes with augments the feat marks; a second line holds the 14px augments and the
+  title, or the title and the feat marks. A title is quiet text: a 10px `warning` flame and the name
+  in 11px `fg-muted`, what earned it as the tooltip. K/D/A in 12px mono over KDA in 11px; the score
+  in 13px mono beside its grade's 20px hexagon (the letter at 11px) (the grade and its name as the tooltip); damage
+  (number, team share in 11px, a bar against the game's highest, `accent` on the player's own line
+  and `fg-subtle` at 45% for the rest) · taken · healing (healing done as the client counts it, the
+  champion's own included; under it, in 11px `fg-subtle` with a 10px hand-heart, what went to
+  teammates where the server's copy says and it is above zero) · KP · gold · CS · items, seven 16px
+  slots in one row at every width with the trinket after a wider gap and an empty slot a faint
+  hairline square. Taken, healing and gold drop out below 780px of scoreboard width (container
+  query): the fixed columns take 408px narrow and 582px wide, so the name keeps 145px in the
+  1240 × 800 pane (624px) and the 1440 × 900 pane (824px) is wide. `MVP` is a solid `brand` chip
+  (the mark's gold, its word in `brand-fg`), `SVP` a neutral `fg/15` chip; the MVP's score is drawn
+  in `brand-text`, a score under 4.5 in
+  `fg-subtle`. The row of the player whose history is open is `accent-soft` with a 3px accent rail.
+  The game's best values (most damage, most taken, most healing, most gold, fewest deaths, best
+  score) sit in an amber `best-soft` pill that says what it is best at as its tooltip; a stat
+  everyone ties on, a remake and a game of one pick out nobody. Dragons and barons are counted only
+  where someone took one.
+- **History.** A list beside the selected game, as WeGame shows it. From 932px of content width the
+  page is a 64px player strip, one 28px filter bar, then two panes: the game list (288px, 320px from
+  1200px) and the selected game, each scrolling on its own; below 932px one column, where choosing a
+  game swaps the list for it under a 返回列表 bar (Esc goes back), and each game is a `MatchRow`: 64px,
+  edge to edge with hairlines, the 40px champion with its level inside, the result's dot and word,
+  the award chip, the queue's full name, the time with the same tooltip and up to three feat chips,
+  K/D/A over KDA · score · grade; farm and damage from 760px of the row's own width, items from
+  640px. The overview's 近期对局 use the same `MatchRow` in its dense form (no spells, runes or items,
+  two feat chips), edge to edge in their panel. The filter bar: the mode Segmented
+  (全部 · 排位 · 匹配 · 大乱斗 · 其他), 胜利 / 失败, MVP / SVP as pill toggles, an 英雄 popover listing the
+  champions played with games and win rate, and 更多 (时间, 高光, 隐藏自定义对局, kept in the settings),
+  whose conditions show as chips from 1100px; 清除筛选 when anything is narrowed; 对局 | 英雄 at the
+  right. Each pill's count is its tooltip; a pill that would leave nothing is disabled unless it is
+  on. The list's 64px head gives the range (第 1–10 场 · 共 N 场), 多选, export and 分享近期战绩 over one
+  summary line for what the filters leave, readouts spaced 8px apart rather than chained with dots:
+  N胜 M负 (numbers in 12px mono), the win rate, KDA, then MVP n and SVP n (labels 11px bold, MVP in
+  `brand-text`, each with its rule as the tooltip); a readout that does not fit drops out whole,
+  the last first, so no number is ever cut. A row is
+  56px including its hairline; rows run edge to edge with no tint and no result edge. The 36px
+  champion carries its level inside the picture's bottom-right corner on a solid `raised` plate
+  (11px mono). Line 1: the result's 6px dot (a ring for a remake) and its word in the result's
+  colour, MVP or SVP as an inline chip right after it (solid `brand` or `fg/15`, 11px bold), then the
+  short queue name, which truncates first and keeps at least 8px from the K/D/A at the right. Line
+  2: the time (age, then length), at most two 16px feat pips (+N beyond), and the score with its
+  grade's letter at the right, or KDA without a score. The time's tooltip gives the start to the
+  minute and the full length (11-28 23:24 · 16分39秒), with the year for another year's game. The
+  selected row is `accent-soft` with a 3px accent bar inset at its left and no border; it carries
+  the focus ring only while the list has keyboard focus. Exactly one row is selected. The list is a
+  listbox: ↑ / ↓ move across pages, PageUp / PageDown, Home / End. Under it a compact pager
+  (‹‹ ‹ 3 / 16 › ››, the readout opens a page field) and 每页: 自动 (as many rows as fit), 10, 15,
+  25, 50, remembered. 多选 (ListChecks, `aria-pressed`) in the list's head puts a box before every
+  row, drawn only: the row says whether it is picked (`aria-checked` on an option, `aria-pressed`
+  on a one-column row); in 多选 the award chip moves to line 2 before the score and the time leaves
+  the length to its tooltip, so the queue name keeps its room. A click or Space picks the row, Esc
+  leaves; a bar above the pager reads
+  已选 N 场 · 本页全选 · 清空 · 分享所选. At most 10 games, kept across pages, dropped when the
+  filters no longer show them; a remake cannot be picked. Every available page is read in the
+  background, 50 a request; while the server is busy and sends short pages, reading stops once the page in view is full whatever the
+  filters leave, and 战绩服务器繁忙 · 继续读取 reads one batch a click. A game from the client's own
+  copy lacks score and award in the list, so MVP / SVP are disabled there; its scoreboard is
+  complete. The selected game's head is 64px, the list head's height, so their hairlines meet: the
+  result Badge and the queue (16px semibold), then in 11px mono `fg-subtle` when, how long, the patch
+  and the game id to copy; newer / older and 分享 at the right. Under it, 16px apart: 本局表现, 双方对比
+  and the scoreboard. 本局表现 reads the line as the personal card does (`matchCard`), in an `inset`
+  hairline card: the hero figure (the 56px champion, name · level in 12px `fg-muted`, K/D/A at 28px
+  mono with the deaths in `loss`, KDA under it) and the verdict: the crest (a 64 × 70 hexagon in the
+  grade's tone, the letter at 22px over the score, S+ with its + smaller and raised as on the cards,
+  MVP or SVP as the chip on its top vertex), the 称号 as a ribbon (flat `accent-soft`, a 3px accent
+  edge on the left, an 8px notch on the right, 14px bold, the `warning` flame for a roast title or a
+  diamond for the grade's name), what earned it in 12px `fg-muted`, the quip in 「」 and the feat chips
+  (three, then +N). Six figures carry the line's place in the game: 伤害 承伤 经济 参团 补刀 视野 on
+  the Rift, 治疗 and 助攻 in place of the last two elsewhere (CS stays in the scoreboard); each cell has
+  its label in 11px, the place (第1 in `best` when the line holds it alone), the value at 16px mono
+  with the damage share or the CS a minute, and a 3px bar against the game's highest (`accent` at
+  55%, `best` for the highest). By the section's width: below 560px the hero figure and the verdict
+  stack over the figures in 3 × 2; from 560px they stack over one row of six; from 600px they sit
+  side by side, a hairline between them, over one row of six; from 680px they stack on the left and
+  the figures take the right as a 3 × 2 grid, so the top keeps no empty corner. Where the mode has augments, a last row names them
+  beside their icons. 双方对比 (maps of two sides only) has an eyebrow with the legend (我方 an accent
+  swatch, 对方 a neutral one), then a column a total: 击杀, 经济, 推塔, and 小龙 and 男爵 where either
+  side took one, ours left and theirs right in 13px mono (the bigger in `fg` semibold), the name
+  between in 11px, over a 4px tug bar (ours from the left in `accent`, theirs from the right in
+  `fg-subtle` at 35%, a 1px tick across the middle); a screen reader hears 击杀：我方 36，对方 16.
+  A teammate's line opens their history with a way back to this game; the overview's recent games
+  open on the game clicked. 刷新战绩 (RefreshCw) in the player strip lets the core's copies of the
+  player's newest games and record go, then reads them again; it turns while it reads, a read with
+  nothing new says 已是最新. Without a client, the page can search and show players cached during
+  this process, but says plainly that a new lookup needs the client's sign-in credentials. A player
+  seen a moment ago is drawn at once from what was shown, with the filters and the game left
+  selected, and checked for new games behind it.
+- **Share cards.** 分享这一局 and 分享近期战绩 open one Dialog (lg) whose preview is the PNG itself, with
+  the card's options, the text and 复制文字 · 保存图片 · 复制图片 (primary). Three cards, drawn with
+  Canvas 2D at 540 logical px and saved at twice that: 个人 (1080×1440), 全场 (1080×1920) and 近期战绩
+  (1080×1440). Whatever the window's theme, a card is the Hextech palette with the user's accent, so
+  a card looks the same in every chat: an opaque `canvas` ground, a 1px accent line 8px inside with a
+  2px bracket at each corner, the champion's base splash across the top fading into the ground (the
+  only place splash art is used), small dark plates over it for the queue, time and patch. The focal
+  point is a hexagon crest: the grade's letter (S+ in the accent's gradient, then the tier tones)
+  over the score, MVP as a solid `brand` tab (the mark's gold and navy, whatever the accent, and a
+  1px `brand` ring 6px outside the crest) or SVP as a neutral one on its top vertex. Under the
+  result a ribbon holds the 称号: a roast title with the `warning` flame and what earned it, or the
+  grade's name with a diamond and what the numbers say (全场输出、击杀、经济第一); then the grade's
+  quip in 「」. Every figure is mono; a game's figures carry the line's place in the game (第1 in
+  `best`). Text is 12px at least. A name is drawn whole: where its room is short it shrinks, to
+  12px at least (16px for the recent card's head), before it is cut, so a name within the game's
+  limit (16 characters, a Chinese one counting two) never ends in …. The full-game card opens with
+  the sharing player's block over the splash's fade, from the personal card's model of the same
+  line: the result with K/D/A, the name (while shown, else the champion) · champion · level ·
+  length, the ribbon, its reason and the quip, and the crest with the award and up to two feats; a
+  line without a score lays it out without the ribbon, reason and quip, and its own row prints —
+  for the score. Two parts follow under card eyebrows (a 6px accent diamond, 12px bold words, a
+  hairline on): 本局表现, the personal card's six figures as tiles with their places, and 双方对比,
+  the teams' band as own · label · enemy over a tug bar with the player's side in accent. Each team
+  is then one card: a 26px head (side, 我方, result, bans) over five 38px rows; the player's row is
+  tinted accent at 12% with a 3px mark inside the card's edge. Where a name does not fit at 12px
+  beside its MVP or SVP chip, the chip leads the row's second line, before the title, and the name
+  takes the whole first line. The six figures sit 8px apart, the place pill 4px inside a side, so an
+  English label (Damage) prints whole beside 第1. A card never prints a #tag, a game
+  id, a puuid or a note; the own name is a switch and other players' names a second one (full-game
+  card only). Each time the dialog opens, both start from 设置 › 通用 › 分享图: 显示我的名字 from
+  默认显示我的名字 (on) on one's own history, and from 默认显示其他玩家名字 on someone else's, whose
+  card is about another player; 显示其他玩家名字 from 默认显示其他玩家名字 (off). 分享这一局 opens on
+  分享这一局默认卡片 (个人 unless set to 全场), on 个人 where a game has no full-game card (Arena); a
+  switch in the dialog changes that share only. 分享所选 has a fourth card, 540 wide and 384 + 44 a
+  game tall (824 for ten): the recent card's head, a summary of the picked games, then the games as
+  one card of 44px rows in the full-game card's row style (a 3px mark in the result's colour, the
+  28px champion, result and queue over the date and chips, K/D/A over KDA, the grade hexagon and the
+  score, — without one); its 卡片 switch is 列表 · 汇总, 汇总
+  being the recent card over the picked games. Where the client's own copy left awards unknown,
+  no card counts or draws MVP and SVP, and an empty score is —. When WeChat or QQ runs, the footer
+  offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
+  front, to be pasted with Ctrl+V; winer never starts a program for it.
+- **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
+  label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
+  giving the rule: the games looked at, the modes counted, the remakes and the games passed over.
+  Then 近期战力: the tier Badge and title chip of champ select and the quip as a `fg-subtle` line,
+  with a Hint saying how one player's tier is read. At the right end the search field from 1200px
+  of content width (a 查询 button with a popover below that); on someone else's history the note
+  and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
+  summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
+  as a label or a tooltip; ranked wins and losses say they are the queue's.
 - **Team board.** Champ select and the running game show one team at a time in a Panel (对局分析),
   the local player's team first; a Segmented switches to the other where both are known. One row
   per player: champion, name, tier and party badges, rank, recent win rate, KDA and streak on the
@@ -246,7 +376,7 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   frame: profile icon, Riot ID (the tag in `fg-muted`), the line's summary as chips (tier, title,
   rank, win rate, KDA, form score, streak), then the latest ten games as rows tinted `win-soft` /
   `loss-soft` with a 3px edge of the result's colour: champion, 胜 / 负 in that colour, queue, age
-  and length, K / D / A, MVP and SVP as on the history rows; 在 winer 中查看完整战绩 at the foot.
+  and length, K / D / A, MVP and SVP as chips after the queue; 在 winer 中查看完整战绩 at the foot.
   One card at a time; it takes the focus and gives it back, and Esc, its ✕, a second click on the
   player, leaving the lobby or champ select, and the match-found dialog close it.
 - **Sides.** On a map of two sides a team carries its side: the board's switch says 我方 · 红色方,

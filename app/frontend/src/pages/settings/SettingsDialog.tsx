@@ -1,4 +1,13 @@
-import type { Accent, Appearance, Language, Settings, Theme, TierSet } from "@winer/shared";
+import type {
+  Accent,
+  Appearance,
+  Language,
+  Settings,
+  ShareDefaults,
+  ShareGameCard,
+  Theme,
+  TierSet,
+} from "@winer/shared";
 import {
   BookOpen,
   Check,
@@ -294,7 +303,52 @@ function GeneralSection() {
           label={t("settings.autostart")}
         />
       </Row>
+      <ShareDefaultsRows />
     </div>
+  );
+}
+
+/** 通用 › 分享图: where the share dialog starts each time it opens; a switch there changes that
+ *  share only. */
+function ShareDefaultsRows() {
+  const t = useT();
+  const save = useSave();
+  const share = useSettings().history.share;
+  const set = (change: Partial<ShareDefaults>) =>
+    save((settings) => ({
+      ...settings,
+      history: { ...settings.history, share: { ...settings.history.share, ...change } },
+    }));
+  return (
+    <>
+      <h3 className="eyebrow pt-5 pb-1">{t("settings.share")}</h3>
+      <Row label={t("settings.share.ownName")} help={t("settings.share.ownNameHint")}>
+        <Toggle
+          checked={share.ownName}
+          onChange={(ownName) => set({ ownName })}
+          label={t("settings.share.ownName")}
+        />
+      </Row>
+      <Row label={t("settings.share.otherNames")} help={t("settings.share.otherNamesHint")}>
+        <Toggle
+          checked={share.otherNames}
+          onChange={(otherNames) => set({ otherNames })}
+          label={t("settings.share.otherNames")}
+        />
+      </Row>
+      <Row label={t("settings.share.card")} help={t("settings.share.cardHint")}>
+        <Segmented<ShareGameCard>
+          size="sm"
+          label={t("settings.share.card")}
+          value={share.card}
+          onChange={(card) => set({ card })}
+          options={[
+            { value: "personal", label: t("share.card.personal") },
+            { value: "full", label: t("share.card.full") },
+          ]}
+        />
+      </Row>
+    </>
   );
 }
 

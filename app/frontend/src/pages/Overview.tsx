@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 import { FormLabel } from "../game/FormRules";
 import { GroupBadge, groupStripe } from "../game/groups";
-import { MatchRow } from "../game/MatchRow";
+import { MatchRow, MatchRowSkeleton } from "../game/MatchRow";
 import { ChampionIcon, ProfileIcon } from "../game/icons";
 import { FormLine, KdaValue, RankBadge, ResultStrip, StreakBadge, WinRate } from "../game/stats";
 import { errorMessage } from "../lib/backend";
@@ -457,21 +457,23 @@ function RecentMatches() {
       className="col-span-12"
     >
       {games.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
+        // The history's rows, edge to edge in the panel with a hairline between them.
+        <div className="-mx-(--card-pad) flex flex-col divide-y divide-border border-t border-border">
           {games.map((game) => (
             <MatchRow
               key={game.gameId}
               game={game}
               dense
               now={now}
-              onSelect={() => navigate({ page: "history" })}
+              // The history opens on the game clicked, its page turned to.
+              onSelect={() => navigate({ page: "history", gameId: game.gameId })}
             />
           ))}
         </div>
       ) : page.loading ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="-mx-(--card-pad) flex flex-col divide-y divide-border border-t border-border">
           {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-14 w-full rounded-10!" />
+            <MatchRowSkeleton key={key} />
           ))}
         </div>
       ) : page.error ? (

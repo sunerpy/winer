@@ -28,7 +28,8 @@ select automatically** in **Automation › Callout**.
 ## 3. Look up a history
 
 The **History** page opens on your own games. Type `name#tag` to look up anyone. Every game marks its
-MVP, SVP and feats, and opens into the game's full scoreboard.
+MVP, SVP and feats; select one and its verdict and full scoreboard appear beside the list, and
+**Share** turns it into an image.
 
 ## 4. Turn on the automation you want
 

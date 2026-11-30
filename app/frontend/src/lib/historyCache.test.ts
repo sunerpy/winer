@@ -12,6 +12,12 @@ const list = (games: number[]): HistoryList => ({
   source: "server",
   page: 2,
   filter: "ranked",
+  result: "win",
+  awards: ["mvp"],
+  champion: 103,
+  time: "week",
+  highlights: ["penta"],
+  selected: games[1] ?? null,
 });
 
 const summary = (puuid: string) => ({ puuid }) as PlayerSummary;
@@ -68,6 +74,16 @@ describe("history cache", () => {
       name: { gameName: "暗夜里的光", tagLine: "10003" },
     });
     expect(cache.list("me", "p")?.page).toBe(2);
+    // The filters and the game left selected come back with the list.
+    expect(cache.list("me", "p")).toMatchObject({
+      filter: "ranked",
+      result: "win",
+      awards: ["mvp"],
+      champion: 103,
+      time: "week",
+      highlights: ["penta"],
+      selected: 2,
+    });
     expect(cache.detail("me", 3)?.gameId).toBe(3);
     expect(cache.summary("me", "p")?.puuid).toBe("p");
     expect(cache.list("other", "p"), "asked for as another account").toBeUndefined();

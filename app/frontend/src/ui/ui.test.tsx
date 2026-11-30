@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { Dialog } from "./Dialog";
 import { CommitInput } from "./Input";
@@ -203,5 +203,81 @@ describe("Popover", () => {
     expect(screen.getByRole("textbox", { name: "search" })).toHaveFocus();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "picker" })).toBeNull();
+  });
+
+  function MenuHarness({ focus }: { focus?: boolean }) {
+    const [open, setOpen] = useState(false);
+    const anchor = useRef<HTMLDivElement>(null);
+    return (
+      <>
+        <div ref={anchor}>
+          <button type="button" onClick={() => setOpen((value) => !value)}>
+            more
+          </button>
+        </div>
+        <Popover
+          open={open}
+          onClose={() => setOpen(false)}
+          anchor={anchor}
+          label="menu"
+          focus={focus}
+        >
+          <button type="button" disabled>
+            off
+          </button>
+          <button type="button" tabIndex={-1}>
+            roving
+          </button>
+          <button type="button" onClick={() => setOpen(false)}>
+            first
+          </button>
+          <button type="button">second</button>
+        </Popover>
+        <button type="button">elsewhere</button>
+      </>
+    );
+  }
+
+  it("marks the Escape it closes on as handled, so a page's own Esc leaves it alone", async () => {
+    const user = userEvent.setup();
+    const page = vi.fn();
+    const onKey = (event: KeyboardEvent) => page(event.defaultPrevented);
+    window.addEventListener("keydown", onKey);
+    onTestFinished(() => window.removeEventListener("keydown", onKey));
+    render(<MenuHarness />);
+    await user.click(screen.getByRole("button", { name: "more" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "menu" })).toBeNull();
+    expect(page).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it("takes the focus to its first control and gives it back to the anchor's, if asked", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<MenuHarness focus />);
+    const more = screen.getByRole("button", { name: "more" });
+    more.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "first" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(more).toHaveFocus();
+    // A control of its own closing it does the same.
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog", { name: "menu" })).toBeNull();
+    expect(more).toHaveFocus();
+    // The focus moved out of the panel first stays where it went.
+    await user.keyboard("{Enter}");
+    const elsewhere = screen.getByRole("button", { name: "elsewhere" });
+    elsewhere.focus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "menu" })).toBeNull();
+    expect(elsewhere).toHaveFocus();
+    unmount();
+
+    render(<MenuHarness />);
+    const plain = screen.getByRole("button", { name: "more" });
+    plain.focus();
+    await user.keyboard("{Enter}");
+    expect(plain, "a panel not asked to keeps its hands off the focus").toHaveFocus();
   });
 });

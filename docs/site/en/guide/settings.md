@@ -119,6 +119,14 @@ Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar.
   - **Augment descriptions from ARAM.GG**: fetches what Hextech ARAM's augments do from ARAM.GG;
     off, augments show their name and icon only.
 - **Start with Windows**: starts in the tray when you sign in to Windows, without opening the window.
+- **Share images**: each time the [share dialog](/en/guide/history#share-cards) opens, its switches
+  and card start from these; a change in the dialog applies to that share only.
+  - **Show my name by default**: on by default. Cards of your own history carry your game name,
+    never the `#tag`.
+  - **Show other players' names by default**: off by default. It covers the other players on the
+    full-game card and, when you share someone else's history, that player's name too.
+  - **Default card for Share this game**: **Personal** or **Full game**, **Personal** by default.
+    Arena has the personal card only.
 
 ### Rating
 
