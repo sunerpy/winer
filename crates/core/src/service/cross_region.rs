@@ -79,6 +79,15 @@ impl RegionalHistory {
         }
         before - self.entries()
     }
+
+    /// `puuid`'s newest page of `platform`'s history and its record there are asked for again by
+    /// the next request for them; the older pages stay. A shard never read has nothing to refresh.
+    fn refresh(&mut self, platform: &str, puuid: &str) {
+        if let Some(region) = self.regions.get_mut(platform) {
+            region.history.expire_newest([puuid]);
+            region.records.remove(puuid);
+        }
+    }
 }
 
 impl RegionalCache {
@@ -722,6 +731,21 @@ impl Service {
             rating: rated.map(|(r, _)| r),
         })
     }
+
+    /// `Service::refresh_player` for a player on another shard than the connected one: that
+    /// shard's newest page and record of theirs are asked for again.
+    pub(super) fn refresh_player_in(
+        &self,
+        puuid: &str,
+        platform_id: &str,
+    ) -> Result<(), CoreError> {
+        let platform = platform(platform_id)?;
+        let client = self.client()?;
+        let viewer = lock(&client.live).me.clone();
+        self.scope_account(&viewer);
+        lock(&self.inner.regional_history).refresh(&platform, puuid);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1169,5 +1193,89 @@ mod tests {
         );
         assert!(b.identities.is_empty());
         assert!(b.records.is_empty());
+    }
+
+    /// The History page's refresh for a player on another shard: that shard's newest page and
+    /// record are asked for again; its older pages, the other shards' caches and the connected
+    /// shard's stay.
+    #[tokio::test]
+    async fn a_refresh_on_another_shard_asks_again_for_its_newest_page_and_record_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        for invalid in ["https://example.com", "NA1", "HN1/../GZ100"] {
+            assert!(matches!(
+                service.refresh_player("p", Some(invalid)).await,
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(matches!(
+            service.refresh_player("p", Some("HN1")).await,
+            Err(CoreError::NotConnected)
+        ));
+        let credentials = Credentials::new(1, "t");
+        *service.inner.client.write().unwrap() = Some(Client {
+            lcu: Lcu::new(&credentials).unwrap(),
+            credentials,
+            platform_id: "GZ100".into(),
+            data: Arc::default(),
+            live: Arc::new(Mutex::new(Live {
+                me: "me".into(),
+                ..Live::default()
+            })),
+        });
+        assert!(matches!(
+            service.refresh_player("../x", Some("HN1")).await,
+            Err(CoreError::Invalid(_))
+        ));
+        service.scope_account("me");
+        let now = Instant::now();
+        let record = Arc::new(PlayerRecord {
+            summoner: ledger("p", 30),
+            ranked: None,
+            games: Vec::new(),
+            focus: None,
+            complete: true,
+        });
+        {
+            let mut state = lock(&service.inner.regional_history);
+            for platform in ["HN1", "TJ100"] {
+                let region = state.region_for("me", platform).unwrap();
+                let history = &mut region.history;
+                history.put_page("me", "p", 0, regional_page_of(0, 50, true), now);
+                history.put_page("me", "p", 50, regional_page_of(50, 50, true), now);
+                region.records.insert("p".into(), (record.clone(), now));
+            }
+        }
+        lock(&service.inner.history).put_page("me", "p", 0, regional_page_of(0, 50, true), now);
+
+        service.refresh_player("p", Some(" hn1 ")).await.unwrap();
+        service.refresh_player("p", Some("BGP2")).await.unwrap();
+        let mut state = lock(&service.inner.regional_history);
+        assert!(
+            !state.regions.contains_key("BGP2"),
+            "a shard never read keeps nothing to refresh"
+        );
+        let hn1 = state.region_for("me", "HN1").unwrap();
+        assert!(
+            hn1.history.page("me", "p", 0, 50, now).is_none(),
+            "the newest page is asked for again"
+        );
+        assert!(
+            hn1.history.page("me", "p", 50, 50, now).is_some(),
+            "the older page stays"
+        );
+        assert!(!hn1.records.contains_key("p"), "the record is read again");
+        let tj100 = state.region_for("me", "TJ100").unwrap();
+        assert!(
+            tj100.history.page("me", "p", 0, 50, now).is_some() && tj100.records.contains_key("p"),
+            "another shard's are left as they are"
+        );
+        drop(state);
+        assert!(
+            lock(&service.inner.history)
+                .page("me", "p", 0, 50, now)
+                .is_some(),
+            "as is the connected shard's"
+        );
     }
 }

@@ -1010,7 +1010,11 @@ const DEFAULT_SETTINGS: Settings = {
     hextechFallback: true,
     recommend: true,
   },
-  history: { hideCustomGames: true },
+  history: {
+    hideCustomGames: true,
+    // Where the share dialog starts (`ShareDefaults::default`).
+    share: { ownName: true, otherNames: false, card: "personal" },
+  },
   // The Quick chat page: none of the user's lines or messages, no shortcut, no library in use.
   comeback: {
     lines: [],
@@ -1400,6 +1404,9 @@ export function demoBackend(): Backend {
     delete_player_note: ({ puuid }) => notes.delete(puuid),
     save_export: ({ stem, format }) => `${stem}.${format}`,
     retry_player: () => null,
+    refresh_player: () => null,
+    get_chat_apps: () => ["wechat", "qq"],
+    focus_chat_app: () => "focused",
     run_diagnostics: () => ({
       at: Date.now(),
       clientVersion: "16.19.8217343",

@@ -26,8 +26,11 @@ use winer_core::{
 };
 
 use crate::{
-    COMMUNITY_URL, Paths, RELEASES_URL, VERSION, diagnostics, elevation, hotkey, plugin_host,
-    storage::Storage, updater,
+    COMMUNITY_URL, Paths, RELEASES_URL, VERSION,
+    chat_apps::{self, ChatApp, ChatFocus},
+    diagnostics, elevation, hotkey, plugin_host,
+    storage::Storage,
+    updater,
 };
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -124,6 +127,11 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         save_export,
         // A player's record that failed to load, asked for again.
         retry_player,
+        // History: the refresh button, the player's newest games and record read again.
+        refresh_player,
+        // A share card pasted into WeChat or QQ: the apps running, and one brought to the front.
+        get_chat_apps,
+        focus_chat_app,
     ]
 }
 
@@ -897,6 +905,9 @@ mod tests {
                 get_player_standing(handle.clone(), "p".into(), None)
                     .await
                     .unwrap_err(),
+                refresh_player(handle.clone(), "p".into(), None)
+                    .await
+                    .unwrap_err(),
             ] {
                 assert_eq!(error.code, ErrorCode::NotConnected);
             }
@@ -915,6 +926,9 @@ mod tests {
                     .await
                     .unwrap_err(),
                 get_player_standing(handle.clone(), "p".into(), Some("HN1".into()))
+                    .await
+                    .unwrap_err(),
+                refresh_player(handle.clone(), "p".into(), Some("HN1".into()))
                     .await
                     .unwrap_err(),
             ] {
@@ -944,14 +958,20 @@ mod tests {
             // The QQ group needs no client either; this app runs no opener, so nothing opens.
             let error = open_community(handle.clone()).await.unwrap_err();
             assert_eq!(error.code, ErrorCode::Internal, "{}", error.message);
-            let error = get_player_standing(handle.clone(), "../x".into(), None)
-                .await
-                .unwrap_err();
-            assert_eq!(
-                error.code,
-                ErrorCode::Invalid,
-                "an id that would leave its slot"
-            );
+            for error in [
+                get_player_standing(handle.clone(), "../x".into(), None)
+                    .await
+                    .unwrap_err(),
+                refresh_player(handle.clone(), "../x".into(), None)
+                    .await
+                    .unwrap_err(),
+            ] {
+                assert_eq!(
+                    error.code,
+                    ErrorCode::Invalid,
+                    "an id that would leave its slot"
+                );
+            }
             assert_eq!(clear_loadouts(handle.clone()).await.unwrap().legacy, None);
             assert_eq!(
                 clear_loadout_presets(handle.clone()).await.unwrap().presets,
@@ -1092,4 +1112,36 @@ async fn save_export<R: Runtime>(
 #[tauri::command]
 async fn retry_player<R: Runtime>(app: AppHandle<R>, puuid: String) -> Result<()> {
     Ok(service(&app).retry_player(&puuid)?)
+}
+
+/// The History page's refresh: the player's newest page of games and record are asked for again
+/// by the next reads, in the region the history is shown from (`platform_id`, the connected one
+/// when it names none).
+#[tauri::command]
+async fn refresh_player<R: Runtime>(
+    app: AppHandle<R>,
+    puuid: String,
+    platform_id: Option<String>,
+) -> Result<()> {
+    Ok(service(&app)
+        .refresh_player(&puuid, platform_id.as_deref())
+        .await?)
+}
+
+/// The chat apps running now that a share card can be pasted into, WeChat first; none off
+/// Windows.
+#[tauri::command]
+async fn get_chat_apps() -> Result<Vec<ChatApp>> {
+    tauri::async_runtime::spawn_blocking(chat_apps::running)
+        .await
+        .map_err(internal)
+}
+
+/// Brings a running chat app's window to the front, restored if it was minimized. Starts nothing:
+/// a program winer started would run with winer's rights (`chat_apps`).
+#[tauri::command]
+async fn focus_chat_app(app: ChatApp) -> Result<ChatFocus> {
+    tauri::async_runtime::spawn_blocking(move || chat_apps::focus(app))
+        .await
+        .map_err(internal)
 }

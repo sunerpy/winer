@@ -188,6 +188,21 @@
 [data-mode="dark"] {
   --accent-text: var(--accent-text-dark);
 }
+/* winer's own gold, the mark's (DESIGN.md, Mark), whatever the theme and the accent: the MVP's chip
+ * is the mark's gold with its navy on it (9.8:1). Its text tone is that gold on a dark ground (5.7:1
+ * at least) and a deeper one on a light ground, where #e3bd66 reads under 1.8:1 (#7f5d14: 4.9:1 at
+ * least, on a purple accent's selected row). */
+:root {
+  --brand: #e3bd66;
+  --brand-fg: #0f1a26;
+}
+:root,
+[data-mode="light"] {
+  --brand-text: #7f5d14;
+}
+[data-mode="dark"] {
+  --brand-text: #e3bd66;
+}
 /* Derived on every element that sets a palette, so a themed subtree (the theme tiles in
  * settings) mixes its own surface instead of inheriting the root's result. */
 :root,
@@ -295,6 +310,9 @@
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-text: var(--brand-text);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-ok-text: var(--ok-text);

@@ -46,7 +46,7 @@ may break the game's chat rules, and a report can get the account muted or banne
 
 The Tencent client's own history API returns the latest 20 games only. winer asks the region's
 match-history server instead; when that server cannot be reached it falls back to the client's 20
-games and says so under the list. Try again later, or after restarting the client.
+games and says so at the top of the list. Try again later, or after restarting the client.
 
 ## Why some players have no tier
 

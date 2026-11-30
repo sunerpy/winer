@@ -200,6 +200,9 @@ pub fn typescript() -> String {
         view::FormScope,
         view::PlayerStanding,
         settings::HistorySettings,
+        // Where the share dialog starts.
+        settings::ShareDefaults,
+        settings::ShareGameCard,
     );
     // The Quick chat and Phrases pages (`comeback`).
     declare!(

@@ -17,6 +17,19 @@ export type Page = "overview" | "live" | "history" | "automation" | "tools" | "p
 /** The Quick chat page's two tabs: its own shortcuts and lines, and champ select's phrases. */
 export type ComebackTab = "quick" | "phrases";
 
+/** A history as the route showed it, before going into a teammate's from its scoreboard: what
+ *  the way back restores. */
+export interface HistoryOrigin {
+  puuid?: string;
+  platformId?: string;
+  regions?: string[];
+  riotId?: string;
+  /** The game whose scoreboard the teammate was opened from, selected again on the way back. */
+  gameId: number;
+  /** Whose history it was, as the way back names it. */
+  name: string;
+}
+
 /** Where the window is. History can be opened on someone else's games; the Quick chat page on
  *  one of its tabs. */
 export type Route =
@@ -31,6 +44,11 @@ export type Route =
       regions?: string[];
       /** The full Riot ID searched for: from a search alone, cleared by every other way there. */
       riotId?: string;
+      /** A game to select on arrival, its page turned to (the overview's recent games, the way
+       *  back from a teammate). Not read for when it is not among the games read. */
+      gameId?: number;
+      /** Opened from a scoreboard: the history to go back to. Only that way in sets it. */
+      from?: HistoryOrigin;
     };
 
 export type SettingsSection = "appearance" | "general" | "rating" | "about";

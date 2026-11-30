@@ -1,30 +1,42 @@
-//! Files the window exports (match history as CSV or JSON), written into a folder the shell names,
-//! the user's Downloads. The window chooses the name's stem; the extension, the size and what may
-//! be in a name are decided here, and an existing file is never overwritten.
+//! Files the window exports (match history as CSV or JSON, a share card as PNG), written into a
+//! folder the shell names, the user's Downloads. The window chooses the name's stem; the
+//! extension, the size and what may be in a name are decided here, and an existing file is never
+//! overwritten.
 
 use std::{
+    borrow::Cow,
     fs::{self, OpenOptions},
     io::{self, Write as _},
     path::{Path, PathBuf},
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 use ts_rs::TS;
 
 use crate::CoreError;
 
-/// An export's contents at most, in bytes of UTF-8.
+/// An export's contents at most, in bytes: of UTF-8 for a CSV or JSON, of the decoded image for
+/// a PNG.
 pub const MAX_EXPORT_BYTES: usize = 10 * 1024 * 1024;
 /// Characters in a name's stem at most.
 pub const MAX_STEM: usize = 80;
 /// `name (2)` … `name (99)` are tried after `name` itself.
 const MAX_COPIES: u32 = 99;
+/// The eight bytes every PNG file starts with.
+const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n'];
+/// The longest base64 that can decode to `MAX_EXPORT_BYTES` or fewer: four characters for every
+/// three bytes, the last group padded.
+const MAX_PNG_BASE64: usize = MAX_EXPORT_BYTES.div_ceil(3) * 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum ExportFormat {
     Csv,
     Json,
+    /// An image the window drew, such as a share card. Its contents are the PNG in standard
+    /// base64, without a `data:` prefix: IPC carries text.
+    Png,
 }
 
 impl ExportFormat {
@@ -32,6 +44,7 @@ impl ExportFormat {
         match self {
             Self::Csv => "csv",
             Self::Json => "json",
+            Self::Png => "png",
         }
     }
 }
@@ -73,8 +86,9 @@ pub fn check_stem(stem: &str) -> Result<&str, CoreError> {
 }
 
 /// Writes `contents` as `<stem>.<extension>` in `dir`, or as `<stem> (2)` and so on when that one
-/// is taken; a CSV starts with a byte order mark, so Excel reads it as UTF-8. Returns the path
-/// written. A file left half written by a failure is removed.
+/// is taken; a CSV starts with a byte order mark, so Excel reads it as UTF-8, and a PNG is written
+/// as the bytes its base64 holds (`decode_png`). Returns the path written. A file left half
+/// written by a failure is removed.
 pub fn write_export(
     dir: &Path,
     stem: &str,
@@ -82,12 +96,15 @@ pub fn write_export(
     contents: &str,
 ) -> Result<PathBuf, CoreError> {
     let stem = check_stem(stem)?;
-    if contents.len() > MAX_EXPORT_BYTES {
-        return Err(CoreError::Invalid(format!(
-            "an export holds {} MB at most",
-            MAX_EXPORT_BYTES / 1024 / 1024
-        )));
-    }
+    let bytes = match format {
+        ExportFormat::Csv | ExportFormat::Json => {
+            if contents.len() > MAX_EXPORT_BYTES {
+                return Err(too_large());
+            }
+            Cow::Borrowed(contents.as_bytes())
+        }
+        ExportFormat::Png => Cow::Owned(decode_png(contents)?),
+    };
     let extension = format.extension();
     for copy in 1..=MAX_COPIES {
         let name = if copy == 1 {
@@ -105,7 +122,7 @@ pub fn write_export(
             if format == ExportFormat::Csv {
                 file.write_all("\u{feff}".as_bytes())?;
             }
-            file.write_all(contents.as_bytes())?;
+            file.write_all(&bytes)?;
             file.sync_all()
         })();
         if let Err(error) = written {
@@ -120,9 +137,49 @@ pub fn write_export(
     )))
 }
 
+/// The image a PNG export's base64 holds, refused unless it starts as a PNG does and fits the cap.
+/// Too long a text is refused before anything is decoded, so no more than about
+/// `MAX_EXPORT_BYTES` is ever allocated for it.
+fn decode_png(base64: &str) -> Result<Vec<u8>, CoreError> {
+    if base64.len() > MAX_PNG_BASE64 {
+        return Err(too_large());
+    }
+    let bytes = STANDARD
+        .decode(base64)
+        .map_err(|error| CoreError::Invalid(format!("not base64: {error}")))?;
+    if !bytes.starts_with(&PNG_SIGNATURE) {
+        return Err(CoreError::Invalid("not a PNG".into()));
+    }
+    if bytes.len() > MAX_EXPORT_BYTES {
+        return Err(too_large());
+    }
+    Ok(bytes)
+}
+
+fn too_large() -> CoreError {
+    CoreError::Invalid(format!(
+        "an export holds {} MB at most",
+        MAX_EXPORT_BYTES / 1024 / 1024
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bytes that start as a PNG does, which is all an export reads of one.
+    fn png(rest: &[u8]) -> Vec<u8> {
+        [PNG_SIGNATURE.as_slice(), rest].concat()
+    }
+
+    /// Saves `image` as a PNG export, encoded as the window sends one.
+    fn save_png(dir: &Path, stem: &str, image: &[u8]) -> Result<PathBuf, CoreError> {
+        write_export(dir, stem, ExportFormat::Png, &STANDARD.encode(image))
+    }
+
+    fn is_empty(dir: &Path) -> bool {
+        fs::read_dir(dir).unwrap().next().is_none()
+    }
 
     #[test]
     fn a_stem_names_a_file_in_the_folder_and_nothing_else() {
@@ -186,5 +243,78 @@ mod tests {
         assert!(write_export(dir.path(), "big", ExportFormat::Json, &big).is_err());
         assert!(!dir.path().join("big.json").exists());
         assert!(write_export(dir.path(), "../escape", ExportFormat::Json, "[]").is_err());
+    }
+
+    #[test]
+    fn the_window_names_a_format_as_the_bindings_do() {
+        let formats = [
+            ("csv", ExportFormat::Csv),
+            ("json", ExportFormat::Json),
+            ("png", ExportFormat::Png),
+        ];
+        for (name, format) in formats {
+            let parsed: ExportFormat = serde_json::from_value(name.into()).unwrap();
+            assert_eq!(parsed, format, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_png_is_written_as_the_bytes_its_base64_holds() {
+        let dir = tempfile::tempdir().unwrap();
+        let stem = "winer 战绩 阿狸 2026-11-28";
+        let card = png(b"\0\0\0\rIHDR\0\0\x048\0\0\x05\xa0");
+        let first = save_png(dir.path(), stem, &card).unwrap();
+        assert_eq!(first, dir.path().join(format!("{stem}.png")));
+        // The decoded bytes alone: no mark, nothing of the base64.
+        assert_eq!(fs::read(&first).unwrap(), card);
+
+        let other = png(b"another card");
+        let second = save_png(dir.path(), stem, &other).unwrap();
+        assert_eq!(second, dir.path().join(format!("{stem} (2).png")));
+        assert_eq!(fs::read(&second).unwrap(), other);
+        assert_eq!(fs::read(&first).unwrap(), card, "left as it was");
+    }
+
+    #[test]
+    fn a_png_export_refuses_what_is_not_a_png_and_writes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let card = STANDARD.encode(png(b"card"));
+        for bad in [
+            // Not standard base64 on its own.
+            "not base64!".to_owned(),
+            format!("data:image/png;base64,{card}"),
+            // Base64 of something else.
+            String::new(),
+            STANDARD.encode(&PNG_SIGNATURE[..7]),
+            STANDARD.encode(b"GIF89a\x01\0\x01\0"),
+            STANDARD.encode(b"\xff\xd8\xff\xe0\0\x10JFIF"),
+        ] {
+            let written = write_export(dir.path(), "card", ExportFormat::Png, &bad);
+            assert!(written.is_err(), "{bad:?}");
+        }
+        assert!(is_empty(dir.path()));
+    }
+
+    #[test]
+    fn a_png_export_holds_ten_megabytes_at_most() {
+        let dir = tempfile::tempdir().unwrap();
+        // Longer than the base64 of any image the cap allows, so refused before it is decoded:
+        // the size is the reason given, though `!` is not base64 at all.
+        let long = "!".repeat(MAX_PNG_BASE64 + 1);
+        let error = write_export(dir.path(), "big", ExportFormat::Png, &long).unwrap_err();
+        assert_eq!(error.to_string(), too_large().to_string());
+
+        // Short enough as base64, a byte over the cap once decoded.
+        let over = STANDARD.encode(png(&vec![0; MAX_EXPORT_BYTES + 1 - PNG_SIGNATURE.len()]));
+        assert!(over.len() <= MAX_PNG_BASE64);
+        let error = write_export(dir.path(), "big", ExportFormat::Png, &over).unwrap_err();
+        assert_eq!(error.to_string(), too_large().to_string());
+        assert!(is_empty(dir.path()));
+
+        // The cap itself is written.
+        let full = png(&vec![0; MAX_EXPORT_BYTES - PNG_SIGNATURE.len()]);
+        let written = save_png(dir.path(), "full", &full).unwrap();
+        let size = fs::metadata(written).unwrap().len();
+        assert_eq!(size, MAX_EXPORT_BYTES as u64);
     }
 }

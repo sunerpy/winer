@@ -369,7 +369,7 @@ notices: string, };
 
 export type UpdateStatus = { "state": "idle" } | { "state": "checking" } | { "state": "upToDate", version: string, checkedAt: number, } | { "state": "available", version: string, current: string, notes: string | null, date: string | null, } | { "state": "downloading", version: string, received: number, total: number | null, } | { "state": "ready", version: string, } | { "state": "installing", version: string, } | { "state": "failed", message: string, };
 
-export type ExportFormat = "csv" | "json";
+export type ExportFormat = "csv" | "json" | "png";
 
 export type NoteTag = "reliable" | "weak" | "toxic" | "troll";
 
@@ -1392,7 +1392,28 @@ export type HistorySettings = {
  * Custom games stay out of the lists. On by default: practice and lobbies among friends are
  * not the games a history is opened for, and they push those down the first page.
  */
-hideCustomGames: boolean, };
+hideCustomGames: boolean, 
+/**
+ * Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+ */
+share: ShareDefaults, };
+
+export type ShareDefaults = { 
+/**
+ * 显示我的名字 on one's own history.
+ */
+ownName: boolean, 
+/**
+ * 显示其他玩家名字: the other players on the full-game card, and the player whose history is
+ * shared when it is not one's own.
+ */
+otherNames: boolean, 
+/**
+ * The card 分享这一局 opens on; a game without a full-game card (Arena) opens on the personal one.
+ */
+card: ShareGameCard, };
+
+export type ShareGameCard = "personal" | "full";
 
 export type ComebackSettings = { 
 /**

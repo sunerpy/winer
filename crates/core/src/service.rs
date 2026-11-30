@@ -3028,10 +3028,44 @@ impl Service {
                 .chain(live.gameflow.iter().flat_map(live::game_puuids))
                 .collect()
         };
-        lock(&self.inner.history).expire_newest(played.iter().map(String::as_str));
+        self.expire_players(&played);
+    }
+
+    /// The History page's refresh (刷新战绩): `puuid`'s newest page and record are asked for again
+    /// by the next request for them, as after a game (`forget_newest`), and the older pages stay: a
+    /// finished game never changes. Where `platform_id` names another shard than the connected
+    /// one, that shard's are (`refresh_player_in`). What the views show stays until then.
+    pub async fn refresh_player(
+        &self,
+        puuid: &str,
+        platform_id: Option<&str>,
+    ) -> Result<(), CoreError> {
+        segment(puuid)?;
+        if let Some(platform) = self.other_region(platform_id).await {
+            return self.refresh_player_in(puuid, &platform);
+        }
+        let client = self.client()?;
+        let me = lock(&client.live).me.clone();
+        self.scope_account(&me);
+        lock(&self.inner.history).expire_newest([puuid]);
+        // Aged just past the window's freshness, not cleared as after a game: champ select and the
+        // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
+        // showing it rather than load it again, and perhaps fail, over the window's refresh.
+        if let Some(PlayerEntry::Ready(_, Some(at))) = lock(&self.inner.players).get_mut(puuid)
+            && let Some(aged) = Instant::now().checked_sub(NEWEST_TTL)
+        {
+            *at = (*at).min(aged);
+        }
+        Ok(())
+    }
+
+    /// `puuids`' newest pages and records on the connected shard are asked for again by the next
+    /// view or request that shows them; a view keeps the record it has until the new one arrives.
+    fn expire_players(&self, puuids: &[impl AsRef<str>]) {
+        lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref));
         let mut players = lock(&self.inner.players);
-        for puuid in &played {
-            if let Some(PlayerEntry::Ready(_, at)) = players.get_mut(puuid) {
+        for puuid in puuids {
+            if let Some(PlayerEntry::Ready(_, at)) = players.get_mut(puuid.as_ref()) {
                 *at = None;
             }
         }
@@ -5355,5 +5389,90 @@ mod tests {
             PlayerStats::Loading
         ));
         assert_eq!(lock(&service.inner.history).viewer(), "someone-else");
+    }
+
+    /// The History page's refresh on the connected shard: as after a game, the player's newest page
+    /// and record are asked for again, and the older pages stay.
+    #[tokio::test]
+    async fn a_refresh_asks_again_for_the_newest_page_and_the_record_and_keeps_the_older_pages() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        assert!(matches!(
+            service.refresh_player("p", None).await,
+            Err(CoreError::NotConnected)
+        ));
+        let mut client = quiet_client(Phase::None);
+        client.platform_id = "GZ100".into();
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client);
+        assert!(matches!(
+            service.refresh_player("../x", None).await,
+            Err(CoreError::Invalid(_))
+        ));
+        service.scope_account("me");
+        let now = Instant::now();
+        let page = |begin: u32| HistoryPage {
+            entries: (begin..begin + 50)
+                .map(|place| {
+                    Some(Arc::new(Game {
+                        game_id: 1000 - i64::from(place),
+                        ..Game::default()
+                    }))
+                })
+                .collect(),
+            more: true,
+            source: HistorySource::Server,
+        };
+        for puuid in ["p", "q", "other"] {
+            lock(&service.inner.history).put_page("me", puuid, 0, page(0), now);
+            lock(&service.inner.history).put_page("me", puuid, 50, page(50), now);
+            lock(&service.inner.players).insert(puuid.into(), record(puuid));
+        }
+        // The connected shard, named or not, in any case: its own caches.
+        service.refresh_player("p", None).await.unwrap();
+        service.refresh_player("q", Some(" gz100 ")).await.unwrap();
+        for puuid in ["p", "q"] {
+            let mut history = lock(&service.inner.history);
+            assert!(
+                history.page("me", puuid, 0, 50, now).is_none(),
+                "{puuid}'s newest page is asked for again"
+            );
+            assert!(
+                history.page("me", puuid, 50, 50, now).is_some(),
+                "{puuid}'s older page stays"
+            );
+            drop(history);
+            let players = lock(&service.inner.players);
+            let entry = players.get(puuid);
+            assert!(
+                entry.and_then(|entry| entry.fresh(NEWEST_TTL)).is_none(),
+                "{puuid}'s record is read again"
+            );
+            assert!(
+                matches!(entry, Some(PlayerEntry::Ready(..))),
+                "the views keep {puuid}'s until the new one arrives"
+            );
+            // Champ select and the lobby read the same table on their own clock: the window's
+            // refresh must not turn their card back into loading, nor risk a failure over it.
+            assert!(
+                entry.and_then(|entry| entry.fresh(PLAYER_TTL)).is_some(),
+                "champ select still counts {puuid}'s record as fresh"
+            );
+        }
+        assert!(
+            lock(&service.inner.history)
+                .page("me", "other", 0, 50, now)
+                .is_some()
+        );
+        assert!(
+            lock(&service.inner.players)
+                .get("other")
+                .and_then(|entry| entry.fresh(NEWEST_TTL))
+                .is_some(),
+            "nobody else is read again"
+        );
     }
 }

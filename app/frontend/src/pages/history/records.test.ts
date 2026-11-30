@@ -31,7 +31,21 @@ const game = (
   }) as unknown as MatchSummary;
 
 const words = {
-  header: ["Started", "Mode", "Champion", "Result", "K", "D", "A", "Score", "CS", "Min", "Id"],
+  header: [
+    "Started",
+    "Mode",
+    "Champion",
+    "Result",
+    "K",
+    "D",
+    "A",
+    "Score",
+    "CS",
+    "Min",
+    "Id",
+    "Award",
+    "Grade",
+  ],
   champion: (id: number) => (id === 103 ? "阿狸, 九尾妖狐" : `#${id}`),
   queue: () => "排位",
   result: (summary: MatchSummary) => (summary.line.win ? "胜" : "负"),
@@ -55,6 +69,11 @@ describe("history records", () => {
     expect(rows[1]).toMatchObject({ score: null, svp: 1, last: 9000 });
   });
 
+  it("counts a mode's copy of a champion as the champion", () => {
+    const rows = championRows([game(1, 60103, { win: true }), game(2, 103, { win: false })]);
+    expect(rows.map((row) => [row.championId, row.games, row.wins])).toEqual([[103, 2, 1]]);
+  });
+
   it("writes CSV fields quoted only when they must be, and the same fields as JSON", () => {
     expect(csvField("plain")).toBe("plain");
     expect(csvField('say "hi", ok')).toBe('"say ""hi"", ok"');
@@ -62,19 +81,26 @@ describe("history records", () => {
     expect(csvField(null)).toBe("");
     expect(csvField(3.5)).toBe("3.5");
 
-    const games = [game(7, 103, { win: true, score: 7.46 })];
+    const games = [
+      game(7, 103, { win: true, score: 7.46, grade: 2, award: "mvp" }),
+      game(8, 103, { win: false }),
+    ];
     const csv = gamesCsv(games, words);
-    const [header, row] = csv.split("\r\n");
-    expect(header).toBe("Started,Mode,Champion,Result,K,D,A,Score,CS,Min,Id");
+    const [header, row, plain] = csv.split("\r\n");
+    expect(header).toBe("Started,Mode,Champion,Result,K,D,A,Score,CS,Min,Id,Award,Grade");
+    // The award and the grade come last, so a file read by column number before still reads.
     expect(row).toBe(
-      `${new Date(7000).toISOString()},排位,"阿狸, 九尾妖狐",胜,1,1,1,7.5,150,30.5,7`,
+      `${new Date(7000).toISOString()},排位,"阿狸, 九尾妖狐",胜,1,1,1,7.5,150,30.5,7,MVP,A`,
     );
+    expect(plain, "no award, no grade: empty fields").toMatch(/,8,,$/);
     const [exported] = JSON.parse(gamesJson(games, words)) as Record<string, unknown>[];
     expect(exported).toMatchObject({
       champion: "阿狸, 九尾妖狐",
       result: "胜",
       score: 7.5,
       gameId: 7,
+      award: "MVP",
+      grade: "A",
     });
     expect(exported).not.toHaveProperty("puuid");
   });

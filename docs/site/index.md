@@ -71,17 +71,25 @@ home:
       - name: 战绩
         items:
           - title: 完整战绩
-            body: 按名称查任何人，分页翻完整个历史，按排位、匹配、大乱斗筛选。
+            body: 按名称查任何人，分页翻完整个历史；左边是对局列表，右边是选中的那一局，可以按模式、胜负、MVP、英雄和时间筛选。
             status: available
             link: /guide/history
           - title: MVP 与成就徽章
             body: 每一局标出 MVP、SVP，以及多杀、超神、一血、各项最多和逃兵。
             status: available
             link: /guide/history#每一局
+          - title: 本局表现
+            body: 选中一局先看评价：评级徽章、称号与来由、评语，伤害、承伤、经济等六项在全场排第几，以及双方的击杀、经济和推塔对比。
+            status: available
+            link: /guide/history#本局表现
           - title: 记分板
             body: 单局评分与 S+ 到 F 的评级、伤害占比、承伤、参团率、经济和装备，全场最高的数值单独标出。
             status: available
             link: /guide/history#记分板
+          - title: 分享战绩
+            body: 个人、全场、近期战绩三种卡片，多选最多 10 场再做一张；复制图片、保存图片或复制文字，微信、QQ 开着时复制后一键切过去。
+            status: available
+            link: /guide/history#分享战绩
       - name: 自动化
         items:
           - title: 自动接受对局
@@ -136,7 +144,13 @@ home:
       dark: /screens/history-dark.webp
       width: 1440
       height: 900
-      alt: 战绩页：每一局的胜负、时长、成就徽章、KDA 和装备，头像上标着 MVP 或 SVP，展开的一局显示完整记分板。
+      alt: 战绩页：上方是资料条和筛选栏；左边是分页的对局列表，每局写着胜负、MVP 或 SVP、模式、时间、成就、击杀/死亡/助攻、评分和评级；右边是选中的一局，有本局表现里的评级徽章、称号、评语和六项数据的全场排名，双方对比，以及记分板。
+    share:
+      light: /screens/share-light.webp
+      dark: /screens/share-dark.webp
+      width: 1440
+      height: 900
+      alt: 分享这一局：左边是全场卡的预览，开头是本人的评级徽章、称号和评语，接着是本局表现、双方对比和两队每个人；右边是个人和全场两种卡片、显示我的名字和显示其他玩家名字两个开关、要复制的文字，以及复制、保存按钮。
     rating:
       light: /screens/rating-light.webp
       dark: /screens/rating-dark.webp
@@ -174,17 +188,31 @@ home:
 
 ## 任何人的战绩，一页一页翻完
 
-腾讯客户端自己的接口只给最近 20 场。winer 向所在大区的战绩服务器分页查询，所以能翻完整个历史，并按排位、匹配和
-大乱斗筛选。
+腾讯客户端自己的接口只给最近 20 场。winer 向所在大区的战绩服务器分页查询，所以能翻完整个历史。左边是对局列表，
+右边是选中的那一局，可以按模式、胜负、MVP、英雄和时间筛选。
 
-每一局都标出 MVP、SVP 和本局成就：双杀到五杀、超神、一血、各项最多，以及被系统判定挂机的逃兵。展开就是带单局
-评分和评级的完整记分板。
+每一局都标出 MVP、SVP 和本局成就：双杀到五杀、超神、一血、各项最多，以及被系统判定挂机的逃兵。选中一局，先看
+本局表现：评级、称号、评语和六项数据在全场的排名；再往下是双方对比和带单局评分的完整记分板。
 
 [战绩与成就](/guide/history) · [评级说明](/rating)
 
 </SplitBlock>
 
-<SplitBlock proof="screen" shot="rating" flip>
+<SplitBlock proof="screen" shot="share" flip>
+
+## 打得好的一局，做成图发出去
+
+个人卡写着评级、称号、评语和六项数据在全场的排名；全场卡在本人的评价下面列出双方对比和两队每个人；近期战绩卡汇总
+筛选后的对局。多选最多 10 场，还能单独做一张。
+
+复制图片、保存图片或复制文字；微信或 QQ 开着时，点一下复制并切过去，在聊天窗口按 `Ctrl` + `V` 发送。图上从不出现
+`#编号`、对局 ID 和备注，名字也可以不印。
+
+[分享战绩](/guide/history#分享战绩) · [工具与设置](/guide/settings#通用)
+
+</SplitBlock>
+
+<SplitBlock proof="screen" shot="rating">
 
 ## 评级有梗，依据写得清清楚楚
 
