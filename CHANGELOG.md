@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.0.27](https://github.com/sunerpy/winer/compare/v0.0.26...v0.0.27) (2026-11-30)
+
+
+### 新功能
+
+* MVP 标记改用 winer 标志的金色：战绩列表、对局详情、概览、分享图和客户端里的战绩卡都一样，不再跟随主题色 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 全场分享卡加入本人评价：评级徽章、称号与理由、评语和本局六项排名 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 分享时可一键复制并切到已打开的微信或 QQ，在聊天窗口按 Ctrl+V 发送 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 战绩页改成左侧分页列表、右侧对局详情：新增 MVP/SVP、英雄、时间、高光等筛选，从概览点开某一局、从队友战绩返回原局，单栏窗口点开即看详情 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 战绩页新增刷新按钮，读取最新对局和段位 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 新增分享战绩：个人、全场、近期战绩三种卡片，带评级徽章、称号、评语和本局排名，可复制图片、保存图片或复制文字；多选最多 10 场一起分享 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 设置里新增分享图默认项：默认显示我的名字、默认显示其他玩家名字、分享这一局默认打开的卡片 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+
+
+### 问题修复
+
+* 分享图上长度在限制内的玩家名字完整显示，不再被省略号截断 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+* 战绩服务器繁忙时，选了稀有筛选也不会一直往下读取全部战绩，改为点「继续读取」再读一批 ([#62](https://github.com/sunerpy/winer/issues/62)) ([750e122](https://github.com/sunerpy/winer/commit/750e122a147d46cff0664ef7026f9252d9ca6f4b))
+
 ## [0.0.26](https://github.com/sunerpy/winer/compare/v0.0.25...v0.0.26) (2026-11-27)
 
 
