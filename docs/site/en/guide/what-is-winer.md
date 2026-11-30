@@ -24,8 +24,9 @@ It has two parts:
   long, friends playing together in one colour; in a lobby, the party's rank and recent form before
   the game starts. See [Live game and callout](/en/guide/live).
 - **Match history**: anyone's history by name, page by page to the very first game, filtered by
-  mode; every game marks its MVP, SVP and feats, and opens into a scoreboard with a score for each
-  player. See [Match history and feats](/en/guide/history).
+  mode, result, MVP, champion and time; every game marks its MVP, SVP and feats, a selected game
+  shows its verdict and a scoreboard with a score for each player, and games can be shared as
+  images. See [Match history and feats](/en/guide/history).
 - **Automation**: accept matches, pick and ban by position, post the callout when champ select
   starts, go back to the lobby after a game and take wished-for ARAM bench champions, each limited to
   the modes you choose. See [Automation](/en/guide/automation).

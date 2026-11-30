@@ -71,17 +71,25 @@ home:
       - name: History
         items:
           - title: The whole history
-            body: Anyone's games by name, page by page to the first one, filtered by ranked, normal and ARAM.
+            body: Anyone's games by name, page by page to the first one; the list on the left and the selected game on the right, filtered by mode, result, MVP, champion and time.
             status: available
             link: /en/guide/history
           - title: MVP and feats
             body: Every game marks its MVP and SVP, multikills, Legendary, first blood, the game's leads and AFK players.
             status: available
             link: /en/guide/history#each-game
+          - title: This game
+            body: A selected game opens on its verdict, with the grade crest, the title and what earned it, the quip, where six figures such as damage, damage taken and gold place in the game, and both sides' kills, gold and towers.
+            status: available
+            link: /en/guide/history#this-game
           - title: Scoreboard
             body: A score and an S+ to F grade for every player, damage share, damage taken, kill participation, gold and items, the game's best values picked out.
             status: available
             link: /en/guide/history#scoreboard
+          - title: Share cards
+            body: Personal, full-game and recent-games cards, and one more for up to 10 games you select; copy the image, save it or copy the text, and with WeChat or QQ open, copy and switch to it in one click.
+            status: available
+            link: /en/guide/history#share-cards
       - name: Automation
         items:
           - title: Accept matches
@@ -136,7 +144,13 @@ home:
       dark: /screens/history-dark.webp
       width: 1440
       height: 900
-      alt: The history page, each game with its result, length, feats, KDA and items, MVP or SVP on the champion, one game open on its scoreboard.
+      alt: The history page with the profile strip and the filter bar on top; on the left the paged game list, each game with its result, MVP or SVP, mode, time, feats, kills/deaths/assists, score and grade; on the right the selected game, where This game shows the grade crest, title, quip and six figures with their places in the game, followed by both sides compared and the scoreboard.
+    share:
+      light: /screens/share-light.webp
+      dark: /screens/share-dark.webp
+      width: 1440
+      height: 900
+      alt: Share this game, with the full-game card's preview on the left, opening on the player's grade crest, title and quip, then Performance, Both sides and every player of both teams; on the right the Personal and Full game cards, the Show my name and Show other players' names switches, the text to copy, and the copy and save buttons.
     rating:
       light: /screens/rating-light.webp
       dark: /screens/rating-dark.webp
@@ -175,17 +189,36 @@ home:
 ## Anyone's history, page after page
 
 The Tencent client's own API returns the latest 20 games only. winer asks the region's match-history
-server page by page instead, so it reaches the first game, filtered by ranked, normal and ARAM.
+server page by page instead, so it reaches the first game. The list is on the left and the selected
+game on the right, filtered by mode, result, MVP, champion and time.
 
 Every game marks its MVP, SVP and feats: double to penta kills, Legendary, first blood, the game's
-leads, and players the game marked AFK. Open one for the full scoreboard with every player's score
-and grade.
+leads, and players the game marked AFK. Select one and its verdict comes first: the grade, the
+title, the quip and where six figures place in the game; below are both sides compared and the
+full scoreboard with every player's score.
 
 [Match history and feats](/en/guide/history) · [How rating works](/en/rating)
 
 </SplitBlock>
 
-<SplitBlock proof="screen" shot="rating" flip>
+<SplitBlock proof="screen" shot="share" flip>
+
+## A good game, sent as an image
+
+The personal card carries the grade, the title, the quip and where six figures place in the game;
+the full-game card adds both sides compared and every player of both teams under the player's own
+verdict; the recent-games card sums up the games the filters leave. Select up to 10 games for one
+more card of their own.
+
+Copy the image, save it or copy the text; with WeChat or QQ open, one click copies the image and
+switches to it, and `Ctrl` + `V` in the chat window sends it. A card never shows a `#tag`, a game
+ID or a note, and names can be left off.
+
+[Share cards](/en/guide/history#share-cards) · [Tools and settings](/en/guide/settings#general)
+
+</SplitBlock>
+
+<SplitBlock proof="screen" shot="rating">
 
 ## Tiers with a sense of humour, and every rule written down
 
