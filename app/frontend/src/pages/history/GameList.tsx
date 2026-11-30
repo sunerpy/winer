@@ -635,7 +635,7 @@ function Summary({ totals, awards, scope }: { totals: Sums; awards: boolean; sco
       {awards && (
         <>
           <span className={cx(READOUT, "gap-1")} title={t("history.awardMvp")}>
-            <span className="text-[11px] font-bold text-accent-text">MVP</span>
+            <span className="text-[11px] font-bold text-brand-text">MVP</span>
             <span className="mono text-[12px] text-fg">{totals.mvp}</span>
           </span>
           <span className={cx(READOUT, "gap-1")} title={t("history.awardSvp")}>

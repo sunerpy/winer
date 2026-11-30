@@ -114,14 +114,14 @@ function TeammatesHealed({ value }: { value: number }) {
   );
 }
 
-/** The score beside its grade's hexagon, as on the full-game card: the MVP's in the accent, the
+/** The score beside its grade's hexagon, as on the full-game card: the MVP's in winer's gold, the
  *  game's best in its amber pill, a score under 4.5 faint. */
 function Score({ line, best }: { line: PlayerLine; best: boolean }) {
   const t = useT();
   if (line.score === null) return <span className="text-fg-subtle">—</span>;
   const tone =
     line.award === "mvp"
-      ? "text-accent-text"
+      ? "text-brand-text"
       : line.score >= 7.5
         ? "text-fg"
         : line.score < 4.5

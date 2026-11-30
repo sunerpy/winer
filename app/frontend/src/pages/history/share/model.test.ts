@@ -389,6 +389,27 @@ describe("share cards: the full-game card", () => {
     expect(sett?.score).toEqual({ text: "4.7", ink: "fg-muted", best: false });
   });
 
+  it("draws an MVP's score that is not the game's best in winer's gold", () => {
+    // 瑟提, the SVP, outscores the player: the player's 9.2 is the MVP's, 瑟提's 9.5 the best.
+    const base = sampleDetail();
+    const detail = {
+      ...base,
+      teams: base.teams.map((team) => ({
+        ...team,
+        players: team.players.map((player) =>
+          player.award === "svp" ? { ...player, score: 9.5 } : player,
+        ),
+      })),
+    };
+    const card = boardCard(context({ detail }));
+    expect(card?.sides[0].rows.find((row) => row.own)?.score).toEqual({
+      text: "9.2",
+      ink: "brand-text",
+      best: false,
+    });
+    expect(card?.sides[1].rows[0]?.score).toEqual({ text: "9.5", ink: "best", best: true });
+  });
+
   it("heads the card with the player's block, read as the personal card reads the same line", () => {
     const card = boardCard(context());
     const personal = matchCard(context());
@@ -469,6 +490,7 @@ describe("share cards: the recent card", () => {
       ["五杀", 1],
       ["四杀", 1],
     ]);
+    expect(card.counts[0], "the MVP's chip in winer's gold").toMatchObject({ tone: "brand" });
     expect(card.champions.map((tile) => [tile.name, tile.games, tile.rate])).toEqual([
       ["阿狸", "3 场", "67%"],
       ["永恩", "1 场", "100%"],
@@ -697,8 +719,8 @@ describe("share cards: the picked card", () => {
       [null, null],
       [null, null],
     ]);
-    // One scored game is no "best" of several; an MVP's score is in the accent.
-    expect(card.rows[0]?.score).toEqual({ text: "9.2", ink: "accent-text", best: false });
+    // One scored game is no "best" of several; an MVP's score is in winer's gold.
+    expect(card.rows[0]?.score).toEqual({ text: "9.2", ink: "brand-text", best: false });
     expect(card.figures).toMatchObject({ average: "9.2", grade: { letter: "S+", tone: "best" } });
   });
 

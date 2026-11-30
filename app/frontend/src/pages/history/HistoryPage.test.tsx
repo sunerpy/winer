@@ -453,6 +453,9 @@ describe("the History page", () => {
       expect.stringMatching(/^SVP\d+$/),
     ]);
     for (const readout of readouts) expect(readout).toHaveClass("shrink-0", "whitespace-nowrap");
+    // The MVP's label in winer's gold, as its chip is; the SVP's stays muted.
+    expect(within(readouts[3] as HTMLElement).getByText("MVP")).toHaveClass("text-brand-text");
+    expect(within(readouts[4] as HTMLElement).getByText("SVP")).toHaveClass("text-fg-muted");
   });
 
   it("swaps the list for the game in one column, and goes back to it with Esc", async () => {

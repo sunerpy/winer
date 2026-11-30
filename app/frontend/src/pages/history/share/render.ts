@@ -349,9 +349,9 @@ class Painter {
     const { ctx } = this;
     const token = CHIP_TOKEN[look];
     let ink: Token = "fg";
-    if (look === "accent") {
-      this.fillRound(x, y, w, height, 4, this.color("accent"));
-      ink = "accent-fg";
+    if (look === "brand") {
+      this.fillRound(x, y, w, height, 4, this.color("brand"));
+      ink = "brand-fg";
     } else if (look === "neutral") {
       this.fillRound(x, y, w, height, 4, this.color("raised"));
       this.hairline(x, y, w, height, 4, "border-strong");
@@ -463,14 +463,14 @@ class Painter {
     ctx.fill();
   }
 
-  /** The hexagon seal: an MVP's outer ring, the raised body under a drop shadow, an engraved
-   *  lattice, a 2px rim and an inner rim. */
+  /** The hexagon seal: an MVP's outer ring in winer's gold, the raised body under a drop shadow,
+   *  an engraved lattice, a 2px rim and an inner rim. */
   seal(cx: number, cy: number, r: number, inner: number, ring: boolean): void {
     const { ctx } = this;
     if (ring) {
       hexPath(ctx, cx, cy, r + 6);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = this.color("accent", 0.6);
+      ctx.strokeStyle = this.color("brand", 0.6);
       ctx.stroke();
     }
     ctx.save();
@@ -567,15 +567,15 @@ class Painter {
     ctx.restore();
   }
 
-  /** The award on the crest's top vertex: a solid accent tab for MVP, a neutral one for SVP, an
-   *  accent diamond for none. */
+  /** The award on the crest's top vertex: a solid tab in winer's gold for MVP, a neutral one for
+   *  SVP, an accent diamond for none. */
   awardTab(cx: number, cy: number, award: "mvp" | "svp" | null): void {
     if (!award) {
       diamond(this.ctx, cx, cy, 8, this.color("accent"));
       return;
     }
     const [x, y] = [cx - 28, cy - 12];
-    if (award === "mvp") this.fillRound(x, y, 56, 24, 4, this.color("accent"));
+    if (award === "mvp") this.fillRound(x, y, 56, 24, 4, this.color("brand"));
     else {
       this.fillRound(x, y, 56, 24, 4, this.color("raised"));
       this.hairline(x, y, 56, 24, 4, "border-strong");
@@ -586,7 +586,7 @@ class Painter {
       cx,
       cy,
       sans(700, 13),
-      award === "mvp" ? "accent-fg" : "fg",
+      award === "mvp" ? "brand-fg" : "fg",
       {
         align: "center",
       },
@@ -1366,7 +1366,7 @@ function boardRow(p: Painter, card: BoardCard, row: BoardRow, y: number): void {
   const kdaWidth = p.width(`${row.kills}/${row.deaths}/${row.assists}`, kdaFace);
   const room = 300 - kdaWidth - 10 - 72;
   const award = row.award?.toUpperCase();
-  const chipWidth = award ? p.chip(award, "accent", 0, 0, { height: 16, measure: true }) + 6 : 0;
+  const chipWidth = award ? p.chip(award, "brand", 0, 0, { height: 16, measure: true }) + 6 : 0;
   const under =
     award !== undefined && p.width(row.name, { ...nameFace, size: 12 }) > room - chipWidth;
   const nameWidth = p.text(
@@ -1381,7 +1381,7 @@ function boardRow(p: Painter, card: BoardCard, row: BoardRow, y: number): void {
     },
   );
   if (award) {
-    const look = row.award === "mvp" ? "accent" : "soft";
+    const look = row.award === "mvp" ? "brand" : "soft";
     // On the second line it is centred on that line's middle, as the title is.
     if (under) p.chip(award, look, 72, y + 20, { height: 16 });
     else p.chip(award, look, 72 + nameWidth + 6, y + 5, { height: 16 });
@@ -1542,7 +1542,7 @@ function drawRecord(p: Painter, card: RecordCard, art: HTMLImageElement | null):
     const dateWidth = p.text(best.date, 504, 636, mono(400, 12), "fg-muted", { align: "right" });
     let right = 504 - dateWidth;
     if (best.award) {
-      const look = best.award === "mvp" ? "accent" : "neutral";
+      const look = best.award === "mvp" ? "brand" : "neutral";
       const w = p.chip(best.award.toUpperCase(), look, 0, 0, { height: 18, measure: true });
       right -= 8 + w;
       p.chip(best.award.toUpperCase(), look, right, 627, { height: 18 });
@@ -1697,7 +1697,7 @@ function awardCounts(p: Painter, awards: { mvp: number; svp: number }): void {
   const room = Math.max(p.width(String(awards.mvp), face), p.width(String(awards.svp), face));
   const right = 516 - room - 6;
   for (const [label, look, n, mid] of [
-    ["MVP", "accent", awards.mvp, 170],
+    ["MVP", "brand", awards.mvp, 170],
     ["SVP", "neutral", awards.svp, 198],
   ] as const) {
     const w = p.chip(label, look, 0, 0, { measure: true });
@@ -1783,7 +1783,7 @@ function pickedRow(p: Painter, row: PickedRow, y: number, kdaWord: string): void
 function rowChips(p: Painter, row: PickedRow, x: number, top: number, right: number): void {
   const chips: { text: string; look: ChipLook; glyph?: string }[] = [
     ...(row.award
-      ? [{ text: row.award.toUpperCase(), look: row.award === "mvp" ? "accent" : "soft" } as const]
+      ? [{ text: row.award.toUpperCase(), look: row.award === "mvp" ? "brand" : "soft" } as const]
       : []),
     ...row.medals.map((medal) => ({
       text: medal.text,

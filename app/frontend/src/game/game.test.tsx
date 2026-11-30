@@ -788,3 +788,50 @@ describe("the team board's own seat and failed records", () => {
     expect(screen.getAllByRole("button", { name: "重试" })).toHaveLength(1);
   });
 });
+
+describe("the MVP's marks", () => {
+  // The SVP tops the game's scores here, so the MVP's own score is drawn in the MVP's tone, not as
+  // the game's best.
+  const outscored: MatchDetail = {
+    ...DETAIL,
+    teams: [
+      DETAIL.teams[0]!,
+      { ...DETAIL.teams[1]!, players: [line("cy", 9.4, "svp", 30_000, 0.4)] },
+    ],
+  };
+
+  it("are winer's gold and navy on the scoreboard, whatever the accent", () => {
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={outscored} highlight="bo" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    const mvp = within(row("ann")).getByText("MVP");
+    expect(mvp).toHaveClass("bg-brand", "text-brand-fg");
+    expect(mvp.className).not.toMatch(/accent/u);
+    expect(within(row("ann")).getByText("8.6")).toHaveClass("text-brand-text");
+    expect(within(row("cy")).getByText("SVP")).toHaveClass("bg-fg/15", "text-fg");
+  });
+
+  it("are winer's gold and navy on a recent game's row", () => {
+    render(
+      <StoreContext value={augmentStore()}>
+        <MatchRow
+          now={0}
+          game={{
+            gameId: 1,
+            queueId: 2400,
+            gameMode: "KIWI",
+            startedAt: 0,
+            duration: 1433,
+            line: line("ann", 8.6, "mvp", 45_000, 0.31),
+            kind: "matched",
+          }}
+        />
+      </StoreContext>,
+    );
+    expect(screen.getByText("MVP")).toHaveClass("bg-brand", "text-brand-fg");
+    expect(screen.getByText("8.6")).toHaveClass("text-brand-text");
+  });
+});

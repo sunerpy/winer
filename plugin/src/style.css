@@ -685,7 +685,8 @@
   font-weight: 400;
 }
 
-/* MVP solid in the accent, SVP raised with a hairline, as on the window's history rows. */
+/* MVP solid in winer's gold with the mark's navy on it (tokens.css `brand`, `brand-fg`), SVP raised
+ * with a hairline, as on the window's history rows. */
 .winer-award {
   flex: none;
   padding: 0 3px;
@@ -696,8 +697,8 @@
 }
 
 .winer-award--mvp {
-  background: #c8aa6e;
-  color: #1a1408;
+  background: #e3bd66;
+  color: #0f1a26;
 }
 
 .winer-award--svp {

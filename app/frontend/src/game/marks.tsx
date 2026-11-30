@@ -31,10 +31,10 @@ export function outcome(game: MatchSummary, t: Translate): { tone: Outcome; word
     : { tone: "loss", word: t("history.defeat") };
 }
 
-/** A score's colour, as the scoreboard's: the MVP's in the accent, a high one in `fg`, a low one
+/** A score's colour, as the scoreboard's: the MVP's in winer's gold, a high one in `fg`, a low one
  *  faint. */
 export function scoreTone(score: number, award: Award | null): string {
-  if (award === "mvp") return "text-accent-text";
+  if (award === "mvp") return "text-brand-text";
   if (score >= 7.5) return "text-fg";
   if (score < 4.5) return "text-fg-subtle";
   return "text-fg-muted";
@@ -68,8 +68,8 @@ const TONE_PLATE: Record<TierTone, string> = {
 /** A pointy-top hexagon on a 20 × 22 box, the share cards' crest. */
 const HEXAGON = "M10 1.2 L18.4 6.1 L18.4 15.9 L10 20.8 L1.6 15.9 L1.6 6.1 Z";
 
-/** MVP as a solid accent chip, SVP a neutral one: the scoreboard's, everywhere. Words at 11px, as
- *  every word is. */
+/** MVP as a solid chip in winer's gold (the mark's, whatever the accent), SVP a neutral one: the
+ *  scoreboard's, everywhere. Words at 11px, as every word is. */
 export function AwardChip({ award, className }: { award: Award; className?: string }) {
   const t = useT();
   return (
@@ -77,7 +77,7 @@ export function AwardChip({ award, className }: { award: Award; className?: stri
       title={t(award === "mvp" ? "history.awardMvp" : "history.awardSvp")}
       className={cx(
         "inline-flex h-4 shrink-0 items-center rounded-4 px-1 text-[11px] leading-none font-bold",
-        award === "mvp" ? "bg-accent text-accent-fg" : "bg-fg/15 text-fg",
+        award === "mvp" ? "bg-brand text-brand-fg" : "bg-fg/15 text-fg",
         className,
       )}
     >

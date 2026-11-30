@@ -36,7 +36,15 @@ import type { Catalog } from "../../../lib/store";
 import { GAME_TITLE, TIER_NAMES, gameTitle } from "../../../lib/tiers";
 
 /** A colour by the token that names it; the renderer reads the tokens from the card's palette. */
-export type Ink = "fg" | "fg-muted" | "accent-text" | "win" | "loss" | "best" | "warning";
+export type Ink =
+  | "fg"
+  | "fg-muted"
+  | "accent-text"
+  | "brand-text"
+  | "win"
+  | "loss"
+  | "best"
+  | "warning";
 
 /** A picture and the letter that stands in for it when it does not load. */
 export type Picture =
@@ -244,7 +252,8 @@ export interface ChampionTile {
   kdaInk: Ink;
 }
 
-export type CountTone = "accent" | "neutral" | "penta" | "quadra" | "legend";
+/** `brand` is winer's gold, the MVP's whatever the accent. */
+export type CountTone = "brand" | "neutral" | "penta" | "quadra" | "legend";
 
 /** A record's headline over its games: the win rate, the wins and losses, KDA, the average. */
 export interface Figures {
@@ -849,7 +858,7 @@ export function boardCard(context: GameContext): BoardCard | null {
               ink: topScore
                 ? "best"
                 : line.award === "mvp"
-                  ? "accent-text"
+                  ? "brand-text"
                   : line.score >= 7.5
                     ? "fg"
                     : "fg-muted",
@@ -1071,7 +1080,7 @@ export function recordCard(context: RecordContext): RecordCard {
   // The client's own copy of the games carries no award: none is counted where none can be known.
   const awards: [string, CountTone, number][] = awardsKnown
     ? [
-        ["MVP", "accent", count((line) => line.award === "mvp")],
+        ["MVP", "brand", count((line) => line.award === "mvp")],
         ["SVP", "neutral", count((line) => line.award === "svp")],
       ]
     : [];
@@ -1224,7 +1233,7 @@ function pickedRow(game: MatchSummary, best: boolean, context: PickedContext): P
     assists: line.assists,
     kda: { value: formatKda(value), ink: kdaInk(value) },
     grade: line.score !== null && line.grade !== null ? gradeAt(line.grade) : null,
-    // As the full-game card's scores: the best in `best`, an MVP's in the accent, a high one in fg.
+    // As the full-game card's scores: the best in `best`, an MVP's in winer's gold, a high one in fg.
     score:
       line.score === null
         ? null
@@ -1233,7 +1242,7 @@ function pickedRow(game: MatchSummary, best: boolean, context: PickedContext): P
             ink: best
               ? "best"
               : award === "mvp"
-                ? "accent-text"
+                ? "brand-text"
                 : line.score >= 7.5
                   ? "fg"
                   : "fg-muted",

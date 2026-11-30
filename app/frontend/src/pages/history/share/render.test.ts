@@ -129,33 +129,56 @@ interface Drawn {
   texts: { text: string; x: number; y: number; align: string }[];
   /** The font each of `texts` was drawn in, at the same index. */
   fonts: string[];
+  /** The fill each of `texts` was drawn in, at the same index. */
+  inks: string[];
   /** Every rounded box, filled or stroked. */
   boxes: { x: number; y: number; w: number; h: number }[];
+  /** Every rounded box that was filled, with its fill. */
+  fills: { x: number; y: number; w: number; h: number; style: string }[];
+  /** The stroke of every path stroked, in order. */
+  strokes: string[];
   /** Every translation: a diamond's centre among them. */
   moves: { x: number; y: number }[];
   /** The canvas's own size: the PNG's, in its pixels. */
   canvas: { width: number; height: number };
 }
 
-/** A 2D context that keeps the texts (and their fonts), boxes and translations it is given. */
+/** A 2D context that keeps the texts (and their fonts and fills), boxes and translations it is
+ *  given. */
 function recorder(): { ctx: CanvasRenderingContext2D; drawn: Drawn } {
   const drawn: Drawn = {
     texts: [],
     fonts: [],
+    inks: [],
     boxes: [],
+    fills: [],
+    strokes: [],
     moves: [],
     canvas: { width: 0, height: 0 },
   };
   const state: Record<PropertyKey, unknown> = { font: "400 10px sans-serif", textAlign: "start" };
   const gradient = { addColorStop: () => undefined };
+  // The rounded box the current path is, if it is one: a fill after it fills that box.
+  let path: { x: number; y: number; w: number; h: number } | null = null;
   const calls: Record<PropertyKey, unknown> = {
     measureText: (text: string) => ({ width: measure(text, String(state.font)) }),
     fillText: (text: string, x: number, y: number) => {
       drawn.texts.push({ text, x, y, align: String(state.textAlign) });
       drawn.fonts.push(String(state.font));
+      drawn.inks.push(String(state.fillStyle));
+    },
+    beginPath: () => {
+      path = null;
     },
     roundRect: (x: number, y: number, w: number, h: number) => {
       drawn.boxes.push({ x, y, w, h });
+      path = { x, y, w, h };
+    },
+    fill: () => {
+      if (path) drawn.fills.push({ ...path, style: String(state.fillStyle) });
+    },
+    stroke: () => {
+      drawn.strokes.push(String(state.strokeStyle));
     },
     translate: (x: number, y: number) => {
       drawn.moves.push({ x, y });
@@ -595,5 +618,49 @@ describe("share cards: the picked card", () => {
     for (const y of [342, 386, 430])
       expect(drawn.texts).toContainEqual({ text: "—", x: 453, y, align: "left" });
     expect(drawn.texts.filter((text) => ["MVP", "SVP"].includes(text.text))).toEqual([]);
+  });
+});
+
+describe("share cards: the MVP in winer's gold", () => {
+  /** Each MVP word drawn, with its fill and the fill of the smallest filled box around it. */
+  function mvpMarks(drawn: Drawn): { ground: string | undefined; ink: string | undefined }[] {
+    return drawn.texts.flatMap((text, index) => {
+      if (text.text !== "MVP") return [];
+      const around = drawn.fills
+        .filter(
+          (box) =>
+            text.x >= box.x &&
+            text.x <= box.x + box.w &&
+            text.y >= box.y &&
+            text.y <= box.y + box.h,
+        )
+        .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+      return [{ ground: around?.style, ink: drawn.inks[index] }];
+    });
+  }
+
+  it("fills every MVP tab and chip with the mark's gold and writes its word in the mark's navy", async () => {
+    const cards: [string, ShareCard | null][] = [
+      ["personal", matchCard(context())],
+      ["full game", boardCard(context())],
+      ["recent", recordCard(recent())],
+      ["picked", pickedCard(chosen())],
+    ];
+    for (const [name, card] of cards) {
+      const marks = mvpMarks(await draw(card));
+      expect(marks.length, name).toBeGreaterThan(0);
+      for (const mark of marks)
+        expect(mark, name).toEqual({ ground: "brand/1", ink: "brand-fg/1" });
+    }
+  });
+
+  it("rings an MVP's crest in the mark's gold, and no one else's", async () => {
+    for (const card of [matchCard(context()), boardCard(context())]) {
+      const strokes = (await draw(card)).strokes;
+      expect(strokes, card?.kind).toContain("brand/0.6");
+      expect(strokes, card?.kind).not.toContain("accent/0.6");
+    }
+    const none = await draw(matchCard(context({ detail: sampleDetail(mine({ award: null })) })));
+    expect(none.strokes.filter((stroke) => stroke.startsWith("brand/"))).toEqual([]);
   });
 });

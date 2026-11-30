@@ -21,6 +21,12 @@ on the navy plate; below, it has no plate, fills the canvas with its vertical ed
 and carries a navy outline, which is what keeps it visible on a light taskbar (gold on `#f3f3f3` is
 1.6:1). The window's `Logo` draws the same two shapes.
 
+The mark's colours are also tokens of their own, the same whatever the theme and the accent: `brand`
+#e3bd66 with `brand-fg` #0f1a26 on it (9.8:1), and `brand-text` for words, the gold itself in dark
+mode and #7f5d14 in light mode, where #e3bd66 is under 1.8:1 (≥ 4.9:1 on every ground and selected
+row). They mark the MVP, and only the MVP: its chip, its score and its count, in the window, on the
+share cards and in the client.
+
 ## Themes
 
 `data-theme` on `<html>` selects one of four palettes; `data-mode` (`light` | `dark`) is derived
@@ -219,8 +225,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   slots in one row at every width with the trinket after a wider gap and an empty slot a faint
   hairline square. Taken, healing and gold drop out below 780px of scoreboard width (container
   query): the fixed columns take 408px narrow and 582px wide, so the name keeps 145px in the
-  1240 × 800 pane (624px) and the 1440 × 900 pane (824px) is wide. `MVP` is a solid accent chip,
-  `SVP` a neutral `fg/15` chip; the MVP's score is drawn in `accent-text`, a score under 4.5 in
+  1240 × 800 pane (624px) and the 1440 × 900 pane (824px) is wide. `MVP` is a solid `brand` chip
+  (the mark's gold, its word in `brand-fg`), `SVP` a neutral `fg/15` chip; the MVP's score is drawn
+  in `brand-text`, a score under 4.5 in
   `fg-subtle`. The row of the player whose history is open is `accent-soft` with a 3px accent rail.
   The game's best values (most damage, most taken, most healing, most gold, fewest deaths, best
   score) sit in an amber `best-soft` pill that says what it is best at as its tooltip; a stat
@@ -242,12 +249,12 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   on. The list's 64px head gives the range (第 1–10 场 · 共 N 场), 多选, export and 分享近期战绩 over one
   summary line for what the filters leave, readouts spaced 8px apart rather than chained with dots:
   N胜 M负 (numbers in 12px mono), the win rate, KDA, then MVP n and SVP n (labels 11px bold, MVP in
-  `accent-text`, each with its rule as the tooltip); a readout that does not fit drops out whole,
+  `brand-text`, each with its rule as the tooltip); a readout that does not fit drops out whole,
   the last first, so no number is ever cut. A row is
   56px including its hairline; rows run edge to edge with no tint and no result edge. The 36px
   champion carries its level inside the picture's bottom-right corner on a solid `raised` plate
   (11px mono). Line 1: the result's 6px dot (a ring for a remake) and its word in the result's
-  colour, MVP or SVP as an inline chip right after it (solid accent or `fg/15`, 11px bold), then the
+  colour, MVP or SVP as an inline chip right after it (solid `brand` or `fg/15`, 11px bold), then the
   short queue name, which truncates first and keeps at least 8px from the K/D/A at the right. Line
   2: the time (age, then length), at most two 16px feat pips (+N beyond), and the score with its
   grade's letter at the right, or KDA without a score. The time's tooltip gives the start to the
@@ -304,7 +311,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   2px bracket at each corner, the champion's base splash across the top fading into the ground (the
   only place splash art is used), small dark plates over it for the queue, time and patch. The focal
   point is a hexagon crest: the grade's letter (S+ in the accent's gradient, then the tier tones)
-  over the score, MVP as a solid accent tab or SVP as a neutral one on its top vertex. Under the
+  over the score, MVP as a solid `brand` tab (the mark's gold and navy, whatever the accent, and a
+  1px `brand` ring 6px outside the crest) or SVP as a neutral one on its top vertex. Under the
   result a ribbon holds the 称号: a roast title with the `warning` flame and what earned it, or the
   grade's name with a diamond and what the numbers say (全场输出、击杀、经济第一); then the grade's
   quip in 「」. Every figure is mono; a game's figures carry the line's place in the game (第1 in
