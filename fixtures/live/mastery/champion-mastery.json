@@ -1,0 +1,109 @@
+{
+  "about": "Four rows of /lol-champion-mastery/v1/{puuid}/champion-mastery for another player (Tencent client, 2026-12-01, windows-home): the two with the most points, the middle one and the one with the fewest of the 173 rows. The puuid is replaced with zeros; nothing else identifies the player.",
+  "rows": [
+    {
+      "championId": 157,
+      "championLevel": 20,
+      "championPoints": 190149,
+      "championPointsSinceLastLevel": 4549,
+      "championPointsUntilNextLevel": 6451,
+      "championSeasonMilestone": 7,
+      "highestGrade": "",
+      "lastPlayTime": 1795438178000,
+      "markRequiredForNextLevel": 2,
+      "milestoneGrades": [],
+      "nextSeasonMilestone": {
+        "bonus": true,
+        "requireGradeCounts": {
+          "S-": 2
+        },
+        "rewardConfig": {
+          "maximumReward": 0,
+          "rewardValue": ""
+        },
+        "rewardMarks": 1
+      },
+      "puuid": "00000000-0000-0000-0000-000000000000",
+      "tokensEarned": 9
+    },
+    {
+      "championId": 67,
+      "championLevel": 18,
+      "championPoints": 163721,
+      "championPointsSinceLastLevel": 121,
+      "championPointsUntilNextLevel": 10879,
+      "championSeasonMilestone": 2,
+      "highestGrade": "",
+      "lastPlayTime": 1793884613000,
+      "markRequiredForNextLevel": 2,
+      "milestoneGrades": [
+        "A"
+      ],
+      "nextSeasonMilestone": {
+        "bonus": false,
+        "requireGradeCounts": {
+          "S-": 1
+        },
+        "rewardConfig": {
+          "maximumReward": 0,
+          "rewardValue": ""
+        },
+        "rewardMarks": 2
+      },
+      "puuid": "00000000-0000-0000-0000-000000000000",
+      "tokensEarned": 0
+    },
+    {
+      "championId": 254,
+      "championLevel": 4,
+      "championPoints": 20943,
+      "championPointsSinceLastLevel": 8343,
+      "championPointsUntilNextLevel": 657,
+      "championSeasonMilestone": 2,
+      "highestGrade": "",
+      "lastPlayTime": 1794741254000,
+      "markRequiredForNextLevel": 1,
+      "milestoneGrades": [
+        "A"
+      ],
+      "nextSeasonMilestone": {
+        "bonus": false,
+        "requireGradeCounts": {
+          "S-": 1
+        },
+        "rewardConfig": {
+          "maximumReward": 0,
+          "rewardValue": ""
+        },
+        "rewardMarks": 2
+      },
+      "puuid": "00000000-0000-0000-0000-000000000000",
+      "tokensEarned": 9
+    },
+    {
+      "championId": 166,
+      "championLevel": 1,
+      "championPoints": 148,
+      "championPointsSinceLastLevel": 148,
+      "championPointsUntilNextLevel": 1652,
+      "championSeasonMilestone": 0,
+      "highestGrade": "",
+      "lastPlayTime": 1693562546000,
+      "markRequiredForNextLevel": 0,
+      "milestoneGrades": [],
+      "nextSeasonMilestone": {
+        "bonus": false,
+        "requireGradeCounts": {
+          "A-": 1
+        },
+        "rewardConfig": {
+          "maximumReward": 0,
+          "rewardValue": ""
+        },
+        "rewardMarks": 1
+      },
+      "puuid": "00000000-0000-0000-0000-000000000000",
+      "tokensEarned": 0
+    }
+  ]
+}

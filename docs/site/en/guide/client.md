@@ -50,6 +50,11 @@ has already asked for those rights to connect to it, so the activation asks noth
 
 - **Teammate panel in champ select**: a line under each teammate's name in champ select: tier and
   title, rank, recent win rate, KDA and streak; your own line also carries your side of the map.
+  Once a teammate picks or hovers a champion, the line shows that champion instead: tier, "This champ
+  8 63%" (their games and win rate with it within recent form), mastery points and rank; the title,
+  recent win rate, KDA and streak move to the line's tooltip, which also has the rank, the wins and losses,
+  the mastery level and the ranked record. Teammates whose names ranked champ select hides get
+  the line too.
   Where the client's team list cannot be found, a compact panel shows the same. A click on the line,
   or on a teammate in the panel, shows their history: see **Recent games inside the client** below.
 - **Instant bench swaps in the client**: in ARAM, a click on a bench champion in the client swaps it

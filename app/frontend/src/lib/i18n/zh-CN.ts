@@ -235,6 +235,29 @@ export const zhCN = {
   "live.sent": "已发送 {n} 条喊话",
   "live.score": "评分 {score}",
   "live.quip": "“{quip}”",
+  // What every recent form on a board counts, by the kind of game it reads (`RecentForm.family`).
+  "live.scope.rift": "近期战绩只算召唤师峡谷：排位、匹配和快速模式",
+  "live.scope.aram": "近期战绩只算大乱斗：极地大乱斗和海克斯大乱斗合算",
+  "live.scope.arena": "近期战绩只算斗魂竞技场",
+  "live.scope.other": "近期战绩只算{mode}",
+  "live.scope.thisMode": "近期战绩只算这个模式",
+  "live.formRule.rift":
+    "近 {n} 场：只算召唤师峡谷（排位、匹配、快速模式），不含自定义、人机和重开局",
+  "live.formRule.aram":
+    "近 {n} 场：只算大乱斗，极地大乱斗和海克斯大乱斗合算，不含自定义、人机和重开局",
+  "live.formRule.arena": "近 {n} 场：只算斗魂竞技场，不含自定义、人机和重开局",
+  "live.formRule.other": "近 {n} 场：只算{mode}，不含自定义、人机和重开局",
+  "live.formRule.thisMode": "近 {n} 场：只算这个模式，不含自定义、人机和重开局",
+  // The champion on the seat: its games within that window, and the player's mastery of it.
+  "live.pick": "其中{champion} {games} 场",
+  "live.pickNone": "其中{champion} 0 场",
+  "live.pickHint": "近期战绩的 {n} 场里用{champion}打了 {games} 场：{wins} 胜 {losses} 负",
+  "live.pickHintNone": "近期战绩的 {n} 场里没用过{champion}",
+  "live.mastery": "熟练度 {level}级 {points}",
+  "live.masteryNone": "熟练度 0",
+  "live.masteryHint": "{level} 级，{points} 点，{when}用过",
+  "live.masteryHintNever": "这个号还没用{champion}得过熟练度",
+  "live.rankedGames": "{n} 场",
   // Champ select's quick phrases (选人快捷语), sent to one teammate from the board.
   "live.phraseFor": "给 {name} 发快捷语",
   "live.phrases": "选人快捷语",

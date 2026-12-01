@@ -58,7 +58,30 @@ for one client build or one privilege level, it says so.
   `aram-mayhem-augments.{zh_cn,en_us}.json` (247 entries, tooltip markup with `%i:...%` icon
   tokens and `?` where a value was not resolved).
 - Champion mastery lives at `/lol-champion-mastery/v1/{puuid}/champion-mastery`; the
-  `lol-collections` path 404s.
+  `lol-collections` path 404s. It answers for **other players** too (the owner's PC, idle client,
+  2026-12-01): two players of the owner's newest game (Hextech ARAM) and two challengers, 200 in
+  9–79 ms, 102–173 rows of 46–79 KB, one row per champion the player has points with (none with
+  zero points); the local player's own (`local-player/champion-mastery`) had 156 rows, 71 KB. A row
+  has `championId`, `championLevel`, `championPoints`, `lastPlayTime` (epoch ms), the points to and
+  since the level, `championSeasonMilestone`, `milestoneGrades`, `nextSeasonMilestone`,
+  `highestGrade`, `tokensEarned` and `puuid`: no games and no wins
+  (`fixtures/live/mastery/champion-mastery.json`, the puuid zeroed).
+- Others' ranked records (same day): `/lol-ranked/v1/ranked-stats/{puuid}` carries each queue's
+  `wins` and `losses` for any player: two challengers read Solo/Duo 263–105 and 317–127, one of them
+  Flex Diamond II 71–0. Their `currentSeasonWinsForRewards` (87, 97) is smaller than their wins, so
+  the wins are not the split's reward count; which period they span is not measured, so winer does
+  not call them this season's. Players without ranked games read `tier: ""`, 0–0 and
+  `isProvisional` in every queue. The map also lists `JADE_RANKED_SOLO_5x5` and
+  `RANKED_PREMADE_5x5`, and no `CHERRY`; `seasons` gives each queue's `currentSeasonId` (23) and end.
+- **Scouting answers outside Clash, with small numbers** (same day, phase `None`):
+  `GET /lol-clash/v1/scouting/champions?puuids=["…"]` and `POST /lol-champion-mastery/v1/scouting`
+  with the puuids as a JSON array both answered 200 in 82–176 ms, five `topSeasonChampions`
+  (`championId`, `gameCount`, `winCount`; the Clash route also `winRate`, `kda`,
+  `kdaClassification`), five `topMasteries` and `totalMasteryScore` a player
+  (`/lol-platform-config/v1/namespaces/ClashConfig` has `ScoutingEnabled: true`). The two challengers'
+  five read 8, 4, 3, 2, 2 and 8, 4, 4, 3, 3 games against 368 and 444 Solo/Duo games, so they are no
+  season's champion totals; players without ranked games got five rows of 0 or 1 game. winer does
+  not use them.
 - Endpoints that 404 on an idle client: `gameflow/v1/session`, `lobby/v2/lobby`,
   `replays/v1/metadata/{id}`. Treat 404 as "absent", not as an error.
 - Custom lobby for testing: `POST /lol-lobby/v2/lobby` with `queueId` set to the shard's own Custom

@@ -6,6 +6,7 @@ import { LobbyBoard } from "../game/LobbyBoard";
 import { queueName } from "../game/MatchRow";
 import { TeamBoard } from "../game/TeamBoard";
 import { ChampionIcon } from "../game/icons";
+import { formFamily, formScope } from "../game/stats";
 import { errorMessage } from "../lib/backend";
 import { GAME_LINE_LIMIT } from "../lib/callout";
 import { cx } from "../lib/cx";
@@ -43,12 +44,27 @@ interface TeamTab {
 }
 
 /** The analysis board of one team at a time, the local player's first. */
-function Teams({ teams, initial = 0 }: { teams: TeamTab[]; initial?: number }) {
+function Teams({
+  teams,
+  initial = 0,
+  queueId,
+}: {
+  teams: TeamTab[];
+  initial?: number;
+  queueId: number;
+}) {
   const t = useT();
+  const catalog = useCatalog();
   const { navigate } = useShell();
   const [shown, setShown] = useState(initial);
   const team = teams[shown] ?? teams[0];
   if (!team) return null;
+  // Every player is read within the kind of game being played; the board says which once.
+  const scope = formScope(
+    formFamily(team.seats.map((seat) => seat.stats)),
+    t,
+    catalog?.queues.get(queueId)?.name.trim(),
+  );
   const name = (tab: TeamTab) => (tab.side ? `${tab.title} · ${t(`live.${tab.side}`)}` : tab.title);
   return (
     <Panel
@@ -73,10 +89,12 @@ function Teams({ teams, initial = 0 }: { teams: TeamTab[]; initial?: number }) {
         )
       }
     >
+      {scope && <p className="mb-2 text-[11.5px] text-fg-subtle">{scope}</p>}
       <TeamBoard
         seats={team.seats}
         onPlayer={(puuid) => navigate({ page: "history", puuid })}
         action={team.action}
+        queueId={queueId}
       />
     </Panel>
   );
@@ -381,6 +399,7 @@ function ChampSelect({ view }: { view: ChampSelectView }) {
             ? [{ title: t("live.theirTeam"), side: opposite(view.side), seats: view.theirTeam }]
             : []),
         ]}
+        queueId={view.queueId}
       />
       <ChampSelectBuild view={view} />
       <Callout lines={view.callout} queueId={view.queueId} />
@@ -412,7 +431,7 @@ function Game({ view }: { view: GameView }) {
         </span>
         <Badge tone="accent">{t("phase.InProgress")}</Badge>
       </Card>
-      <Teams teams={teams} initial={Math.max(0, mine)} />
+      <Teams teams={teams} initial={Math.max(0, mine)} queueId={view.queueId} />
       <GameBuild view={view} />
       {/* Callout: only a player on one of two sides has an other team to talk about. */}
       {view.sides && mine !== -1 && (
@@ -428,6 +447,11 @@ function Lobby({ view }: { view: LobbyView }) {
   const catalog = useCatalog();
   const { navigate } = useShell();
   const phase = useLive((snapshot) => snapshot.phase);
+  const scope = formScope(
+    formFamily(view.members.map((member) => member.stats)),
+    t,
+    catalog?.queues.get(view.queueId)?.name.trim(),
+  );
   return (
     <div className="flex flex-col gap-4">
       <Card className="flex flex-wrap items-center gap-2.5">
@@ -439,9 +463,11 @@ function Lobby({ view }: { view: LobbyView }) {
         {view.custom && <Badge>{t("social.lobbyCustom")}</Badge>}
       </Card>
       <Panel eyebrow={t("social.lobby")} title={t("social.lobbyHint")}>
+        {scope && <p className="mb-2 text-[11.5px] text-fg-subtle">{scope}</p>}
         <LobbyBoard
           members={view.members}
           onPlayer={(puuid) => navigate({ page: "history", puuid })}
+          queueId={view.queueId}
         />
       </Panel>
     </div>

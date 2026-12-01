@@ -18,6 +18,10 @@ export function formatKda(value: number): string {
   return value >= 10 ? value.toFixed(0) : value.toFixed(1);
 }
 
+/** Fewer games with a champion than this say little: their win rate is shown, but not coloured
+ *  as good or bad (one game won reads 100%). */
+export const TELLING_GAMES = 5;
+
 /** Wins over games, or `null` when there is nothing to divide. */
 export function winRate(wins: number, games: number): number | null {
   return games > 0 ? wins / games : null;
@@ -160,4 +164,34 @@ export function tierTone(tier: number, tiers: number): TierTone {
   if (at >= 1) return "worst";
   if (Math.abs(at - 0.5) < 1e-9) return "middle";
   return at < 0.5 ? "good" : "weak";
+}
+
+/** Mastery points the way a short line has room for: `8532`, `41.2万`, `123万`; `8.5k`, `412k`,
+ *  `1.2M` in English. */
+export function masteryPoints(points: number, locale: Locale): string {
+  const short = (value: number, digits: number) => value.toFixed(digits).replace(/\.0$/, "");
+  if (locale === "en") {
+    if (points < 1_000) return String(points);
+    if (points < 1_000_000) return `${short(points / 1_000, points < 100_000 ? 1 : 0)}k`;
+    return `${short(points / 1_000_000, 1)}M`;
+  }
+  if (points < 10_000) return String(points);
+  return `${short(points / 10_000, points < 1_000_000 ? 1 : 0)}万`;
+}
+
+/** How long ago a champion was last played, in days, months or years: `今天`, `3 天前`,
+ *  `2 个月前`, `1 年前`; `null` for never (zero). */
+export function playedAgo(at: number, now: number, locale: Locale): string | null {
+  if (at <= 0) return null;
+  const days = Math.floor((now - at) / 86_400_000);
+  const en = locale === "en";
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (days < 1) return en ? "today" : "今天";
+  if (days < 30) return en ? plural(days, "day") : `${days} 天前`;
+  if (days < 365) {
+    const months = Math.floor(days / 30);
+    return en ? plural(months, "month") : `${months} 个月前`;
+  }
+  const years = Math.floor(days / 365);
+  return en ? plural(years, "year") : `${years} 年前`;
 }

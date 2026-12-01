@@ -125,7 +125,54 @@ rating: SeatRating | null,
  * The seat's cell in champ select (`ChampSelectPlayer::cell_id`), which a quick phrase names
  * (`Service::send_phrase`); absent in a running game.
  */
-cellId?: number, };
+cellId?: number, 
+/**
+ * How the player has done with the champion on the seat (`analysis::pick_stats`); absent until
+ * stats arrive, and while the seat has no champion.
+ */
+pick?: PickStats, 
+/**
+ * The ranked queue the game is ranked by and the player's rank and record in it
+ * (`analysis::ranked_record`), shown in place of their best rank; absent where the game is not
+ * one of the Rift's against players, and, in a game outside ranked, where the player has no
+ * ranked games.
+ */
+rankedRecord?: RankedRecord, };
+
+export type PickStats = { championId: number, 
+/**
+ * Counted games with the champion within the window, remakes left out.
+ */
+games: number, wins: number, 
+/**
+ * The window's counted games (`RecentForm::games`): zero where the player has none of the kind
+ * of game being played.
+ */
+window: number, 
+/**
+ * Absent while the player's mastery is not read, or could not be.
+ */
+mastery: Mastery | null, };
+
+export type Mastery = { 
+/**
+ * Zero, with no points, where the player has never earned any with the champion: the client
+ * lists only champions with points.
+ */
+level: number, points: number, 
+/**
+ * Epoch milliseconds of the champion's last game; zero where there is none.
+ */
+lastPlayed: number, };
+
+export type RankedQueue = "solo" | "flex";
+
+export type RankedRecord = { queue: RankedQueue, 
+/**
+ * The player's rank in that queue with its wins and losses, from the client's ranked data;
+ * absent where they are unranked in it.
+ */
+rank: Rank | null, };
 
 export type SeatRating = { 
 /**

@@ -243,6 +243,30 @@ export const en: Record<MessageKey, string> = {
   "live.sent": "Sent {n} lines",
   "live.score": "Score {score}",
   "live.quip": "“{quip}”",
+  "live.scope.rift": "Recent form counts Summoner's Rift only: ranked, normal and Swiftplay",
+  "live.scope.aram": "Recent form counts ARAM only, ARAM and Hextech ARAM together",
+  "live.scope.arena": "Recent form counts Arena only",
+  "live.scope.other": "Recent form counts {mode} only",
+  "live.scope.thisMode": "Recent form counts this mode only",
+  "live.formRule.rift":
+    "Last {n}: Summoner's Rift only (ranked, normal and Swiftplay); custom games, games against the computer and remakes left out",
+  "live.formRule.aram":
+    "Last {n}: ARAM only, ARAM and Hextech ARAM together; custom games, games against the computer and remakes left out",
+  "live.formRule.arena":
+    "Last {n}: Arena only; custom games, games against the computer and remakes left out",
+  "live.formRule.other":
+    "Last {n}: {mode} only; custom games, games against the computer and remakes left out",
+  "live.formRule.thisMode":
+    "Last {n}: this mode only; custom games, games against the computer and remakes left out",
+  "live.pick": "{champion} in {games}",
+  "live.pickNone": "{champion} in none",
+  "live.pickHint": "{champion} in {games} of the {n} games of recent form: {wins}W {losses}L",
+  "live.pickHintNone": "No {champion} in the {n} games of recent form",
+  "live.mastery": "Mastery {level} · {points}",
+  "live.masteryNone": "Mastery 0",
+  "live.masteryHint": "Level {level}, {points} points, last played {when}",
+  "live.masteryHintNever": "No mastery with {champion} on this account yet",
+  "live.rankedGames": "{n} games",
   // Champ select's quick phrases, sent to one teammate from the board.
   "live.phraseFor": "Send {name} a phrase",
   "live.phrases": "Champ-select phrases",

@@ -1,6 +1,8 @@
 // A believable client for `pnpm dev` in a browser: one summoner in champ select with a full team,
 // sixty games of history and a working settings round trip. Never part of a release bundle.
 import type {
+  Mastery,
+  ModeFamily,
   BackupInfo,
   BannerChoice,
   CalloutRule,
@@ -497,8 +499,21 @@ function history(puuid: string, name: string, seed: number, count: number): Matc
 const scopeOf = (puuid: string, name: string, seed: number): FormScope =>
   formGames(history(puuid, name, seed, 60)).scope;
 
-function summary(puuid: string, name: string, seed: number, rank: Rank | null): PlayerSummary {
-  const games = formGames(history(puuid, name, seed, 60)).counted;
+/** The demo's queues on the Rift; the rest it draws are Hextech ARAM. */
+const RIFT_QUEUES = new Set([420, 430, 440]);
+
+/** A demo player at a glance, their form read within `family` (every kind of game where `null`) as
+ *  the core reads it for the queue being played. */
+function summary(
+  puuid: string,
+  name: string,
+  seed: number,
+  rank: Rank | null,
+  family: ModeFamily | null = null,
+): PlayerSummary {
+  const within = (game: MatchSummary) =>
+    family === null || (RIFT_QUEUES.has(game.queueId) ? "rift" : "aram") === family;
+  const games = formGames(history(puuid, name, seed, 60).filter(within)).counted;
   const matches: RecentMatch[] = games.map((game) => ({
     gameId: game.gameId,
     queueId: game.queueId,
@@ -546,7 +561,7 @@ function summary(puuid: string, name: string, seed: number, rank: Rank | null): 
       champions: [...pool.values()].sort((a, b) => b.games - a.games).slice(0, 5),
       score: strengthOf(matches),
       source: "full",
-      family: null,
+      family,
       away: 0,
     },
   };
@@ -627,13 +642,46 @@ const RATINGS: Seat["rating"][] = [
   },
 ];
 
-function seats(): Seat[] {
-  return TEAM.map(([puuid, name, , position], index) => {
-    const stats = SUMMARIES.get(puuid);
+const DAY = 86_400_000;
+
+/** Each demo seat's mastery of the champion on it; the fourth player has never played theirs. */
+const MASTERIES: Mastery[] = [
+  { level: 24, points: 265_400, lastPlayed: NOW - 2 * DAY },
+  { level: 9, points: 61_300, lastPlayed: NOW - 6 * DAY },
+  { level: 31, points: 412_345, lastPlayed: NOW - 75 * DAY },
+  { level: 0, points: 0, lastPlayed: 0 },
+  { level: 18, points: 190_149, lastPlayed: NOW - DAY },
+];
+
+/** A seat's champion within its player's recent form, counted as the core counts it
+ *  (`analysis::pick_stats`), with the demo's mastery of it. */
+function pickOf(championId: number, stats: PlayerSummary | undefined, index: number) {
+  if (!stats || championId <= 0) return {};
+  const played = stats.recent.matches.filter(
+    (game) => game.championId === championId && !game.remake,
+  );
+  return {
+    pick: {
+      championId,
+      games: played.length,
+      wins: played.filter((game) => game.win).length,
+      window: stats.recent.games,
+      mastery: MASTERIES[index % MASTERIES.length] ?? null,
+    },
+  };
+}
+
+/** The demo team, each player's form read within `family` as the core reads it for the queue. */
+function seats(family: ModeFamily | null): Seat[] {
+  return TEAM.map(([puuid, name, tierRank, position], index) => {
+    const stats = SUMMARIES.has(puuid)
+      ? summary(puuid, name, seedOf(puuid), tierRank, family)
+      : undefined;
+    const championId = [103, 86, 64, 222, 412][index] ?? 0;
     return {
       puuid,
       name: { gameName: name, tagLine: String(10_003 + index) },
-      championId: [103, 86, 64, 222, 412][index] ?? 0,
+      championId,
       intent: index === 4,
       position,
       spells: [4, 14],
@@ -645,6 +693,7 @@ function seats(): Seat[] {
       autofilled: false,
       stats: stats ? { state: "ready", ...stats } : { state: "loading" },
       rating: RATINGS[index] ?? null,
+      ...pickOf(championId, stats, index),
     };
   });
 }
@@ -657,7 +706,7 @@ function champSelect(): ChampSelectView {
     queueId: 2400,
     timer: { phase: "BAN_PICK", endsAt: Date.now() + 47_000, totalMs: 60_000 },
     // The blue side's cells, 0 to 4, in the order champ select lists the team.
-    myTeam: seats().map((seat, index) => ({ ...seat, cellId: index })),
+    myTeam: seats("aram").map((seat, index) => ({ ...seat, cellId: index })),
     theirTeam: [],
     myBans: [],
     theirBans: [],
@@ -691,25 +740,39 @@ export function demoGame(): GameView {
       ["demo-r4", "红方射手", 81, 1, 6.6, "人形防御塔"],
       ["demo-r5", "红方辅助", 89, 3, 4.5, "移动眼位"],
     ] as const
-  ).map(([puuid, name, championId, tier, score, label]) => ({
-    puuid,
-    name: { gameName: name, tagLine: "20001" },
-    championId,
-    intent: false,
-    position: null,
-    spells: [4, 14],
-    isSelf: false,
-    premade: null,
-    premadeInferred: false,
-    note: null,
-    autofilled: false,
-    stats: { state: "ready", ...summary(puuid, name, championId % 7, null) },
-    rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
-  }));
+  ).map(([puuid, name, championId, tier, score, label], index) => {
+    const stats = summary(puuid, name, championId % 7, null, "rift");
+    return {
+      puuid,
+      name: { gameName: name, tagLine: "20001" },
+      championId,
+      ...pickOf(championId, stats, index + 2),
+      intent: false,
+      position: null,
+      spells: [4, 14],
+      isSelf: false,
+      premade: null,
+      premadeInferred: false,
+      note: null,
+      autofilled: false,
+      stats: { state: "ready", ...stats },
+      rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
+    };
+  });
   return {
     gameId: 2,
     queueId: 420,
-    teams: [seats().map((seat) => ({ ...seat, intent: false })), enemies],
+    // Solo/Duo: each ranked player's record goes with their rank.
+    teams: [
+      seats("rift").map((seat) => ({
+        ...seat,
+        intent: false,
+        ...(seat.stats.state === "ready"
+          ? { rankedRecord: { queue: "solo" as const, rank: seat.stats.ranked.solo } }
+          : {}),
+      })),
+      enemies,
+    ],
     sides: true,
     callout: [
       "【敌方·红色方】winer 战绩鉴定",

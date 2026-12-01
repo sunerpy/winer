@@ -20,6 +20,37 @@ const STRINGS = {
   lobby: ["房间成员", "Lobby"],
   premade: ["开黑", "Party"],
   premadeInferred: ["疑似开黑", "Likely party"],
+  // Champ select, once a seat has a champion: the player's games with it and their mastery of it on
+  // the line, what the line has no room for in its tooltip.
+  pickGames: ["本英雄 {games}场", "This champ {games}"],
+  pickNone: ["本英雄 近{n}场未用", "This champ: none in {n}"],
+  mastery: ["熟练度 {points}", "Mastery {points}"],
+  masteryNone: ["熟练度 0", "Mastery 0"],
+  titleLine: ["称号：{title}", "Title: {title}"],
+  recentLine: ["近 {n} 场{mode} 胜率 {rate} · KDA {kda}", "Last {n}{mode}: {rate} won · KDA {kda}"],
+  // The kind of game a recent form is read within, after its count: `近 20 场峡谷`.
+  familyRift: ["峡谷", " Rift"],
+  familyAram: ["大乱斗", " ARAM"],
+  familyArena: ["斗魂竞技场", " Arena"],
+  pickHint: [
+    "近 {n} 场里用这个英雄打了 {games} 场：{wins} 胜 {losses} 负",
+    "This champion in {games} of the last {n}: {wins}W {losses}L",
+  ],
+  pickHintNone: ["近 {n} 场里没用过这个英雄", "Not played in the last {n}"],
+  masteryHint: [
+    "熟练度 {level} 级，{points} 点，{when}用过",
+    "Mastery level {level}, {points} points, last played {when}",
+  ],
+  masteryHintShort: ["熟练度 {level} 级，{points} 点", "Mastery level {level}, {points} points"],
+  masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],
+  rankedRecord: [
+    "{queue} {rank} · {games} 场，胜率 {rate}",
+    "{queue} {rank}: {games} games, {rate} won",
+  ],
+  rankedQueue: ["{queue} {rank}", "{queue} {rank}"],
+  rankLine: ["段位 {rank}", "Rank {rank}"],
+  solo: ["单双排", "Solo/Duo"],
+  flex: ["灵活组排", "Flex"],
   // The user's own note on a player, from winer.
   note: ["备注", "Note"],
   noteReliable: ["靠谱", "Reliable"],
@@ -118,4 +149,15 @@ const STRINGS = {
 
 export function text(language: Language, key: keyof typeof STRINGS): string {
   return STRINGS[key][language === "en" ? 1 : 0];
+}
+
+/** A message with its `{name}` slots filled. */
+export function textWith(
+  language: Language,
+  key: keyof typeof STRINGS,
+  params: Record<string, string | number>,
+): string {
+  return text(language, key).replace(/\{(\w+)\}/g, (slot, name: string) =>
+    name in params ? String(params[name]) : slot,
+  );
 }

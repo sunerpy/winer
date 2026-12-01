@@ -162,6 +162,20 @@
   color: #9ba7b3;
 }
 
+/* A panel's text column is about 170px: a long line is cut with an ellipsis short of the results
+ * beside it. An ellipsis cuts inline content only, so the line's parts flow inline here. The
+ * history card's summary is not in a panel's rows and keeps wrapping. */
+.winer-rows .winer-who .winer-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winer-rows .winer-who .winer-line > * + * {
+  margin-left: 6px;
+}
+
 .winer-ticks {
   display: inline-flex;
   flex: none;

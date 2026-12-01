@@ -1,17 +1,24 @@
 // Small readouts of rank and form, shared by every page that shows a player.
 import {
   GRADE_LETTERS,
+  TELLING_GAMES,
   TIER_COLORS,
   formatKda,
   kda,
   lpLabel,
+  masteryPoints,
   percent,
+  playedAgo,
   rankLabel,
   streakLabel,
   tierTone,
   winRate,
+  type ModeFamily,
+  type PickStats,
+  type PlayerStats,
   type Rank,
   type Ranked,
+  type RankedRecord,
   type RecentForm,
   type RecentMatch,
   type SeatRating,
@@ -20,9 +27,10 @@ import {
 
 import { Flame } from "lucide-react";
 
-import { useLanguage, useT } from "../lib/i18n";
+import { type Translate, useLanguage, useT } from "../lib/i18n";
 import { cx } from "../lib/cx";
 import { useCatalog } from "../lib/store";
+import { useNow } from "../lib/useNow";
 import { Badge, type Tone } from "../ui";
 
 /** Tier dot, tier and division, and LP. */
@@ -71,21 +79,26 @@ export function bestRank(ranked: Ranked): { rank: Rank | null; queue: "solo" | "
 export function WinRate({
   wins,
   games,
+  plain = false,
   className,
 }: {
   wins: number;
   games: number;
+  /** Too few games to call the rate good or bad: shown in the text's own colour. */
+  plain?: boolean;
   className?: string;
 }) {
   const ratio = winRate(wins, games);
   const tone =
     ratio === null
       ? "text-fg-subtle"
-      : ratio >= 0.55
-        ? "text-win"
-        : ratio <= 0.45
-          ? "text-loss"
-          : "text-fg";
+      : plain
+        ? "text-fg"
+        : ratio >= 0.55
+          ? "text-win"
+          : ratio <= 0.45
+            ? "text-loss"
+            : "text-fg";
   return <span className={cx("mono font-medium", tone, className)}>{percent(ratio)}</span>;
 }
 
@@ -214,6 +227,115 @@ export function FormLine({ form }: { form: RecentForm }) {
       {t("common.loss")}
       <span aria-hidden>·</span>
       <WinRate wins={form.wins} games={form.games} />
+    </span>
+  );
+}
+
+/** What a recent form counts, for its tooltip: `近 48 场：只算召唤师峡谷（排位、匹配、快速模式）……`.
+ *  A rotating mode is named by `mode`, its queue's name; a form read over every kind of game keeps
+ *  the old words. */
+export function formRule(form: RecentForm, t: Translate, mode?: string): string {
+  const n = form.games;
+  switch (form.family) {
+    case "rift":
+    case "aram":
+    case "arena":
+      return t(`live.formRule.${form.family}`, { n });
+    case "other":
+      return mode ? t("live.formRule.other", { n, mode }) : t("live.formRule.thisMode", { n });
+    default:
+      return t("history.formRuleShort", { n });
+  }
+}
+
+/** The kind of game the recent forms of `stats` are read within: the first one known, as every
+ *  player of a view is read within the same one. */
+export function formFamily(stats: readonly PlayerStats[]): ModeFamily | null {
+  for (const entry of stats) if (entry.state === "ready") return entry.recent.family;
+  return null;
+}
+
+/** A board's note on what every recent form on it counts, `近期战绩只算召唤师峡谷：……`; `null` where
+ *  the forms read every kind of game. */
+export function formScope(family: ModeFamily | null, t: Translate, mode?: string): string | null {
+  switch (family) {
+    case "rift":
+    case "aram":
+    case "arena":
+      return t(`live.scope.${family}`);
+    case "other":
+      return mode ? t("live.scope.other", { mode }) : t("live.scope.thisMode");
+    case null:
+      return null;
+  }
+}
+
+/** A ranked queue's games and win rate, the tooltip saying where they come from; nothing where the
+ *  player has no games in it. */
+export function RankedRecordValue({ record }: { record: RankedRecord }) {
+  const t = useT();
+  if (!record.rank || record.rank.wins + record.rank.losses === 0) return null;
+  const { wins, losses } = record.rank;
+  const queue = t(record.queue === "solo" ? "common.solo" : "common.flex");
+  return (
+    <span className="inline-flex items-center gap-1" title={t("history.rankedRecord", { queue })}>
+      <span className="mono">{t("live.rankedGames", { n: wins + losses })}</span>
+      <WinRate wins={wins} games={wins + losses} />
+    </span>
+  );
+}
+
+/** The champion on a seat as its player has played it: their games and win rate with it within
+ *  the recent form's window, and their mastery of it. Nothing where neither is known. */
+export function PickSummary({ pick }: { pick: PickStats }) {
+  const t = useT();
+  const language = useLanguage();
+  const catalog = useCatalog();
+  const now = useNow(60_000);
+  const { mastery, window: n, games, wins } = pick;
+  if (n === 0 && !mastery) return null;
+  const champion = catalog?.champions.get(pick.championId)?.shortName ?? `#${pick.championId}`;
+  const when = mastery ? playedAgo(mastery.lastPlayed, now, language) : null;
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-fg-subtle">
+      {n > 0 &&
+        (games > 0 ? (
+          <span
+            className="inline-flex items-center gap-1"
+            title={t("live.pickHint", { n, champion, games, wins, losses: games - wins })}
+          >
+            <span className="mono">{t("live.pick", { champion, n, games })}</span>
+            <WinRate wins={wins} games={games} plain={games < TELLING_GAMES} />
+          </span>
+        ) : (
+          <span className="mono" title={t("live.pickHintNone", { n, champion })}>
+            {t("live.pickNone", { champion, n })}
+          </span>
+        ))}
+      {mastery &&
+        (mastery.points > 0 ? (
+          <span
+            className="mono"
+            title={
+              when
+                ? t("live.masteryHint", {
+                    level: mastery.level,
+                    points: mastery.points.toLocaleString(language),
+                    when,
+                  })
+                : undefined
+            }
+          >
+            {t("live.mastery", {
+              level: mastery.level,
+              points: masteryPoints(mastery.points, language),
+            })}
+          </span>
+        ) : (
+          <span className="mono" title={t("live.masteryHintNever", { champion })}>
+            {t("live.masteryNone")}
+          </span>
+        ))}
     </span>
   );
 }

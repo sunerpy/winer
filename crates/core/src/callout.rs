@@ -752,6 +752,8 @@ fn sample(me: &PlayerSummary, ranking: &Ranking, tier: usize, is_self: bool) -> 
             quip: ranking.quip(tier as u8, &me.puuid, 0),
         }),
         cell_id: None,
+        pick: None,
+        ranked_record: None,
     }
 }
 
@@ -1219,6 +1221,8 @@ mod tests {
                 quip: None,
             }),
             cell_id: None,
+            pick: None,
+            ranked_record: None,
         }
     }
 

@@ -3,15 +3,41 @@
 use std::collections::HashMap;
 
 use crate::{
-    automation,
+    analysis, automation,
     callout::{self, Ranking},
     model::{ChampSelectPlayer, ChampSelectSession, GamePlayer, GameflowSession, Lobby},
     rating,
     view::{
-        ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView, Phase, PlayerStats,
-        Position, RiotId, Seat, SeatRating, Side, TimerView,
+        ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView, Mastery, Phase,
+        PlayerStats, Position, RiotId, Seat, SeatRating, Side, TimerView,
     },
 };
+
+/// Fills in each seat's champion stats and ranked record from its player's summary, once that has
+/// arrived (`analysis::pick_stats`, `analysis::ranked_record`). `mastery` is a player's mastery of a
+/// champion as known now; `record` the ranked queue the game shows records of. A seat whose stats
+/// have not arrived, or are hidden, gets neither.
+pub fn attach_picks<'a>(
+    seats: impl Iterator<Item = &'a mut Seat>,
+    mastery: impl Fn(&str, i64) -> Option<Mastery>,
+    record: Option<analysis::RecordQueue>,
+) {
+    for seat in seats {
+        let (pick, ranked_record) = match &seat.stats {
+            PlayerStats::Ready(summary) => (
+                analysis::pick_stats(
+                    &summary.recent,
+                    seat.champion_id,
+                    mastery(&summary.puuid, seat.champion_id),
+                ),
+                record.and_then(|queue| analysis::ranked_record(&summary.ranked, queue)),
+            ),
+            _ => (None, None),
+        };
+        seat.pick = pick;
+        seat.ranked_record = ranked_record;
+    }
+}
 
 /// Modes not played between a blue and a red side: Arena's pairs and Swarm's co-op.
 const SIDELESS_MODES: [&str; 2] = ["CHERRY", "STRAWBERRY"];
@@ -180,6 +206,8 @@ pub fn champ_select_view(
             note: None,
             rating: None,
             cell_id: Some(player.cell_id),
+            pick: None,
+            ranked_record: None,
         }
     };
     let mut my_team: Vec<&ChampSelectPlayer> = session.my_team.iter().collect();
@@ -289,6 +317,8 @@ pub fn game_view(
                         puuid,
                         rating: None,
                         cell_id: None,
+                        pick: None,
+                        ranked_record: None,
                     }
                 })
                 .collect::<Vec<_>>()
@@ -920,6 +950,8 @@ mod tests {
             stats: PlayerStats::Loading,
             rating: None,
             cell_id: None,
+            pick: None,
+            ranked_record: None,
         };
         let party = party_of(&lobby(false));
         let mut team = vec![seat("me"), seat("stranger"), seat("mate")];
@@ -959,5 +991,162 @@ mod tests {
             ),
             None
         );
+    }
+
+    fn played_with(matches: &[(i64, bool)], ranked: Ranked) -> impl Fn(&str) -> PlayerStats {
+        let matches: Vec<crate::view::RecentMatch> = matches
+            .iter()
+            .enumerate()
+            .map(|(index, &(champion_id, win))| crate::view::RecentMatch {
+                game_id: index as i64,
+                queue_id: 420,
+                champion_id,
+                win,
+                remake: false,
+                kills: 0,
+                deaths: 0,
+                assists: 0,
+                started_at: 0,
+                score: None,
+                away: false,
+            })
+            .collect();
+        move |puuid: &str| {
+            PlayerStats::Ready(Box::new(PlayerSummary {
+                puuid: puuid.into(),
+                name: None,
+                level: 1,
+                icon_id: 1,
+                private: false,
+                ranked: ranked.clone(),
+                recent: RecentForm {
+                    games: matches.len() as u32,
+                    wins: matches.iter().filter(|game| game.win).count() as u32,
+                    matches: matches.clone(),
+                    ..RecentForm::default()
+                },
+            }))
+        }
+    }
+
+    #[test]
+    fn seats_get_their_champions_games_mastery_and_record_hidden_players_included() {
+        const REAL: &str = "00112233-4455-6677-8899-aabbccddeeff";
+        let session: ChampSelectSession = serde_json::from_value(serde_json::json!({
+            "myTeam": [
+                {
+                    "cellId": 0,
+                    "puuid": "",
+                    "championId": 64,
+                    "nameVisibilityType": "HIDDEN",
+                    "obfuscatedPuuid": "8161549a-b004-36ec-1d01-c2a8024cf918"
+                },
+                {"cellId": 1, "puuid": "bo", "championId": 0, "championPickIntent": 157},
+                {"cellId": 2, "puuid": "cy", "championId": 0},
+                {"cellId": 3, "puuid": "", "nameVisibilityType": "HIDDEN", "obfuscatedPuuid": "malformed"}
+            ]
+        }))
+        .unwrap();
+        let ranked = Ranked {
+            solo: Some(crate::view::Rank {
+                tier: crate::view::Tier::Gold,
+                division: Some("I".into()),
+                lp: 10,
+                wins: 30,
+                losses: 20,
+            }),
+            flex: None,
+        };
+        let stats = played_with(&[(64, true), (64, false), (157, true), (1, true)], ranked);
+        let mut view = champ_select_view(&session, stats, &ranking(), "CLASSIC");
+        let mastery = Mastery {
+            level: 9,
+            points: 52_000,
+            last_played: 7,
+        };
+        attach_picks(
+            view.my_team.iter_mut(),
+            |puuid, champion| match (puuid, champion) {
+                (REAL, 64) => Some(mastery),
+                ("bo", _) => Some(Mastery::default()),
+                _ => None,
+            },
+            Some(analysis::RecordQueue::Solo),
+        );
+        let hidden = &view.my_team[0];
+        assert_eq!(hidden.name, None, "the seat carries no name of its own");
+        let pick = hidden
+            .pick
+            .as_ref()
+            .expect("a hidden player's pick, as their form");
+        assert_eq!(
+            (pick.champion_id, pick.games, pick.wins, pick.window),
+            (64, 2, 1, 4)
+        );
+        assert_eq!(pick.mastery, Some(mastery));
+        assert_eq!(
+            hidden
+                .ranked_record
+                .as_ref()
+                .and_then(|record| record.rank.as_ref())
+                .map(|rank| rank.wins),
+            Some(30)
+        );
+        let intent = view.my_team[1].pick.as_ref().unwrap();
+        assert_eq!(
+            (intent.champion_id, intent.games, intent.mastery),
+            (157, 1, Some(Mastery::default())),
+            "a declared intent is the seat's champion; read, but no points with it"
+        );
+        assert_eq!(view.my_team[2].pick, None, "no champion yet");
+        assert!(
+            view.my_team[2].ranked_record.is_some(),
+            "the record goes with the rank"
+        );
+        assert_eq!(view.my_team[3].stats, PlayerStats::Hidden);
+        assert_eq!(
+            (&view.my_team[3].pick, &view.my_team[3].ranked_record),
+            (&None, &None)
+        );
+
+        // Stats that have not arrived carry neither, and nothing is kept from an earlier call.
+        for seat in &mut view.my_team {
+            seat.stats = PlayerStats::Loading;
+        }
+        attach_picks(view.my_team.iter_mut(), |_, _| Some(mastery), None);
+        assert!(
+            view.my_team
+                .iter()
+                .all(|seat| seat.pick.is_none() && seat.ranked_record.is_none())
+        );
+    }
+
+    #[test]
+    fn a_game_without_a_record_queue_shows_picks_but_no_records() {
+        let session: GameflowSession = serde_json::from_value(serde_json::json!({
+            "gameData": {
+                "gameId": 9,
+                "queue": {"id": 2400, "gameMode": "KIWI"},
+                "teamOne": [{"puuid": "me", "championId": 64}],
+                "teamTwo": [{"puuid": "", "championId": 157}]
+            }
+        }))
+        .unwrap();
+        let stats = played_with(&[(64, true)], Ranked::default());
+        let mut view = game_view(&session, "me", stats, &ranking()).unwrap();
+        attach_picks(view.teams.iter_mut().flatten(), |_, _| None, None);
+        let mine = view.teams[0][0].pick.as_ref().unwrap();
+        assert_eq!(
+            (mine.games, mine.mastery),
+            (1, None),
+            "mastery not read yet"
+        );
+        assert_eq!(view.teams[0][0].ranked_record, None);
+        assert_eq!(
+            view.teams[1][0].stats,
+            PlayerStats::Hidden,
+            "no puuid in the game"
+        );
+        assert_eq!(view.teams[1][0].pick, None);
     }
 }

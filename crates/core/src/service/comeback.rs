@@ -765,6 +765,8 @@ mod tests {
             stats: PlayerStats::Loading,
             rating: None,
             cell_id: Some(cell_id),
+            pick: None,
+            ranked_record: None,
         }
     }
 

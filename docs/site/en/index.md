@@ -41,7 +41,7 @@ home:
       - name: In the game
         items:
           - title: Game analysis
-            body: One row per player on both teams in champ select and in game, with rank, recent win rate, KDA and every recent game, sides and parties.
+            body: One row per player on both teams in champ select and in game, with rank (and its ranked record in Summoner's Rift games), recent win rate (in the mode being played), their games and mastery with their champion, KDA and every recent game, sides and parties.
             status: available
             link: /en/guide/live
           - title: Tiers and roast titles

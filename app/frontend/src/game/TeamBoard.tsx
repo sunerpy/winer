@@ -23,7 +23,18 @@ import { Badge, Button, Skeleton, toast } from "../ui";
 import { GroupBadge } from "./groups";
 import { NoteChip } from "./notes";
 import { ChampionIcon } from "./icons";
-import { KdaValue, RankBadge, StreakBadge, TierBadge, TitleChip, WinRate, bestRank } from "./stats";
+import {
+  KdaValue,
+  PickSummary,
+  RankBadge,
+  RankedRecordValue,
+  StreakBadge,
+  TierBadge,
+  TitleChip,
+  WinRate,
+  bestRank,
+  formRule,
+} from "./stats";
 
 /** Tiles beyond the sixth show only where the row has room for them (container widths). */
 const TILE_ROOM = [
@@ -73,10 +84,21 @@ function GameTile({ game, index }: { game: RecentMatch; index: number }) {
   );
 }
 
-function Summary({ seat, summary }: { seat: Seat; summary: PlayerSummary | null }) {
+function Summary({
+  seat,
+  summary,
+  queueId,
+}: {
+  seat: Seat;
+  summary: PlayerSummary | null;
+  queueId?: number;
+}) {
   const t = useT();
+  const catalog = useCatalog();
   const form = summary?.recent;
   const rating = seat.rating;
+  // A rotating mode's form is named by the queue being played.
+  const mode = queueId === undefined ? undefined : catalog?.queues.get(queueId)?.name.trim();
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <span className="flex min-w-0 items-center gap-1.5">
@@ -116,25 +138,32 @@ function Summary({ seat, summary }: { seat: Seat; summary: PlayerSummary | null 
         </span>
       )}
       {summary && form ? (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-fg-subtle">
-          <RankBadge rank={bestRank(summary.ranked).rank} short />
-          {form.games > 0 && (
-            <>
-              <span
-                className="inline-flex items-center gap-1"
-                title={t("history.formRuleShort", { n: form.games })}
-              >
-                <span className="mono">{t("common.recent", { n: form.games })}</span>
-                <WinRate wins={form.wins} games={form.games} />
-              </span>
-              <span className="inline-flex items-center gap-1">
-                KDA
-                <KdaValue kills={form.kills} deaths={form.deaths} assists={form.assists} />
-              </span>
-              <StreakBadge streak={form.streak} />
-            </>
-          )}
-        </span>
+        <>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-fg-subtle">
+            {/* The rank of the queue the game is ranked by, unranked included: a Flex game shows
+                the Flex rank, never the Solo/Duo one in its place. */}
+            <RankBadge
+              rank={seat.rankedRecord ? seat.rankedRecord.rank : bestRank(summary.ranked).rank}
+              short
+              showLp={!seat.rankedRecord}
+            />
+            {seat.rankedRecord && <RankedRecordValue record={seat.rankedRecord} />}
+            {form.games > 0 && (
+              <>
+                <span className="inline-flex items-center gap-1" title={formRule(form, t, mode)}>
+                  <span className="mono">{t("common.recent", { n: form.games })}</span>
+                  <WinRate wins={form.wins} games={form.games} />
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  KDA
+                  <KdaValue kills={form.kills} deaths={form.deaths} assists={form.assists} />
+                </span>
+                <StreakBadge streak={form.streak} />
+              </>
+            )}
+          </span>
+          {seat.pick && <PickSummary pick={seat.pick} />}
+        </>
       ) : seat.stats.state === "loading" ? (
         <Skeleton className="h-3.5 w-40" />
       ) : seat.stats.state === "failed" ? (
@@ -202,9 +231,11 @@ function PlayerRow({
   seat,
   onPlayer,
   action,
+  queueId,
 }: {
   seat: Seat;
   onPlayer: (puuid: string) => void;
+  queueId?: number;
   /** The row's own action, in a third column; `undefined` where the board offers none. */
   action?: ReactNode;
 }) {
@@ -214,7 +245,7 @@ function PlayerRow({
   const who = (
     <>
       <ChampionIcon id={seat.championId} size={40} intent={seat.intent} />
-      <Summary seat={seat} summary={summary} />
+      <Summary seat={seat} summary={summary} queueId={queueId} />
     </>
   );
   return (
@@ -256,9 +287,12 @@ export function TeamBoard({
   seats,
   onPlayer,
   action,
+  queueId,
 }: {
   seats: Seat[];
   onPlayer: (puuid: string) => void;
+  /** The queue being played, which names a rotating mode's recent form. */
+  queueId?: number;
   /** Each row's action at its end, by seat and place in the list; a row it gives none keeps the
    *  column, empty, so the tiles line up. */
   action?: (seat: Seat, index: number) => ReactNode;
@@ -270,6 +304,7 @@ export function TeamBoard({
           key={seat.puuid ?? `seat-${index}`}
           seat={seat}
           onPlayer={onPlayer}
+          queueId={queueId}
           action={
             action ? (action(seat, index) ?? <span aria-hidden className="w-7" />) : undefined
           }

@@ -343,6 +343,64 @@ pub struct Seat {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cell_id: Option<i64>,
+    /// How the player has done with the champion on the seat (`analysis::pick_stats`); absent until
+    /// stats arrive, and while the seat has no champion.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pick: Option<PickStats>,
+    /// The ranked queue the game is ranked by and the player's rank and record in it
+    /// (`analysis::ranked_record`), shown in place of their best rank; absent where the game is not
+    /// one of the Rift's against players, and, in a game outside ranked, where the player has no
+    /// ranked games.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ranked_record: Option<RankedRecord>,
+}
+
+/// The champion on a seat as its player has played it: their games with it within the recent form's
+/// window, and their mastery of it.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PickStats {
+    pub champion_id: i64,
+    /// Counted games with the champion within the window, remakes left out.
+    pub games: u32,
+    pub wins: u32,
+    /// The window's counted games (`RecentForm::games`): zero where the player has none of the kind
+    /// of game being played.
+    pub window: u32,
+    /// Absent while the player's mastery is not read, or could not be.
+    pub mastery: Option<Mastery>,
+}
+
+/// A player's mastery of one champion, as the client keeps it
+/// (`/lol-champion-mastery/v1/{puuid}/champion-mastery`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Mastery {
+    /// Zero, with no points, where the player has never earned any with the champion: the client
+    /// lists only champions with points.
+    pub level: i64,
+    pub points: i64,
+    /// Epoch milliseconds of the champion's last game; zero where there is none.
+    pub last_played: i64,
+}
+
+/// The ranked queue whose record is shown with a seat's rank.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RankedQueue {
+    Solo,
+    Flex,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedRecord {
+    pub queue: RankedQueue,
+    /// The player's rank in that queue with its wins and losses, from the client's ranked data;
+    /// absent where they are unranked in it.
+    pub rank: Option<Rank>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

@@ -41,6 +41,18 @@ pub struct RankedEntry {
     pub is_provisional: bool,
 }
 
+/// One row of `/lol-champion-mastery/v1/{puuid}/champion-mastery`: a champion the player has earned
+/// points with. Champions without points are not listed (`fixtures/live/mastery/`).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChampionMastery {
+    pub champion_id: i64,
+    pub champion_level: i64,
+    pub champion_points: i64,
+    /// Epoch milliseconds.
+    pub last_play_time: i64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ReadyCheck {

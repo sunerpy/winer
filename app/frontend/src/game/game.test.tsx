@@ -1,4 +1,4 @@
-import type { MatchDetail, PlayerLine, RecentMatch, Seat } from "@winer/shared";
+import type { MatchDetail, ModeFamily, PlayerLine, RecentMatch, Seat } from "@winer/shared";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,9 @@ import { demoBackend } from "../lib/demo";
 import { AppStore, StoreContext, catalogOf } from "../lib/store";
 import { MatchDetailView, standouts } from "./MatchDetailView";
 import { MatchRow } from "./MatchRow";
+import { type Translate, translate } from "../lib/i18n";
 import { TeamBoard } from "./TeamBoard";
+import { formFamily, formScope } from "./stats";
 
 function line(
   name: string,
@@ -763,6 +765,159 @@ describe("TeamBoard", () => {
     expect(screen.getByText("版本答案")).toBeInTheDocument();
     expect(screen.getByText("“对面五个人举报代练的水平”")).toBeInTheDocument();
     expect(screen.getAllByText(/峡谷通天代/), "an unrated seat shows none of it").toHaveLength(1);
+  });
+});
+
+/** `seat` with its recent form read within `family`, as the core reads it in a game of that kind. */
+function readWithin(seat: Seat, family: ModeFamily | null): Seat {
+  if (seat.stats.state !== "ready") return seat;
+  return { ...seat, stats: { ...seat.stats, recent: { ...seat.stats.recent, family } } };
+}
+
+describe("the team board's picks, mastery and ranked records", () => {
+  const store = () => {
+    const store = new AppStore(demoBackend());
+    store.catalog.set(
+      catalogOf({
+        champions: [{ id: 1, name: "黑暗之女", shortName: "安妮", alias: "Annie", icon: "" }],
+        items: [],
+        spells: [],
+        perks: [],
+        augments: [],
+        queues: [{ id: 900, name: "无限乱斗 ", gameMode: "URF", ranked: false }],
+      }),
+    );
+    return store;
+  };
+  const games = [played(1, 440, true), played(2, 440, true), played(3, 440, false)];
+
+  it("shows the champion's games and mastery and the queue's record with that queue's rank", () => {
+    const base = readWithin(rated("ann", games), "rift");
+    const ann: Seat = {
+      ...base,
+      stats:
+        base.stats.state === "ready"
+          ? {
+              ...base.stats,
+              ranked: {
+                solo: { tier: "DIAMOND", division: "II", lp: 56, wins: 120, losses: 110 },
+                flex: { tier: "SILVER", division: "I", lp: 10, wins: 30, losses: 20 },
+              },
+            }
+          : base.stats,
+      pick: {
+        championId: 1,
+        games: 2,
+        wins: 2,
+        window: 3,
+        mastery: { level: 24, points: 265_400, lastPlayed: Date.now() - 2 * 86_400_000 },
+      },
+      rankedRecord: {
+        queue: "flex",
+        rank: { tier: "SILVER", division: "I", lp: 10, wins: 30, losses: 20 },
+      },
+    };
+    // Diamond in Solo/Duo, unranked in Flex: a Flex game says unranked.
+    const bo: Seat = {
+      ...ann,
+      puuid: "bo",
+      name: { gameName: "bo", tagLine: "1" },
+      pick: undefined,
+      rankedRecord: { queue: "flex", rank: null },
+    };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[ann, bo]} onPlayer={vi.fn()} queueId={440} />
+      </StoreContext>,
+    );
+    const row = (name: string) =>
+      within(
+        screen.getByRole("button", { name: `查看 ${name}#1 的战绩` }).closest("li") as HTMLElement,
+      );
+    const mine = row("ann");
+    expect(mine.getByText("近 3 场").parentElement).toHaveAttribute(
+      "title",
+      "近 3 场：只算召唤师峡谷（排位、匹配、快速模式），不含自定义、人机和重开局",
+    );
+    expect(mine.getByText("白银 I"), "the Flex game's own rank").toBeInTheDocument();
+    expect(mine.queryByText("10 LP"), "the record takes the LP's place").toBeNull();
+    expect(mine.getByText("50 场").parentElement).toHaveAttribute(
+      "title",
+      "灵活组排的胜负场次，来自客户端的段位数据，和近期战绩不是一回事。",
+    );
+    const pick = mine.getByText("其中安妮 2 场").parentElement;
+    expect(pick).toHaveAttribute("title", "近期战绩的 3 场里用安妮打了 2 场：2 胜 0 负");
+    const rate = within(pick as HTMLElement).getByText("100%");
+    expect(rate, "two games say little: not coloured").toHaveClass("text-fg");
+    expect(rate).not.toHaveClass("text-win");
+    expect(mine.getByText("熟练度 24级 26.5万")).toHaveAttribute(
+      "title",
+      "24 级，265,400 点，2 天前用过",
+    );
+    const theirs = row("bo");
+    expect(
+      theirs.getByText("未定级"),
+      "unranked in Flex, whatever the Solo/Duo rank",
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/钻石/)).toBeNull();
+    expect(theirs.queryByText(/场 \d+%|^\d+ 场$/), "no Flex games, no record").toBeNull();
+  });
+
+  it("colours the champion's win rate from five games on", () => {
+    const ann: Seat = {
+      ...readWithin(rated("ann", games), "rift"),
+      pick: { championId: 1, games: 6, wins: 5, window: 20, mastery: null },
+    };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[ann]} onPlayer={vi.fn()} queueId={420} />
+      </StoreContext>,
+    );
+    expect(screen.getByText("83%")).toHaveClass("text-win");
+  });
+
+  it("names a rotating mode by its queue and says when the champion was not played", () => {
+    const bo: Seat = {
+      ...readWithin(rated("bo", games), "other"),
+      pick: {
+        championId: 1,
+        games: 0,
+        wins: 0,
+        window: 3,
+        mastery: { level: 0, points: 0, lastPlayed: 0 },
+      },
+    };
+    const cy: Seat = { ...readWithin(rated("cy", games), null), pick: undefined };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[bo, cy]} onPlayer={vi.fn()} queueId={900} />
+      </StoreContext>,
+    );
+    expect(
+      screen.getAllByText("近 3 场").map((label) => label.parentElement?.getAttribute("title")),
+      "a form over every kind of game keeps its old words",
+    ).toEqual([
+      "近 3 场：只算无限乱斗，不含自定义、人机和重开局",
+      "近 3 场：所有模式，不含自定义、人机和重开局",
+    ]);
+    expect(screen.getByText("其中安妮 0 场")).toHaveAttribute(
+      "title",
+      "近期战绩的 3 场里没用过安妮",
+    );
+    expect(screen.getByText("熟练度 0")).toHaveAttribute("title", "这个号还没用安妮得过熟练度");
+    expect(screen.getAllByText(/熟练度/), "no pick, no line").toHaveLength(1);
+  });
+
+  it("says once on the board what every form on it counts", () => {
+    const t = (key: Parameters<Translate>[0], params?: Record<string, string | number>) =>
+      translate("zh-CN", key, params);
+    expect(formFamily([{ state: "loading" }, readWithin(rated("ann", games), "aram").stats])).toBe(
+      "aram",
+    );
+    expect(formScope("aram", t)).toBe("近期战绩只算大乱斗：极地大乱斗和海克斯大乱斗合算");
+    expect(formScope("other", t, "无限乱斗")).toBe("近期战绩只算无限乱斗");
+    expect(formScope("other", t)).toBe("近期战绩只算这个模式");
+    expect(formScope(null, t), "every kind of game: nothing to say").toBeNull();
   });
 });
 

@@ -43,8 +43,8 @@ use crate::{
     history::{HistoryCache, NEWEST_TTL, Page as HistoryPage, rate_alone},
     live,
     model::{
-        ChampSelectSession, ChatMe, Conversation, Entitlements, Game, GameQueue, GameflowSession,
-        Lobby, MatchList, RankedStats, ReadyCheck, Summoner,
+        ChampSelectSession, ChampionMastery, ChatMe, Conversation, Entitlements, Game, GameQueue,
+        GameflowSession, Lobby, MatchList, RankedStats, ReadyCheck, Summoner,
     },
     notes::{NoteEntry, NoteError, NoteStore, NoteTag, PlayerNote},
     profile::{
@@ -59,9 +59,9 @@ use crate::{
     sgp,
     view::{
         AugmentDetail, Check, CheckFailure, CheckId, CheckReason, Connection, ErrorCode, Event,
-        GameData, HistorySource, IpcError, MatchDetail, MatchPage, Me, Notice, NoticeKind, Patch,
-        Phase, PlayerProfile, PlayerStanding, PlayerStats, PlayerSummary, Position, Presence,
-        QueueInfo, Recommendation, RiotId, Seat, Snapshot, Update,
+        GameData, GameKind, HistorySource, IpcError, Mastery, MatchDetail, MatchPage, Me, Notice,
+        NoticeKind, Patch, Phase, PlayerProfile, PlayerStanding, PlayerStats, PlayerSummary,
+        Position, Presence, QueueInfo, Recommendation, RiotId, Seat, Snapshot, Update,
     },
 };
 
@@ -128,6 +128,10 @@ const SINGLE_PAGE: u32 = 10;
 /// How many times a place refused as too busy is asked for.
 const SINGLE_TRIES: u32 = 3;
 const FAILED_PLAYER_TTL: Duration = Duration::from_secs(30);
+/// A player's champion mastery answered in 9–79 ms, 46–79 KB for 102–173 champions (the owner's PC,
+/// 2026-12-01, `docs/platform-notes.md`); one that takes longer than this is given up on and asked
+/// for again [`FAILED_PLAYER_TTL`] later.
+const MASTERY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
@@ -205,6 +209,8 @@ struct Inner {
     player_slots: Semaphore,
     /// Numbers the requests for players' records, so that only the one awaited writes its answer.
     player_requests: AtomicU64,
+    /// Players' champion mastery, read from the client beside their records (`ensure_mastery`).
+    masteries: Mutex<HashMap<String, MasteryEntry>>,
     /// Pictures the window has drawn, within `caches::ASSETS`.
     assets: Mutex<Lru<String, Arc<Asset>>>,
     /// Augment descriptions, per language, with when they were fetched (`caches`).
@@ -378,6 +384,26 @@ enum PlayerEntry {
     Failed(String, Instant),
 }
 
+/// A player's champion mastery by champion, as the client listed it (`Service::ensure_mastery`).
+enum MasteryEntry {
+    Loading,
+    /// When it was read.
+    Ready(Arc<HashMap<i64, Mastery>>, Instant),
+    Failed(Instant),
+}
+
+impl MasteryEntry {
+    /// Whether it is to be read again: kept past [`PLAYER_TTL`], or failed past
+    /// [`FAILED_PLAYER_TTL`]; never while a read is out.
+    fn due(&self, now: Instant) -> bool {
+        match self {
+            Self::Loading => false,
+            Self::Ready(_, at) => now.saturating_duration_since(*at) >= PLAYER_TTL,
+            Self::Failed(at) => now.saturating_duration_since(*at) >= FAILED_PLAYER_TTL,
+        }
+    }
+}
+
 /// Whether `puuid`'s record is to be asked for within `focus`, and if so marks the request out as
 /// the `generation`th: nothing kept serves it fresh, and no request for the same focus is out.
 fn begin_load(
@@ -511,6 +537,7 @@ impl Service {
                 players: Mutex::new(HashMap::new()),
                 player_slots: Semaphore::new(4),
                 player_requests: AtomicU64::new(0),
+                masteries: Mutex::new(HashMap::new()),
                 assets: Mutex::new(Lru::new(caches::ASSETS)),
                 augment_details: tokio::sync::Mutex::new(HashMap::new()),
                 backups: OnceLock::new(),
@@ -999,10 +1026,20 @@ impl Service {
     }
 
     /// Asks again for `puuid`'s record when the last try failed, within the kind of game the view
-    /// showing the player is of; a record that loaded, or is loading, is left as it is.
+    /// showing the player is of, and for their mastery when that failed; a record that loaded, or is
+    /// loading, is left as it is.
     pub fn retry_player(&self, puuid: &str) -> Result<(), CoreError> {
         segment(puuid)?;
         let client = self.client()?;
+        // Their mastery too, when that is what failed.
+        let mastery_failed = {
+            let mut masteries = lock(&self.inner.masteries);
+            matches!(masteries.get(puuid), Some(MasteryEntry::Failed(_)))
+                && masteries.remove(puuid).is_some()
+        };
+        if mastery_failed {
+            self.ensure_mastery(&client, puuid);
+        }
         {
             let mut players = lock(&self.inner.players);
             if !matches!(players.get(puuid), Some(PlayerEntry::Failed(..))) {
@@ -1519,6 +1556,7 @@ impl Service {
         }
         let focus = queue_focus(lock(&client.data).as_deref(), session.queue_id, "");
         for puuid in live::champ_select_puuids(&session) {
+            self.ensure_mastery(client, &puuid);
             self.ensure_player(client, puuid, focus.clone());
         }
         self.render(client);
@@ -1554,6 +1592,7 @@ impl Service {
         });
         if playing {
             for puuid in session.iter().flat_map(live::game_puuids) {
+                self.ensure_mastery(client, &puuid);
                 self.ensure_player(client, puuid, focus.clone());
             }
         }
@@ -1592,6 +1631,17 @@ impl Service {
             live::mark_party(&mut view.my_team, &party);
             self.mark_inferred_parties(&mut view.my_team, &party);
             self.attach_notes(view.my_team.iter_mut().chain(view.their_team.iter_mut()));
+            let record = analysis::record_queue(
+                session.queue_id,
+                game_mode,
+                queue_kind(data.as_deref(), session.queue_id),
+                session.is_custom_game,
+            );
+            live::attach_picks(
+                view.my_team.iter_mut().chain(view.their_team.iter_mut()),
+                |puuid, champion| self.mastery_of(puuid, champion),
+                record,
+            );
             let filled = session.local_player().is_some_and(|me| {
                 automation::autofilled(
                     preferences.as_ref(),
@@ -1639,6 +1689,19 @@ impl Service {
             if let Some(view) = view.as_mut() {
                 self.attach_notes(view.teams.iter_mut().flatten());
                 let data = lock(&client.data).clone();
+                let game_mode = queue_info(data.as_deref(), queue.id)
+                    .map_or(queue.game_mode.as_str(), |queue| queue.game_mode.as_str());
+                let record = analysis::record_queue(
+                    queue.id,
+                    game_mode,
+                    queue_kind(data.as_deref(), queue.id),
+                    session.game_data.is_custom_game,
+                );
+                live::attach_picks(
+                    view.teams.iter_mut().flatten(),
+                    |puuid, champion| self.mastery_of(puuid, champion),
+                    record,
+                );
                 let champion = |id: i64| {
                     data.as_ref()?
                         .champions
@@ -1842,6 +1905,86 @@ impl Service {
                 service.render(&client);
             }
         });
+    }
+
+    /// Reads `puuid`'s champion mastery from the client, unless a copy kept serves, a read is out or
+    /// one failed moments ago. Its arrival draws the views again. The client alone answers it, so it
+    /// does not wait behind the records' slots.
+    fn ensure_mastery(&self, client: &Client, puuid: &str) {
+        let Ok(segment) = segment(puuid) else {
+            return;
+        };
+        let path = format!("/lol-champion-mastery/v1/{segment}/champion-mastery");
+        let now = Instant::now();
+        // Read before the cache's lock, as the records' are: no lock is held while the live one is
+        // taken.
+        let shown = caches::players_shown(client);
+        {
+            let mut masteries = lock(&self.inner.masteries);
+            if masteries.get(puuid).is_some_and(|entry| !entry.due(now)) {
+                return;
+            }
+            masteries.insert(puuid.to_owned(), MasteryEntry::Loading);
+            caches::trim_masteries(&mut masteries, &shown, now);
+        }
+        let me = lock(&client.live).me.clone();
+        let (service, client, puuid) = (self.clone(), client.clone(), puuid.to_owned());
+        self.spawn(async move {
+            let read = tokio::time::timeout(
+                MASTERY_TIMEOUT,
+                client.lcu.get::<Vec<ChampionMastery>>(&path),
+            )
+            .await;
+            let entry = match read {
+                Ok(Ok(rows)) => {
+                    MasteryEntry::Ready(Arc::new(analysis::masteries(rows)), Instant::now())
+                }
+                Ok(Err(error)) => {
+                    debug!(%error, "champion mastery unavailable");
+                    MasteryEntry::Failed(Instant::now())
+                }
+                Err(_) => {
+                    debug!("champion mastery took too long");
+                    MasteryEntry::Failed(Instant::now())
+                }
+            };
+            let failed = matches!(entry, MasteryEntry::Failed(_));
+            let current = service.same_account(&client, &me).is_ok();
+            {
+                let mut masteries = lock(&service.inner.masteries);
+                // Let go of since (another account, the caches cleared): nothing to keep.
+                if !matches!(masteries.get(&puuid), Some(MasteryEntry::Loading)) {
+                    return;
+                }
+                if !current {
+                    masteries.remove(&puuid);
+                    return;
+                }
+                masteries.insert(puuid.clone(), entry);
+            }
+            service.render(&client);
+            // A failure is asked for again while the player is still shown: in a game nothing
+            // else would, as its session no longer changes once it is under way.
+            if failed {
+                sleep(FAILED_PLAYER_TTL).await;
+                if service.same_account(&client, &me).is_ok()
+                    && caches::players_shown(&client).contains(&puuid)
+                {
+                    service.ensure_mastery(&client, &puuid);
+                }
+            }
+        });
+    }
+
+    /// `puuid`'s mastery of `champion_id` as known now: zero where the player has never earned a
+    /// point with it, `None` while their mastery is not read or could not be.
+    fn mastery_of(&self, puuid: &str, champion_id: i64) -> Option<Mastery> {
+        match lock(&self.inner.masteries).get(puuid) {
+            Some(MasteryEntry::Ready(champions, _)) => {
+                Some(champions.get(&champion_id).copied().unwrap_or_default())
+            }
+            _ => None,
+        }
     }
 
     /// The user's notes on the seated players.
@@ -3006,6 +3149,7 @@ impl Service {
         lock(&self.inner.regional_history).scope(me);
         if lock(&self.inner.history).scope(me) {
             lock(&self.inner.players).clear();
+            lock(&self.inner.masteries).clear();
         }
     }
 
@@ -3240,6 +3384,12 @@ fn callout_wait(rule: &CalloutRule, opened: Option<Instant>, now: Instant) -> Du
 /// The catalog's entry for `queue_id`.
 fn queue_info(data: Option<&GameData>, queue_id: i64) -> Option<&QueueInfo> {
     data?.queues.iter().find(|queue| queue.id == queue_id)
+}
+
+/// The kind of game `queue_id` is in the catalog: against players until the catalog says otherwise.
+fn queue_kind(data: Option<&GameData>, queue_id: i64) -> GameKind {
+    data.and_then(|data| data.kinds.get(&queue_id).copied())
+        .unwrap_or_default()
 }
 
 /// The kind of game a queue is; `None` before the catalog arrives or for a queue it does not list.

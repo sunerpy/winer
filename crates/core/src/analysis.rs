@@ -6,12 +6,12 @@ use std::{
 };
 
 use crate::{
-    model::{Game, Participant, RankedEntry, RankedStats, Stats, Summoner},
+    model::{ChampionMastery, Game, Participant, RankedEntry, RankedStats, Stats, Summoner},
     rating::{self, Contribution, Played, Roles},
     view::{
-        ChampionForm, Feat, FormScope, FormSource, GameKind, MatchDetail, MatchSummary, ModeFamily,
-        PlayerLine, PlayerProfile, PlayerSummary, Position, Rank, Ranked, RecentForm, RecentMatch,
-        RiotId, TeamDetail, Tier,
+        ChampionForm, Feat, FormScope, FormSource, GameKind, Mastery, MatchDetail, MatchSummary,
+        ModeFamily, PickStats, PlayerLine, PlayerProfile, PlayerSummary, Position, Rank, Ranked,
+        RankedQueue, RankedRecord, RecentForm, RecentMatch, RiotId, TeamDetail, Tier,
     },
 };
 
@@ -44,6 +44,107 @@ pub fn ranked(stats: &RankedStats) -> Ranked {
         solo: queue("RANKED_SOLO_5x5"),
         flex: queue("RANKED_FLEX_SR"),
     }
+}
+
+/// The ranked queue whose record a game shows with each player's rank ([`record_queue`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordQueue {
+    Solo,
+    Flex,
+    /// Solo/Duo's, else Flex's where the player has no Solo/Duo games.
+    SoloElseFlex,
+}
+
+/// Which ranked queue's record a game of `queue_id` shows with each player's rank: Solo/Duo (420)
+/// and Flex (440) show their own; the Rift's other queues against players (draft, blind, quickplay,
+/// Swiftplay, Clash) show Solo/Duo's, else Flex's; nothing else has one, ARAM, Arena, custom games and
+/// games against the computer included. By queue id and the catalog's kind, never by `isRanked`:
+/// the catalog calls Clash and ARAM Clash ranked as well. `game_mode` is the queue's (`CLASSIC`,
+/// `SWIFTPLAY`, …), `kind` its kind in the catalog, `custom` the session's own word.
+pub fn record_queue(
+    queue_id: i64,
+    game_mode: &str,
+    kind: GameKind,
+    custom: bool,
+) -> Option<RecordQueue> {
+    if custom || kind != GameKind::Matched {
+        return None;
+    }
+    match queue_id {
+        420 => Some(RecordQueue::Solo),
+        440 => Some(RecordQueue::Flex),
+        _ if ModeFamily::of(game_mode) == ModeFamily::Rift => Some(RecordQueue::SoloElseFlex),
+        _ => None,
+    }
+}
+
+/// The rank and record `queue` shows for a player ranked as `ranked`. A ranked game shows its own
+/// queue's, unranked included, so that the player's other rank never passes for it; the Rift's
+/// other games show the Solo/Duo rank the player has games in, else the Flex one, else none. An
+/// unranked queue has no rank ([`rank`]), so its games are not shown either.
+pub fn ranked_record(ranked: &Ranked, queue: RecordQueue) -> Option<RankedRecord> {
+    let record = |rank: &Option<Rank>, queue: RankedQueue| RankedRecord {
+        queue,
+        rank: rank.clone(),
+    };
+    let played = |rank: &Option<Rank>| {
+        rank.as_ref()
+            .is_some_and(|rank| rank.wins + rank.losses > 0)
+    };
+    match queue {
+        RecordQueue::Solo => Some(record(&ranked.solo, RankedQueue::Solo)),
+        RecordQueue::Flex => Some(record(&ranked.flex, RankedQueue::Flex)),
+        RecordQueue::SoloElseFlex if played(&ranked.solo) => {
+            Some(record(&ranked.solo, RankedQueue::Solo))
+        }
+        RecordQueue::SoloElseFlex if played(&ranked.flex) => {
+            Some(record(&ranked.flex, RankedQueue::Flex))
+        }
+        RecordQueue::SoloElseFlex => None,
+    }
+}
+
+/// A player's champion mastery by champion, from the client's list of the champions they have
+/// points with.
+pub fn masteries(rows: Vec<ChampionMastery>) -> HashMap<i64, Mastery> {
+    rows.into_iter()
+        .map(|row| {
+            let mastery = Mastery {
+                level: row.champion_level,
+                points: row.champion_points,
+                last_played: row.last_play_time,
+            };
+            (row.champion_id, mastery)
+        })
+        .collect()
+}
+
+/// How `form`'s player has done with `champion_id` within the form's window: the counted games with
+/// it, remakes left out, and how many were won, beside the window's own count. Counted from every
+/// game of the window (`RecentForm::matches`), not from the five most played (`champions`). `None`
+/// while the seat has no champion.
+pub fn pick_stats(
+    form: &RecentForm,
+    champion_id: i64,
+    mastery: Option<Mastery>,
+) -> Option<PickStats> {
+    if champion_id <= 0 {
+        return None;
+    }
+    let (games, wins) = form
+        .matches
+        .iter()
+        .filter(|game| game.champion_id == champion_id && !game.remake)
+        .fold((0, 0), |(games, wins), game| {
+            (games + 1, wins + u32::from(game.win))
+        });
+    Some(PickStats {
+        champion_id,
+        games,
+        wins,
+        window: form.games,
+        mastery,
+    })
 }
 
 pub fn riot_id(summoner: &Summoner) -> Option<RiotId> {
@@ -1640,6 +1741,193 @@ mod tests {
                 .iter()
                 .flat_map(|team| &team.players)
                 .all(|line| line.score.is_none() && line.award.is_none())
+        );
+    }
+
+    fn match_of(game_id: i64, champion_id: i64, win: bool, remake: bool) -> RecentMatch {
+        RecentMatch {
+            game_id,
+            queue_id: 420,
+            champion_id,
+            win,
+            remake,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+            started_at: 0,
+            score: None,
+            away: false,
+        }
+    }
+
+    #[test]
+    fn a_picks_games_are_its_counted_games_within_the_whole_window() {
+        // Eleven games with 64: one a remake. Counted from every game, not the five most played.
+        let mut matches: Vec<RecentMatch> = (0..10)
+            .map(|index| match_of(index, 64, index % 3 == 0, false))
+            .collect();
+        matches.push(match_of(10, 64, true, true));
+        matches.extend((11..20).map(|index| match_of(index, 157, true, false)));
+        let form = RecentForm {
+            games: 19,
+            matches,
+            champions: Vec::new(),
+            ..RecentForm::default()
+        };
+        let mastery = Mastery {
+            level: 12,
+            points: 98_765,
+            last_played: 1_795_000_000_000,
+        };
+        assert_eq!(
+            pick_stats(&form, 64, Some(mastery)),
+            Some(PickStats {
+                champion_id: 64,
+                games: 10,
+                wins: 4,
+                window: 19,
+                mastery: Some(mastery),
+            }),
+            "the remake is left out, as the window's own count leaves it out"
+        );
+        let none_with = pick_stats(&form, 1, None).unwrap();
+        assert_eq!(
+            (none_with.games, none_with.wins, none_with.window),
+            (0, 0, 19)
+        );
+        assert_eq!(pick_stats(&form, 0, None), None, "no champion on the seat");
+        assert_eq!(
+            pick_stats(&RecentForm::default(), 64, None).map(|pick| pick.window),
+            Some(0),
+            "a player with none of the kind of game being played"
+        );
+    }
+
+    #[test]
+    fn a_game_shows_the_record_of_the_ranked_queue_it_is_ranked_by_and_only_on_the_rift() {
+        use GameKind::{Bots, Custom, Matched};
+        let queue = |id: i64, mode: &str, kind: GameKind| record_queue(id, mode, kind, false);
+        assert_eq!(queue(420, "CLASSIC", Matched), Some(RecordQueue::Solo));
+        assert_eq!(queue(440, "CLASSIC", Matched), Some(RecordQueue::Flex));
+        // Draft, blind, quickplay, Swiftplay and Clash (which the catalog also calls ranked).
+        for (id, mode) in [
+            (400, "CLASSIC"),
+            (430, "CLASSIC"),
+            (490, "CLASSIC"),
+            (480, "SWIFTPLAY"),
+            (700, "CLASSIC"),
+        ] {
+            assert_eq!(
+                queue(id, mode, Matched),
+                Some(RecordQueue::SoloElseFlex),
+                "{id}"
+            );
+        }
+        // ARAM Clash is ranked in the catalog too, and ARAM all the same.
+        for (id, mode) in [
+            (450, "ARAM"),
+            (2400, "KIWI"),
+            (720, "ARAM"),
+            (1700, "CHERRY"),
+            (900, "URF"),
+        ] {
+            assert_eq!(queue(id, mode, Matched), None, "{id}");
+        }
+        assert_eq!(queue(3110, "CLASSIC", Custom), None, "a custom draft");
+        assert_eq!(queue(870, "SWIFTPLAY", Bots), None, "co-op vs AI");
+        assert_eq!(
+            record_queue(430, "CLASSIC", Matched, true),
+            None,
+            "the session's own word"
+        );
+        assert_eq!(
+            queue(420, "", Matched),
+            Some(RecordQueue::Solo),
+            "known by its id before the catalog"
+        );
+        assert_eq!(queue(430, "", Matched), None, "a mode not known yet");
+    }
+
+    #[test]
+    fn a_ranked_game_shows_its_own_queues_rank_and_other_games_the_one_played() {
+        let rank = |tier: Tier, wins: i64, losses: i64| Rank {
+            tier,
+            division: Some("II".into()),
+            lp: 50,
+            wins,
+            losses,
+        };
+        let ranked = Ranked {
+            solo: Some(rank(Tier::Diamond, 123, 113)),
+            flex: Some(rank(Tier::Silver, 3, 2)),
+        };
+        let record = |ranked: &Ranked, queue| {
+            ranked_record(ranked, queue)
+                .map(|record| (record.queue, record.rank.map(|rank| (rank.tier, rank.wins))))
+        };
+        assert_eq!(
+            record(&ranked, RecordQueue::Solo),
+            Some((RankedQueue::Solo, Some((Tier::Diamond, 123))))
+        );
+        assert_eq!(
+            record(&ranked, RecordQueue::Flex),
+            Some((RankedQueue::Flex, Some((Tier::Silver, 3))))
+        );
+        assert_eq!(
+            record(&ranked, RecordQueue::SoloElseFlex),
+            Some((RankedQueue::Solo, Some((Tier::Diamond, 123))))
+        );
+        let flex_only = Ranked {
+            solo: Some(rank(Tier::Gold, 0, 0)),
+            ..ranked.clone()
+        };
+        assert_eq!(
+            record(&flex_only, RecordQueue::SoloElseFlex),
+            Some((RankedQueue::Flex, Some((Tier::Silver, 3)))),
+            "outside ranked, a rank without games this time round is passed over"
+        );
+        assert_eq!(
+            record(&flex_only, RecordQueue::Solo),
+            Some((RankedQueue::Solo, Some((Tier::Gold, 0)))),
+            "a Solo/Duo game shows its own rank all the same"
+        );
+        let solo_only = Ranked {
+            flex: None,
+            ..ranked.clone()
+        };
+        assert_eq!(
+            record(&solo_only, RecordQueue::Flex),
+            Some((RankedQueue::Flex, None)),
+            "unranked in Flex: a Flex game shows that, not the Solo/Duo rank"
+        );
+        assert_eq!(record(&Ranked::default(), RecordQueue::SoloElseFlex), None);
+    }
+
+    #[test]
+    fn mastery_reads_the_clients_rows_by_champion() {
+        #[derive(serde::Deserialize)]
+        struct Capture {
+            rows: Vec<ChampionMastery>,
+        }
+        let capture: Capture = crate::test_support::fixture("live/mastery/champion-mastery.json");
+        let masteries = masteries(capture.rows);
+        assert_eq!(masteries.len(), 4);
+        assert_eq!(
+            masteries.get(&157),
+            Some(&Mastery {
+                level: 20,
+                points: 190_149,
+                last_played: 1_795_438_178_000,
+            })
+        );
+        assert_eq!(
+            masteries[&166].points, 148,
+            "the fewest of the player's 173 rows"
+        );
+        assert_eq!(
+            masteries.get(&1),
+            None,
+            "a champion without points is not listed"
         );
     }
 }

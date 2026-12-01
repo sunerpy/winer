@@ -6,7 +6,7 @@ import { backoff, parseBootstrap } from "./bridge";
 import { Controller } from "./index";
 import { hidePenguToasts, quietPengu } from "./pengu";
 import { PluginState } from "./state";
-import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows } from "./team";
+import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatDetails } from "./team";
 
 function summary(wins: number, games: number, streak: number): PlayerSummary {
   return {
@@ -213,6 +213,106 @@ describe("team", () => {
     );
     expect(lineKey(ready, "zh-CN")).not.toBe(lineKey(ready, "en"));
     expect(lineKey(ready, "zh-CN")).not.toBe(lineKey(seat({ state: "loading" }), "zh-CN"));
+  });
+
+  it("gives the line to the champion once a seat has one, the rest to its tooltip", () => {
+    document.body.replaceChildren(partyRows(2));
+    const rated = seat({ state: "ready", ...summary(12, 20, 3) }, 103, {
+      score: 6.8,
+      tier: 1,
+      tiers: 5,
+      label: "人形防御塔",
+      grade: null,
+      title: "版本答案",
+      quip: null,
+    });
+    const picked: Seat = {
+      ...rated,
+      pick: {
+        championId: 103,
+        games: 8,
+        wins: 5,
+        window: 20,
+        mastery: { level: 24, points: 412_345, lastPlayed: Date.now() - 3 * 86_400_000 },
+      },
+      rankedRecord: {
+        queue: "solo",
+        rank: { tier: "DIAMOND", division: "II", lp: 50, wins: 10, losses: 9 },
+      },
+    };
+    const unplayed: Seat = {
+      ...seat({ state: "ready", ...summary(12, 20, 0) }),
+      pick: {
+        championId: 64,
+        games: 0,
+        wins: 0,
+        window: 20,
+        mastery: { level: 0, points: 0, lastPlayed: 0 },
+      },
+    };
+    decorateRows(document, view([picked, unplayed]), "zh-CN");
+    const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "人形防御塔本英雄 8场 63%熟练度 41.2万钻石 II",
+      "本英雄 近20场未用熟练度 0钻石 II",
+    ]);
+    expect(lines[0]?.title).toBe(
+      [
+        "称号：版本答案",
+        "近 20 场 胜率 60% · KDA 6.0 · 3 连胜",
+        "近 20 场里用这个英雄打了 8 场：5 胜 3 负",
+        "熟练度 24 级，412,345 点，3 天前用过",
+        "单双排 钻石 II · 19 场，胜率 53%",
+        "查看战绩",
+      ].join("\n"),
+    );
+    expect(lines[1]?.title).toBe(
+      [
+        "近 20 场 胜率 60% · KDA 6.0",
+        "近 20 场里没用过这个英雄",
+        "这个号还没用这个英雄得过熟练度",
+        "段位 钻石 II",
+        "查看战绩",
+      ].join("\n"),
+    );
+    const aram = picked.stats.state === "ready" ? picked.stats : null;
+    const inAram: Seat = {
+      ...picked,
+      stats: aram ? { ...aram, recent: { ...aram.recent, family: "aram" } } : picked.stats,
+    };
+    expect(seatDetails(inAram, "zh-CN").split("\n")[1]).toBe(
+      "近 20 场大乱斗 胜率 60% · KDA 6.0 · 3 连胜",
+    );
+    expect(seatDetails(inAram, "en").split("\n")[1]).toBe(
+      "Last 20 ARAM: 60% won · KDA 6.0 · 3W streak",
+    );
+    expect(lines[0]?.querySelector(".winer-win")?.textContent, "eight games: coloured").toBe("63%");
+    const once: Seat = { ...picked, pick: { ...picked.pick!, games: 1, wins: 1 } };
+    decorateRows(document, view([once]), "zh-CN");
+    const rate = [...document.querySelectorAll(".winer-inline span")].find(
+      (span) => span.textContent === "100%",
+    );
+    expect(rate?.className, "one game won: shown, not coloured").toBe("");
+    // A Flex game shows the Flex rank, unranked included, with a champion or without one.
+    const flex: Seat = { ...picked, rankedRecord: { queue: "flex", rank: null } };
+    const waiting: Seat = { ...flex, pick: undefined };
+    document.body.replaceChildren(partyRows(2));
+    decorateRows(document, view([flex, waiting]), "zh-CN");
+    const flexLines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
+    expect(flexLines.map((line) => line.textContent)).toEqual([
+      "人形防御塔本英雄 8场 63%熟练度 41.2万未定级",
+      "人形防御塔版本答案未定级60%KDA 6.03 连胜",
+    ]);
+    expect(flexLines[0]?.title.split("\n")).toContain("灵活组排 未定级");
+    const panel = panelRows(view([picked]), "en", () => {});
+    expect(panel.textContent).toContain("This champ 8 63%Mastery 412kDiamond II");
+    expect(panel.querySelector("button")?.title).toContain("Mastery level 24, 412,345 points");
+    expect(lineKey(picked, "zh-CN"), "another champion rewrites the line").not.toBe(
+      lineKey({ ...picked, championId: 64, pick: { ...picked.pick!, championId: 64 } }, "zh-CN"),
+    );
+    expect(lineKey(picked, "zh-CN"), "mastery read later rewrites it").not.toBe(
+      lineKey({ ...picked, pick: { ...picked.pick!, mastery: null } }, "zh-CN"),
+    );
   });
 
   it("names hidden players in the panel", () => {

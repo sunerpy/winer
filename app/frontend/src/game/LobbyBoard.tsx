@@ -12,9 +12,10 @@ import { ChevronRight, Crown, TriangleAlert } from "lucide-react";
 
 import { cx } from "../lib/cx";
 import { type Translate, useLanguage, useT } from "../lib/i18n";
+import { useCatalog } from "../lib/store";
 import { Badge, Skeleton } from "../ui";
 import { ProfileIcon } from "./icons";
-import { KdaValue, RankBadge, StreakBadge, WinRate, bestRank } from "./stats";
+import { KdaValue, RankBadge, StreakBadge, WinRate, bestRank, formRule } from "./stats";
 import { RecentTiles } from "./TeamBoard";
 import { NoteChip } from "./notes";
 
@@ -25,9 +26,12 @@ function laneLabel(lane: LanePreference, t: Translate, language: Language): stri
 function MemberRow({
   member,
   onPlayer,
+  mode,
 }: {
   member: LobbyMember;
   onPlayer: (puuid: string) => void;
+  /** The lobby's queue by name, which names a rotating mode's recent form. */
+  mode?: string;
 }) {
   const t = useT();
   const language = useLanguage();
@@ -69,10 +73,7 @@ function MemberRow({
               <RankBadge rank={bestRank(summary.ranked).rank} short />
               {form.games > 0 && (
                 <>
-                  <span
-                    className="inline-flex items-center gap-1"
-                    title={t("history.formRuleShort", { n: form.games })}
-                  >
+                  <span className="inline-flex items-center gap-1" title={formRule(form, t, mode)}>
                     <span className="mono">{t("common.recent", { n: form.games })}</span>
                     <WinRate wins={form.wins} games={form.games} />
                   </span>
@@ -116,14 +117,19 @@ function MemberRow({
 export function LobbyBoard({
   members,
   onPlayer,
+  queueId,
 }: {
   members: LobbyMember[];
   onPlayer: (puuid: string) => void;
+  /** The lobby's queue, which names a rotating mode's recent form. */
+  queueId?: number;
 }) {
+  const catalog = useCatalog();
+  const mode = queueId === undefined ? undefined : catalog?.queues.get(queueId)?.name.trim();
   return (
     <ul className="flex flex-col gap-1.5">
       {members.map((member) => (
-        <MemberRow key={member.puuid} member={member} onPlayer={onPlayer} />
+        <MemberRow key={member.puuid} member={member} onPlayer={onPlayer} mode={mode} />
       ))}
     </ul>
   );

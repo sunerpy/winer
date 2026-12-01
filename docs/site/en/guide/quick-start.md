@@ -40,5 +40,6 @@ mode.
 ## 5. Teammates' form inside the client
 
 With the client plugin set up, the client's own champ select shows a line under each teammate's
-name: tier and title, rank, recent win rate and KDA. To turn it off, choose **Turn off the in-client
+name: tier and title, rank, recent win rate and KDA; once they pick a champion, their recent games
+and win rate with it, their mastery of it and their rank. To turn it off, choose **Turn off the in-client
 features** on the **In-client** page. See [In-client](/en/guide/client).
