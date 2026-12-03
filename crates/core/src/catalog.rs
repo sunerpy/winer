@@ -6,7 +6,10 @@ use serde::de::DeserializeOwned;
 use crate::{
     model::{ChampionSummary, ClientAugment, Item, Perk, PerkStyles, Queue, SummonerSpell},
     rating,
-    view::{AssetInfo, AugmentInfo, ChampionInfo, GameData, GameKind, QueueInfo, Rarity},
+    settings::Mode,
+    view::{
+        AssetInfo, AugmentInfo, ChampionInfo, GameData, GameKind, ModeSpells, QueueInfo, Rarity,
+    },
 };
 
 pub async fn load(lcu: &Lcu) -> GameData {
@@ -67,6 +70,7 @@ pub fn build(
         .iter()
         .map(|queue| (queue.id, queue_kind(queue)))
         .collect();
+    let mode_spells = mode_spells(&spells);
     let mut champions: Vec<ChampionInfo> = champions
         .into_iter()
         .filter(|champion| champion.id > 0)
@@ -120,7 +124,38 @@ pub fn build(
                 ranked: queue.is_ranked,
             })
             .collect(),
+        mode_spells,
     }
+}
+
+/// The summoner spells each kind of game offers: those whose `gameModes` name its game mode
+/// (`CLASSIC` for the Rift, `ARAM`, `KIWI` for Hextech ARAM, `CHERRY` for Arena). The other modes
+/// (URF, One for All, …) each offer their own; they are given the Rift's.
+pub fn mode_spells(spells: &[SummonerSpell]) -> Vec<ModeSpells> {
+    Mode::ALL
+        .into_iter()
+        .map(|mode| {
+            let game_mode = match mode {
+                Mode::Ranked | Mode::Normal | Mode::Other => "CLASSIC",
+                Mode::Aram => "ARAM",
+                Mode::Hextech => "KIWI",
+                Mode::Arena => "CHERRY",
+            };
+            let mut ids: Vec<i64> = Vec::new();
+            for spell in spells {
+                if spell.id > 0
+                    && !ids.contains(&spell.id)
+                    && spell
+                        .game_modes
+                        .iter()
+                        .any(|offered| offered.eq_ignore_ascii_case(game_mode))
+                {
+                    ids.push(spell.id);
+                }
+            }
+            ModeSpells { mode, spells: ids }
+        })
+        .collect()
 }
 
 // ---- History: what a queue's games say about a player ----
@@ -220,6 +255,29 @@ mod tests {
             (21, 20),
             "fifteen VersusAi, five Doom Bots, one Jade co-op; twenty custom"
         );
+    }
+
+    #[test]
+    fn each_kind_of_game_offers_the_spells_the_client_lists_for_it() {
+        let spells: Vec<SummonerSpell> = fixture("live/static/summoner-spells.json");
+        let all = mode_spells(&spells);
+        let offered = |mode: Mode| {
+            all.iter()
+                .find(|entry| entry.mode == mode)
+                .map(|entry| entry.spells.clone())
+                .unwrap()
+        };
+        assert_eq!(offered(Mode::Ranked), [1, 3, 4, 6, 7, 11, 12, 14, 21]);
+        assert_eq!(offered(Mode::Normal), offered(Mode::Ranked));
+        assert_eq!(offered(Mode::Other), offered(Mode::Ranked), "the Rift's");
+        assert_eq!(offered(Mode::Aram), [1, 3, 4, 6, 7, 13, 14, 21, 32]);
+        assert_eq!(
+            offered(Mode::Hextech),
+            [1, 4, 6, 7, 13, 14, 21, 32],
+            "no Exhaust in Hextech ARAM"
+        );
+        assert_eq!(offered(Mode::Arena), [2201, 2202]);
+        assert_eq!(all.len(), Mode::ALL.len());
     }
 
     #[test]

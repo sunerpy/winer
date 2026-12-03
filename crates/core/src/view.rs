@@ -706,6 +706,8 @@ pub struct GameData {
     /// Arena and Hextech ARAM augments.
     pub augments: Vec<AugmentInfo>,
     pub queues: Vec<QueueInfo>,
+    /// The summoner spells each kind of game offers (`catalog::mode_spells`), for 设置 › 我的方案.
+    pub mode_spells: Vec<ModeSpells>,
     /// Each champion's first role, for the game score (`rating::Scoring`); the window has no use
     /// for it.
     #[serde(skip)]
@@ -715,6 +717,14 @@ pub struct GameData {
     #[serde(skip)]
     #[ts(skip)]
     pub kinds: crate::analysis::QueueKinds,
+}
+
+/// The summoner spells a kind of game offers, by id.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeSpells {
+    pub mode: crate::settings::Mode,
+    pub spells: Vec<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -860,12 +870,15 @@ pub enum NoticeKind {
         spells: Option<crate::loadout::LoadoutOrigin>,
         /// Runes were to go up, but no page could take them.
         no_page: bool,
-        /// Halves the player changed while winer looked up the recommendation: left as they are.
+        /// Halves the player changed themselves for the champion, or put up from a panel, and
+        /// still had: left as they are.
         kept: Vec<crate::loadout::LoadoutPart>,
     },
-    /// Wrote winer's item set for the champion just taken.
+    /// Wrote winer's item set for the champion just taken: the items of the user's own setup
+    /// (`Mine`), or the recommended build (`Recommended`).
     ItemSetWritten {
         champion_id: i64,
+        origin: crate::loadout::LoadoutOrigin,
     },
     /// The client refused winer's item set: the player's own item sets fill its list.
     ItemSetsFull,

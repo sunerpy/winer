@@ -70,6 +70,7 @@ const GAME_DATA: GameData = {
     { id: 450, name: "极地大乱斗", gameMode: "ARAM", ranked: false },
     { id: 1700, name: "斗魂竞技场", gameMode: "CHERRY", ranked: false },
   ],
+  modeSpells: [],
 };
 
 export const catalog = catalogOf(GAME_DATA);

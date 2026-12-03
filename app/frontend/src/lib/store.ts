@@ -6,6 +6,7 @@ import type {
   ChampionInfo,
   GameData,
   HotkeyStatus,
+  Mode,
   Notice,
   Patch,
   QueueInfo,
@@ -66,6 +67,8 @@ export interface Catalog {
   perks: Map<number, AssetInfo>;
   augments: Map<number, AugmentInfo>;
   queues: Map<number, QueueInfo>;
+  /** The summoner spells each kind of game offers, as the client lists them. */
+  modeSpells: Map<Mode, number[]>;
 }
 
 export function catalogOf(data: GameData): Catalog {
@@ -84,6 +87,7 @@ export function catalogOf(data: GameData): Catalog {
     perks: byId(data.perks),
     augments: byId(data.augments),
     queues: byId(data.queues),
+    modeSpells: new Map(data.modeSpells.map((entry) => [entry.mode, entry.spells])),
   };
 }
 

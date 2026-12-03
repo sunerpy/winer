@@ -475,6 +475,8 @@ export class Controller {
       if (this.loadout.isShown) this.loadout.hide();
       else removePanels(this.doc, LOADOUT_PANEL);
       this.#reports.delete("loadout");
+      // A fold lasts one champ select: the next one starts unfolded.
+      if (snapshot && snapshot.phase !== "ChampSelect") this.loadout.endFold();
       return;
     }
     this.loadout.show(view, settings.general.language);

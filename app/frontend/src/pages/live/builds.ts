@@ -6,9 +6,11 @@ import type {
   Build,
   BuildSettings,
   BuildSource,
+  ItemBuild,
   Mode,
   Position,
   Rarity,
+  Setup,
 } from "@winer/shared";
 
 import type { MessageKey } from "../../lib/i18n";
@@ -30,6 +32,30 @@ export const LOOKUP_MODES: readonly Mode[] = ["ranked", "aram", "hextech", "aren
 /** Summoner's Rift, where lanes and matchups mean something. */
 export function isRift(mode: Mode): boolean {
   return mode === "ranked" || mode === "normal";
+}
+
+/** The items of an item set, every block's in turn. */
+export function setupItems(items: ItemBuild | null): number[] {
+  return items?.blocks.flatMap((block) => block.items.map((item) => item.id)) ?? [];
+}
+
+/** What a setup of the user's own holds, in the order the window names it. */
+export function setupHolds(setup: Setup): ("runes" | "spells" | "items")[] {
+  const parts: ("runes" | "spells" | "items")[] = [];
+  if (setup.runes) parts.push("runes");
+  if (setup.spells) parts.push("spells");
+  if (setupItems(setup.items).length > 0) parts.push("items");
+  return parts;
+}
+
+/** `符文、召唤师技能和出装`: `parts` named and listed in the locale's way. */
+export function listParts(
+  parts: readonly ("runes" | "spells" | "items")[],
+  t: (key: MessageKey) => string,
+): string {
+  const names = parts.map((part) => t(`loadout.what.${part}`));
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(t("loadout.what.sep"))}${t("loadout.notice.and")}${names.at(-1)}`;
 }
 
 /** Whether any source has numbers for the mode (`builds::sources` in the core). */

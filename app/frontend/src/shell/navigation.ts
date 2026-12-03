@@ -51,7 +51,7 @@ export type Route =
       from?: HistoryOrigin;
     };
 
-export type SettingsSection = "appearance" | "general" | "rating" | "about";
+export type SettingsSection = "appearance" | "general" | "setups" | "rating" | "about";
 
 export interface NavItem {
   page: Page;

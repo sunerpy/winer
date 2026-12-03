@@ -1,0 +1,541 @@
+// 设置 › 我的方案: every setup of the user's own (loadout-presets.json), by champion, mode and lane,
+// with its runes, summoner spells, items and when it was saved. Each one can be deleted, copied to
+// another mode or lane, given two other summoner spells, or taken from the client again while
+// champ select has its champion in hand in a game of its mode. The runes themselves are edited in
+// the client: winer has no rune editor.
+import type { Mode, Position, PresetKey, SavedSetup, Setup } from "@winer/shared";
+import { positionLabel, relativeTime } from "@winer/shared";
+import { Bookmark, Copy, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+
+import { AssetIcon, ChampionIcon } from "../../game/icons";
+import { errorCode, errorMessage } from "../../lib/backend";
+import { type Translate, useLanguage, useT } from "../../lib/i18n";
+import { APPLICABLE, MODE_LABEL, MODES } from "../../lib/modes";
+import { useCatalog, useLive, useStore } from "../../lib/store";
+import { useAsync } from "../../lib/useAsync";
+import { Button, EmptyState, ErrorNote, IconButton, Segmented, Skeleton, toast } from "../../ui";
+import { LANES, isRift, setupItems } from "../live/builds";
+import { backupTime } from "../tools/profile";
+
+/** Where a setup lives, as the core keys it (`loadout::preset_key`). */
+function keyOf({ championId, mode, lane }: PresetKey): string {
+  return isRift(mode) && lane ? `${championId}:${mode}:${lane}` : `${championId}:${mode}`;
+}
+
+/** The kinds of game a setup can be kept for: the rule's (no Arena). */
+const SETUP_MODES: readonly Mode[] = APPLICABLE.loadout;
+
+/** Where a copy goes first: the other Rift queue, the other ARAM, else ranked. */
+function copyTarget(key: PresetKey): PresetKey {
+  const mode: Mode =
+    key.mode === "ranked"
+      ? "normal"
+      : key.mode === "normal"
+        ? "ranked"
+        : key.mode === "aram"
+          ? "hextech"
+          : key.mode === "hextech"
+            ? "aram"
+            : "ranked";
+  return { championId: key.championId, mode, lane: isRift(mode) ? key.lane : null };
+}
+
+/** A rune, spell or item named for the eye and the screen reader, with or without its icon. */
+function Asset({
+  kind,
+  id,
+  size,
+}: {
+  kind: "items" | "spells" | "perks";
+  id: number;
+  size: number;
+}) {
+  const name = useCatalog()?.[kind].get(id)?.name || `#${id}`;
+  return (
+    <span role="img" aria-label={name} title={name} className="inline-flex shrink-0">
+      <AssetIcon kind={kind} id={id} size={size} />
+    </span>
+  );
+}
+
+function Missing({ children }: { children: ReactNode }) {
+  return <span className="text-[11.5px] text-fg-subtle">{children}</span>;
+}
+
+/** The setup's runes, spells and items in a row of small icons. */
+function SetupLine({ setup, t }: { setup: Setup; t: Translate }) {
+  const runes = setup.runes;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="flex items-center gap-1" aria-label={t("loadout.what.runes")} role="group">
+        {runes ? (
+          <>
+            <Asset kind="perks" id={runes.perks[0] ?? 0} size={22} />
+            <Asset kind="perks" id={runes.primaryStyle} size={14} />
+            <Asset kind="perks" id={runes.subStyle} size={14} />
+          </>
+        ) : (
+          <Missing>{t("setups.noRunes")}</Missing>
+        )}
+      </span>
+      <span className="flex items-center gap-1" aria-label={t("loadout.what.spells")} role="group">
+        {setup.spells ? (
+          setup.spells.map((id, slot) => <Asset key={slot} kind="spells" id={id} size={20} />)
+        ) : (
+          <Missing>{t("setups.noSpells")}</Missing>
+        )}
+      </span>
+      <span
+        className="flex flex-wrap items-center gap-2"
+        aria-label={t("loadout.what.items")}
+        role="group"
+      >
+        {setupItems(setup.items).length > 0 ? (
+          (setup.items?.blocks ?? [])
+            .filter((block) => block.items.length > 0)
+            .map((block, index) => (
+              <span key={index} title={block.name} className="flex items-center gap-0.5">
+                {block.items.map((item, at) => (
+                  <Asset key={at} kind="items" id={item.id} size={20} />
+                ))}
+              </span>
+            ))
+        ) : (
+          <Missing>{t("setups.noItems")}</Missing>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Two other summoner spells, from those the setup's mode offers. */
+function SpellsEditor({
+  saved,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  saved: SavedSetup;
+  busy: boolean;
+  onSave: (spells: [number, number]) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const catalog = useCatalog();
+  const offered = catalog?.modeSpells.get(saved.key.mode) ?? [];
+  const [picked, setPicked] = useState<number[]>(() =>
+    (saved.setup.spells ?? []).filter((id) => offered.includes(id)),
+  );
+  const toggle = (id: number) =>
+    setPicked((current) =>
+      current.includes(id)
+        ? current.filter((other) => other !== id)
+        : current.length < 2
+          ? [...current, id]
+          : current,
+    );
+  const [first, second] = picked;
+  return (
+    <div className="flex flex-col gap-2 rounded-8 bg-inset px-3 py-2.5 hairline">
+      {offered.length === 0 ? (
+        <p className="text-[12px] text-fg-muted">{t("setups.spellsNone")}</p>
+      ) : (
+        <div
+          role="group"
+          aria-label={t("setups.spellsPick")}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {offered.map((id) => {
+            const on = picked.includes(id);
+            const name = catalog?.spells.get(id)?.name || `#${id}`;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                aria-label={name}
+                title={name}
+                disabled={!on && picked.length >= 2}
+                onClick={() => toggle(id)}
+                className={
+                  on
+                    ? "rounded-6 p-0.5 shadow-[0_0_0_2px_var(--accent-text)]"
+                    : "rounded-6 p-0.5 opacity-80 hover-wash hover:opacity-100 disabled:opacity-30"
+                }
+              >
+                <AssetIcon kind="spells" id={id} size={26} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button
+          size="sm"
+          variant="accent"
+          loading={busy}
+          disabled={first === undefined || second === undefined}
+          onClick={() => {
+            if (first !== undefined && second !== undefined) onSave([first, second]);
+          }}
+        >
+          {t("common.save")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Another mode and, on the Rift, lane to copy the setup to, with what will not go along. */
+function CopyEditor({
+  saved,
+  taken,
+  busy,
+  onCopy,
+  onCancel,
+}: {
+  saved: SavedSetup;
+  /** The keys a setup is saved under now. */
+  taken: ReadonlySet<string>;
+  busy: boolean;
+  onCopy: (to: PresetKey) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const language = useLanguage();
+  const catalog = useCatalog();
+  const [mode, setMode] = useState<Mode>(() => copyTarget(saved.key).mode);
+  // Kept apart from the mode, so a mode without lanes chosen on the way loses none.
+  const [lane, setLane] = useState<Position | null>(saved.key.lane);
+  const to: PresetKey = {
+    championId: saved.key.championId,
+    mode,
+    lane: isRift(mode) ? lane : null,
+  };
+  const same = keyOf(to) === keyOf(saved.key);
+  const modeName = t(MODE_LABEL[to.mode]);
+  const offered = catalog?.modeSpells.get(to.mode);
+  const runesGo = saved.setup.runes !== null && to.mode !== "hextech";
+  const spellsGo =
+    saved.setup.spells !== null &&
+    (!offered || offered.length === 0 || saved.setup.spells.every((id) => offered.includes(id)));
+  const itemsGo = setupItems(saved.setup.items).length > 0;
+  const nothing = !runesGo && !spellsGo && !itemsGo;
+  const notes: string[] = [];
+  if (taken.has(keyOf(to)) && !same) notes.push(t("setups.copyReplace"));
+  if (saved.setup.runes && to.mode === "hextech") notes.push(t("setups.copyNoRunes"));
+  if (saved.setup.spells && !spellsGo) notes.push(t("setups.copyNoSpells", { mode: modeName }));
+  if (nothing) notes.push(t("setups.copyNothing", { mode: modeName }));
+  const laneValue = to.lane ?? "none";
+  return (
+    <div className="flex flex-col gap-2 rounded-8 bg-inset px-3 py-2.5 hairline">
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented<Mode>
+          size="sm"
+          label={t("setups.copyMode")}
+          value={mode}
+          onChange={setMode}
+          options={SETUP_MODES.map((option) => ({ value: option, label: t(MODE_LABEL[option]) }))}
+        />
+        {isRift(mode) && (
+          <Segmented<Position | "none">
+            size="sm"
+            label={t("setups.copyLane")}
+            value={laneValue}
+            onChange={(choice) => setLane(choice === "none" ? null : choice)}
+            options={[
+              { value: "none", label: t("setups.laneNone") },
+              ...LANES.map((lane) => ({ value: lane, label: positionLabel(lane, language) })),
+            ]}
+          />
+        )}
+      </div>
+      {notes.map((note) => (
+        <p key={note} className="text-[12px] leading-4 text-fg-muted">
+          {note}
+        </p>
+      ))}
+      <div className="flex items-center justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button
+          size="sm"
+          variant="accent"
+          icon={Copy}
+          loading={busy}
+          disabled={same || nothing}
+          onClick={() => onCopy(to)}
+        >
+          {t("setups.copyDo")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type Busy = { key: string; action: "update" | "spells" | "copy" | "delete" } | null;
+
+export function SetupsSection() {
+  const t = useT();
+  const store = useStore();
+  const language = useLanguage();
+  const catalog = useCatalog();
+  // A setup saved in champ select draws champ select again: the list is read again then.
+  const revision = useLive((snapshot) => snapshot.champSelect?.loadout?.revision ?? 0);
+  // The champion in hand and its mode, which a setup can be taken from the client for.
+  const inHand = useLive((snapshot) => {
+    const view = snapshot.champSelect?.loadout;
+    return view ? `${view.championId}:${view.mode}` : null;
+  });
+  const loaded = useAsync(() => store.backend.call("list_loadout_presets"), [revision]);
+  const [list, setList] = useState<SavedSetup[] | null>(null);
+  const [open, setOpen] = useState<{ key: string; editor: "spells" | "copy" } | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (loaded.data) setList(loaded.data);
+  }, [loaded.data]);
+  // A delete asks once more, briefly.
+  useEffect(() => {
+    if (confirming === null) return undefined;
+    const timer = setTimeout(() => setConfirming(null), 4000);
+    return () => clearTimeout(timer);
+  }, [confirming]);
+
+  const name = (championId: number) =>
+    catalog?.champions.get(championId)?.shortName || `#${championId}`;
+  const where = (key: PresetKey) =>
+    [
+      t(MODE_LABEL[key.mode]),
+      ...(isRift(key.mode)
+        ? [key.lane ? positionLabel(key.lane, language) : t("setups.laneNone")]
+        : []),
+    ].join(" · ");
+
+  // By champion, then mode and lane in the window's order.
+  const sorted = useMemo(() => {
+    const lane = (key: PresetKey) => (key.lane ? LANES.indexOf(key.lane) + 1 : 0);
+    const named = (key: PresetKey) =>
+      catalog?.champions.get(key.championId)?.shortName ?? `#${key.championId}`;
+    return [...(list ?? [])].sort(
+      (a, b) =>
+        named(a.key).localeCompare(named(b.key), "zh-CN") ||
+        MODES.indexOf(a.key.mode) - MODES.indexOf(b.key.mode) ||
+        lane(a.key) - lane(b.key),
+    );
+  }, [list, catalog]);
+  const taken = useMemo(() => new Set((list ?? []).map((saved) => keyOf(saved.key))), [list]);
+
+  const run = async (
+    saved: SavedSetup,
+    action: NonNullable<Busy>["action"],
+    call: () => Promise<SavedSetup[]>,
+    said: string,
+  ) => {
+    setBusy({ key: keyOf(saved.key), action });
+    try {
+      setList(await call());
+      setOpen(null);
+      toast(said, "ok");
+    } catch (error) {
+      if (errorCode(error) === "stale" && action !== "update") {
+        // Gone meanwhile, or changed from champ select: the list is read again.
+        loaded.reload();
+        toast(t("setups.gone"), "danger");
+      } else if (errorCode(error) === "stale" || errorCode(error) === "busy") {
+        toast(t("setups.updateOff"), "danger");
+      } else {
+        toast(errorMessage(error), "danger");
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = (saved: SavedSetup) => {
+    const key = keyOf(saved.key);
+    if (confirming !== key) {
+      setConfirming(key);
+      return;
+    }
+    setConfirming(null);
+    void run(
+      saved,
+      "delete",
+      () => store.backend.call("delete_loadout_preset", { key: saved.key }),
+      t("setups.deleted"),
+    );
+  };
+
+  if (loaded.error !== undefined && list === null)
+    return (
+      <div className="py-3">
+        <ErrorNote
+          title={t("setups.loadFailed")}
+          detail={errorMessage(loaded.error)}
+          retryLabel={t("common.retry")}
+          onRetry={loaded.reload}
+        />
+      </div>
+    );
+  if (list === null)
+    return (
+      <div className="flex flex-col gap-2 py-3">
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-3 py-3">
+      <p className="text-[12px] leading-4 text-fg-muted">{t("setups.hint")}</p>
+      {sorted.length === 0 ? (
+        <EmptyState compact icon={Bookmark} title={t("setups.empty")}>
+          {t("setups.emptyHint")}
+        </EmptyState>
+      ) : (
+        <ul aria-label={t("setups.list")} className="flex flex-col">
+          {sorted.map((saved) => {
+            const key = keyOf(saved.key);
+            const label = `${name(saved.key.championId)} · ${where(saved.key)}`;
+            const updatable = inHand === `${saved.key.championId}:${saved.key.mode}`;
+            const working = (action: NonNullable<Busy>["action"]) =>
+              busy?.key === key && busy.action === action;
+            const editor = open?.key === key ? open.editor : null;
+            return (
+              <li
+                key={key}
+                aria-label={label}
+                className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0"
+              >
+                <div className="flex items-center gap-3">
+                  <ChampionIcon id={saved.key.championId} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-fg">
+                      {name(saved.key.championId)}
+                    </p>
+                    <p className="truncate text-[12px] text-fg-muted">
+                      {where(saved.key)}
+                      <span aria-hidden> · </span>
+                      <span title={backupTime(saved.setup.savedAt)}>
+                        {t("setups.savedAt", {
+                          time: relativeTime(saved.setup.savedAt, Date.now(), language),
+                        })}
+                      </span>
+                    </p>
+                  </div>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {updatable && (
+                      <Button
+                        size="sm"
+                        variant="accent"
+                        icon={RefreshCw}
+                        title={t("setups.updateHint")}
+                        loading={working("update")}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void run(
+                            saved,
+                            "update",
+                            () => store.backend.call("update_loadout_preset", { key: saved.key }),
+                            t("setups.updated"),
+                          )
+                        }
+                      >
+                        {t("setups.update")}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={Pencil}
+                      aria-expanded={editor === "spells"}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        setOpen(editor === "spells" ? null : { key, editor: "spells" })
+                      }
+                    >
+                      {t("setups.spells")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={Copy}
+                      aria-expanded={editor === "copy"}
+                      disabled={busy !== null}
+                      onClick={() => setOpen(editor === "copy" ? null : { key, editor: "copy" })}
+                    >
+                      {t("setups.copy")}
+                    </Button>
+                    {confirming === key ? (
+                      <Button size="sm" variant="danger" onClick={() => remove(saved)}>
+                        {t("setups.confirmDelete")}
+                      </Button>
+                    ) : (
+                      <IconButton
+                        icon={Trash2}
+                        tone="danger"
+                        label={t("setups.delete")}
+                        disabled={busy !== null}
+                        onClick={() => remove(saved)}
+                      />
+                    )}
+                  </span>
+                </div>
+                <div className="pl-12">
+                  <SetupLine setup={saved.setup} t={t} />
+                </div>
+                {editor === "spells" && (
+                  <div className="pl-12">
+                    <SpellsEditor
+                      saved={saved}
+                      busy={working("spells")}
+                      onCancel={() => setOpen(null)}
+                      onSave={(spells) =>
+                        void run(
+                          saved,
+                          "spells",
+                          () =>
+                            store.backend.call("set_loadout_preset_spells", {
+                              key: saved.key,
+                              spells,
+                            }),
+                          t("setups.spellsSaved"),
+                        )
+                      }
+                    />
+                  </div>
+                )}
+                {editor === "copy" && (
+                  <div className="pl-12">
+                    <CopyEditor
+                      saved={saved}
+                      taken={taken}
+                      busy={working("copy")}
+                      onCancel={() => setOpen(null)}
+                      onCopy={(to) =>
+                        void run(
+                          saved,
+                          "copy",
+                          () => store.backend.call("copy_loadout_preset", { from: saved.key, to }),
+                          t("setups.copied", {
+                            where: `${name(saved.key.championId)} · ${where(to)}`,
+                          }),
+                        )
+                      }
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -2,13 +2,14 @@
 // the user's own setups (我的方案), the setups an older winer remembered, and a way to take winer's
 // own changes back out.
 import type { LoadoutRule } from "@winer/shared";
-import { Eraser, Trash2 } from "lucide-react";
+import { Bookmark, Eraser, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
 import { useT } from "../../lib/i18n";
 import { useLive, useSettings, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
+import { useShell } from "../../shell/navigation";
 import { Badge, Button, Panel, Row, Toggle, toast } from "../../ui";
 
 export function LoadoutPanel({
@@ -24,6 +25,7 @@ export function LoadoutPanel({
 }) {
   const t = useT();
   const store = useStore();
+  const { openSettings } = useShell();
   // A setup saved in champ select is one more: champ select's view moving is when to count again.
   const revision = useLive((snapshot) => snapshot.champSelect?.loadout?.revision ?? 0);
   const phase = useLive((snapshot) => snapshot.phase);
@@ -61,6 +63,9 @@ export function LoadoutPanel({
         />
       </Row>
       <Row label={t("loadout.presets", { n: presets })} help={t("loadout.presetsHint")}>
+        <Button size="sm" variant="ghost" icon={Bookmark} onClick={() => openSettings("setups")}>
+          {t("loadout.presetsManage")}
+        </Button>
         <Button
           size="sm"
           variant="ghost"

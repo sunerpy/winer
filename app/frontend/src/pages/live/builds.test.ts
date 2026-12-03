@@ -9,8 +9,11 @@ import {
   availableTabs,
   defaultTab,
   hasNumbers,
+  listParts,
   rate,
   rateTone,
+  setupHolds,
+  setupItems,
   sourceOff,
   tabsOf,
 } from "./builds";
@@ -115,11 +118,12 @@ describe("build panel", () => {
       "已为 #202 应用召唤师技能（我的方案）；符文没有改动：没有空位放 winer 的符文页",
     );
     expect(applied(null, null, true)).toBe("#202 的符文没有改动：没有空位放 winer 的符文页");
+    // Changed by the player before the lock as well as after it: said without "just".
     expect(applied("client", null, false, ["spells"])).toBe(
-      "已为 #202 应用符文（客户端推荐）；召唤师技能你刚改过，没有覆盖",
+      "已为 #202 应用符文（客户端推荐）；召唤师技能是你自己改的，没有覆盖",
     );
     expect(applied(null, null, false, ["runes", "spells"])).toBe(
-      "#202 的符文和召唤师技能你刚改过，没有覆盖",
+      "#202 的符文和召唤师技能是你自己改的，没有覆盖",
     );
     const en = noticeText(
       {
@@ -136,8 +140,36 @@ describe("build panel", () => {
     expect(en).toBe(
       "Set up runes (my setup) and summoner spells (the client's recommendation) for #202",
     );
-    expect(zh({ kind: "itemSetWritten", championId: 202 })).toBe("已为 #202 写入装备方案");
+    expect(zh({ kind: "itemSetWritten", championId: 202, origin: "recommended" })).toBe(
+      "已为 #202 写入装备方案",
+    );
+    expect(zh({ kind: "itemSetWritten", championId: 202, origin: "mine" })).toBe(
+      "已为 #202 写入我的方案里的出装",
+    );
     expect(zh({ kind: "itemSetsFull" })).toBe(translate("zh-CN", "loadout.itemSetsFull"));
     expect(isFailure({ kind: "itemSetsFull" }), "drawn as a failure").toBe(true);
+  });
+
+  it("names what a setup of the player's holds, its items included", () => {
+    const zh = (key: Parameters<typeof translate>[1]) => translate("zh-CN", key);
+    const en = (key: Parameters<typeof translate>[1]) => translate("en", key);
+    const items = {
+      blocks: [
+        { name: "起始装备", items: [{ id: 1056, count: 1 }] },
+        { name: "空", items: [] },
+        { name: "核心装备", items: [{ id: 6655, count: 1 }] },
+      ],
+    };
+    const page = { primaryStyle: 8100, subStyle: 8200, perks: [8112] };
+    expect(setupItems(items)).toEqual([1056, 6655]);
+    expect(setupItems(null)).toEqual([]);
+    const all = setupHolds({ runes: page, spells: [4, 14], items, savedAt: 1 });
+    expect(all).toEqual(["runes", "spells", "items"]);
+    expect(listParts(all, zh)).toBe("符文、召唤师技能和出装");
+    expect(listParts(all, en)).toBe("runes, summoner spells and items");
+    const spells = setupHolds({ runes: null, spells: [4, 14], items: { blocks: [] }, savedAt: 1 });
+    expect(spells, "a set without items holds none").toEqual(["spells"]);
+    expect(listParts(spells, zh)).toBe("召唤师技能");
+    expect(listParts(["runes", "items"], zh)).toBe("符文和出装");
   });
 });

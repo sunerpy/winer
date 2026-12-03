@@ -532,6 +532,8 @@ pub struct SummonerSpell {
     pub name: String,
     pub description: String,
     pub icon_path: String,
+    /// The game modes that offer it (`CLASSIC`, `ARAM`, `KIWI`, `CHERRY`, …).
+    pub game_modes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]

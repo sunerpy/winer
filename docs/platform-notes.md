@@ -180,6 +180,21 @@ for one client build or one privilege level, it says so.
   matchmade champ selects run on, not measured), logs what the session shows (debug,
   `the session shows the action open`), and reports a failure while the action stays open. A hovered ban was completed when the ban turn's timer ran out. Locking a pick with
   the one `PATCH` is not measured: a lone custom player's lock starts the game.
+- **The current rune page in champ select** (one capture, `fixtures/loadout/perks-currentpage.json`
+  and `perks-pages.json`): with no page of the player's in use, the current page was the client's
+  temporary page `皮城女警 - 强攻` (`isTemporary: true`, `recommendationChampionId: 51`, a
+  `runeRecommendationId`), holding the client's recommended runes for Caitlyn. Not measured: when
+  the client makes that page over as the champion in hand changes (a hover, the lock, an ARAM swap),
+  whether a temporary page the player edits stays temporary and keeps its
+  `recommendationChampionId`, and whether the client changes the current page or the spells by
+  itself in any other case (Quickplay's `quickPlayChampionIds` pages, say). winer takes a change
+  that lands on the temporary page for the client's when another champion is in hand than at the
+  read before, or when the temporary page before named another champion
+  (`service::loadout::page_change`), and every other change it did not write for the player's,
+  which the loadout rule then leaves.
+- **Item sets edited in the client's editor**: not measured whether the editor keeps a set's `uid`,
+  by which winer finds its own sets again (`ItemSets::ours_for`), nor its title or its associated
+  champion and maps.
 
 ## Profile and chat presence
 

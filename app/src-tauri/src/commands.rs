@@ -11,7 +11,10 @@ use winer_core::{
     bridge::Bridge,
     builds::{Build, RunePage},
     export::{self, ExportFormat},
-    loadout::{LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome},
+    loadout::{
+        LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome, PresetKey,
+        SavedSetup,
+    },
     notes::{NoteEntry, NoteTag, PlayerNote},
     plugin::PluginStatus,
     profile::{ChallengeProfile, Crest, CrestChange, IconChange, SkinChoice},
@@ -107,6 +110,12 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         clear_loadouts,
         clear_loadout_presets,
         loadout_action,
+        // 设置 › 我的方案.
+        list_loadout_presets,
+        delete_loadout_preset,
+        copy_loadout_preset,
+        set_loadout_preset_spells,
+        update_loadout_preset,
         // The callout typed into the game's chat.
         preview_game_callout,
         // The Phrases page's quick phrases (快捷语) and the Comebacks page's downloaded library.
@@ -705,6 +714,56 @@ async fn loadout_action<R: Runtime>(
     Ok(service(&app).loadout_action(target, action).await?)
 }
 
+// 设置 › 我的方案: the user's setups one by one. Each change answers with the whole list.
+
+/// Every setup of the user's own, with what each is for.
+#[tauri::command]
+async fn list_loadout_presets<R: Runtime>(app: AppHandle<R>) -> Result<Vec<SavedSetup>> {
+    Ok(service(&app).loadout_presets())
+}
+
+/// Deletes the setup `key` names.
+#[tauri::command]
+async fn delete_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.delete_loadout_preset(key)).await
+}
+
+/// Copies the setup `from` names to another kind of game or lane, `to`, in place of any there.
+#[tauri::command]
+async fn copy_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    from: PresetKey,
+    to: PresetKey,
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.copy_loadout_preset(from, to)).await
+}
+
+/// Puts two other summoner spells in the setup `key` names.
+#[tauri::command]
+async fn set_loadout_preset_spells<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+    spells: [i64; 2],
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.set_loadout_preset_spells(key, spells)).await
+}
+
+/// Takes the client's current runes, spells and items into the setup `key` names, in champ select
+/// with its champion in hand.
+#[tauri::command]
+async fn update_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+) -> Result<Vec<SavedSetup>> {
+    Ok(service(&app).update_loadout_preset(key).await?)
+}
+
 // The callout typed into the game's chat.
 
 /// What the callout's shortcut would type in the game under `rule` and `general`, shown with the
@@ -980,6 +1039,45 @@ mod tests {
             assert_eq!(
                 get_loadout_summary(handle.clone()).await.unwrap().presets,
                 0
+            );
+            // 设置 › 我的方案: a file of setups needs no client, taking one from it does.
+            let jhin = PresetKey {
+                champion_id: 202,
+                mode: Mode::Ranked,
+                lane: None,
+            };
+            assert!(
+                list_loadout_presets(handle.clone())
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            for error in [
+                delete_loadout_preset(handle.clone(), jhin)
+                    .await
+                    .unwrap_err(),
+                copy_loadout_preset(
+                    handle.clone(),
+                    jhin,
+                    PresetKey {
+                        mode: Mode::Aram,
+                        ..jhin
+                    },
+                )
+                .await
+                .unwrap_err(),
+                set_loadout_preset_spells(handle.clone(), jhin, [4, 7])
+                    .await
+                    .unwrap_err(),
+            ] {
+                assert_eq!(error.code, ErrorCode::Stale, "{}", error.message);
+            }
+            assert_eq!(
+                update_loadout_preset(handle.clone(), jhin)
+                    .await
+                    .unwrap_err()
+                    .code,
+                ErrorCode::NotConnected
             );
             let target = LoadoutTarget {
                 game_id: 1,

@@ -19,7 +19,7 @@ async function backend(): Promise<Backend> {
   // constant, so a release bundle carries neither this branch nor the demo module.
   if (import.meta.env.DEV && !isTauri()) {
     const { demoBackend } = await import("./lib/demo");
-    return demoBackend({ inGame: details });
+    return demoBackend({ inGame: details, setups: true });
   }
   return tauriBackend;
 }

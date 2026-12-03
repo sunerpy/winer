@@ -10,6 +10,7 @@ import type {
 } from "@winer/shared";
 import {
   BookOpen,
+  Bookmark,
   Check,
   Copy,
   ExternalLink,
@@ -45,12 +46,14 @@ import {
 import { DetailsHotkeyRows, HotkeyRow } from "./HotkeyRow";
 import { BuildSettingsRows } from "./BuildSettings";
 import { DiagnosticsRow } from "./DiagnosticsRow";
+import { SetupsSection } from "./SetupsSection";
 import { StorageRows } from "./StorageRows";
 import { updateLine } from "./UpdateDialog";
 
 const SECTIONS: { id: SettingsSection; label: MessageKey; icon: typeof Palette }[] = [
   { id: "appearance", label: "settings.appearance", icon: Palette },
   { id: "general", label: "settings.general", icon: SlidersHorizontal },
+  { id: "setups", label: "settings.setups", icon: Bookmark },
   { id: "rating", label: "settings.rating", icon: Medal },
   { id: "about", label: "settings.about", icon: Info },
 ];
@@ -651,6 +654,7 @@ export function SettingsDialog({
   const panels: Record<SettingsSection, ReactNode> = {
     appearance: <AppearanceSection />,
     general: <GeneralSection />,
+    setups: <SetupsSection />,
     rating: <RatingSection />,
     about: <AboutSection onOpenUpdate={onOpenUpdate} />,
   };

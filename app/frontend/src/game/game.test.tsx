@@ -443,6 +443,7 @@ function augmentStore(): AppStore {
       items: [],
       spells: [],
       perks: [],
+      modeSpells: [],
       queues: [{ id: 2400, name: "海克斯大乱斗", gameMode: "KIWI", ranked: false }],
       augments: [
         { id: 1004, name: "回归基本功", icon: "", rarity: "prismatic" },
@@ -696,6 +697,7 @@ describe("TeamBoard", () => {
         items: [],
         spells: [],
         perks: [],
+        modeSpells: [],
         augments: [],
         queues: [
           { id: 2400, name: "海克斯大乱斗", gameMode: "KIWI", ranked: false },
@@ -783,6 +785,7 @@ describe("the team board's picks, mastery and ranked records", () => {
         items: [],
         spells: [],
         perks: [],
+        modeSpells: [],
         augments: [],
         queues: [{ id: 900, name: "无限乱斗 ", gameMode: "URF", ranked: false }],
       }),

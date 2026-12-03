@@ -1552,6 +1552,9 @@ impl Service {
             if previous != Some(session.game_id) {
                 live.champ_select_opened = Some(Instant::now());
             }
+            // Each session as it becomes the client's: a change of spells in it may be the
+            // player's own, which the rule then leaves (`loadout`).
+            live.loadout.session_read(&session);
             live.champ_select = Some(session.clone());
         }
         let focus = queue_focus(lock(&client.data).as_deref(), session.queue_id, "");

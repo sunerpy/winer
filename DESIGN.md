@@ -124,7 +124,16 @@ Groups and entries (glyph + label; the rail keeps the label as name and tooltip)
 Footer entries: the theme switch (opens a menu) and 设置 Settings (opens a dialog; carries
 `aria-haspopup="dialog"`, never `aria-current`). Collapse lives in the brand row, not the footer.
 
-The settings dialog's sections are 外观, 通用, 评级 and 关于, a vertical tab rail on the left. 通用
+The settings dialog's sections are 外观, 通用, 我的方案, 评级 and 关于, a vertical tab rail on the left.
+我的方案 lists the user's saved setups by champion, one row each with hairlines between: the 36px
+champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
+under it the keystone (22px) and the two styles (14px), the two spells and the items (20px, a small gap
+between the item set's blocks), a `fg-subtle` word where a part is missing. The row's actions sit at
+its right: 从当前更新 (accent, only on the setups of the champion in hand in its mode), 改召唤师技能
+and 复制到… (ghost), and a danger bin that turns into 确认删除 for four seconds. 改召唤师技能 and 复制到…
+open an inset block under the row: the mode's spells as 26px toggles (`aria-pressed`, an accent ring,
+two at most) with 取消 and 保存; or the mode as a Segmented, the lane as a second one on the Rift, the
+lines saying what the copy replaces or leaves behind, and 取消 and 复制. 通用
 holds the global shortcut that summons the window: its keys as `Kbd` caps, 更改快捷键 (a recorder
 that takes the next combination, Esc cancelling, while the shell lets the old one go) and a ✕ that
 turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. Under the

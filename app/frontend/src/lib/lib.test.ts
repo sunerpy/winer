@@ -315,6 +315,7 @@ describe("store", () => {
       items: [],
       spells: [],
       perks: [],
+      modeSpells: [],
       queues: [],
       augments: [],
     });

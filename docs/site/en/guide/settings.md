@@ -134,6 +134,33 @@ Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar.
   - **Default card for Share this game**: **Personal** or **Full game**, **Personal** by default.
     Arena has the personal card only.
 
+### My setups
+
+Every [setup of yours](/en/guide/automation#my-setup) you saved, by champion: the champion's icon
+and name, the mode (with the lane on ranked and normal games, **Any lane** for one saved without an
+assigned position), the runes (the keystone and the two styles' icons), the summoner spells, the
+items (in the item set's blocks) and when it was saved. With none saved, the section says how to
+save one.
+
+- **Change spells**: pick two of the summoner spells the mode offers, then **Save**. What a mode
+  offers follows the client's own spell list; the other modes list Summoner's Rift's. Without a
+  connected client the list is empty, so nothing can be changed.
+- **Copy to…**: choose another mode, and on ranked and normal games a lane, then **Copy**. A setup
+  saved there already is named first, and the copy replaces it. Copied to Hextech ARAM a setup
+  leaves its runes behind; spells the mode does not offer stay behind too (Smite copied to ARAM,
+  say), and the items go along as they are.
+- **Update from the client**: shown beside a setup only while champ select has its champion in hand
+  in a game of the same mode. It replaces the setup with the client's current rune page, summoner
+  spells and items; an incomplete rune page leaves the saved runes as they were. The items come as
+  they do when saving: the item set winer wrote into the client for the champion, else the
+  recommended build, and where there is neither the saved items stay. Runes are changed in the
+  client only; this brings them back into the setup.
+- **Delete**: the bin turns into **Delete it**; a second click deletes that setup alone. Left alone
+  for a few seconds, it turns back.
+
+**Manage**, on the **Automation** page's "My setups: N" row, opens this section too; **Clear my
+setups** on the same row still deletes them all at once.
+
 ### Rating
 
 The rating scheme, custom tiers, roast titles and the basis of every rating: see

@@ -1,8 +1,9 @@
 //! Runes, summoner spells, builds and item sets, carried out against the client: the champ-select
-//! hooks that set up the champion in hand (the user's own setup, else winer's recommendation) and
-//! write its item set; the view of it the window's and the client's panels draw, the current rune
-//! page read for it, and what those panels ask for; and the build panel's commands. What to do is
-//! decided in `crate::loadout`; the numbers come from `crate::builds`.
+//! hooks that set up the champion in hand (the user's own setup, else winer's recommendation),
+//! leaving what the player changed themselves (`Changes`), and write its item set; the view of it
+//! the window's and the client's panels draw, the current rune page read for it, and what those
+//! panels ask for; the build panel's commands; and 设置 › 我的方案's, on the user's setups one by
+//! one. What to do is decided in `crate::loadout`; the numbers come from `crate::builds`.
 
 use std::{
     collections::HashMap,
@@ -23,10 +24,10 @@ use super::{Client, CoreError, SUMMONER, Service, lock, now_ms, queue_mode};
 use crate::{
     builds::{self, Build, BuildSource, Known, Query, RunePage, StyleBook},
     loadout::{
-        self, AppliedLoadout, ItemSets, LoadoutAction, LoadoutCurrent, LoadoutDone, LoadoutPart,
-        LoadoutRecommendation, LoadoutStore, LoadoutSummary, LoadoutTarget, LoadoutView,
-        PageOutcome, PageTarget, PerkInventory, PerkPage, Plan, RecommendationState,
-        RecommendedPage, Setup, Watch,
+        self, AppliedLoadout, ItemBuild, ItemSets, LoadoutAction, LoadoutCurrent, LoadoutDone,
+        LoadoutOrigin, LoadoutPart, LoadoutRecommendation, LoadoutStore, LoadoutSummary,
+        LoadoutTarget, LoadoutView, PageOutcome, PageTarget, PerkInventory, PerkPage, Plan,
+        PresetKey, RecommendationState, RecommendedPage, SavedSetup, Setup, Watch,
     },
     model::{ChampSelectSession, PerkStyles, Summoner},
     settings::{BuildSettings, Mode, Settings},
@@ -102,13 +103,189 @@ pub(super) struct RecommendationKey {
     builds: BuildSettings,
 }
 
+/// What a panel's request looked up before winer's turn, each for the actions that need it.
+#[derive(Default)]
+struct Looked {
+    /// Back to recommended's recommendation.
+    recommended: Option<LoadoutRecommendation>,
+    /// The build an item set is written from.
+    build: Option<Arc<Build>>,
+    /// The items a save keeps (`Service::items_to_save`).
+    items: Option<ItemBuild>,
+}
+
 /// What winer put on the client in a champ select, so a change of the player's is told from its own.
+/// Kept as each write is sent, before the client answers: the event of the change can come first.
 #[derive(Clone, Debug, Default)]
 struct Written {
     game_id: i64,
-    /// The page written and the runes on it.
+    /// The page written and the runes on it; id 0 for a new page the client has not named yet.
     page: Option<(i64, RunePage)>,
     spells: Option<[i64; 2]>,
+}
+
+/// What the player changed themselves in the champ select under way, by the champion in hand when
+/// they did, before or after it was locked in: the rule leaves each such half while the client
+/// still holds it as they made it. Told from every read of the local player's spells (each
+/// session) and of the current rune page (`Service::note_page`); what winer wrote is not theirs
+/// (`Written`), nor the client's own temporary page following the champion in hand (`page_change`).
+#[derive(Clone, Debug, Default)]
+struct Changes {
+    game_id: i64,
+    /// The last two spells read, both set, with the champion in hand then.
+    spells: Option<(Option<i64>, [i64; 2])>,
+    /// The last current page read, with the champion in hand then.
+    page: Option<(Option<i64>, PerkPage)>,
+    /// The player's latest change of each half, by the champion in hand when they made it.
+    made: HashMap<i64, Made>,
+}
+
+/// What the player made for one champion: the page they changed or made current, with its runes
+/// then (whole or not), and the two spells they took.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Made {
+    page: Option<(i64, RunePage)>,
+    spells: Option<[i64; 2]>,
+}
+
+/// Who changed the current page between two reads in one champ select.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PageChange {
+    /// The same page with the same runes.
+    None,
+    /// The page winer wrote, with the runes it wrote.
+    Winers,
+    /// The client's temporary page, made for the champion in hand as it comes or goes.
+    Clients,
+    /// Any other change: the player's.
+    Players,
+}
+
+impl Changes {
+    /// Starts over for another champ select.
+    fn follow(&mut self, game_id: i64) {
+        if self.game_id != game_id {
+            *self = Self {
+                game_id,
+                ..Self::default()
+            };
+        }
+    }
+
+    /// Takes the local player's spells in `session`. A change from the last two read is the
+    /// player's, for the champion in hand now, unless it is the two winer set. A read with a spell
+    /// unset says nothing: the client fills them in.
+    fn spells_read(&mut self, session: &ChampSelectSession, written: &Written) {
+        self.follow(session.game_id);
+        let now = spells_of(session);
+        if now[0] <= 0 || now[1] <= 0 {
+            return;
+        }
+        let held = loadout::champion_in_hand(session);
+        if let Some((_, before)) = self.spells
+            && changed_spells(before, now, written, session.game_id)
+            && let Some(champion) = held
+        {
+            self.made.entry(champion).or_default().spells = Some(now);
+        }
+        self.spells = Some((held, now));
+    }
+
+    /// Takes a read of the current page in champ select `game_id`, `held` in hand then. A read
+    /// that failed, or found no page, says nothing.
+    fn page_read(
+        &mut self,
+        game_id: i64,
+        held: Option<i64>,
+        page: Option<&PerkPage>,
+        written: &Written,
+    ) {
+        self.follow(game_id);
+        let Some(page) = page else {
+            return;
+        };
+        if let Some((held_before, before)) = &self.page
+            && page_change((*held_before, before), (held, page), written, game_id)
+                == PageChange::Players
+            && let Some(champion) = held
+        {
+            self.made.entry(champion).or_default().page = Some((page.id, page.choices()));
+        }
+        self.page = Some((held, page.clone()));
+    }
+
+    /// What the player made for `champion` in champ select `game_id`.
+    fn made(&self, game_id: i64, champion: i64) -> Option<&Made> {
+        self.made.get(&champion).filter(|_| self.game_id == game_id)
+    }
+}
+
+/// Who changed the current page from `before` to `now`, each with the champion in hand when it was
+/// read. The client keeps a temporary page (`isTemporary`) with its recommended runes for the
+/// champion in hand and makes it over for the next one: a change that lands on it is the client's
+/// when it comes with another champion in hand, or when the temporary page before named another
+/// champion (`recommendationChampionId`), whichever of the session and the page came first. Pages
+/// of the player's own the client is not known to change by itself. Neither is measured on a live
+/// client (`docs/platform-notes.md`). Where the two cannot be told apart, the change is taken for
+/// the player's: left standing, it costs a half not set up, which the notice says, where taken for
+/// the client's it would be written over.
+fn page_change(
+    before: (Option<i64>, &PerkPage),
+    now: (Option<i64>, &PerkPage),
+    written: &Written,
+    game_id: i64,
+) -> PageChange {
+    let ((held_before, before), (held_now, now)) = (before, now);
+    if loadout::same_page(Some(before), Some(now)) {
+        return PageChange::None;
+    }
+    let winers = written.game_id == game_id
+        && written.page.as_ref().is_some_and(|(id, runes)| {
+            (*id == 0 || now.id == *id) && now.runes().as_ref() == Some(runes)
+        });
+    if winers {
+        return PageChange::Winers;
+    }
+    let clients = now.is_temporary
+        && (held_before != held_now
+            || (before.is_temporary
+                && before.recommendation_champion_id != now.recommendation_champion_id));
+    if clients {
+        PageChange::Clients
+    } else {
+        PageChange::Players
+    }
+}
+
+/// Leaves out of `plan` each half the player changed themselves for the champion (`made`) and the
+/// client still holds as they made it: their page with the runes then, their two spells. A read of
+/// the page that failed (`page` `None`) counts as holding it. A half the client no longer holds,
+/// as after a champion swapped away and back, is set up again. Returns the halves left out where
+/// the rule would have put up something else.
+fn keep_made(
+    plan: &mut Plan,
+    made: &Made,
+    page: Option<&PerkPage>,
+    spells: [i64; 2],
+) -> Vec<LoadoutPart> {
+    let mut kept = Vec::new();
+    if let (Some((runes, _)), Some((id, theirs))) = (&plan.runes, &made.page)
+        && page.is_none_or(|page| page.id == *id && page.choices() == *theirs)
+    {
+        if runes != theirs {
+            kept.push(LoadoutPart::Runes);
+        }
+        plan.runes = None;
+    }
+    if let (Some((wanted, _)), Some(theirs)) = (plan.spells, made.spells)
+        && loadout::same_spells(spells, theirs)
+    {
+        if !loadout::same_spells(wanted, theirs) {
+            kept.push(LoadoutPart::Spells);
+        }
+        plan.spells = None;
+    }
+    kept
 }
 
 /// What the player put up from a panel for a champion: the rule leaves each half as it is while the
@@ -146,6 +323,23 @@ fn note_asked(
     *slot = Some((game_id, champion, asked));
 }
 
+/// Keeps what winer is about to write in the champ select under way (`change`), so the change it
+/// makes is not taken for the player's; nothing outside champ select.
+fn note_written(client: &Client, change: impl FnOnce(&mut Written)) {
+    let mut live = lock(&client.live);
+    let Some(game_id) = live.champ_select.as_ref().map(|session| session.game_id) else {
+        return;
+    };
+    let written = &mut live.loadout.written;
+    if written.game_id != game_id {
+        *written = Written {
+            game_id,
+            ..Written::default()
+        };
+    }
+    change(written);
+}
+
 /// The champ select under way and the champion in hand in it, for a write the build panel asked.
 fn in_hand(client: &Client) -> Option<(i64, i64)> {
     let live = lock(&client.live);
@@ -159,6 +353,11 @@ pub(super) struct LoadoutLive {
     watch: Watch,
     /// The current rune page as last read, in champ select `.0`; `None` inside where there is none.
     page: Option<(i64, Option<PerkPage>)>,
+    /// Reads of the current page, counted as each one starts: one that started before the read
+    /// kept last answers about an older page, and is dropped (`Service::note_page`).
+    reads: u64,
+    /// The read the page above came from.
+    page_read: u64,
     /// A task reads the current page for this champ select (`Service::poll_pages`).
     polling: Option<i64>,
     /// winer's recommendation for the champion in hand: what it is for, and what came of it.
@@ -168,6 +367,8 @@ pub(super) struct LoadoutLive {
     written: Written,
     /// What the player asked for from a panel in champ select `.0` for champion `.1`.
     asked: Option<(i64, i64, Asked)>,
+    /// What the player changed themselves, champion by champion.
+    changes: Changes,
     /// The view drawn last, with revision 0, and the revision it was given.
     last_view: Option<(LoadoutView, u32)>,
 }
@@ -176,11 +377,25 @@ impl LoadoutLive {
     /// Forgets what was read and done for one champ select; the watch follows game ids itself.
     pub(super) fn reset_champ_select(&mut self) {
         self.page = None;
+        self.page_read = 0;
         self.recommendation = None;
         self.applied = None;
         self.written = Written::default();
         self.asked = None;
+        self.changes = Changes::default();
         self.last_view = None;
+    }
+
+    /// Takes the champ-select session that is the client's now, as it becomes so: a change of
+    /// spells in it may be the player's own.
+    pub(super) fn session_read(&mut self, session: &ChampSelectSession) {
+        self.changes.spells_read(session, &self.written);
+    }
+
+    /// The next read of the current page, as it starts.
+    fn start_read(&mut self) -> u64 {
+        self.reads += 1;
+        self.reads
     }
 
     /// What the player asked for from a panel for `champion` in champ select `game_id`.
@@ -230,24 +445,6 @@ async fn current_page(lcu: &Lcu) -> Option<PerkPage> {
             debug!(%error, "current rune page unavailable");
             None
         })
-}
-
-/// Whether the player made another page current, or changed the runes on it, between two reads:
-/// a change that is the page winer wrote itself is not theirs.
-fn changed_page(
-    before: Option<&PerkPage>,
-    now: Option<&PerkPage>,
-    written: &Written,
-    game_id: i64,
-) -> bool {
-    if loadout::same_page(before, now) {
-        return false;
-    }
-    let winers = written.game_id == game_id
-        && written.page.as_ref().is_some_and(|(id, runes)| {
-            now.is_some_and(|now| now.id == *id && now.runes().as_ref() == Some(runes))
-        });
-    !winers
 }
 
 /// Whether the player changed their spells between two reads; winer's own change is not theirs.
@@ -350,6 +547,15 @@ impl Service {
         if wants_loadout(&settings, mode, self.plugins()) && loadout::takes_runes(mode) {
             self.poll_pages(client, session.game_id);
         }
+        let lane = session
+            .local_player()
+            .and_then(|me| Position::parse(&me.assigned_position));
+        // An item set goes up for the champion just taken: the items of the user's own setup with
+        // the rule on, else winer's recommended set where that switch is on.
+        let item_set_wanted = (settings.builds.enabled
+            && settings.automation.writes_item_sets(Some(mode)))
+            || loadout::held_champion(session)
+                .is_some_and(|champion| self.saved_items(champion, mode, lane).is_some());
         let (setup, item_set) = {
             let mut live = lock(&client.live);
             let state = &mut live.loadout;
@@ -358,23 +564,30 @@ impl Service {
             } else {
                 None
             };
-            let item_set =
-                if settings.builds.enabled && settings.automation.writes_item_sets(Some(mode)) {
-                    state.watch.item_set_due(session)
-                } else {
-                    None
-                };
+            let item_set = if item_set_wanted {
+                state.watch.item_set_due(session)
+            } else {
+                None
+            };
             (setup, item_set)
         };
         if let Some(champion) = setup {
             self.set_up(client, champion, mode, session.game_id);
         }
         if let Some(champion) = item_set {
-            let lane = session
-                .local_player()
-                .and_then(|me| Position::parse(&me.assigned_position));
             self.write_item_set_by_rule(client, champion, mode, lane, session.game_id);
         }
+    }
+
+    /// The items of the user's own setup for `champion` in a game of `mode` (and `lane`, on the
+    /// Rift), where the rule that sets up their setups acts in that mode.
+    fn saved_items(&self, champion: i64, mode: Mode, lane: Option<Position>) -> Option<ItemBuild> {
+        if !self.settings().automation.restores_loadout(Some(mode)) {
+            return None;
+        }
+        self.mine(&loadout::preset_keys(champion, mode, lane))?
+            .items
+            .filter(|items| !items.is_empty())
     }
 
     /// Called with every gameflow phase: outside champ select the watch starts over, so the next
@@ -419,11 +632,12 @@ impl Service {
                 if !wanted {
                     break;
                 }
+                let read = lock(&client.live).loadout.start_read();
                 let page = current_page(&client.lcu).await;
                 if !service.is_current(&client) {
                     break;
                 }
-                if service.note_page(&client, game_id, page, "poll") {
+                if service.note_page(&client, game_id, page, "poll", read) {
                     service.render(&client);
                 }
                 sleep(PAGE_POLL).await;
@@ -438,37 +652,51 @@ impl Service {
     /// The client said its current rune page changed (`CURRENT_PAGE`'s event).
     pub(super) fn on_current_page(&self, client: &Client, page: Option<PerkPage>) {
         let game_id = {
-            let live = lock(&client.live);
-            live.champ_select
+            let mut live = lock(&client.live);
+            let game_id = live
+                .champ_select
                 .as_ref()
                 .filter(|_| live.phase == Phase::ChampSelect)
-                .map(|session| session.game_id)
+                .map(|session| session.game_id);
+            game_id.map(|game_id| (game_id, live.loadout.start_read()))
         };
-        if let Some(game_id) = game_id
-            && self.note_page(client, game_id, page, "event")
+        if let Some((game_id, read)) = game_id
+            && self.note_page(client, game_id, page, "event", read)
         {
             self.render(client);
         }
     }
 
-    /// Keeps `page`, read from `source`, as champ select `game_id`'s current page; whether it is
-    /// another than the one kept.
+    /// Keeps `page`, read from `source` by read `read` (`LoadoutLive::start_read`), as champ select
+    /// `game_id`'s current page, and tells a change of the player's in it from winer's and the
+    /// client's (`Changes`); whether it is another than the one kept. A read that started before
+    /// the one kept answers about an older page, and is dropped.
     fn note_page(
         &self,
         client: &Client,
         game_id: i64,
         page: Option<PerkPage>,
         source: &str,
+        read: u64,
     ) -> bool {
         let mut live = lock(&client.live);
-        let open = live
+        let held = live
             .champ_select
             .as_ref()
-            .is_some_and(|session| session.game_id == game_id);
-        if !open {
+            .filter(|session| session.game_id == game_id)
+            .map(loadout::champion_in_hand);
+        let Some(held) = held else {
+            return false;
+        };
+        let state = &mut live.loadout;
+        if read < state.page_read {
             return false;
         }
-        let changed = match &live.loadout.page {
+        state.page_read = read;
+        state
+            .changes
+            .page_read(game_id, held, page.as_ref(), &state.written);
+        let changed = match &state.page {
             Some((game, kept)) if *game == game_id => {
                 kept.as_ref()
                     .map(|page| (page.id, &page.name, page.runes()))
@@ -484,15 +712,22 @@ impl Service {
                 page = page.as_ref().map(|page| page.id),
                 "the current rune page"
             );
-            live.loadout.page = Some((game_id, page));
+            state.page = Some((game_id, page));
         }
         changed
     }
 
+    /// Reads the current page now, keeps it (`note_page`, as from `source`) and returns it.
+    async fn read_page(&self, client: &Client, game_id: i64, source: &str) -> Option<PerkPage> {
+        let read = lock(&client.live).loadout.start_read();
+        let page = current_page(&client.lcu).await;
+        self.note_page(client, game_id, page.clone(), source, read);
+        page
+    }
+
     /// Reads the current page again now, after a write.
     async fn refresh_page(&self, client: &Client, game_id: i64) {
-        let page = current_page(&client.lcu).await;
-        self.note_page(client, game_id, page, "write");
+        self.read_page(client, game_id, "write").await;
     }
 
     /// The view of the local player's champion in champ select (`LoadoutView`), from what is known
@@ -725,8 +960,9 @@ impl Service {
     }
 
     /// Sets up `champion`, now that it is the player's: each half from the user's own setup where it
-    /// has that half, else the recommendation (`loadout::plan`). A half the player changes while
-    /// winer looks the recommendation up, or put up from a panel and still has, stays as it is.
+    /// has that half, else the recommendation (`loadout::plan`). A half the player changed
+    /// themselves while the champion was in hand, before or after it was locked in (`Changes`), or
+    /// put up from a panel, stays as it is while the client still holds it.
     fn set_up(&self, client: &Client, champion: i64, mode: Mode, game_id: i64) {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
@@ -739,8 +975,6 @@ impl Service {
             }
             let lane = lane_of(&session, mode);
             let keys = loadout::preset_keys(champion, mode, lane);
-            let spells_before = spells_of(&session);
-            let page_before = current_page(&client.lcu).await;
             let mine = service.mine(&keys);
             let recommended =
                 if loadout::whole(mine.as_ref()) || !settings.automation.loadout.recommended {
@@ -778,12 +1012,17 @@ impl Service {
             if plan.is_empty() {
                 return;
             }
-            let page_now = current_page(&client.lcu).await;
-            let (written, asked) = {
+            // Read through `note_page`, so a change of the player's in it counts below.
+            let page_now = if loadout::takes_runes(mode) {
+                service.read_page(&client, game_id, "set-up").await
+            } else {
+                None
+            };
+            let (asked, made) = {
                 let live = lock(&client.live);
                 (
-                    live.loadout.written.clone(),
                     live.loadout.asked_for(game_id, champion),
+                    live.loadout.changes.made(game_id, champion).cloned(),
                 )
             };
             let mut kept = Vec::new();
@@ -818,17 +1057,17 @@ impl Service {
                     }
                 }
             }
-            if plan.runes.is_some()
-                && changed_page(page_before.as_ref(), page_now.as_ref(), &written, game_id)
-            {
-                plan.runes = None;
-                kept.push(LoadoutPart::Runes);
+            // What the player changed themselves for this champion, and the client still holds.
+            if let Some(made) = made {
+                kept.extend(keep_made(
+                    &mut plan,
+                    &made,
+                    page_now.as_ref(),
+                    spells_of(&session),
+                ));
             }
-            if plan.spells.is_some()
-                && changed_spells(spells_before, spells_of(&session), &written, game_id)
-            {
-                plan.spells = None;
-                kept.push(LoadoutPart::Spells);
+            if plan.is_empty() && kept.is_empty() {
+                return;
             }
             let (applied, errors) = service.carry_out(&client, game_id, champion, &plan).await;
             if !errors.is_empty() {
@@ -1038,10 +1277,22 @@ impl Service {
             ),
             _ => None,
         };
+        // A save keeps the items with the runes and spells: winer's set in the client, else the
+        // build panel's numbers, which can take seconds too.
+        let items = match action {
+            LoadoutAction::SaveMine => {
+                self.items_to_save(&client, view.champion_id, view.mode, view.lane)
+                    .await
+            }
+            _ => None,
+        };
+        let looked = Looked {
+            recommended,
+            build,
+            items,
+        };
         let _turn = self.inner.loadout.acting.lock().await;
-        let done = self
-            .act_on(&client, &target, &view, action, recommended, build)
-            .await;
+        let done = self.act_on(&client, &target, &view, action, looked).await;
         self.refresh_page(&client, target.game_id).await;
         self.render_current(&client);
         done
@@ -1054,11 +1305,15 @@ impl Service {
         target: &LoadoutTarget,
         asked_on: &LoadoutView,
         action: LoadoutAction,
-        recommended: Option<LoadoutRecommendation>,
-        build: Option<Arc<Build>>,
+        looked: Looked,
     ) -> Result<LoadoutDone, CoreError> {
         let stale = || CoreError::Stale("that option is not in the view any more".into());
         let (game_id, champion) = (target.game_id, target.champion_id);
+        let Looked {
+            recommended,
+            build,
+            items,
+        } = looked;
         if let LoadoutAction::WriteItemSet = action {
             let build = build.ok_or_else(stale)?;
             self.still_on(client, target, asked_on.mode, asked_on.lane)?;
@@ -1102,27 +1357,40 @@ impl Service {
                 self.carry_out_asked(client, game_id, champion, &plan).await
             };
         }
-        let (view, session) = self.loadout_target(client, target)?;
+        if let LoadoutAction::SaveMine = action {
+            // The items were looked up before the turn, so the view may have moved on; what is
+            // kept is read now.
+            let (mode, lane) = (asked_on.mode, asked_on.lane);
+            let session = self.still_on(client, target, mode, lane)?;
+            // No rune page is kept where the game takes none.
+            let page = if loadout::takes_runes(mode) {
+                current_page(&client.lcu).await
+            } else {
+                None
+            };
+            let mut setup = loadout::current_setup(page.as_ref(), spells_of(&session), now_ms())
+                .ok_or_else(|| {
+                    CoreError::Invalid("no full rune page nor two spells to keep".into())
+                })?;
+            let key = loadout::preset_key(champion, mode, lane);
+            // Where neither the client's set nor the numbers answered, the items saved before stay.
+            setup.items = items.or_else(|| {
+                self.inner
+                    .loadout
+                    .presets
+                    .find(std::slice::from_ref(&key))
+                    .and_then(|(_, saved)| saved.items)
+            });
+            let with_items = setup.items.is_some();
+            let service = self.clone();
+            tokio::task::spawn_blocking(move || service.inner.loadout.presets.put(key, setup))
+                .await
+                .map_err(|error| CoreError::Io(std::io::Error::other(error)))??;
+            info!(champion, ?mode, with_items, "the player's setup kept");
+            return Ok(LoadoutDone::default());
+        }
+        let (view, _) = self.loadout_target(client, target)?;
         match action {
-            LoadoutAction::SaveMine => {
-                // No rune page is kept where the game takes none.
-                let page = if loadout::takes_runes(view.mode) {
-                    current_page(&client.lcu).await
-                } else {
-                    None
-                };
-                let setup = loadout::current_setup(page.as_ref(), spells_of(&session), now_ms())
-                    .ok_or_else(|| {
-                        CoreError::Invalid("no full rune page nor two spells to keep".into())
-                    })?;
-                let key = loadout::preset_key(champion, view.mode, view.lane);
-                let service = self.clone();
-                tokio::task::spawn_blocking(move || service.inner.loadout.presets.put(key, setup))
-                    .await
-                    .map_err(|error| CoreError::Io(std::io::Error::other(error)))??;
-                info!(champion, mode = ?view.mode, "the player's setup kept");
-                Ok(LoadoutDone::default())
-            }
             LoadoutAction::ApplyRunes { index } => {
                 let recommendation = view.recommendation.ready().ok_or_else(stale)?;
                 let option = recommendation
@@ -1152,9 +1420,19 @@ impl Service {
             LoadoutAction::ApplyMine => {
                 let mine = view.mine.as_ref().ok_or_else(stale)?;
                 let plan = loadout::plan(Some(mine), None).for_mode(view.mode);
-                self.carry_out_asked(client, game_id, champion, &plan).await
+                let mut done = self
+                    .carry_out_asked(client, game_id, champion, &plan)
+                    .await?;
+                // The items kept with it go up as winer's item set, as at lock-in.
+                if let Some(items) = mine.items.as_ref().filter(|items| !items.is_empty()) {
+                    self.put_items(client, champion, view.mode, items).await?;
+                    done.item_set = true;
+                }
+                Ok(done)
             }
-            LoadoutAction::RestoreRecommended | LoadoutAction::WriteItemSet => {
+            LoadoutAction::RestoreRecommended
+            | LoadoutAction::WriteItemSet
+            | LoadoutAction::SaveMine => {
                 unreachable!("handled above")
             }
         }
@@ -1219,6 +1497,7 @@ impl Service {
                     .iter()
                     .find(|page| page.get("id").and_then(Value::as_i64) == Some(id))
                     .ok_or_else(|| CoreError::Invalid(format!("rune page {id} is gone")))?;
+                note_written(client, |written| written.page = Some((id, runes.clone())));
                 lcu.put(
                     &format!("{PAGES}/{id}"),
                     &loadout::page_body(page, &name, runes),
@@ -1227,10 +1506,12 @@ impl Service {
                 id
             }
             PageTarget::New => {
+                // Not named until the client answers: any page with these runes is winer's.
+                note_written(client, |written| written.page = Some((0, runes.clone())));
                 let created: Option<PerkPage> = lcu
                     .call(Method::POST, PAGES, &loadout::new_page_body(&name, runes))
                     .await?;
-                match created.map(|page| page.id).filter(|&id| id > 0) {
+                let id = match created.map(|page| page.id).filter(|&id| id > 0) {
                     Some(id) => id,
                     // An answer without the page: it is found again by its name.
                     None => lcu
@@ -1242,7 +1523,9 @@ impl Service {
                         .ok_or_else(|| {
                             CoreError::Invalid("the new rune page did not appear".into())
                         })?,
-                }
+                };
+                note_written(client, |written| written.page = Some((id, runes.clone())));
+                id
             }
             PageTarget::Full => return Ok(PageOutcome::NoPage),
         };
@@ -1250,17 +1533,6 @@ impl Service {
         let current: Option<PerkPage> = lcu.get_optional(CURRENT_PAGE).await?;
         if current.is_none_or(|page| page.id != id) {
             lcu.put(CURRENT_PAGE, &id).await?;
-        }
-        let mut live = lock(&client.live);
-        if let Some(game_id) = live.champ_select.as_ref().map(|session| session.game_id) {
-            let written = &mut live.loadout.written;
-            if written.game_id != game_id {
-                *written = Written {
-                    game_id,
-                    ..Written::default()
-                };
-            }
-            written.page = Some((id, runes.clone()));
         }
         Ok(PageOutcome::Written)
     }
@@ -1279,6 +1551,8 @@ impl Service {
             .map(|me| [me.spell1_id, me.spell2_id])
             .ok_or_else(|| CoreError::Invalid("not in champ select".into()))?;
         let spells = loadout::arrange_spells(current, wanted);
+        // Kept first: the session that shows them can come before the client's answer.
+        note_written(client, |written| written.spells = Some(spells));
         if spells != current {
             client
                 .lcu
@@ -1288,21 +1562,13 @@ impl Service {
                 )
                 .await?;
         }
-        let mut live = lock(&client.live);
-        if let Some(game_id) = live.champ_select.as_ref().map(|session| session.game_id) {
-            let written = &mut live.loadout.written;
-            if written.game_id != game_id {
-                *written = Written {
-                    game_id,
-                    ..Written::default()
-                };
-            }
-            written.spells = Some(spells);
-        }
         Ok(())
     }
 
-    /// Writes winer's item set for the champion now that it is the player's, once.
+    /// Writes winer's item set for the champion now that it is the player's, once: the items of the
+    /// user's own setup for it where it has some and the rule acts in the mode, else the
+    /// recommended build where the item-set switch acts in it. A setup saved or deleted meanwhile
+    /// counts as it is in winer's turn.
     fn write_item_set_by_rule(
         &self,
         client: &Client,
@@ -1313,19 +1579,39 @@ impl Service {
     ) {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
+            let recommends = || {
+                let settings = service.settings();
+                settings.builds.enabled && settings.automation.writes_item_sets(Some(mode))
+            };
             // The numbers first, outside the turn: the rune page does not wait for the internet.
-            let build = service.build(champion, mode, lane).await;
+            let build = if service.saved_items(champion, mode, lane).is_none() && recommends() {
+                Some(service.build(champion, mode, lane).await)
+            } else {
+                None
+            };
             let _turn = service.inner.loadout.acting.lock().await;
             if holding(&client, game_id, champion).is_none() {
                 return;
             }
-            let result = match build {
-                Ok(build) => service.put_item_set(&client, &build).await,
-                Err(error) => Err(error),
+            let (origin, result) = match (service.saved_items(champion, mode, lane), build) {
+                (Some(items), _) => (
+                    LoadoutOrigin::Mine,
+                    service.put_items(&client, champion, mode, &items).await,
+                ),
+                (None, Some(build)) if recommends() => (
+                    LoadoutOrigin::Recommended,
+                    match build {
+                        Ok(build) => service.put_item_set(&client, &build).await,
+                        Err(error) => Err(error),
+                    },
+                ),
+                // Nothing is to go up any more: the setup went meanwhile, or the switch did.
+                _ => return,
             };
             match result {
                 Ok(()) => service.notice(NoticeKind::ItemSetWritten {
                     champion_id: champion,
+                    origin,
                 }),
                 Err(CoreError::Full(_)) => service.notice(NoticeKind::ItemSetsFull),
                 Err(error) => service.notice(NoticeKind::Failed {
@@ -1339,19 +1625,63 @@ impl Service {
     /// Reads the client's item sets, puts winer's for `build` in, and writes them all back.
     async fn put_item_set(&self, client: &Client, build: &Build) -> Result<(), CoreError> {
         let language = self.settings().general.language;
-        let set = loadout::item_set(
-            build,
-            &self.champion_name(client, build.champion_id),
-            language,
-        );
+        let items = loadout::item_build(build, language);
+        self.put_items(client, build.champion_id, build.mode, &items)
+            .await
+    }
+
+    /// Reads the client's item sets, puts winer's holding `items` for `champion` in a game of
+    /// `mode` in (`ItemSets::with`), and writes them all back.
+    async fn put_items(
+        &self,
+        client: &Client,
+        champion: i64,
+        mode: Mode,
+        items: &ItemBuild,
+    ) -> Result<(), CoreError> {
+        let set =
+            loadout::item_set_of(champion, mode, &self.champion_name(client, champion), items);
         let (path, sets) = item_sets(&client.lcu).await?;
-        let sets = sets.with(build.champion_id, build.mode, set, now_ms().max(0) as u64);
+        let sets = sets.with(champion, mode, set, now_ms().max(0) as u64);
         client
             .lcu
             .put(&path, &sets)
             .await
             .map_err(item_sets_refused)?;
         Ok(())
+    }
+
+    /// The items to keep with a setup the user saves for `champion` in a game of `mode`: winer's
+    /// item set for it as the client holds it now, edits made in the client included
+    /// (`ItemSets::ours_for`), else what winer would write now from the build panel's numbers
+    /// (`loadout::item_build`); `None` where there is neither, which a save does without.
+    async fn items_to_save(
+        &self,
+        client: &Client,
+        champion: i64,
+        mode: Mode,
+        lane: Option<Position>,
+    ) -> Option<ItemBuild> {
+        match item_sets(&client.lcu).await {
+            Ok((_, sets)) => {
+                if let Some(items) = sets.ours_for(champion, mode) {
+                    return Some(items);
+                }
+            }
+            Err(error) => debug!(%error, "the item sets did not read for a setup"),
+        }
+        let settings = self.settings();
+        match self
+            .build_with(&settings.builds, champion, mode, lane)
+            .await
+        {
+            Ok(build) => Some(loadout::item_build(&build, settings.general.language))
+                .filter(|items| !items.is_empty()),
+            Err(error) => {
+                debug!(%error, champion, ?mode, "no items to keep with the setup");
+                None
+            }
+        }
     }
 
     fn champion_name(&self, client: &Client, champion: i64) -> String {
@@ -1599,6 +1929,190 @@ impl Service {
     pub fn loadout_presets_path(&self) -> PathBuf {
         self.inner.loadout.presets.path().to_path_buf()
     }
+
+    // 设置 › 我的方案: the user's setups one by one.
+
+    /// Every setup of the user's own, with what each is for.
+    pub fn loadout_presets(&self) -> Vec<SavedSetup> {
+        self.inner.loadout.presets.all()
+    }
+
+    /// The views drawn again after a setup changed: one still showing it would let a request act on
+    /// what is gone.
+    fn presets_changed(&self) {
+        if let Ok(client) = self.client() {
+            self.render(&client);
+        }
+    }
+
+    /// The spells a kind of game offers, by the connected client's catalog; `None` without one.
+    fn offered_spells(&self, mode: Mode) -> Option<Vec<i64>> {
+        let client = self.client().ok()?;
+        let data = lock(&client.data).clone()?;
+        data.mode_spells
+            .iter()
+            .find(|entry| entry.mode == mode)
+            .map(|entry| entry.spells.clone())
+            .filter(|spells| !spells.is_empty())
+    }
+
+    /// Deletes the setup `key` names. Blocking: the file is written before it returns.
+    pub fn delete_loadout_preset(&self, key: PresetKey) -> Result<Vec<SavedSetup>, CoreError> {
+        let key = PresetKey::new(key.champion_id, key.mode, key.lane);
+        if !self.inner.loadout.presets.remove(&[key.key()])? {
+            return Err(gone());
+        }
+        info!(champion = key.champion_id, mode = ?key.mode, "a setup of the player's deleted");
+        self.presets_changed();
+        Ok(self.loadout_presets())
+    }
+
+    /// Copies the setup `from` names to `to`, in place of any there, as a setup for `to`'s kind of
+    /// game: without runes where it takes none, and without spells it does not offer
+    /// (`loadout::for_mode`). Blocking.
+    pub fn copy_loadout_preset(
+        &self,
+        from: PresetKey,
+        to: PresetKey,
+    ) -> Result<Vec<SavedSetup>, CoreError> {
+        let from = PresetKey::new(from.champion_id, from.mode, from.lane);
+        let to = PresetKey::new(from.champion_id, to.mode, to.lane);
+        if !to.is_valid() || to == from {
+            return Err(CoreError::Invalid(format!(
+                "a setup cannot be copied to {:?} {:?}",
+                to.mode, to.lane
+            )));
+        }
+        let (_, setup) = self
+            .inner
+            .loadout
+            .presets
+            .find(&[from.key()])
+            .ok_or_else(gone)?;
+        let allowed = self.offered_spells(to.mode);
+        let setup = loadout::for_mode(setup, to.mode, allowed.as_deref()).ok_or_else(|| {
+            CoreError::Invalid("nothing of the setup is for that kind of game".into())
+        })?;
+        self.inner.loadout.presets.put(
+            to.key(),
+            Setup {
+                saved_at: now_ms(),
+                ..setup
+            },
+        )?;
+        info!(champion = from.champion_id, from = ?from.mode, to = ?to.mode, "a setup of the player's copied");
+        self.presets_changed();
+        Ok(self.loadout_presets())
+    }
+
+    /// Puts `spells` in the setup `key` names: two different spells its kind of game offers, where
+    /// the catalog says. Blocking.
+    pub fn set_loadout_preset_spells(
+        &self,
+        key: PresetKey,
+        spells: [i64; 2],
+    ) -> Result<Vec<SavedSetup>, CoreError> {
+        let key = PresetKey::new(key.champion_id, key.mode, key.lane);
+        let offered = self.offered_spells(key.mode);
+        if spells[0] <= 0
+            || spells[1] <= 0
+            || spells[0] == spells[1]
+            || offered
+                .as_ref()
+                .is_some_and(|offered| !spells.iter().all(|spell| offered.contains(spell)))
+        {
+            return Err(CoreError::Invalid(format!(
+                "not two summoner spells of {:?} games: {spells:?}",
+                key.mode
+            )));
+        }
+        let now = now_ms();
+        let found = self.inner.loadout.presets.update(&key.key(), |setup| {
+            setup.spells = Some(spells);
+            setup.saved_at = now;
+        })?;
+        if !found && self.inner.loadout.presets.find(&[key.key()]).is_none() {
+            return Err(gone());
+        }
+        self.presets_changed();
+        Ok(self.loadout_presets())
+    }
+
+    /// Takes what the client has now into the setup `key` names: the current rune page where it is
+    /// a full one, the two spells, and the items as a save takes them (`items_to_save`); a half
+    /// the client has none of stays as saved. Only in champ select with the setup's champion in
+    /// hand, in a game of its kind.
+    pub async fn update_loadout_preset(
+        &self,
+        key: PresetKey,
+    ) -> Result<Vec<SavedSetup>, CoreError> {
+        let key = PresetKey::new(key.champion_id, key.mode, key.lane);
+        let client = self.client()?;
+        let on = |client: &Client| {
+            if lock(&self.inner.state).phase != Phase::ChampSelect {
+                return Err(CoreError::Busy("not in champ select".into()));
+            }
+            lock(&client.live)
+                .champ_select
+                .clone()
+                .filter(|session| {
+                    loadout::champion_in_hand(session) == Some(key.champion_id)
+                        && queue_mode(client, session.queue_id) == Some(key.mode)
+                })
+                .ok_or_else(|| {
+                    CoreError::Stale("champ select has another champion or kind of game".into())
+                })
+        };
+        let session = on(&client)?;
+        if self.inner.loadout.presets.find(&[key.key()]).is_none() {
+            return Err(gone());
+        }
+        let lane = key.lane.or_else(|| lane_of(&session, key.mode));
+        let items = self
+            .items_to_save(&client, key.champion_id, key.mode, lane)
+            .await;
+        let _turn = self.inner.loadout.acting.lock().await;
+        let session = on(&client)?;
+        let page = if loadout::takes_runes(key.mode) {
+            current_page(&client.lcu).await
+        } else {
+            None
+        };
+        let at = now_ms();
+        let now = loadout::current_setup(page.as_ref(), spells_of(&session), at);
+        if now.is_none() && items.is_none() {
+            return Err(CoreError::Invalid(
+                "no full rune page, two spells nor items to take".into(),
+            ));
+        }
+        let service = self.clone();
+        let saved = key.key();
+        let found = tokio::task::spawn_blocking(move || {
+            service.inner.loadout.presets.update(&saved, |setup| {
+                if let Some(now) = now {
+                    setup.runes = now.runes.or(setup.runes.take());
+                    setup.spells = now.spells.or(setup.spells);
+                }
+                if items.is_some() {
+                    setup.items = items;
+                }
+                setup.saved_at = at;
+            })
+        })
+        .await
+        .map_err(|error| CoreError::Io(std::io::Error::other(error)))??;
+        if !found && self.inner.loadout.presets.find(&[key.key()]).is_none() {
+            return Err(gone());
+        }
+        info!(champion = key.champion_id, mode = ?key.mode, "a setup of the player's taken from the client");
+        self.presets_changed();
+        Ok(self.loadout_presets())
+    }
+}
+
+/// A setup named by the window that is not there any more.
+fn gone() -> CoreError {
+    CoreError::Stale("that setup is not there any more".into())
 }
 
 /// The client's recommended pages for the champion, position and map; none for a map it has none
@@ -2170,6 +2684,7 @@ mod tests {
         let setup = Setup {
             runes: None,
             spells: Some([4, 6]),
+            items: None,
             saved_at: 1,
         };
         service
@@ -2245,6 +2760,7 @@ mod tests {
         let bare = Setup {
             runes: None,
             spells: Some([4, 6]),
+            items: None,
             saved_at: 1,
         };
         let lane = Setup {
@@ -2274,8 +2790,10 @@ mod tests {
                 &target(&view),
                 &view,
                 LoadoutAction::RestoreRecommended,
-                Some(LoadoutRecommendation::default()),
-                None,
+                Looked {
+                    recommended: Some(LoadoutRecommendation::default()),
+                    ..Looked::default()
+                },
             )
             .await;
         assert!(matches!(done, Err(CoreError::Stale(_))));
@@ -2317,6 +2835,7 @@ mod tests {
         let first = Setup {
             runes: None,
             spells: Some([4, 6]),
+            items: None,
             saved_at: 1,
         };
         presets.put(key.clone(), first).unwrap();
@@ -2326,6 +2845,7 @@ mod tests {
         let again = Setup {
             runes: None,
             spells: Some([4, 7]),
+            items: None,
             saved_at: 2,
         };
         presets.put(key, again.clone()).unwrap();
@@ -2335,8 +2855,10 @@ mod tests {
                 &target(&view),
                 &view,
                 LoadoutAction::RestoreRecommended,
-                Some(LoadoutRecommendation::default()),
-                None,
+                Looked {
+                    recommended: Some(LoadoutRecommendation::default()),
+                    ..Looked::default()
+                },
             )
             .await;
         assert!(matches!(done, Err(CoreError::Stale(_))));
@@ -2359,8 +2881,10 @@ mod tests {
                 &target(&view),
                 &view,
                 LoadoutAction::RestoreRecommended,
-                Some(LoadoutRecommendation::default()),
-                None,
+                Looked {
+                    recommended: Some(LoadoutRecommendation::default()),
+                    ..Looked::default()
+                },
             )
             .await;
         assert!(matches!(done, Err(CoreError::Stale(_))));
@@ -2383,6 +2907,7 @@ mod tests {
                 Setup {
                     runes: None,
                     spells: Some([4, 6]),
+                    items: None,
                     saved_at: 1,
                 },
             )
@@ -2421,6 +2946,134 @@ mod tests {
                 kept: vec![LoadoutPart::Spells],
             },
             "nothing asked of the client, which would have failed"
+        );
+    }
+
+    /// What the set-up of `champion` said it did, or that it failed.
+    async fn set_up_notice(service: &Service, client: &Client, champion: i64) -> NoticeKind {
+        let mut events = service.subscribe();
+        service.set_up(client, champion, Mode::Ranked, 9);
+        tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                if let Ok(Event::Notice(notice)) = events.recv().await
+                    && matches!(
+                        notice.kind,
+                        NoticeKind::LoadoutApplied { .. } | NoticeKind::Failed { .. }
+                    )
+                {
+                    break notice.kind;
+                }
+            }
+        })
+        .await
+        .expect("the set-up says what it did")
+    }
+
+    /// `sessions` become the client's one after another, as `on_champ_select` takes them.
+    fn sessions(client: &Client, sessions: &[ChampSelectSession]) {
+        let mut live = lock(&client.live);
+        for session in sessions {
+            live.loadout.session_read(session);
+            live.champ_select = Some(session.clone());
+        }
+    }
+
+    #[tokio::test]
+    async fn the_rule_leaves_what_the_player_set_up_before_the_champion_was_locked_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let hovered = pick(202, [4, 7], false);
+        let (service, client) = in_champ_select(&dir, &hovered);
+        rule_on(&service, &client, &hovered);
+        service
+            .inner
+            .loadout
+            .presets
+            .put(
+                loadout::preset_key(202, Mode::Ranked, Some(Position::Bottom)),
+                Setup {
+                    runes: None,
+                    spells: Some([4, 6]),
+                    items: None,
+                    saved_at: 1,
+                },
+            )
+            .unwrap();
+        // Hovering Jhin, the player swaps Heal for Barrier by hand, then locks him in.
+        sessions(
+            &client,
+            &[
+                hovered.clone(),
+                pick(202, [4, 21], false),
+                pick(202, [4, 21], true),
+            ],
+        );
+        assert_eq!(
+            set_up_notice(&service, &client, 202).await,
+            NoticeKind::LoadoutApplied {
+                champion_id: 202,
+                runes: None,
+                spells: None,
+                no_page: false,
+                kept: vec![LoadoutPart::Spells],
+            },
+            "the saved Ghost does not go over the Barrier they chose; nothing asked of the client"
+        );
+
+        // Another champion locked in after the change: it is set up as before, which this client
+        // refuses.
+        let dir = tempfile::tempdir().unwrap();
+        let (service, client) = in_champ_select(&dir, &hovered);
+        rule_on(&service, &client, &rift(22, [4, 21]));
+        service
+            .inner
+            .loadout
+            .presets
+            .put(
+                loadout::preset_key(22, Mode::Ranked, Some(Position::Bottom)),
+                Setup {
+                    runes: None,
+                    spells: Some([4, 6]),
+                    items: None,
+                    saved_at: 1,
+                },
+            )
+            .unwrap();
+        sessions(
+            &client,
+            &[hovered, pick(202, [4, 21], false), pick(22, [4, 21], true)],
+        );
+        assert!(matches!(
+            set_up_notice(&service, &client, 22).await,
+            NoticeKind::Failed { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_page_read_that_started_before_the_one_kept_is_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = pick(202, [4, 7], false);
+        let (service, client) = in_champ_select(&dir, &session);
+        let (older, newer) = {
+            let mut live = lock(&client.live);
+            (live.loadout.start_read(), live.loadout.start_read())
+        };
+        assert!(service.note_page(&client, 9, Some(own_page(5, 8005)), "poll", newer));
+        // A poll's answer from before winer's write arrives after the write's own read.
+        assert!(!service.note_page(&client, 9, Some(own_page(5, 8010)), "poll", older));
+        let live = lock(&client.live);
+        assert_eq!(
+            live.loadout
+                .page
+                .as_ref()
+                .and_then(|(_, page)| page.as_ref())
+                .map(|page| page.selected_perk_ids[0]),
+            Some(8005)
+        );
+        assert_eq!(live.loadout.changes.made(9, 202), None, "nothing of theirs");
+        drop(live);
+        assert!(
+            !service.note_page(&client, 8, Some(own_page(5, 8010)), "poll", newer + 1),
+            "another champ select"
         );
     }
 
@@ -2486,32 +3139,268 @@ mod tests {
 
     #[test]
     fn a_change_the_player_made_is_told_from_winers_own() {
+        // The captured page is the client's temporary one for Caitlyn (51), in hand both times.
         let page: PerkPage = fixture("loadout/perks-currentpage.json");
         let mut theirs = page.clone();
         theirs.selected_perk_ids[0] = 8010;
         let none = Written::default();
-        assert!(!changed_page(Some(&page), Some(&page), &none, 9));
-        assert!(changed_page(Some(&page), Some(&theirs), &none, 9));
-        assert!(
-            !changed_page(None, Some(&theirs), &none, 9),
-            "not read before"
-        );
+        let caitlyn = Some(51);
+        let change = |before: &PerkPage, now: &PerkPage, written: &Written, game_id: i64| {
+            page_change((caitlyn, before), (caitlyn, now), written, game_id)
+        };
+        assert_eq!(change(&page, &page.clone(), &none, 9), PageChange::None);
+        assert_eq!(change(&page, &theirs, &none, 9), PageChange::Players);
+        let mut first = Changes::default();
+        first.page_read(9, caitlyn, Some(&theirs), &none);
+        assert_eq!(first.made(9, 51), None, "not read before");
         let ours = Written {
             game_id: 9,
             page: Some((theirs.id, theirs.runes().unwrap())),
             spells: Some([4, 6]),
         };
-        assert!(
-            !changed_page(Some(&page), Some(&theirs), &ours, 9),
+        assert_eq!(
+            change(&page, &theirs, &ours, 9),
+            PageChange::Winers,
             "winer wrote it"
         );
-        assert!(
-            changed_page(Some(&page), Some(&theirs), &ours, 10),
+        assert_eq!(
+            change(&page, &theirs, &ours, 10),
+            PageChange::Players,
             "in another champ select"
         );
         assert!(!changed_spells([4, 7], [7, 4], &none, 9), "the same two");
         assert!(changed_spells([4, 7], [4, 21], &none, 9));
         assert!(!changed_spells([4, 7], [6, 4], &ours, 9), "winer set them");
+    }
+
+    /// A page of the player's own, `id`, with `perks`' first rune changed to `keystone`.
+    fn own_page(id: i64, keystone: i64) -> PerkPage {
+        let mut page: PerkPage = fixture("loadout/perks-currentpage.json");
+        page.id = id;
+        page.name = "我的强攻".into();
+        page.is_temporary = false;
+        page.recommendation_champion_id = 0;
+        page.selected_perk_ids[0] = keystone;
+        page
+    }
+
+    /// The client's temporary page made for `champion`, with `keystone` first.
+    fn temporary_page(champion: i64, keystone: i64) -> PerkPage {
+        let mut page: PerkPage = fixture("loadout/perks-currentpage.json");
+        page.recommendation_champion_id = champion;
+        page.selected_perk_ids[0] = keystone;
+        page
+    }
+
+    #[test]
+    fn the_clients_temporary_page_following_the_champion_in_hand_is_not_the_players() {
+        let none = Written::default();
+        let (jhin, ashe) = (Some(202), Some(22));
+        // Made over for the next champion hovered, whichever read saw the champion change first.
+        assert_eq!(
+            page_change(
+                (jhin, &temporary_page(202, 8005)),
+                (ashe, &temporary_page(22, 8021)),
+                &none,
+                9
+            ),
+            PageChange::Clients
+        );
+        assert_eq!(
+            page_change(
+                (jhin, &temporary_page(202, 8005)),
+                (jhin, &temporary_page(22, 8021)),
+                &none,
+                9
+            ),
+            PageChange::Clients,
+            "the page came before the session that hands Ashe over"
+        );
+        assert_eq!(
+            page_change(
+                (ashe, &temporary_page(202, 8005)),
+                (ashe, &temporary_page(22, 8021)),
+                &none,
+                9
+            ),
+            PageChange::Clients,
+            "the session came first, the page was still Jhin's"
+        );
+        // The client's temporary page taking over from the player's own as a champion comes.
+        assert_eq!(
+            page_change(
+                (None, &own_page(5, 8005)),
+                (jhin, &temporary_page(202, 8021)),
+                &none,
+                9
+            ),
+            PageChange::Clients
+        );
+        // The player editing the temporary page while the champion stays.
+        assert_eq!(
+            page_change(
+                (jhin, &temporary_page(202, 8005)),
+                (jhin, &temporary_page(202, 8010)),
+                &none,
+                9
+            ),
+            PageChange::Players
+        );
+        // Even one the client made for another champion and did not make over: what cannot be
+        // told apart is the player's, so it is left rather than written over.
+        assert_eq!(
+            page_change(
+                (ashe, &temporary_page(202, 8005)),
+                (ashe, &temporary_page(202, 8010)),
+                &none,
+                9
+            ),
+            PageChange::Players
+        );
+        // Pages of the player's own: theirs, whatever came with them.
+        assert_eq!(
+            page_change(
+                (jhin, &temporary_page(202, 8005)),
+                (ashe, &own_page(5, 8005)),
+                &none,
+                9
+            ),
+            PageChange::Players
+        );
+        assert_eq!(
+            page_change(
+                (jhin, &own_page(5, 8005)),
+                (jhin, &own_page(6, 8005)),
+                &none,
+                9
+            ),
+            PageChange::Players,
+            "another page of theirs made current"
+        );
+        // winer's page not named yet (a new one): any page with its runes.
+        let new = Written {
+            game_id: 9,
+            page: Some((0, own_page(7, 8021).runes().unwrap())),
+            spells: None,
+        };
+        assert_eq!(
+            page_change(
+                (jhin, &own_page(5, 8005)),
+                (jhin, &own_page(7, 8021)),
+                &new,
+                9
+            ),
+            PageChange::Winers
+        );
+    }
+
+    /// Champ select 9 on the Rift with `champion` hovered (`completed` false) or locked in.
+    fn pick(champion: i64, spells: [i64; 2], completed: bool) -> ChampSelectSession {
+        let mut session = rift(champion, spells);
+        session.actions[0][0].completed = completed;
+        session.actions[0][0].is_in_progress = !completed;
+        session
+    }
+
+    #[test]
+    fn what_the_player_changes_counts_for_the_champion_in_hand_then() {
+        let none = Written::default();
+        let mut changes = Changes::default();
+        // The first read of each is where things stand, not a change.
+        changes.spells_read(&pick(202, [4, 7], false), &none);
+        changes.page_read(9, Some(202), Some(&own_page(5, 8005)), &none);
+        assert_eq!(changes.made(9, 202), None);
+        // Hovering Jhin, the player takes Barrier and edits their page; locked, they keep it.
+        changes.spells_read(&pick(202, [4, 21], false), &none);
+        changes.page_read(9, Some(202), Some(&own_page(5, 8010)), &none);
+        changes.spells_read(&pick(202, [4, 21], true), &none);
+        assert_eq!(
+            changes.made(9, 202),
+            Some(&Made {
+                page: Some((5, own_page(5, 8010).choices())),
+                spells: Some([4, 21]),
+            })
+        );
+        assert_eq!(changes.made(10, 202), None, "another champ select's");
+        assert_eq!(changes.made(9, 22), None, "another champion's");
+
+        // winer's own writes, and the client's page for the champion hovered next, are not theirs.
+        let ours = Written {
+            game_id: 9,
+            page: Some((5, own_page(5, 8021).runes().unwrap())),
+            spells: Some([4, 14]),
+        };
+        let mut winers = Changes::default();
+        winers.spells_read(&pick(202, [4, 7], false), &ours);
+        winers.spells_read(&pick(202, [4, 14], true), &ours);
+        winers.page_read(9, Some(202), Some(&own_page(5, 8005)), &ours);
+        winers.page_read(9, Some(202), Some(&own_page(5, 8021)), &ours);
+        winers.page_read(9, Some(22), Some(&temporary_page(22, 8021)), &ours);
+        assert_eq!(winers.made(9, 202), None);
+        assert_eq!(winers.made(9, 22), None);
+
+        // A spell still unset, or a page that could not be read, says nothing.
+        let mut filling = Changes::default();
+        filling.spells_read(&pick(202, [0, 0], false), &none);
+        filling.spells_read(&pick(202, [4, 7], false), &none);
+        filling.page_read(9, Some(202), Some(&own_page(5, 8005)), &none);
+        filling.page_read(9, Some(202), None, &none);
+        filling.page_read(9, Some(202), Some(&own_page(5, 8005)), &none);
+        assert_eq!(filling.made(9, 202), None);
+        // Nothing counts while no champion is in hand.
+        let mut early = Changes::default();
+        early.spells_read(&pick(0, [4, 7], false), &none);
+        early.spells_read(&pick(0, [4, 21], false), &none);
+        assert!(early.made.is_empty());
+        // A new champ select starts over.
+        changes.spells_read(
+            &{
+                let mut next = pick(202, [4, 21], false);
+                next.game_id = 10;
+                next
+            },
+            &none,
+        );
+        assert_eq!(changes.made(9, 202), None);
+    }
+
+    #[test]
+    fn what_the_player_made_stays_while_the_client_holds_it_and_goes_up_again_once_it_does_not() {
+        let recommended = || Plan {
+            runes: Some((
+                own_page(5, 8021).runes().unwrap(),
+                loadout::LoadoutOrigin::Recommended,
+            )),
+            spells: Some(([4, 14], loadout::LoadoutOrigin::Mine)),
+        };
+        let made = Made {
+            page: Some((5, own_page(5, 8010).choices())),
+            spells: Some([4, 21]),
+        };
+        let mut plan = recommended();
+        let kept = keep_made(&mut plan, &made, Some(&own_page(5, 8010)), [21, 4]);
+        assert_eq!(kept, [LoadoutPart::Runes, LoadoutPart::Spells]);
+        assert!(plan.is_empty(), "nothing of theirs is written over");
+        // A page that could not be read counts as theirs still.
+        let mut plan = recommended();
+        keep_made(&mut plan, &made, None, [4, 21]);
+        assert!(plan.runes.is_none());
+        // What the rule would put up is what they made: left, and no news.
+        let mut same = Plan {
+            runes: Some((own_page(5, 8010).choices(), loadout::LoadoutOrigin::Mine)),
+            spells: Some(([21, 4], loadout::LoadoutOrigin::Mine)),
+        };
+        assert!(keep_made(&mut same, &made, Some(&own_page(5, 8010)), [4, 21]).is_empty());
+        assert!(same.is_empty());
+        // Swapped away and back (ARAM): the page and spells hold another champion's now, so each
+        // half goes up again.
+        let mut plan = recommended();
+        let kept = keep_made(&mut plan, &made, Some(&own_page(5, 8021)), [4, 32]);
+        assert!(kept.is_empty());
+        assert_eq!(plan, recommended());
+        let mut moved = recommended();
+        keep_made(&mut moved, &made, Some(&own_page(6, 8010)), [4, 32]);
+        assert!(moved.runes.is_some(), "another page is current");
     }
 
     // Storage.
@@ -2608,6 +3497,357 @@ mod tests {
         assert!(matches!(
             item_sets_refused(refused(500)),
             CoreError::Lcu(error) if error.status() == Some(500)
+        ));
+    }
+
+    // The user's setups: items, and 设置 › 我的方案.
+
+    fn saved_items() -> ItemBuild {
+        ItemBuild {
+            blocks: vec![loadout::ItemBlock {
+                name: "核心装备".into(),
+                items: vec![loadout::ItemCount { id: 6697, count: 1 }],
+            }],
+        }
+    }
+
+    /// Whether a notice that an item set failed comes within a few seconds.
+    async fn item_set_failed(events: &mut tokio::sync::broadcast::Receiver<Event>) -> bool {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if let Ok(Event::Notice(notice)) = events.recv().await
+                    && let NoticeKind::Failed { action, .. } = notice.kind
+                    && action == "itemSet"
+                {
+                    break true;
+                }
+            }
+        })
+        .await
+        .unwrap_or(false)
+    }
+
+    #[tokio::test]
+    async fn the_items_of_the_users_setup_go_up_at_lock_in_without_the_item_set_switch() {
+        let dir = tempfile::tempdir().unwrap();
+        let (service, client) = (service(&dir), client(&[3120]));
+        let session = locked();
+        lock(&client.live).champ_select = Some(session.clone());
+        let mut settings = service.settings();
+        settings.automation.loadout.enabled = true;
+        settings.automation.scopes.loadout = vec![Mode::Aram];
+        settings.automation.item_sets = false;
+        settings.builds.enabled = false;
+        service.set_settings(settings).unwrap();
+        let setup = |items| Setup {
+            runes: None,
+            spells: Some([4, 32]),
+            items,
+            saved_at: 1,
+        };
+        // A setup without items: nothing to write, the switch being off.
+        let presets = &service.inner.loadout.presets;
+        presets.put("236:aram".into(), setup(None)).unwrap();
+        service.loadout_champ_select(&client, &session);
+        assert_eq!(still_due(&client, &session), (false, true));
+
+        // With items: they go up, which this client refuses.
+        lock(&client.live).loadout.watch = Watch::default();
+        presets
+            .put("236:aram".into(), setup(Some(saved_items())))
+            .unwrap();
+        let mut events = service.subscribe();
+        service.loadout_champ_select(&client, &session);
+        assert_eq!(still_due(&client, &session), (false, false));
+        assert!(
+            item_set_failed(&mut events).await,
+            "winer tried to write them"
+        );
+
+        // The rule off for the mode: the setup's items stay where they are.
+        lock(&client.live).loadout.watch = Watch::default();
+        let mut settings = service.settings();
+        settings.automation.scopes.loadout = vec![Mode::Ranked];
+        service.set_settings(settings).unwrap();
+        service.loadout_champ_select(&client, &session);
+        assert_eq!(still_due(&client, &session), (true, true));
+    }
+
+    #[tokio::test]
+    async fn a_save_without_a_source_of_items_keeps_the_runes_and_spells_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = rift(202, [4, 7]);
+        let (service, client) = in_champ_select(&dir, &session);
+        let view = drawn(&service);
+        service
+            .loadout_action(target(&view), LoadoutAction::SaveMine)
+            .await
+            .unwrap();
+        let saved = service.loadout_presets();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(
+            saved[0].key,
+            PresetKey::new(202, Mode::Ranked, Some(Position::Bottom))
+        );
+        assert_eq!(saved[0].setup.spells, Some([4, 7]));
+        assert_eq!(
+            saved[0].setup.items, None,
+            "no item set in the client and no numbers to make one"
+        );
+
+        // Saved again over a setup that had items: they stay, for want of new ones.
+        let key = saved[0].key.key();
+        service
+            .inner
+            .loadout
+            .presets
+            .update(&key, |setup| setup.items = Some(saved_items()))
+            .unwrap();
+        service.render(&client);
+        service
+            .loadout_action(target(&drawn(&service)), LoadoutAction::SaveMine)
+            .await
+            .unwrap();
+        assert_eq!(
+            service.loadout_presets()[0].setup.items,
+            Some(saved_items())
+        );
+    }
+
+    #[tokio::test]
+    async fn applying_my_setup_writes_its_items_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = rift(202, [4, 7]);
+        let (service, client) = in_champ_select(&dir, &session);
+        service
+            .inner
+            .loadout
+            .presets
+            .put(
+                loadout::preset_key(202, Mode::Ranked, Some(Position::Bottom)),
+                Setup {
+                    runes: None,
+                    spells: None,
+                    items: Some(saved_items()),
+                    saved_at: 1,
+                },
+            )
+            .unwrap();
+        service.render(&client);
+        let view = drawn(&service);
+        let done = service
+            .loadout_action(target(&view), LoadoutAction::ApplyMine)
+            .await;
+        assert!(
+            matches!(done, Err(CoreError::Lcu(_))),
+            "the item sets asked for, which this client refuses: {done:?}"
+        );
+    }
+
+    fn precision() -> RunePage {
+        RunePage {
+            primary_style: 8000,
+            sub_style: 8100,
+            perks: vec![8005, 8009, 9103, 8014, 8139, 8135, 5005, 5008, 5001],
+        }
+    }
+
+    #[tokio::test]
+    async fn the_users_setups_are_deleted_copied_and_given_other_spells_one_by_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service(&dir);
+        let presets = &service.inner.loadout.presets;
+        let jhin = PresetKey::new(202, Mode::Ranked, Some(Position::Bottom));
+        let setup = Setup {
+            runes: Some(precision()),
+            spells: Some([4, 11]),
+            items: Some(saved_items()),
+            saved_at: 1,
+        };
+        presets.put(jhin.key(), setup.clone()).unwrap();
+        presets
+            .put(
+                "22:aram".into(),
+                Setup {
+                    items: None,
+                    ..setup.clone()
+                },
+            )
+            .unwrap();
+
+        // Copied: to ARAM as it is (no catalog says what ARAM offers), to Hextech ARAM without
+        // runes.
+        let aram = PresetKey::new(202, Mode::Aram, None);
+        let list = service.copy_loadout_preset(jhin, aram).unwrap();
+        let copied = list.iter().find(|saved| saved.key == aram).unwrap();
+        assert_eq!(copied.setup.runes, setup.runes);
+        assert_eq!(copied.setup.spells, setup.spells);
+        assert!(copied.setup.saved_at > 1, "saved now");
+        let hextech = PresetKey::new(202, Mode::Hextech, None);
+        let list = service.copy_loadout_preset(jhin, hextech).unwrap();
+        let hextech_runes = list
+            .iter()
+            .find(|saved| saved.key == hextech)
+            .map(|saved| saved.setup.runes.clone());
+        assert_eq!(hextech_runes, Some(None));
+        // Another lane of the same kind of game, then onto that one again: it is replaced.
+        let top = PresetKey::new(202, Mode::Ranked, Some(Position::Top));
+        assert_eq!(service.copy_loadout_preset(jhin, top).unwrap().len(), 5);
+        assert_eq!(service.copy_loadout_preset(aram, top).unwrap().len(), 5);
+        for wrong in [jhin, PresetKey::new(202, Mode::Arena, None)] {
+            assert!(matches!(
+                service.copy_loadout_preset(jhin, wrong),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        assert!(matches!(
+            service.copy_loadout_preset(PresetKey::new(1, Mode::Ranked, None), top),
+            Err(CoreError::Stale(_))
+        ));
+
+        // Other spells: two different ones.
+        for wrong in [[4, 4], [0, 4], [-1, 7]] {
+            assert!(matches!(
+                service.set_loadout_preset_spells(jhin, wrong),
+                Err(CoreError::Invalid(_))
+            ));
+        }
+        let list = service.set_loadout_preset_spells(jhin, [12, 4]).unwrap();
+        let spells = list
+            .iter()
+            .find(|saved| saved.key == jhin)
+            .and_then(|saved| saved.setup.spells);
+        assert_eq!(spells, Some([12, 4]));
+        assert!(matches!(
+            service.set_loadout_preset_spells(PresetKey::new(1, Mode::Ranked, None), [4, 7]),
+            Err(CoreError::Stale(_))
+        ));
+
+        // Deleted: only that one.
+        let list = service.delete_loadout_preset(top).unwrap();
+        assert_eq!(list.len(), 4);
+        assert!(list.iter().all(|saved| saved.key != top));
+        assert!(matches!(
+            service.delete_loadout_preset(top),
+            Err(CoreError::Stale(_))
+        ));
+        assert_eq!(service.loadout_summary().presets, 4);
+    }
+
+    #[tokio::test]
+    async fn the_spells_a_kind_of_game_does_not_offer_are_not_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let session = rift(202, [4, 7]);
+        let (service, client) = in_champ_select(&dir, &session);
+        {
+            let mut data = lock(&client.data);
+            let mut catalog = data.as_deref().cloned().unwrap();
+            catalog.mode_spells = vec![
+                crate::view::ModeSpells {
+                    mode: Mode::Ranked,
+                    spells: vec![1, 3, 4, 6, 7, 11, 12, 14, 21],
+                },
+                crate::view::ModeSpells {
+                    mode: Mode::Aram,
+                    spells: vec![1, 3, 4, 6, 7, 13, 14, 21, 32],
+                },
+            ];
+            *data = Some(Arc::new(catalog));
+        }
+        let jungle = PresetKey::new(202, Mode::Ranked, Some(Position::Jungle));
+        service
+            .inner
+            .loadout
+            .presets
+            .put(
+                jungle.key(),
+                Setup {
+                    runes: None,
+                    spells: Some([11, 4]),
+                    items: Some(saved_items()),
+                    saved_at: 1,
+                },
+            )
+            .unwrap();
+        let aram = PresetKey::new(202, Mode::Aram, None);
+        let list = service.copy_loadout_preset(jungle, aram).unwrap();
+        let copied = &list.iter().find(|saved| saved.key == aram).unwrap().setup;
+        assert_eq!(copied.spells, None, "Smite stays behind");
+        assert_eq!(copied.items, Some(saved_items()));
+        assert!(matches!(
+            service.set_loadout_preset_spells(aram, [11, 4]),
+            Err(CoreError::Invalid(_))
+        ));
+        assert!(service.set_loadout_preset_spells(aram, [4, 32]).is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_setup_is_taken_from_the_client_only_with_its_champion_in_hand_in_its_kind_of_game() {
+        let dir = tempfile::tempdir().unwrap();
+        let jhin = PresetKey::new(202, Mode::Ranked, Some(Position::Bottom));
+        assert!(matches!(
+            service(&dir).update_loadout_preset(jhin).await,
+            Err(CoreError::NotConnected)
+        ));
+
+        let dir = tempfile::tempdir().unwrap();
+        let session = rift(202, [4, 21]);
+        let (service, _client) = in_champ_select(&dir, &session);
+        let saved = Setup {
+            runes: Some(precision()),
+            spells: Some([4, 7]),
+            items: Some(saved_items()),
+            saved_at: 1,
+        };
+        service
+            .inner
+            .loadout
+            .presets
+            .put(jhin.key(), saved)
+            .unwrap();
+        assert!(
+            matches!(
+                service
+                    .update_loadout_preset(PresetKey::new(202, Mode::Ranked, None))
+                    .await,
+                Err(CoreError::Stale(_))
+            ),
+            "no setup there"
+        );
+        let list = service.update_loadout_preset(jhin).await.unwrap();
+        let updated = &list[0].setup;
+        assert_eq!(updated.spells, Some([4, 21]), "the spells held now");
+        assert_eq!(
+            updated.runes,
+            Some(precision()),
+            "the page did not read: the saved runes stay"
+        );
+        assert_eq!(
+            updated.items,
+            Some(saved_items()),
+            "no item set nor numbers: the saved items stay"
+        );
+        assert!(updated.saved_at > 1);
+
+        for other in [
+            PresetKey::new(22, Mode::Ranked, Some(Position::Bottom)),
+            PresetKey::new(202, Mode::Normal, Some(Position::Bottom)),
+        ] {
+            service
+                .inner
+                .loadout
+                .presets
+                .put(other.key(), list[0].setup.clone())
+                .unwrap();
+            assert!(matches!(
+                service.update_loadout_preset(other).await,
+                Err(CoreError::Stale(_))
+            ));
+        }
+        lock(&service.inner.state).phase = Phase::InProgress;
+        assert!(matches!(
+            service.update_loadout_preset(jhin).await,
+            Err(CoreError::Busy(_))
         ));
     }
 }

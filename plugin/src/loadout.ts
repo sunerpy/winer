@@ -14,6 +14,7 @@ import type {
   Rates,
   RecommendedBy,
   RunePage,
+  Setup,
 } from "@winer/shared";
 
 import type { LoadoutResult } from "./bridge";
@@ -23,7 +24,10 @@ import { removePanels } from "./lobby";
 
 /** The panel's kind among the plugin's panels (`data-winer-panel`). */
 export const LOADOUT_PANEL = "loadout";
-/** Pengu's DataStore key the fold is kept under, so the panel stays folded across reloads. */
+/** Pengu's DataStore key the fold is kept under: the game id of the champ select the panel was
+ *  folded in, so it stays folded while the page reloads or its other context draws it, and every
+ *  other champ select starts unfolded. `false` once unfolded or the champ select is over; older
+ *  versions kept `true` there, which folds nothing now. */
 export const COLLAPSED_KEY = "winer-loadout-collapsed";
 /** Longer than any request takes, a lookup of the numbers included (Back to recommended may need
  *  one first, each of its requests 10 s at most): only an answer that got lost runs into it. */
@@ -237,6 +241,15 @@ function itemRow(
   );
 }
 
+/** What the user's own setup holds, in words: `已保存符文、召唤师技能和出装`. */
+function savedKey(mine: Setup) {
+  const items = mine.items?.blocks.some((block) => block.items.length > 0) === true;
+  if (mine.runes && mine.spells) return items ? "loadoutMineBothItems" : "loadoutMineBoth";
+  if (mine.runes) return items ? "loadoutMineRunesItems" : "loadoutMineRunes";
+  if (mine.spells) return items ? "loadoutMineSpellsItems" : "loadoutMineSpells";
+  return "loadoutMineItems";
+}
+
 /** The panel's body for `view`: now, the recommendation, the user's own setup and what was said.
  *  `act` carries a button's request out; every button is off while one is under way. */
 export function loadoutBody(
@@ -390,14 +403,7 @@ export function loadoutBody(
   // The user's own setup.
   const mine = view.mine;
   const kept = mine
-    ? text(
-        language,
-        mine.runes && mine.spells
-          ? "loadoutMineBoth"
-          : mine.runes
-            ? "loadoutMineRunes"
-            : "loadoutMineSpells",
-      )
+    ? text(language, savedKey(mine))
     : text(
         language,
         // Only what the rule will do: with it off, or not for this mode, nothing goes up.
@@ -481,16 +487,26 @@ export function answerText(
   return { text: text(language, key), ok: true };
 }
 
-function readCollapsed(store: Store | undefined): boolean {
+/** The champ select the panel was folded in, by its game id; `null` while it is not folded. */
+function foldedIn(store: Store | undefined): number | null {
   try {
-    return store?.get(COLLAPSED_KEY, false) === true;
+    const kept = store?.get(COLLAPSED_KEY, false);
+    return typeof kept === "number" ? kept : null;
   } catch {
-    return false;
+    return null;
+  }
+}
+
+function keepFold(store: Store | undefined, gameId: number | null): void {
+  try {
+    store?.set(COLLAPSED_KEY, gameId ?? false);
+  } catch {
+    // Kept for this page only.
   }
 }
 
 /** The panel on the page: drawn by the context that draws, rebuilt only when what it shows
- *  changed, folded as the user left it. */
+ *  changed; unfolded in every champ select, and folded as the user left it within one. */
 export class LoadoutPanel {
   #host: HTMLElement | null = null;
   #body: HTMLElement | null = null;
@@ -523,18 +539,35 @@ export class LoadoutPanel {
     private readonly changed: () => void,
     private readonly store: Store | undefined = (globalThis as { DataStore?: Store }).DataStore,
   ) {
-    this.#collapsed = readCollapsed(store);
+    this.#collapsed = false;
   }
 
   get isShown(): boolean {
     return this.#host?.isConnected === true;
   }
 
+  /** Champ select is over: the next one starts unfolded, whatever its game id. Writes the store
+   *  only while a fold is kept in it. */
+  endFold(): void {
+    this.#collapsed = false;
+    if (foldedIn(this.store) !== null) keepFold(this.store, null);
+  }
+
   show(view: LoadoutView, language: Language): void {
     removePanels(this.doc, LOADOUT_PANEL, this.context);
+    // Read as the panel is built, and as champ select changes under it: the page's other context
+    // may have folded it in this champ select, and none folds another one.
+    const champSelect = this.#view?.gameId;
+    if (!this.#host?.isConnected || champSelect !== view.gameId) {
+      this.#collapsed = foldedIn(this.store) === view.gameId;
+      if (this.#host?.isConnected) {
+        this.#host.dataset.collapsed = String(this.#collapsed);
+        this.#host
+          .querySelector(".winer-head")
+          ?.setAttribute("aria-expanded", String(!this.#collapsed));
+      }
+    }
     if (!this.#host?.isConnected) {
-      // Read now, not only when the context began: the page's other context may have folded it.
-      this.#collapsed = readCollapsed(this.store);
       const head = h(
         "button",
         { type: "button", class: "winer-head", "aria-expanded": String(!this.#collapsed) },
@@ -558,11 +591,8 @@ export class LoadoutPanel {
         this.#collapsed = !this.#collapsed;
         host.dataset.collapsed = String(this.#collapsed);
         head.setAttribute("aria-expanded", String(!this.#collapsed));
-        try {
-          this.store?.set(COLLAPSED_KEY, this.#collapsed);
-        } catch {
-          // Kept for this page only.
-        }
+        // For this champ select only.
+        keepFold(this.store, this.#collapsed ? (this.#view?.gameId ?? null) : null);
       });
       this.doc.body.append(host);
       this.#host = host;

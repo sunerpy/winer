@@ -53,8 +53,10 @@ import {
   hasNumbers,
   sourceOff,
   isRift,
+  listParts,
   rate,
   rateTone,
+  setupHolds,
   tabsOf,
 } from "./builds";
 
@@ -904,9 +906,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
     }
   };
   const mine = loadout.mine;
-  const what = mine
-    ? t(`loadout.what.${mine.runes && mine.spells ? "both" : mine.runes ? "runes" : "spells"}`)
-    : "";
+  const what = mine ? listParts(setupHolds(mine), t) : "";
   // Only what the rule will do: with it off, or not for this mode, nothing goes up by itself.
   const line = mine
     ? t(

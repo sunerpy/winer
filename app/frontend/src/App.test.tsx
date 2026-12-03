@@ -1421,10 +1421,11 @@ describe("loadout", () => {
       action: { kind: "saveMine" },
     });
     expect(await screen.findByText(zhCN["loadout.savedMine"])).toBeInTheDocument();
-    // The core draws champ select again with the setup, under the next revision.
+    // The core draws champ select again with the setup, under the next revision; the save kept
+    // winer's item set for the champion with it.
     expect(
       await within(bar).findByText(
-        "已保存这个英雄在这个模式的方案：符文和召唤师技能。锁定后先用它，没有的部分用推荐。",
+        "已保存这个英雄在这个模式的方案：符文、召唤师技能和出装。锁定后先用它，没有的部分用推荐。",
       ),
     ).toBeInTheDocument();
     await user.click(within(bar).getByRole("button", { name: zhCN["loadout.restore"] }));
@@ -1721,6 +1722,21 @@ describe("loadout", () => {
     expect(await screen.findByText(/^1L: 👑 峡谷通天代\|/)).toBeInTheDocument();
     expect(screen.queryByText(zhCN["loadout.panel"])).toBeNull();
     expect(call).not.toHaveBeenCalledWith("get_build", expect.anything());
+  });
+
+  it("opens 设置 › 我的方案 from the automation page's setups", async () => {
+    const { user, nav } = await renderApp(demoBackend({ setups: true }));
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    expect(await screen.findByText("我的方案 3 套")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: zhCN["loadout.presetsManage"] }));
+    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    expect(within(dialog).getByRole("tab", { name: zhCN["settings.setups"] })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      await within(dialog).findByRole("listitem", { name: "金克丝 · 排位 · 下路" }),
+    ).toBeInTheDocument();
   });
 
   it("names the old file without calling it unreadable when it holds nothing", async () => {

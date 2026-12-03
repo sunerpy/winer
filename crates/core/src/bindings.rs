@@ -158,6 +158,13 @@ pub fn typescript() -> String {
         loadout::LoadoutAuto,
         loadout::AugmentPick,
         loadout::Setup,
+        loadout::ItemBuild,
+        loadout::ItemBlock,
+        loadout::ItemCount,
+        // 设置 › 我的方案: each setup with what it is for, and the spells each mode offers.
+        loadout::PresetKey,
+        loadout::SavedSetup,
+        view::ModeSpells,
         loadout::RecommendationState,
         loadout::LoadoutRecommendation,
         loadout::RecommendedBy,

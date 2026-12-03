@@ -106,7 +106,7 @@ describe("what the runes panel shows", () => {
 
     expect(currentIs(loadout())).toBe("recommended");
     // Snowball swapped for Ghost and kept as their own: theirs.
-    const ghost = { runes: null, spells: [4, 6] as [number, number], savedAt: 1 };
+    const ghost = { runes: null, spells: [4, 6] as [number, number], items: null, savedAt: 1 };
     const mine = loadout({
       mine: ghost,
       current: { runes: ELECTROCUTE, page: "winer · 阿狸", spells: [6, 4] },
@@ -163,7 +163,7 @@ describe("what the runes panel shows", () => {
     expect(keep.textContent).toContain("未保存，锁定后不自动更换");
 
     const busy = loadoutBody(
-      loadout({ mine: { runes: COMET, spells: [4, 6], savedAt: 1 } }),
+      loadout({ mine: { runes: COMET, spells: [4, 6], items: null, savedAt: 1 } }),
       "zh-CN",
       { state: "busy", action: { kind: "saveMine" } },
       () => acted.push("never"),
@@ -196,6 +196,27 @@ describe("what the runes panel shows", () => {
     expect(loading.querySelector(".winer-loadout-said--bad")?.textContent).toBe(
       "选人已经变化，请再点一次",
     );
+  });
+
+  it("says what the player's setup holds, its items included", () => {
+    const items = { blocks: [{ name: "核心装备", items: [{ id: 6655, count: 1 }] }] };
+    const saved = (mine: LoadoutView["mine"]) =>
+      loadoutBody(loadout({ mine }), "zh-CN", null, () => undefined).textContent ?? "";
+    expect(saved({ runes: COMET, spells: [4, 6], items, savedAt: 1 })).toContain(
+      "我的方案 · 已保存符文、召唤师技能和出装",
+    );
+    expect(saved({ runes: COMET, spells: null, items, savedAt: 1 })).toContain(
+      "我的方案 · 已保存符文和出装",
+    );
+    expect(saved({ runes: null, spells: [4, 6], items, savedAt: 1 })).toContain(
+      "我的方案 · 已保存召唤师技能和出装",
+    );
+    expect(saved({ runes: null, spells: null, items, savedAt: 1 })).toContain(
+      "我的方案 · 已保存出装",
+    );
+    const empty = saved({ runes: COMET, spells: null, items: { blocks: [] }, savedAt: 1 });
+    expect(empty, "a set without items is no items").toContain("我的方案 · 已保存符文");
+    expect(empty).not.toContain("出装");
   });
 
   it("shows Hextech ARAM's spells, augment tiers and items, and no runes", () => {
@@ -460,7 +481,7 @@ describe("the runes panel on the page", () => {
     panel.show(loadout(), "zh-CN");
     const head = document.querySelector<HTMLButtonElement>(".winer-head");
     head?.click();
-    expect(store.values.get(COLLAPSED_KEY)).toBe(true);
+    expect(store.values.get(COLLAPSED_KEY), "kept for this champ select, game 9").toBe(9);
     expect(document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed).toBe("true");
     panel.hide();
     const again = new LoadoutPanel(
@@ -478,6 +499,58 @@ describe("the runes panel on the page", () => {
     again.hide();
     panel.show(loadout(), "zh-CN");
     expect(document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed).toBe("false");
+  });
+
+  it("starts unfolded in every champ select, and a fold lasts its own champ select only", () => {
+    const store = memoryStore();
+    const folded = () => document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed;
+    const panel = new LoadoutPanel(
+      document,
+      "c-1",
+      () => null,
+      () => undefined,
+      store,
+    );
+    panel.show(loadout(), "zh-CN");
+    expect(folded()).toBe("false");
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    // Another champion in the same champ select, and the panel drawn again: still folded.
+    panel.show(loadout({ championId: 22, revision: 5 }), "zh-CN");
+    expect(folded()).toBe("true");
+    panel.hide();
+    panel.show(loadout({ championId: 22, revision: 6 }), "zh-CN");
+    expect(folded()).toBe("true");
+    // The next champ select: unfolded, whether the panel was taken away in between or not.
+    panel.show(loadout({ gameId: 10, revision: 7 }), "zh-CN");
+    expect(folded()).toBe("false");
+    expect(
+      document.querySelector(".winer-head")?.getAttribute("aria-expanded"),
+      "said to a screen reader too",
+    ).toBe("true");
+    panel.hide();
+    panel.show(loadout({ gameId: 11 }), "zh-CN");
+    expect(folded()).toBe("false");
+    // Folded, then unfolded: nothing is kept.
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    expect(store.values.get(COLLAPSED_KEY)).toBe(11);
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    expect(store.values.get(COLLAPSED_KEY)).toBe(false);
+    panel.hide();
+
+    // What an older version kept folds nothing.
+    store.values.set(COLLAPSED_KEY, true);
+    panel.show(loadout(), "zh-CN");
+    expect(folded()).toBe("false");
+    // Champ select over: the fold kept for it goes, written once.
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    panel.hide();
+    const set = vi.spyOn(store, "set");
+    panel.endFold();
+    panel.endFold();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(store.values.get(COLLAPSED_KEY)).toBe(false);
+    panel.show(loadout(), "zh-CN");
+    expect(folded(), "the same game id again, after champ select ended").toBe("false");
   });
 
   it("hands a click Pengu's root took over one of its buttons to that button", () => {
@@ -589,6 +662,19 @@ describe("the runes panel in the controller", () => {
     controller.render();
     expect(root.dataset.winerTeamPanel).toBeUndefined();
     expect(root.style.getPropertyValue("--winer-team-bottom")).toBe("");
+  });
+
+  it("ends the panel's fold once champ select is over, and not before", () => {
+    const controller = new Controller(document);
+    const ended = vi.spyOn(controller.loadout, "endFold");
+    controller.state.hello(snapshot("ChampSelect", loadout()), settings(true));
+    controller.render();
+    controller.state.hello(snapshot("ChampSelect", undefined), settings(true));
+    controller.render();
+    expect(ended, "in champ select with no champion in hand yet").not.toHaveBeenCalled();
+    controller.state.hello(snapshot("InProgress", loadout()), settings(true));
+    controller.render();
+    expect(ended).toHaveBeenCalled();
   });
 
   it("asks winer only from the context that draws", () => {

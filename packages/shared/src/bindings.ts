@@ -346,7 +346,11 @@ perks: Array<AssetInfo>,
 /**
  * Arena and Hextech ARAM augments.
  */
-augments: Array<AugmentInfo>, queues: Array<QueueInfo>, };
+augments: Array<AugmentInfo>, queues: Array<QueueInfo>, 
+/**
+ * The summoner spells each kind of game offers (`catalog::mode_spells`), for 设置 › 我的方案.
+ */
+modeSpells: Array<ModeSpells>, };
 
 export type ChampionInfo = { id: number, 
 /**
@@ -384,9 +388,10 @@ export type NoticeKind = { "kind": "accepted" } | { "kind": "declared", champion
  */
 noPage: boolean, 
 /**
- * Halves the player changed while winer looked up the recommendation: left as they are.
+ * Halves the player changed themselves for the champion, or put up from a panel, and
+ * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -1157,9 +1162,31 @@ export type Setup = {
  */
 runes: RunePage | null, spells: [number, number] | null, 
 /**
+ * The item set kept with it, written as winer's item set for the champion once it is locked
+ * in. `None` where there was none to keep, and in setups saved before items were (up to
+ * 0.0.27), whose file has no such field.
+ */
+items: ItemBuild | null, 
+/**
  * Epoch milliseconds the user saved it at.
  */
 savedAt: number, };
+
+export type ItemBuild = { blocks: Array<ItemBlock>, };
+
+export type ItemBlock = { 
+/**
+ * What the client shows over the block (its `type`): `核心装备 · 腾讯 101 16.19`.
+ */
+name: string, items: Array<ItemCount>, };
+
+export type ItemCount = { id: number, count: number, };
+
+export type PresetKey = { championId: number, mode: Mode, lane: Position | null, };
+
+export type SavedSetup = { key: PresetKey, setup: Setup, };
+
+export type ModeSpells = { mode: Mode, spells: Array<number>, };
 
 export type RecommendationState = { "state": "loading" } | { "state": "ready", recommendation: LoadoutRecommendation, } | { "state": "off" } | { "state": "nothing" } | { "state": "failed", message: string, };
 

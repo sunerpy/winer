@@ -91,7 +91,9 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       return line ?? "";
     }
     case "itemSetWritten":
-      return t("loadout.notice.itemSet", { champion: champion(kind.championId) });
+      return t(kind.origin === "mine" ? "loadout.notice.itemSetMine" : "loadout.notice.itemSet", {
+        champion: champion(kind.championId),
+      });
     case "itemSetsFull":
       return t("loadout.itemSetsFull");
     // Rewards.

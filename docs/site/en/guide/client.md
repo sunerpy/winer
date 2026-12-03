@@ -95,9 +95,12 @@ has already asked for those rights to connect to it, so the activation asks noth
 - **Runes panel in champ select**: in champ select, a panel at the client's bottom right shows the
   runes and spells you have now (marked as your setup, the recommendation, or other), the
   recommended runes and spells (each with **Apply**), and **Save as my setup**, **Apply my setup**
-  and **Back to recommended**, explained in [My setup](/en/guide/automation#my-setup). It sits above
-  the client's bottom bar, clear of the lock-in, rune and spell buttons; a click on its title folds
-  it, and it stays folded when the client restarts. Hextech ARAM has no rune page: there the panel
+  and **Back to recommended**, explained in [My setup](/en/guide/automation#my-setup); a save keeps
+  the items too, and the panel says what the setup holds ("runes, spells and items saved"). It sits
+  above the client's bottom bar, clear of the lock-in, rune and spell buttons. Every champ select
+  opens with the panel unfolded; a click on its title folds it for the rest of that champ select
+  (through champion changes and reloads of the client's interface), and the next champ select opens
+  it unfolded again. Hextech ARAM has no rune page: there the panel
   shows the spells, the champion's augment tiers (S to C and how often each is taken, its name on
   hover; Riot's developer policy does not allow showing augment win rates), the core items and boots
   (pick and win rates), and **Write the item set**. Arena has no rune page and shows no panel.

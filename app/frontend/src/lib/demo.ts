@@ -49,6 +49,7 @@ import { QUICK_LIMIT, fillPhrase, phrasesOf, seatLabel } from "./comeback";
 import {
   DEMO_AUGMENTS,
   DEMO_ITEMS,
+  DEMO_MODE_SPELLS,
   DEMO_PERKS,
   DEMO_SPELLS,
   demoLoadout,
@@ -107,6 +108,7 @@ const GAME_DATA: GameData = {
     { id: 3220, name: "嚎哭深渊 全随机", gameMode: "ARAM", ranked: false },
     { id: 870, name: "入门级", gameMode: "SWIFTPLAY", ranked: false },
   ],
+  modeSpells: DEMO_MODE_SPELLS,
 };
 
 /** A deterministic sequence, so the demo looks the same on every reload. */
@@ -1130,7 +1132,14 @@ function tierNames(rule: CalloutRule): string[] {
 
 /** The demo, in champ select; with `inGame`, in the demo game (`demoGame`), for the match details
  *  panel's page (`?details`). */
-export function demoBackend({ inGame = false }: { inGame?: boolean } = {}): Backend {
+export function demoBackend({
+  inGame = false,
+  setups = false,
+}: {
+  inGame?: boolean;
+  /** A few setups of the user's own already saved (我的方案), as the browser preview shows. */
+  setups?: boolean;
+} = {}): Backend {
   let settings = DEFAULT_SETTINGS;
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
@@ -1224,13 +1233,18 @@ export function demoBackend({ inGame = false }: { inGame?: boolean } = {}): Back
   };
   // Champ select's runes and spells: the local player (cell 0) holds Ahri (103). A change draws
   // champ select again, as the core does.
-  const loadout = demoLoadout(1, 103, () => {
-    snapshot.rev += 1;
-    emit({
-      type: "update",
-      data: { rev: snapshot.rev, patch: { key: "champSelect", value: withLoadout() } },
-    });
-  });
+  const loadout = demoLoadout(
+    1,
+    103,
+    () => {
+      snapshot.rev += 1;
+      emit({
+        type: "update",
+        data: { rev: snapshot.rev, patch: { key: "champSelect", value: withLoadout() } },
+      });
+    },
+    setups,
+  );
   const withLoadout = (): ChampSelectView => ({ ...champSelect(), loadout: loadout.view() });
 
   // The profile the demo player shows, and what they backed up before.
