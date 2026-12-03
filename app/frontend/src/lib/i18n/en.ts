@@ -1248,6 +1248,22 @@ export const en: Record<MessageKey, string> = {
   "social.hotkeyFailed":
     "Not registered: another program probably holds this combination. Try another.",
 
+  // Match details: both teams above the game while its shortcut is held.
+  "details.hotkey": "Match details shortcut",
+  "details.hotkeyHint":
+    "Press it in a game to show both teams above the game: each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. It works only while the game's window is in front and leaves the combination to other programs the rest of the time. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
+  "details.rightsNote":
+    "A game started from WeGame runs as administrator: unless winer does too, it hears no keys in the game, and match details never shows.",
+  "details.useSuggested": "Use {combo}",
+  "details.mode": "How match details shows",
+  "details.modeHold": "While held",
+  "details.modeToggle": "Press to show, press again to hide",
+  "details.hotkeyTaken": "This combination shows match details. Choose another.",
+  "details.notice.fullScreen":
+    "Match details no longer shows over the game in full screen: the game left full screen or minimized as it showed. Set the game's window mode to borderless to use it; winer tries full screen again once restarted.",
+  "details.title": "Match details",
+  "details.waiting": "Both teams show here once a game starts.",
+
   // The history panel in the client.
   "overlay.historyInClient": "Recent games inside the client",
   "overlay.historyInClientHint":

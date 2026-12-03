@@ -42,7 +42,7 @@ import {
   onRadioKeys,
   toast,
 } from "../../ui";
-import { HotkeyRow } from "./HotkeyRow";
+import { DetailsHotkeyRows, HotkeyRow } from "./HotkeyRow";
 import { BuildSettingsRows } from "./BuildSettings";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { StorageRows } from "./StorageRows";
@@ -294,6 +294,7 @@ function GeneralSection() {
         />
       </Row>
       <HotkeyRow />
+      <DetailsHotkeyRows />
       <BuildSettingsRows />
       <Row label={t("settings.autostart")} help={t("settings.autostartHint")}>
         <Toggle

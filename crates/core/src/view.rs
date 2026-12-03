@@ -848,6 +848,9 @@ pub enum NoticeKind {
         action: String,
         message: String,
     },
+    /// Shown over a game in full screen, the match details panel made the game leave the front (it
+    /// left full screen, or minimized): it shows over full screen no more in this run. Once a game.
+    DetailsFullScreen,
     // Runes, spells and item sets (`loadout`).
     /// Set up the runes and summoner spells for the champion just taken: each half from the user's
     /// own setup, winer's numbers or the client's pages (`None`: that half was not set up).

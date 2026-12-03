@@ -43,6 +43,9 @@ tokio-tungstenite = { version = "=0.29.0", default-features = false, features = 
 tracing = "=0.1.44"
 ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
 windows-sys = "=0.61.2"
+# The window handle type tauri's `owner_raw` takes (`app/src-tauri/src/details.rs`): the version
+# tauri 2.11.5 and tao use, so nothing new is built.
+windows = { version = "=0.61.3", default-features = false }
 
 tauri = { version = "=2.11.5", features = ["tray-icon"] }
 tauri-build = "=2.6.3"

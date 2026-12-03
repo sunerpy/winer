@@ -9,7 +9,9 @@
 //! Registration runs on the main thread, where the shortcut plugin keeps its manager: called from
 //! there, the plugin acts at once instead of waiting for the event loop, so nothing here waits on
 //! the main thread while it holds a lock. While a game runs, the same combinations are also heard
-//! through a keyboard hook (`game_keys`): the system's shortcuts do not reach winer then.
+//! through a keyboard hook (`game_keys`): the system's shortcuts do not reach winer then. One more,
+//! match details' (`general.details_hotkey`, off by default), is heard there alone: it is never
+//! registered with the system, so outside the game its combination stays every other program's.
 
 use std::{
     str::FromStr as _,
@@ -35,7 +37,7 @@ use winer_core::{
     },
 };
 
-use crate::{events, game_chat, game_keys, window};
+use crate::{details, events, game_chat, game_keys, window};
 
 /// The recorder lets the shortcut go while it listens; should the window never say it is done (it
 /// was closed, or reloaded), the shortcut comes back after this long.
@@ -67,6 +69,8 @@ struct State {
     error: Option<String>,
     /// The other shortcuts, in [`Action::ALL`]'s order, let go while suspended like the first.
     slots: [Slot; Action::COUNT],
+    /// Match details' combination, heard in the game alone ([`DETAILS_TAG`]).
+    details: Option<Shortcut>,
 }
 
 impl State {
@@ -85,9 +89,9 @@ impl State {
         }
     }
 
-    /// Every combination held now, as the game's keyboard hook hears it, tagged as
-    /// [`action_of_tag`] reads it back: the window's 0, the others their place in [`Action::ALL`]
-    /// plus one.
+    /// Every combination held now, as the game's keyboard hook hears it, tagged as [`heard`]
+    /// reads it back: the window's 0, the others their place in [`Action::ALL`] plus one, and
+    /// match details' [`DETAILS_TAG`].
     fn combos(&self) -> Vec<(game_keys::Combo, u8)> {
         std::iter::once((self.registered, 0))
             .chain(
@@ -95,6 +99,7 @@ impl State {
                     .into_iter()
                     .map(|action| (self.slots[action.index()].registered, action.tag())),
             )
+            .chain(std::iter::once((self.details, DETAILS_TAG)))
             .filter_map(|(shortcut, tag)| Some((game_keys::Combo::of(&shortcut?)?, tag)))
             .collect()
     }
@@ -204,6 +209,16 @@ pub(crate) fn apply<R: Runtime>(app: &AppHandle<R>, wanted: Option<String>) {
     drop(update(app, move |state| state.wanted = wanted));
 }
 
+/// Listens in the game for the combination the settings name for match details, `None` for none.
+/// Nothing is registered with the system for it. Returns at once.
+pub(crate) fn apply_details<R: Runtime>(app: &AppHandle<R>, wanted: Option<String>) {
+    drop(update(app, move |state| {
+        state.details = wanted
+            .as_deref()
+            .and_then(|combination| parse(combination).ok());
+    }));
+}
+
 pub(crate) fn status<R: Runtime>(app: &AppHandle<R>) -> HotkeyStatus {
     app.try_state::<Hotkey>()
         .map(|hotkey| lock(&hotkey.state).status())
@@ -294,27 +309,55 @@ fn act<R: Runtime>(app: &AppHandle<R>, action: Option<Action>) {
 }
 
 /// While a game runs (`in_game`), hears every combination held through the game's keyboard hook
-/// (`game_keys`), each press carried out on the main thread as the plugin's are; otherwise the hook
-/// is taken out. With the state locked, so one change at a time.
+/// (`game_keys`), each press carried out on the main thread as the plugin's are, and match details'
+/// releases too; otherwise the hook is taken out. With the state locked, so one change at a time.
 fn listen_in_game<R: Runtime>(app: &AppHandle<R>, state: &State, in_game: bool) {
     let combos = state.combos();
     game_keys::listen((in_game && !combos.is_empty()).then(|| {
         let app = app.clone();
-        let press: game_keys::Press = Arc::new(move |tag| {
-            on_main(&app, move |app| {
-                let action = action_of_tag(tag);
+        let press: game_keys::Press = Arc::new(move |tag, motion| match heard(tag, motion) {
+            Heard::Nothing => {}
+            Heard::Details => on_main(&app, move |app| details::on_key(app, motion)),
+            Heard::Press(action) => on_main(&app, move |app| {
                 info!(
                     shortcut = action.map_or("window", Action::name),
                     "a shortcut pressed in the game"
                 );
                 act(app, action);
-            });
+            }),
         });
         (combos, press)
     }));
 }
 
-/// The action a tag of [`State::combos`] names; `None` is the window's.
+/// Match details' tag in [`State::combos`]: past every other shortcut's.
+const DETAILS_TAG: u8 = Action::COUNT as u8 + 1;
+
+/// What a key event the game's keyboard hook took is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Heard {
+    /// Match details' key, down, repeated or up: its panel follows each.
+    Details,
+    /// Another shortcut's press: `None` is the window's.
+    Press(Option<Action>),
+    /// Another shortcut's repeat or release, which does nothing.
+    Nothing,
+}
+
+/// What the key event (`motion`) of the combination tagged `tag`, as [`State::combos`] tags them,
+/// is for.
+fn heard(tag: u8, motion: game_keys::Motion) -> Heard {
+    if tag == DETAILS_TAG {
+        Heard::Details
+    } else if motion == game_keys::Motion::Down {
+        Heard::Press(action_of_tag(tag))
+    } else {
+        Heard::Nothing
+    }
+}
+
+/// The action a tag of [`State::combos`] names; `None` is the window's. Match details' is not one:
+/// [`heard`] tells it apart first.
 fn action_of_tag(tag: u8) -> Option<Action> {
     let index = usize::from(tag.checked_sub(1)?);
     Action::ALL.get(index).copied()
@@ -806,7 +849,7 @@ impl<R: Runtime> Drop for Sending<R> {
 
 #[cfg(test)]
 mod tests {
-    use winer_core::settings::{DEFAULT_HOTKEY, HOTKEY_KEYS, normalize_hotkey};
+    use winer_core::settings::{DEFAULT_HOTKEY, DETAILS_HOTKEY, HOTKEY_KEYS, normalize_hotkey};
 
     use super::*;
 
@@ -930,6 +973,44 @@ mod tests {
         for (index, action) in Action::ALL.into_iter().enumerate() {
             assert_eq!(action.index(), index, "{action:?} sits at its own place");
         }
+    }
+
+    #[test]
+    fn match_details_is_heard_in_the_game_alone_and_told_apart_from_the_others() {
+        let state = State {
+            details: Some(parse(DETAILS_HOTKEY).unwrap()),
+            ..State::default()
+        };
+        let combos = state.combos();
+        assert_eq!(
+            combos
+                .iter()
+                .map(|(combo, tag)| (combo.key, *tag))
+                .collect::<Vec<_>>(),
+            [(0xC0, DETAILS_TAG)],
+            "heard in the game, though the system holds nothing for it"
+        );
+        assert!(combos[0].0.mods.ctrl && !combos[0].0.mods.alt);
+        assert_eq!(state.status(), State::default().status(), "nor reports it");
+        assert!(
+            Action::ALL
+                .into_iter()
+                .all(|action| action.tag() != DETAILS_TAG),
+            "a tag of its own"
+        );
+        use game_keys::Motion::{Down, Repeat, Up};
+        assert_eq!(heard(DETAILS_TAG, Down), Heard::Details);
+        assert_eq!(heard(DETAILS_TAG, Repeat), Heard::Details, "its repeats");
+        assert_eq!(heard(DETAILS_TAG, Up), Heard::Details, "and its release");
+        assert_eq!(heard(0, Down), Heard::Press(None), "the window's");
+        assert_eq!(heard(1, Down), Heard::Press(Some(Action::Callout)));
+        assert_eq!(
+            heard(0, Repeat),
+            Heard::Nothing,
+            "the others' repeats do nothing"
+        );
+        assert_eq!(heard(0, Up), Heard::Nothing, "nor their releases");
+        assert_eq!(heard(14, Up), Heard::Nothing);
     }
 
     #[test]

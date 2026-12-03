@@ -50,6 +50,8 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       return t("diag.notice.failed", { version: kind.version, failed: kind.failed });
     case "failed":
       return t("notice.failed", { message: kind.message });
+    case "detailsFullScreen":
+      return t("details.notice.fullScreen");
     // Runes, spells and item sets.
     case "loadoutApplied": {
       const name = champion(kind.championId);
@@ -156,6 +158,7 @@ export function isFailure(kind: NoticeKind): boolean {
   return (
     kind.kind === "failed" ||
     kind.kind === "presenceRefused" ||
+    kind.kind === "detailsFullScreen" ||
     kind.kind === "diagnosticsFailed" ||
     kind.kind === "itemSetsFull" ||
     kind.kind === "rewardsFailed" ||

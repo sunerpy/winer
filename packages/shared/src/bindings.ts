@@ -378,7 +378,7 @@ export type Notice = {
  */
 at: number, kind: NoticeKind, };
 
-export type NoticeKind = { "kind": "accepted" } | { "kind": "declared", championId: number, } | { "kind": "picked", championId: number, locked: boolean, } | { "kind": "banned", championId: number, } | { "kind": "playedAgain" } | { "kind": "swapped", championId: number, } | { "kind": "calledOut", lines: number, } | { "kind": "presenceRestored", availability: string, } | { "kind": "presenceRefused" } | { "kind": "foreignLoader", program: string, yielded: boolean, } | { "kind": "diagnosticsFailed", version: string, failed: number, } | { "kind": "failed", action: string, message: string, } | { "kind": "loadoutApplied", championId: number, runes: LoadoutOrigin | null, spells: LoadoutOrigin | null, 
+export type NoticeKind = { "kind": "accepted" } | { "kind": "declared", championId: number, } | { "kind": "picked", championId: number, locked: boolean, } | { "kind": "banned", championId: number, } | { "kind": "playedAgain" } | { "kind": "swapped", championId: number, } | { "kind": "calledOut", lines: number, } | { "kind": "presenceRestored", availability: string, } | { "kind": "presenceRefused" } | { "kind": "foreignLoader", program: string, yielded: boolean, } | { "kind": "diagnosticsFailed", version: string, failed: number, } | { "kind": "failed", action: string, message: string, } | { "kind": "detailsFullScreen" } | { "kind": "loadoutApplied", championId: number, runes: LoadoutOrigin | null, spells: LoadoutOrigin | null, 
 /**
  * Runes were to go up, but no page could take them.
  */
@@ -613,7 +613,20 @@ hotkey: string | null,
  * winer checks for updates on its own and downloads what it finds; the title bar then offers
  * the restart that installs it. Off, it asks the update server only when the user checks.
  */
-autoUpdate: boolean, };
+autoUpdate: boolean, 
+/**
+ * The shortcut that shows both teams above the game (对局详情), in [`normalize_hotkey`]'s form;
+ * `None`, the default, turns it off. Heard only while a game runs with its window in front,
+ * through the game's keyboard hook, and never registered with the system: outside the game
+ * the combination stays every other program's. Never one another shortcut holds.
+ */
+detailsHotkey: string | null, 
+/**
+ * Whether the panel shows while the shortcut is held, or from one press to the next.
+ */
+detailsMode: DetailsMode, };
+
+export type DetailsMode = "hold" | "toggle";
 
 export type Language = "zh-CN" | "en";
 

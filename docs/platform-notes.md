@@ -604,3 +604,47 @@ pressed in the game`, then `typing into the game's chat messages=1 all=false ele
 game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line in the team chat.
   So an elevated winer's synthesized keys do reach a WeGame game, and nothing dropped them. Still
   not measured: `/all ` on Tencent's servers, and the callout typed in a game.
+
+### A window above the game (match details)
+
+The match details panel (`details.rs`) is a second window shown above the game while its shortcut
+is held. What the locked libraries do with it, read from their sources (tauri 2.11.5, tao 0.35.3,
+wry 0.55.1, 2026-12-02); **nothing here is measured on hardware yet**:
+
+- `WebviewWindowBuilder::focused(false)` makes tao show the window with `SW_SHOWNOACTIVATE` at every
+  `show()` (the flag is set once at creation and kept), and wry skips `MoveFocus` as the page loads.
+  `focusable(false)` is `WS_EX_NOACTIVATE`. No show path calls `SetForegroundWindow`, `SetFocus`,
+  `BringWindowToTop` or `SetActiveWindow`; `set_focus()` does (`SetForegroundWindow`, then a
+  synthesized Alt and again), so winer's `window::show` cannot show the panel.
+- tao rewrites `GWL_STYLE` and `GWL_EXSTYLE` from its own flags whenever they change, every show and
+  hide included: a style winer adds itself (`WS_EX_TOOLWINDOW`, `WS_DISABLED`) is gone after the next
+  `show()`. tao gives every window without an owner `WS_EX_APPWINDOW`, and `skip_taskbar` only calls
+  `ITaskbarList::DeleteTab`. So the panel is owned by a hidden window of winer's own, and disabled
+  again after each show.
+- An owned window follows its owner's topmost state (`SetWindowPos`: a topmost window made
+  non-topmost takes its owned windows with it), which is why the panel's owner is not the main
+  window: `hotkey::unpin` takes the main window off the top.
+- Both WebViews must start with the same browser arguments: WebView2 refuses a second one with
+  others in the same user data folder (`HRESULT_FROM_WIN32(ERROR_INVALID_STATE)`, 0x8007139F,
+  learn.microsoft.com, `CreateCoreWebView2EnvironmentWithOptions`). wry's own default arguments
+  also carry `--autoplay-policy=no-user-gesture-required`, which `window.rs`'s list leaves out for
+  both windows alike.
+- A medium-integrity process's `WH_KEYBOARD_LL` hook hears no keys meant for an elevated window in
+  front (UIPI: reading input at every integrity level is UIAccess's alone, learn.microsoft.com,
+  "Windows Integrity Mechanism Design"). Only an elevated winer has been measured in a game (above).
+- The game's `General.WindowMode` (`/lol-game-settings/v1/game-settings`, also `game.cfg`): the
+  owner's PC reads 0 (2026-12-01). That 0 is full screen is what the tools that write the setting
+  agree on, not yet seen in a game; which of 1 and 2 is borderless they disagree on, and Riot
+  publishes neither. winer only tells 0 apart: over full screen it still shows the panel, and stops
+  for the run once the game leaves the front within 2 s of a showing (`details.rs`).
+- The game binds `` ` `` alone to "Target champions only" (`evtChampionOnly` in the captured
+  `input-settings.json`); nothing there binds `Ctrl` + `` ` ``. The hook takes the combination, so
+  the game never sees it; whether the game would have read `` ` `` with `Ctrl` held is not measured.
+
+To measure on the QA host, with the owner's consent for a game: the panel above a borderless game
+and the game still in front (`GetForegroundWindow` before and after); a click on the panel; Alt+Tab
+and the taskbar while it shows; `WindowMode` read after choosing full screen in the game (expected
+0), then windowed and borderless (1 and 2, in some order); over a game in full screen, whether the
+panel shows and the game stays in front and in full screen (winer logs `match details over a game in
+full screen, a second on` with `in_front` and `minimized`, and a warning when the game left the front
+as it showed); an elevated game with winer not elevated (expected: no key heard).

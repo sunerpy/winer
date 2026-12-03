@@ -147,8 +147,8 @@ type on the keyboard's behalf: `Enter` opens the team chat, a line goes in, `Ent
 by line, and a line too long for one message goes out as several.
 
 - With the game's window in front, Windows' system shortcuts do not reach winer, so while a game
-  runs winer also listens for your combinations (the shortcuts that bring up winer, send the callout
-  and send quick chat) through a keyboard hook: only with the game's window in front, and only an
+  runs winer also listens for your combinations (the shortcuts that bring up winer, send the callout,
+  send quick chat and show match details) through a keyboard hook: only with the game's window in front, and only an
   exact one of those combinations, is a press winer's, and that press no longer reaches the game.
   Every other key goes to the game untouched, and winer keeps no record of it. The hook goes as the
   game ends.

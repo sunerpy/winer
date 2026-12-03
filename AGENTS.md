@@ -61,6 +61,8 @@ scripts/windows/qa.sh log 40
 
 - The `qa` cargo feature opens WebView2's DevTools port when `WINER_DEVTOOLS_PORT` is set. Any
   local process can then script the window: it is for this loop only and never in a release.
+- The match details panel (`details.rs`, a game with its shortcut set) is a second page on the same
+  port; `cdp.mjs` skips it unless `WINER_CDP_MATCH=details` is set.
 - `custom-protocol` is not optional for a Windows build: without it the frontend is not embedded
   and the window renders blank (every pixel rgb(45,45,45)).
 

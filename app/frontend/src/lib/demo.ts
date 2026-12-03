@@ -1001,6 +1001,8 @@ const DEFAULT_SETTINGS: Settings = {
     titles: true,
     hotkey: "Alt+Backquote",
     autoUpdate: true,
+    detailsHotkey: null,
+    detailsMode: "hold",
   },
   automation: {
     accept: { enabled: true, delayMs: 1500 },
@@ -1126,7 +1128,9 @@ function tierNames(rule: CalloutRule): string[] {
   return own.length >= 2 ? own : TIER_NAMES.horses["zh-CN"];
 }
 
-export function demoBackend(): Backend {
+/** The demo, in champ select; with `inGame`, in the demo game (`demoGame`), for the match details
+ *  panel's page (`?details`). */
+export function demoBackend({ inGame = false }: { inGame?: boolean } = {}): Backend {
   let settings = DEFAULT_SETTINGS;
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
@@ -1211,9 +1215,9 @@ export function demoBackend(): Backend {
       iconId: 29,
       ranked: { solo: rank("DIAMOND", "II", 56), flex: rank("PLATINUM", "I", 75) },
     },
-    phase: "ChampSelect",
-    champSelect: champSelect(),
-    game: null,
+    phase: inGame ? "InProgress" : "ChampSelect",
+    champSelect: inGame ? null : champSelect(),
+    game: inGame ? demoGame() : null,
     friends: friends(),
     // The client shows no lobby during champ select.
     lobby: null,
@@ -1275,7 +1279,11 @@ export function demoBackend(): Backend {
   );
 
   const handlers: { [K in CommandName]: (args: Commands[K]["args"]) => Commands[K]["result"] } = {
-    get_snapshot: () => ({ ...snapshot, champSelect: withLoadout(), friends: friends() }),
+    get_snapshot: () => ({
+      ...snapshot,
+      champSelect: snapshot.champSelect && withLoadout(),
+      friends: friends(),
+    }),
     get_settings: () => settings,
     set_settings: ({ settings: next }) => {
       // As the core keeps quick messages: a blank one goes, with its shortcut; ten at most.

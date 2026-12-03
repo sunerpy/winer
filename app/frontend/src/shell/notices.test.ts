@@ -10,6 +10,15 @@ describe("notices", () => {
   const en = (kind: NoticeKind) =>
     noticeText(kind, (key, params) => translate("en", key, params), null);
 
+  it("says why match details did not show over a game in full screen, as a failure", () => {
+    const kind: NoticeKind = { kind: "detailsFullScreen" };
+    expect(zh(kind)).toBe(
+      "对局详情不再在全屏游戏上弹出：弹出时游戏退出了全屏或最小化。把游戏的窗口模式改成「无边框」后就能用，重启 winer 后会再试一次全屏。",
+    );
+    expect(en(kind)).toContain("borderless");
+    expect(isFailure(kind)).toBe(true);
+  });
+
   it("says what the callout's shortcut did, and why it sent nothing", () => {
     expect(zh({ kind: "typedInGame", lines: 3 })).toBe("已在游戏聊天输入 3 条喊话");
     expect(zh({ kind: "calledOut", lines: 6 })).toBe("已发送 6 条战力喊话");

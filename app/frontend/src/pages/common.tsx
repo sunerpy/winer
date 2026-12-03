@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
-import { useT } from "../lib/i18n";
+import { type MessageKey, useT } from "../lib/i18n";
 import { useLive, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Button, EmptyState, Lamp, toast } from "../ui";
@@ -29,8 +29,9 @@ export function useRelaunch() {
 
 /** Where typing into the game is switched on (自动化 › 战力喊话 and the Comebacks page), while winer
  *  runs without administrator rights: a game started from WeGame has them, and Windows drops the
- *  keys of a program with fewer, so nothing would reach it; with the restart that fixes it. */
-export function GameRightsNote() {
+ *  keys of a program with fewer, so nothing would reach it; with the restart that fixes it. Match
+ *  details' shortcut says its own `message`: such a game's keys never reach winer either. */
+export function GameRightsNote({ message = "elevation.gameNote" }: { message?: MessageKey }) {
   const t = useT();
   const store = useStore();
   const relaunch = useRelaunch();
@@ -41,9 +42,7 @@ export function GameRightsNote() {
       role="note"
       className="my-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-6 bg-warning-soft px-3 py-2.5 hairline"
     >
-      <p className="min-w-0 flex-1 basis-[320px] text-[12.5px] leading-5 text-fg">
-        {t("elevation.gameNote")}
-      </p>
+      <p className="min-w-0 flex-1 basis-[320px] text-[12.5px] leading-5 text-fg">{t(message)}</p>
       <Button variant="primary" size="sm" icon={ShieldAlert} onClick={relaunch}>
         {t("connection.relaunch")}
       </Button>

@@ -84,14 +84,20 @@ function GameTile({ game, index }: { game: RecentMatch; index: number }) {
   );
 }
 
-function Summary({
+/** Who a seat's player is and how they have been playing: name and party, tier and title, rank
+ *  and ranked record, recent form, the champion's games and mastery, and the tier's roast. The
+ *  对局 page's rows, and `compact` the match details panel's above the game (`MatchDetails`):
+ *  wider, they take the tier beside the name, and leave the roast out. */
+export function SeatSummary({
   seat,
   summary,
   queueId,
+  compact = false,
 }: {
   seat: Seat;
   summary: PlayerSummary | null;
   queueId?: number;
+  compact?: boolean;
 }) {
   const t = useT();
   const catalog = useCatalog();
@@ -99,6 +105,12 @@ function Summary({
   const rating = seat.rating;
   // A rotating mode's form is named by the queue being played.
   const mode = queueId === undefined ? undefined : catalog?.queues.get(queueId)?.name.trim();
+  const tier = rating && (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <TierBadge rating={rating} />
+      {rating.title && <TitleChip name={rating.title} />}
+    </span>
+  );
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <span className="flex min-w-0 items-center gap-1.5">
@@ -129,14 +141,11 @@ function Summary({
             {t("live.autofilled")}
           </Badge>
         )}
+        {compact && tier}
       </span>
-      {/* The tier and its title get a line of their own: beside the name they squeezed it away. */}
-      {rating && (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <TierBadge rating={rating} />
-          {rating.title && <TitleChip name={rating.title} />}
-        </span>
-      )}
+      {/* The tier and its title get a line of their own in the 对局 page's 340px column: beside
+          the name they squeezed it away. */}
+      {!compact && tier}
       {summary && form ? (
         <>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-fg-subtle">
@@ -175,7 +184,7 @@ function Summary({
           {t("live.statsFailed")}
         </span>
       ) : null}
-      {rating?.quip && (
+      {!compact && rating?.quip && (
         <span title={rating.quip} className="truncate text-[11px] text-fg-subtle">
           {t("live.quip", { quip: rating.quip })}
         </span>
@@ -245,7 +254,7 @@ function PlayerRow({
   const who = (
     <>
       <ChampionIcon id={seat.championId} size={40} intent={seat.intent} />
-      <Summary seat={seat} summary={summary} queueId={queueId} />
+      <SeatSummary seat={seat} summary={summary} queueId={queueId} />
     </>
   );
   return (

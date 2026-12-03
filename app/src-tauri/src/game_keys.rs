@@ -17,8 +17,20 @@ use std::sync::Arc;
 
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
-/// What a press is handed to: the tag its combination was given (`listen`).
-pub(crate) type Press = Arc<dyn Fn(u8) + Send + Sync>;
+/// What a combination's key events are handed to: the tag its combination was given (`listen`),
+/// and what the key did.
+pub(crate) type Press = Arc<dyn Fn(u8, Motion) + Send + Sync>;
+
+/// What the key of a combination taken did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Motion {
+    /// It went down: the combination's press.
+    Down,
+    /// Held down, the keyboard repeated it.
+    Repeat,
+    /// It came up: the press's release.
+    Up,
+}
 
 /// The modifiers held with a key, either side of each, as `RegisterHotKey` tells them apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -195,16 +207,23 @@ pub(crate) enum Verdict {
     /// A combination went down with the game in front: the press of the one tagged so. The game
     /// never sees the key.
     Press(u8),
-    /// The rest of a press already taken, its key's repeats and its release: kept from the game too.
-    Swallow,
+    /// The key of the press taken last, held down, repeated: kept from the game too.
+    Repeat(u8),
+    /// The key of the press taken last came up: the release of the combination tagged so, kept
+    /// from the game as its press was.
+    Release(u8),
 }
 
 /// The combinations listened for, and the key of the press taken last.
 #[derive(Debug, Default)]
 pub(crate) struct Matcher {
     combos: Vec<(Combo, u8)>,
-    /// Until it comes up, or another key goes down.
-    held: Option<u16>,
+    /// The key of the press taken last and its combination's tag, until the key comes up or
+    /// another key goes down.
+    held: Option<(u16, u8)>,
+    /// A press another key went down over: its repeats are no longer taken, but its key coming up
+    /// is still its release, which match details' panel waits for.
+    outlasted: Option<(u16, u8)>,
 }
 
 impl Matcher {
@@ -212,6 +231,7 @@ impl Matcher {
         Self {
             combos: Vec::new(),
             held: None,
+            outlasted: None,
         }
     }
 
@@ -230,27 +250,43 @@ impl Matcher {
         in_front: impl FnOnce() -> bool,
     ) -> Verdict {
         if !down {
-            if self.held == Some(key) {
-                self.held = None;
-                return Verdict::Swallow;
+            for slot in [&mut self.held, &mut self.outlasted] {
+                if let Some((held, tag)) = *slot
+                    && held == key
+                {
+                    *slot = None;
+                    return Verdict::Release(tag);
+                }
             }
             return Verdict::Pass;
         }
-        if self.held == Some(key) {
+        if let Some((held, tag)) = self.held
+            && held == key
+        {
             // Held down: the keyboard repeats it, and the press was taken once.
-            return Verdict::Swallow;
+            return Verdict::Repeat(tag);
         }
         if is_modifier(key) {
             return Verdict::Pass;
         }
-        self.held = None;
+        // Another key ends the press, so a release lost on the way cannot hold the next one; the
+        // press's own key down again is a new press.
+        if let Some(press) = self.held.take() {
+            self.outlasted = Some(press);
+        }
+        if self
+            .outlasted
+            .is_some_and(|(outlasted, _)| outlasted == key)
+        {
+            self.outlasted = None;
+        }
         match self
             .combos
             .iter()
             .find(|(combo, _)| combo.key == key && combo.mods == mods)
         {
             Some(&(_, tag)) if in_front() => {
-                self.held = Some(key);
+                self.held = Some((key, tag));
                 Verdict::Press(tag)
             }
             _ => Verdict::Pass,
@@ -258,9 +294,9 @@ impl Matcher {
     }
 }
 
-/// Listens for `combos` while the game runs, each press handed to `press` with its combination's
-/// tag; `None`: listens for nothing, and the hook is taken out. Called with the shortcuts' state
-/// locked, so one call at a time.
+/// Listens for `combos` while the game runs, each press and its release handed to `press` with its
+/// combination's tag; `None`: listens for nothing, and the hook is taken out. Called with the
+/// shortcuts' state locked, so one call at a time.
 pub(crate) fn listen(wanted: Option<(Vec<(Combo, u8)>, Press)>) {
     imp::listen(wanted);
 }
@@ -292,7 +328,7 @@ mod imp {
         },
     };
 
-    use super::{Combo, Matcher, Mods, Press, Verdict};
+    use super::{Combo, Matcher, Mods, Motion, Press, Verdict};
     use crate::game_chat;
 
     struct Hook {
@@ -381,7 +417,8 @@ mod imp {
     }
 
     /// The hook procedure: as short as can be, since the system drops a hook that keeps the
-    /// keyboard waiting (`LowLevelHooksTimeout`). A press goes on to `press`, which only queues it.
+    /// keyboard waiting (`LowLevelHooksTimeout`). A press or its release goes on to `press`, which
+    /// only queues it.
     unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code == HC_ACTION as i32 {
             // SAFETY: for HC_ACTION, `lparam` points at the event's KBDLLHOOKSTRUCT.
@@ -399,15 +436,17 @@ mod imp {
                     );
                     (verdict, hook.press.clone())
                 };
-                match verdict {
-                    Verdict::Pass => {}
-                    Verdict::Swallow => return 1,
-                    Verdict::Press(tag) => {
-                        if let Some(press) = press {
-                            press(tag);
-                        }
-                        return 1;
+                let taken = match verdict {
+                    Verdict::Pass => None,
+                    Verdict::Press(tag) => Some((tag, Motion::Down)),
+                    Verdict::Repeat(tag) => Some((tag, Motion::Repeat)),
+                    Verdict::Release(tag) => Some((tag, Motion::Up)),
+                };
+                if let Some((tag, motion)) = taken {
+                    if let Some(press) = press {
+                        press(tag, motion);
                     }
+                    return 1;
                 }
             }
         }
@@ -527,7 +566,7 @@ mod tests {
         );
         assert_eq!(
             matcher.key(0x35, true, ALT, || panic!("a repeat is not a press")),
-            Verdict::Swallow
+            Verdict::Repeat(2)
         );
         assert_eq!(
             matcher.key(0xA4, false, Mods::default(), || true),
@@ -536,12 +575,13 @@ mod tests {
         );
         assert_eq!(
             matcher.key(0x35, true, Mods::default(), || true),
-            Verdict::Swallow,
+            Verdict::Repeat(2),
             "repeats after Alt is let go, still the same press"
         );
         assert_eq!(
             matcher.key(0x35, false, Mods::default(), || true),
-            Verdict::Swallow
+            Verdict::Release(2),
+            "its release is told, and kept from the game like its press"
         );
         assert_eq!(
             matcher.key(0x35, false, ALT, || true),
@@ -565,7 +605,67 @@ mod tests {
             Verdict::Pass,
             "a modifier down does not end it"
         );
-        assert_eq!(matcher.key(0x35, true, ALT, || true), Verdict::Swallow);
+        assert_eq!(matcher.key(0x35, true, ALT, || true), Verdict::Repeat(2));
+    }
+
+    #[test]
+    fn a_held_press_is_told_when_its_key_comes_up_and_not_after_another_key_ended_it() {
+        let ctrl = Mods {
+            ctrl: true,
+            ..Mods::default()
+        };
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Ctrl+Backquote"), 15), (combo("Alt+5"), 2)]);
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
+        assert_eq!(
+            matcher.key(0xC0, true, ctrl, || true),
+            Verdict::Repeat(15),
+            "held: the keyboard repeats it, told with its tag"
+        );
+        assert_eq!(
+            matcher.key(0xA2, false, Mods::default(), || true),
+            Verdict::Pass,
+            "Ctrl let go first goes on to the game"
+        );
+        assert_eq!(
+            matcher.key(0xC0, false, Mods::default(), || true),
+            Verdict::Release(15),
+            "the key itself coming up is the release, whatever is held with it"
+        );
+        assert_eq!(
+            matcher.key(0xC0, false, Mods::default(), || true),
+            Verdict::Pass
+        );
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
+        assert_eq!(
+            matcher.key(0x51, true, ctrl, || true),
+            Verdict::Pass,
+            "another key goes on to the game, and ends the press"
+        );
+        assert_eq!(matcher.key(0x51, false, ctrl, || true), Verdict::Pass);
+        assert_eq!(
+            matcher.key(0xC0, false, Mods::default(), || true),
+            Verdict::Release(15),
+            "the key it went down over still tells its release, kept from the game"
+        );
+        assert_eq!(
+            matcher.key(0xC0, false, Mods::default(), || true),
+            Verdict::Pass,
+            "once"
+        );
+        // Its key down again after another key is a new press, as a lost release would need.
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
+        assert_eq!(matcher.key(0x51, true, ctrl, || true), Verdict::Pass);
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
+        assert_eq!(
+            matcher.key(0xC0, false, ctrl, || true),
+            Verdict::Release(15)
+        );
+        assert_eq!(
+            matcher.key(0xC0, false, ctrl, || true),
+            Verdict::Pass,
+            "the new press took the old one's place: one release for both"
+        );
     }
 
     #[test]

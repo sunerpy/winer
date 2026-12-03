@@ -1197,6 +1197,22 @@ export const zhCN = {
   "social.hotkeyActive": "已生效",
   "social.hotkeyFailed": "注册失败：这个组合键可能已被其他程序占用，请换一个。",
 
+  // Match details (对局详情): both teams above the game while its shortcut is held.
+  "details.hotkey": "对局详情快捷键",
+  "details.hotkeyHint":
+    "游戏中按下这个快捷键，在游戏画面上方显示双方十人的段位、排位战绩、近期战绩、所选英雄的场次和熟练度，怎么收起见下面的显示方式。只在游戏窗口位于最前面时生效，平时不占用这个组合键。全屏模式下也会尝试显示；如果弹出时游戏退出了全屏或最小化，之后就不再在全屏游戏上弹出，把游戏改成无边框模式即可。",
+  "details.rightsNote":
+    "从 WeGame 启动的游戏以管理员身份运行：winer 不是管理员时听不到游戏里的按键，对局详情不会出现。",
+  "details.useSuggested": "使用 {combo}",
+  "details.mode": "对局详情的显示方式",
+  "details.modeHold": "按住时显示",
+  "details.modeToggle": "按一下显示，再按一下收起",
+  "details.hotkeyTaken": "这个组合键已用于对局详情，请换一个。",
+  "details.notice.fullScreen":
+    "对局详情不再在全屏游戏上弹出：弹出时游戏退出了全屏或最小化。把游戏的窗口模式改成「无边框」后就能用，重启 winer 后会再试一次全屏。",
+  "details.title": "对局详情",
+  "details.waiting": "对局开始后，这里会显示双方玩家。",
+
   // The history panel in the client.
   "overlay.historyInClient": "在客户端里查看战绩",
   "overlay.historyInClientHint":

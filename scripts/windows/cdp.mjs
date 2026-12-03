@@ -1,7 +1,8 @@
 // Drives a Chromium page over the DevTools protocol for real-machine QA: no input reaches the
 // (shared) console, nothing takes focus. winer's QA build opens its port with WINER_DEVTOOLS_PORT
 // (scripts/windows/qa.sh deploy); WINER_CDP_PORT picks another port and WINER_CDP_MATCH a target
-// whose URL contains it. From any session:
+// whose URL contains it. The match details panel's page (`index.html?details`) shares the port and
+// is skipped unless WINER_CDP_MATCH=details asks for it. From any session:
 //   node cdp.mjs eval "<expression>"          prints the JSON result
 //   node cdp.mjs shot <file.png> [expression]  runs the expression first (e.g. a click), then shoots
 //   node cdp.mjs click "<css selector>"        a page-level mouse click at the element's centre
@@ -13,7 +14,14 @@ const [command, ...rest] = process.argv.slice(2);
 
 const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((response) => response.json());
 const match = process.env.WINER_CDP_MATCH ?? "";
-const page = targets.find((target) => target.type === "page" && target.url.includes(match));
+// The main window's URL is a prefix of the panel's, so no substring picks the main window alone.
+const isPanel = (url) => new URL(url).searchParams.has("details");
+const page = targets.find(
+  (target) =>
+    target.type === "page" &&
+    target.url.includes(match) &&
+    (match.includes("details") || !isPanel(target.url)),
+);
 if (!page) throw new Error(`no page target on port ${PORT}`);
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);

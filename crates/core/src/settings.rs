@@ -108,6 +108,13 @@ pub struct General {
     /// winer checks for updates on its own and downloads what it finds; the title bar then offers
     /// the restart that installs it. Off, it asks the update server only when the user checks.
     pub auto_update: bool,
+    /// The shortcut that shows both teams above the game (对局详情), in [`normalize_hotkey`]'s form;
+    /// `None`, the default, turns it off. Heard only while a game runs with its window in front,
+    /// through the game's keyboard hook, and never registered with the system: outside the game
+    /// the combination stays every other program's. Never one another shortcut holds.
+    pub details_hotkey: Option<String>,
+    /// Whether the panel shows while the shortcut is held, or from one press to the next.
+    pub details_mode: DetailsMode,
 }
 
 impl Default for General {
@@ -119,8 +126,21 @@ impl Default for General {
             titles: true,
             hotkey: Some(DEFAULT_HOTKEY.to_owned()),
             auto_update: true,
+            details_hotkey: None,
+            details_mode: DetailsMode::Hold,
         }
     }
+}
+
+/// How the match details shortcut shows the panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DetailsMode {
+    /// While the shortcut is held, gone once it is let go, as WeGame's 对局详情.
+    #[default]
+    Hold,
+    /// One press shows it, the next hides it.
+    Toggle,
 }
 
 // ---- Social: the hotkey's combinations ----
@@ -129,6 +149,11 @@ impl Default for General {
 /// already held by another program on the QA host (2026-10-06), as was Ctrl+Shift+Q; this one was
 /// free there.
 pub const DEFAULT_HOTKEY: &str = "Alt+Backquote";
+
+/// The match details shortcut the settings page offers to switch it on with: beside the window's,
+/// and bound to nothing in the game by default. It is heard only in the game, so the editors that
+/// use Ctrl+` outside it keep it.
+pub const DETAILS_HOTKEY: &str = "Ctrl+Backquote";
 
 /// The keys a combination can end in besides letters, digits and F1–F24, by the names
 /// [`normalize_hotkey`] writes. Each is one the shell's shortcut parser accepts.
@@ -1234,6 +1259,14 @@ impl Settings {
                 .filter(|combination| !held.contains(&Some(combination.clone())));
             held.push(shortcut.clone());
         }
+        // Match details: the same spelling, and last, so it never takes a combination a shortcut
+        // from before it held. The game's keyboard hook would hear one press as two.
+        self.general.details_hotkey = self
+            .general
+            .details_hotkey
+            .as_deref()
+            .and_then(normalize_hotkey)
+            .filter(|combination| !held.contains(&Some(combination.clone())));
         comeback.lines = comeback::clean_lines(
             &comeback.lines,
             ComebackSettings::LINE_LIMIT,
@@ -2294,6 +2327,51 @@ mod tests {
             vec![message("集合", None, false)],
             "a message without a shortcut or a target goes to the team"
         );
+    }
+
+    #[test]
+    fn the_match_details_shortcut_starts_off_and_takes_no_combination_another_holds() {
+        let defaults = Settings::default().general;
+        assert_eq!(defaults.details_hotkey, None, "off until the user sets it");
+        assert_eq!(
+            defaults.details_mode,
+            DetailsMode::Hold,
+            "held, as WeGame's"
+        );
+        let old: Settings = serde_json::from_str(r#"{"general":{"hotkey":"Alt+Q"}}"#).unwrap();
+        assert_eq!(old.general.details_hotkey, None, "a file from before it");
+        assert_eq!(old.general.details_mode, DetailsMode::Hold);
+        assert_eq!(
+            normalize_hotkey(DETAILS_HOTKEY).as_deref(),
+            Some(DETAILS_HOTKEY),
+            "the suggested one is spelled as the settings write it"
+        );
+        let with = |details: &str| {
+            let mut settings = Settings::default();
+            settings.general.hotkey = Some("Alt+Backquote".into());
+            settings.automation.callout.hotkey = Some("Alt+3".into());
+            settings.comeback.hotkey = Some("Alt+5".into());
+            settings.comeback.all_hotkey = Some("Alt+6".into());
+            settings.comeback.phrase_hotkey = Some("Alt+7".into());
+            settings.comeback.messages = vec![QuickMessage {
+                text: "集合".into(),
+                hotkey: Some("Alt+1".into()),
+                all: false,
+            }];
+            settings.general.details_hotkey = Some(details.into());
+            settings.normalized().general.details_hotkey
+        };
+        assert_eq!(
+            with(" ctrl + backquote ").as_deref(),
+            Some("Ctrl+Backquote")
+        );
+        for taken in ["alt+backquote", "Alt+3", "Alt+5", "Alt+6", "Alt+7", "Alt+1"] {
+            assert_eq!(with(taken), None, "{taken} is another shortcut's");
+        }
+        assert_eq!(with("Backquote"), None, "a key alone is typed in the game");
+        let toggle: Settings =
+            serde_json::from_str(r#"{"general":{"detailsMode":"toggle"}}"#).unwrap();
+        assert_eq!(toggle.general.details_mode, DetailsMode::Toggle);
     }
 
     #[test]

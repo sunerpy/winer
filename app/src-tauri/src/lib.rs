@@ -4,6 +4,7 @@
 mod assets;
 mod chat_apps;
 mod commands;
+mod details;
 mod diagnostics;
 mod elevation;
 mod events;
@@ -121,6 +122,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     ));
     app.manage(plugin_host::Host::new(local.join(storage::PENGU)));
     app.manage(hotkey::Hotkey::default());
+    app.manage(details::Details::default());
     // On the main thread here, so it is registered before the window shows.
     hotkey::apply(app.handle(), service.settings().general.hotkey);
     // Callout: the shortcut that sends it, none by default.
@@ -137,6 +139,8 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
         comeback.phrase_hotkey,
         messages,
     );
+    // Match details: its shortcut, heard in the game alone, none by default.
+    hotkey::apply_details(app.handle(), settings.general.details_hotkey.clone());
 
     // Subscribed before the service starts: the core's events are not replayed, and the first
     // `Connected` is what sets up the loader and points the plugin at this session's bridge.

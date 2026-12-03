@@ -72,6 +72,8 @@ windows-sys = { workspace = true, features = [
   # The callout typed into the game's chat (`game_chat.rs`): SendInput and the keys' state.
   "Win32_UI_Input_KeyboardAndMouse",
 ] }
+# The match details panel's owner, as tauri's `owner_raw` takes it (`details.rs`).
+windows = { workspace = true, features = ["Win32_Foundation"] }
 
 [dev-dependencies]
 sha2.workspace = true

@@ -269,6 +269,13 @@ pub(crate) fn game_in_front() -> bool {
     imp::game_in_front().is_some()
 }
 
+/// The game's window and its process, when that window is the foreground window: `details`
+/// places its panel over it.
+#[cfg(windows)]
+pub(crate) fn game_window_in_front() -> Option<(windows_sys::Win32::Foundation::HWND, u32)> {
+    imp::game_in_front()
+}
+
 #[cfg(windows)]
 mod imp {
     #![allow(unsafe_code)]

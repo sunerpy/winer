@@ -49,6 +49,32 @@ moves between them.
 - **Tiers**: from recent form, in the scheme chosen in **Settings › Rating**; the rules are in
   [How rating works](/en/rating).
 
+## Match details
+
+In a game, hold the match details shortcut to show both teams above the game; let go and the panel
+is gone, as WeGame's own match details worked. The shortcut has no combination by default: set it
+in **Settings › General**, where it can also show the panel from one press to the next.
+
+- One row per player, as in the game analysis above: name, party, tier and title, rank and ranked
+  record, recent win rate and KDA, and their games and mastery on their champion; the tiles of their
+  latest games and the roast are left out. Blue is on the left, red on the right; the title names
+  the mode and the mode the recent form counts.
+- The panel is a window of winer's own, opaque, above the game. It never takes the keyboard: the
+  game stays in front while it shows, and you keep playing. It takes no mouse click either, so a
+  click on the panel does not reach the game. winer draws nothing into the game and neither reads
+  nor writes the game's process.
+- It works only while the game's window is in front: the panel goes when the game leaves the
+  foreground (you switch to another window, say) and when the game ends. The rest of the time the
+  combination is not winer's, and other programs keep it.
+- It tries over a game in full screen too: the fullscreen optimizations Windows 10 and 11 turn on
+  by default draw most full-screen games like a borderless window, with other windows above them.
+  A game in true exclusive full screen may leave full screen or minimize as the panel shows; winer
+  then takes the panel down at once, shows it over full screen no more in this run, and says so
+  once in **Activity**. Borderless is the way then.
+- A game started from WeGame runs as administrator, and winer must too to hear keys in it. With this
+  shortcut set and the client running as administrator, winer asks Windows once to restart it as
+  administrator; it never raises its own rights.
+
 ## Lobby
 
 In a lobby (and while it queues or a match is found), the **Live game** page lists every member of

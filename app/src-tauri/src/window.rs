@@ -22,6 +22,19 @@ fn browser_args(devtools_port: Option<&str>) -> String {
     args
 }
 
+/// What every WebView of this run starts with: the main window's and the match details panel's
+/// (`details`) share one browser process, which refuses a WebView asking for other arguments
+/// (`HRESULT_FROM_WIN32(ERROR_INVALID_STATE)`).
+pub(crate) fn browser_args_now() -> String {
+    #[allow(unused_mut)]
+    let mut devtools_port = None::<String>;
+    #[cfg(feature = "qa")]
+    if let Ok(port) = std::env::var("WINER_DEVTOOLS_PORT") {
+        devtools_port = Some(port);
+    }
+    browser_args(devtools_port.as_deref())
+}
+
 /// Builds the main window from its `tauri.conf.json` entry (`create: false` there), so it can have
 /// browser arguments the config cannot express.
 pub(crate) fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
@@ -33,15 +46,12 @@ pub(crate) fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         .find(|window| window.label == MAIN)
         .cloned()
         .expect("tauri.conf.json declares the main window");
-    #[allow(unused_mut)]
-    let mut devtools_port = None::<String>;
     #[cfg(feature = "qa")]
     if let Ok(port) = std::env::var("WINER_DEVTOOLS_PORT") {
         tracing::warn!(%port, "QA build: WebView2 DevTools port open");
-        devtools_port = Some(port);
     }
     WebviewWindowBuilder::from_config(app.handle(), &config)?
-        .additional_browser_args(&browser_args(devtools_port.as_deref()))
+        .additional_browser_args(&browser_args_now())
         .build()
         .map(drop)
 }
@@ -55,8 +65,16 @@ pub(crate) fn show<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// The close button's contract: with "close to tray" on, the window hides and the process stays
-/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit).
+/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit). The
+/// match details panel has no close button; a close asked of it some other way only hides it.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if window.label() == crate::details::LABEL {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        return;
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         let close_to_tray = window
             .app_handle()

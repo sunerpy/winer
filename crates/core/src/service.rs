@@ -2627,6 +2627,15 @@ impl Service {
         list_backups(self.backup_dir()?)
     }
 
+    /// How the game draws itself, from its settings as the client keeps them; `None` when they do
+    /// not say, as before the client has loaded them. The shell's match details panel cannot show
+    /// above a game in full screen.
+    pub async fn game_window_mode(&self) -> Result<Option<backup::WindowMode>, CoreError> {
+        let lcu = self.client()?.lcu;
+        let settings = lcu.get::<serde_json::Value>(backup::GAME_SETTINGS).await?;
+        Ok(backup::WindowMode::of(&settings))
+    }
+
     /// Reads both halves of the game's settings into a new snapshot; the oldest beyond
     /// [`backup::KEEP`] go.
     pub async fn back_up_game_settings(&self) -> Result<BackupInfo, CoreError> {

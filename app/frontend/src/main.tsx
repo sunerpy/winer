@@ -10,12 +10,16 @@ import "./styles/app.css";
 
 applyAppearanceHint();
 
+/** The match details panel's window loads this page with `?details` (app/src-tauri/src/details.rs);
+ *  so can a browser tab under `pnpm dev`, which then shows the demo's game. */
+const details = new URLSearchParams(window.location.search).has("details");
+
 async function backend(): Promise<Backend> {
   // A browser tab under `pnpm dev` gets an in-memory demo; `import.meta.env.DEV` is a build-time
   // constant, so a release bundle carries neither this branch nor the demo module.
   if (import.meta.env.DEV && !isTauri()) {
     const { demoBackend } = await import("./lib/demo");
-    return demoBackend();
+    return demoBackend({ inGame: details });
   }
   return tauriBackend;
 }
@@ -26,6 +30,6 @@ const container = document.getElementById("root");
 if (!container) throw new Error("#root is missing");
 createRoot(container).render(
   <StrictMode>
-    <App backend={await backend()} />
+    <App backend={await backend()} view={details ? "details" : "main"} />
   </StrictMode>,
 );

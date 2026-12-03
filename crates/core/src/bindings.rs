@@ -99,6 +99,7 @@ pub fn typescript() -> String {
         settings::Accent,
         settings::Density,
         settings::General,
+        settings::DetailsMode,
         settings::Language,
         settings::Automation,
         settings::AcceptRule,

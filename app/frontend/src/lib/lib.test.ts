@@ -36,6 +36,8 @@ const SETTINGS = {
     titles: true,
     hotkey: "Alt+Backquote",
     autoUpdate: true,
+    detailsHotkey: null,
+    detailsMode: "hold",
   },
   automation: {
     accept: { enabled: false, delayMs: 1500 },

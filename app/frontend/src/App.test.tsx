@@ -1313,7 +1313,9 @@ describe("social", () => {
     expect(within(dialog).getByText("Q")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: zhCN["social.hotkeyClear"] }));
-    expect(await within(dialog).findByText(zhCN["social.hotkeyOff"])).toBeInTheDocument();
+    // The window's own row: match details' row beside it is off as well, by default.
+    const windowRow = within(dialog).getByRole("group", { name: zhCN["social.hotkey"] });
+    expect(await within(windowRow).findByText(zhCN["social.hotkeyOff"])).toBeInTheDocument();
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
         settings: expect.objectContaining({

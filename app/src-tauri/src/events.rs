@@ -11,7 +11,7 @@ use winer_core::{
     view::{CheckStatus, Connection, Event, NoticeKind, Patch},
 };
 
-use crate::{diagnostics, elevation, hotkey, plugin_host, tray, updater, window};
+use crate::{details, diagnostics, elevation, hotkey, plugin_host, tray, updater, window};
 
 /// Every core [`Event`], unchanged.
 pub(crate) const EVENT: &str = "winer://event";
@@ -80,12 +80,20 @@ fn types_in_game(settings: &Settings) -> bool {
             && (comeback.hotkey.is_some() || comeback.all_hotkey.is_some() || quick))
 }
 
-/// A game the client starts runs with the client's rights, and the system drops every key a
-/// process with fewer types into it (`game_chat`). With typing into the game set up under
-/// `settings` and a connected client that outranks winer, winer asks ahead of the game to restart
-/// elevated: once per run, and a refusal is final, as for an elevated client.
+/// Whether `settings` have winer hear a key meant for the game: match details' shortcut, which
+/// only the game's keyboard hook hears.
+fn hears_in_game(settings: &Settings) -> bool {
+    settings.general.details_hotkey.is_some()
+}
+
+/// A game the client starts runs with the client's rights. The system drops every key a process
+/// with fewer types into it (`game_chat`), and a keyboard hook of such a process hears none of the
+/// keys meant for it (UIPI, after Microsoft's integrity mechanism design; measured only with winer
+/// elevated). With typing into the game, or a key heard there, set up under `settings` and a
+/// connected client that outranks winer, winer asks ahead of the game to restart elevated: once
+/// per run, and a refusal is final, as for an elevated client.
 fn elevate_for_the_game<R: Runtime>(app: &AppHandle<R>, service: &Service, settings: &Settings) {
-    if elevation::asked() || !types_in_game(settings) {
+    if elevation::asked() || !(types_in_game(settings) || hears_in_game(settings)) {
         return;
     }
     let Some(pid) = service.client_pid() else {
@@ -119,6 +127,7 @@ pub(crate) fn forward<R: Runtime>(app: AppHandle<R>, service: Service, bridge: B
                     let settings = Event::Settings(Box::new(service.settings()));
                     react(&app, &service, &bridge, &settings);
                     hotkey::on_phase(&app, service.phase());
+                    details::on_phase(&app, service.phase());
                     let _ = app.emit(RESYNC, ());
                 }
                 Err(RecvError::Closed) => break,
@@ -192,6 +201,9 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
                 settings.comeback.phrase_hotkey.clone(),
                 hotkey::message_hotkeys(settings),
             );
+            // Match details: its shortcut, heard in the game, and its panel during one.
+            hotkey::apply_details(app, settings.general.details_hotkey.clone());
+            details::on_settings(app, settings);
             // Typing into the game, set up just now while connected to a client that outranks
             // winer: its games will too.
             elevate_for_the_game(app, service, settings);
@@ -203,6 +215,7 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
         Event::Update(update) => {
             if let Patch::Phase(phase) = update.patch {
                 hotkey::on_phase(app, phase);
+                details::on_phase(app, phase);
             }
         }
         _ => {}
@@ -245,5 +258,14 @@ mod tests {
         assert!(types_in_game(&settings), "a quick message's shortcut alone");
         settings.comeback.in_game = false;
         assert!(!types_in_game(&settings), "and only with the switch on");
+    }
+
+    #[test]
+    fn match_details_hears_its_key_in_the_game_only_once_set() {
+        let mut settings = Settings::default();
+        assert!(!hears_in_game(&settings), "off by default");
+        settings.general.details_hotkey = Some("Ctrl+Backquote".into());
+        assert!(hears_in_game(&settings));
+        assert!(!types_in_game(&settings), "it types nothing");
     }
 }

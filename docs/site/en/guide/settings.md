@@ -107,6 +107,12 @@ Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar.
   ✕ beside it turns the shortcut off. When another program already holds the combination, the row
   says so: pick another. The game must run borderless or windowed: in exclusive fullscreen, the
   game minimizes as soon as another window takes the focus.
+- **Match details shortcut**: none by default. **Use Ctrl+\`** sets `Ctrl` + `` ` `` in one click, or
+  **Set a shortcut** records another combination. Once set, holding it in a game shows both teams
+  above the game; see [Match details](/en/guide/live#match-details). It works only while the game's
+  window is in front and leaves the combination to other programs the rest of the time; it cannot
+  be another shortcut's. **How match details shows** is **While held** (the default) or **Press to
+  show, press again to hide**.
 - **Builds**: shows the [build panel](/en/guide/live#builds) on the Live game page, from public
   statistics by the Tencent League app, OP.GG and ARAM.GG; off, it is hidden and nothing is fetched.
 - **Pick suggestions**: three champions suggested in Rift champ select, see
