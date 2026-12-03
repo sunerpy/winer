@@ -1064,7 +1064,8 @@ export const zhCN = {
   "loadout.mineSavedOff":
     "已保存这个英雄在这个模式的方案：{what}。在自动化里打开「自动配置符文和召唤师技能」并选上这个模式后，锁定英雄时会先用它。",
   "loadout.saveMine": "保存为我的方案",
-  "loadout.saveMineHint": "把现在的符文页、召唤师技能和出装存成这个英雄在这个模式的方案",
+  "loadout.saveMineHint":
+    "把客户端里现在的符文页和召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
   "loadout.applyMine": "应用我的方案",
   "loadout.restore": "恢复推荐",
   "loadout.restoreHint": "删掉这里显示的方案，换上推荐的符文和召唤师技能",
@@ -1175,9 +1176,11 @@ export const zhCN = {
   "setups.noItems": "没有出装",
   "setups.savedAt": "保存于 {time}",
   "setups.update": "从当前更新",
-  "setups.updateHint": "用客户端里现在的符文、召唤师技能和出装替换这套方案",
+  "setups.updateHint":
+    "用客户端里现在的符文和召唤师技能更新这套方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留原来的出装，原来没有出装的用推荐出装",
   "setups.updateOff": "英雄选择中选了这个英雄、模式也相同时，才能从客户端更新",
-  "setups.updated": "已用客户端里现在的符文、召唤师技能和出装更新",
+  "setups.updated":
+    "已用客户端里现在的符文和召唤师技能更新；出装取自这次选人里 winer 写入的装备方案，没写入过就保留原来的，原来没有的用推荐出装",
   "setups.spells": "改召唤师技能",
   "setups.spellsPick": "选两个召唤师技能",
   "setups.spellsNone": "连上客户端后，才能列出这个模式能用的召唤师技能。",

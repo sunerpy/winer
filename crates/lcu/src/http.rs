@@ -22,6 +22,19 @@ struct Inner {
 
 impl Lcu {
     pub fn new(credentials: &Credentials) -> Result<Self, reqwest::Error> {
+        Self::on(credentials, "https")
+    }
+
+    /// A client for a test's own stand-in for the LCU: plain HTTP to `127.0.0.1` on the
+    /// credentials' port, the token sent in the clear. Only the `test-support` feature has it, and
+    /// only tests turn that on: the client itself speaks TLS to a certificate under Riot's root,
+    /// which no stand-in can present.
+    #[cfg(feature = "test-support")]
+    pub fn plain(credentials: &Credentials) -> Result<Self, reqwest::Error> {
+        Self::on(credentials, "http")
+    }
+
+    fn on(credentials: &Credentials, scheme: &str) -> Result<Self, reqwest::Error> {
         let mut authorization = HeaderValue::from_str(&credentials.authorization())
             .expect("base64 is a valid header value");
         authorization.set_sensitive(true);
@@ -40,7 +53,7 @@ impl Lcu {
             // Match history for a busy account is the slowest call the app makes.
             .timeout(Duration::from_secs(20))
             .build()?;
-        let base = format!("https://127.0.0.1:{}", credentials.port);
+        let base = format!("{scheme}://127.0.0.1:{}", credentials.port);
         Ok(Self {
             inner: Arc::new(Inner {
                 client,

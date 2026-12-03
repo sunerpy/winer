@@ -26,6 +26,9 @@ function keyOf({ championId, mode, lane }: PresetKey): string {
 /** The kinds of game a setup can be kept for: the rule's (no Arena). */
 const SETUP_MODES: readonly Mode[] = APPLICABLE.loadout;
 
+/** This section's tab in the settings dialog (`SettingsDialog`'s `settings-tab-{id}`). */
+const SECTION_TAB = "settings-tab-setups";
+
 /** Whether a setup's items go up in a game of `mode`: where its shop has a map for an item set, as
  *  the core's `loadout::has_item_sets` (the item-set rule's modes; not the other modes). */
 function takesItems(mode: Mode): boolean {
@@ -316,7 +319,8 @@ export function SetupsSection() {
   const root = useRef<HTMLDivElement>(null);
   // Where the focus goes once the section is drawn again, where the button that held it went or
   // was turned off meanwhile: left on the page's body, it is out of the dialog's reach, whose Esc
-  // and Tab then do nothing. A focus the user moved elsewhere stays there.
+  // and Tab then do nothing. A focus the user moved elsewhere stays there. Without that button,
+  // the section's own tab takes it, which shows the focus and from which Tab goes on.
   const refocus = useRef<Spot | null>(null);
   useEffect(() => {
     const spot = refocus.current;
@@ -330,7 +334,7 @@ export function SetupsSection() {
         : root.current?.querySelector<HTMLElement>(
             `[data-setup="${spot.key}"] [data-action="${spot.action}"]`,
           );
-    (button ?? root.current)?.focus();
+    (button ?? document.getElementById(SECTION_TAB))?.focus();
   });
 
   useEffect(() => {
@@ -411,7 +415,8 @@ export function SetupsSection() {
       return;
     }
     setConfirming(null);
-    // The one after it takes the focus, else the one before it.
+    // The one after it takes the focus, else the one before it: on a button that deletes nothing,
+    // so a key still held does not go on to the next setup.
     const at = sorted.findIndex((other) => keyOf(other.key) === key);
     const next = sorted[at + 1] ?? sorted[at - 1];
     void run(
@@ -419,7 +424,7 @@ export function SetupsSection() {
       "delete",
       () => store.backend.call("delete_loadout_preset", { key: saved.key }),
       t("setups.deleted"),
-      { key: next ? keyOf(next.key) : null, action: "delete" },
+      { key: next ? keyOf(next.key) : null, action: "spells" },
     );
   };
 
@@ -448,7 +453,7 @@ export function SetupsSection() {
       </div>
     );
   return (
-    <div ref={root} tabIndex={-1} className="flex flex-col gap-3 py-3 outline-none">
+    <div ref={root} className="flex flex-col gap-3 py-3">
       <p className="text-[12px] leading-4 text-fg-muted">{t("setups.hint")}</p>
       {sorted.length === 0 ? (
         <EmptyState compact icon={Bookmark} title={t("setups.empty")}>
@@ -544,6 +549,11 @@ export function SetupsSection() {
                       className={asking ? undefined : "w-7 px-0! text-fg-muted! hover:text-danger!"}
                       data-action="delete"
                       disabled={busy !== null}
+                      // A held key repeats: only its first press asks or deletes. The browser
+                      // clicks on Enter's keypress, which a cancelled keydown never sends.
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && event.repeat) event.preventDefault();
+                      }}
                       onClick={() => remove(saved)}
                     >
                       {asking ? t("setups.confirmDelete") : null}

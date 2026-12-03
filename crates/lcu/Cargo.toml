@@ -24,6 +24,10 @@ tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tracing.workspace = true
 
+[features]
+# `Lcu::plain`, plain HTTP to a test's stand-in for the client. Only dev-dependencies turn it on.
+test-support = []
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Wdk_System_Threading",

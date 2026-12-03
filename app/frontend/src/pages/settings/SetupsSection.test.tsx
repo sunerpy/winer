@@ -195,29 +195,82 @@ describe("settings › 我的方案", () => {
     expect(screen.getByText(zhCN["setups.emptyHint"])).toBeInTheDocument();
   });
 
-  it("keeps the focus on the one delete button as it asks once more, then on the setup next to it", async () => {
+  it("keeps the focus on the one delete button as it asks once more, then on a setup that stays", async () => {
     const user = userEvent.setup();
-    const { call, list } = await openSetups();
-    const deleteOf = (label: string) =>
-      within(row(list, label)).getByRole("button", { name: zhCN["setups.delete"] });
-    const trash = deleteOf("金克丝 · 排位 · 下路");
-    await user.click(trash);
-    const confirm = within(row(list, "金克丝 · 排位 · 下路")).getByRole("button", {
-      name: zhCN["setups.confirmDelete"],
-    });
-    expect(confirm, "the same button, asking once more").toBe(trash);
-    expect(confirm).toHaveFocus();
-    await user.keyboard("{Enter}");
+    const { call, dialog, list } = await openSetups();
+    const spellsOf = (label: string) =>
+      within(row(list, label)).getByRole("button", { name: zhCN["setups.spells"] });
+    /** Deletes the setup `label` names from the keyboard. */
+    const remove = async (label: string) => {
+      const trash = within(row(list, label)).getByRole("button", { name: zhCN["setups.delete"] });
+      trash.focus();
+      await user.keyboard("{Enter}");
+      const confirm = within(row(list, label)).getByRole("button", {
+        name: zhCN["setups.confirmDelete"],
+      });
+      expect(confirm, "the same button, asking once more").toBe(trash);
+      expect(confirm).toHaveFocus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("listitem", { name: label })).toBeNull());
+    };
+    await remove("金克丝 · 排位 · 下路");
     expect(call).toHaveBeenCalledWith("delete_loadout_preset", {
       key: { championId: 222, mode: "ranked", lane: "bottom" },
     });
-    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
-    expect(deleteOf("蕾欧娜 · 极地大乱斗"), "the next one's").toHaveFocus();
+    expect(spellsOf("蕾欧娜 · 极地大乱斗"), "the next one's, which deletes nothing").toHaveFocus();
     // The last one gone: the one before it.
-    await user.keyboard("{Enter}");
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(1));
-    expect(deleteOf("阿狸 · 海克斯大乱斗")).toHaveFocus();
+    await remove("蕾欧娜 · 极地大乱斗");
+    expect(spellsOf("阿狸 · 海克斯大乱斗")).toHaveFocus();
+    // None left: the section's own tab, where Tab and Esc still reach the dialog.
+    await remove("阿狸 · 海克斯大乱斗");
+    expect(within(dialog).getByRole("tab", { name: zhCN["settings.setups"] })).toHaveFocus();
+  });
+
+  it("asks once more and deletes nothing while Enter is held on the delete button", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const jinx = row(list, "金克丝 · 排位 · 下路");
+    within(jinx).getByRole("button", { name: zhCN["setups.delete"] }).focus();
+    // Held down, the key repeats: only its first press counts.
+    await user.keyboard("{Enter>5}");
+    await user.keyboard("{/Enter}");
+    expect(within(jinx).getByRole("button", { name: zhCN["setups.confirmDelete"] })).toHaveFocus();
+    expect(call).not.toHaveBeenCalledWith("delete_loadout_preset", expect.anything());
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("gives the focus back to 保存 when new spells are refused", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const leona = () => row(list, "蕾欧娜 · 极地大乱斗");
+    await user.click(within(leona()).getByRole("button", { name: zhCN["setups.spells"] }));
+    const picker = within(leona()).getByRole("group", { name: zhCN["setups.spellsPick"] });
+    await user.click(within(picker).getByRole("button", { name: "引燃" }));
+    await user.click(within(picker).getByRole("button", { name: "标记" }));
+    let refuse: (error: unknown) => void = () => undefined;
+    call.mockImplementationOnce(
+      (() =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        })) as never,
+    );
+    const save = within(leona()).getByRole("button", { name: zhCN["common.save"] });
+    await user.click(save);
+    expect(call).toHaveBeenCalledWith("set_loadout_preset_spells", expect.anything());
+    expect(save, "off while the request is out").toBeDisabled();
+    // WebView2 takes the focus off a button as it turns disabled; jsdom leaves it there, and a
+    // disabled button cannot be blurred. The focus goes to the page's body the way jsdom lets go
+    // of it: the element holding it leaves the page.
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    elsewhere.remove();
+    expect(document.body).toHaveFocus();
+    refuse({ code: "invalid", message: "not two spells of aram games" });
+    await waitFor(() => expect(save).toHaveFocus());
+    expect(
+      within(leona()).getByRole("group", { name: zhCN["setups.spellsPick"] }),
+      "the editor stays open to try again",
+    ).toBeVisible();
   });
 
   it("keeps every delete button off while another request is under way", async () => {

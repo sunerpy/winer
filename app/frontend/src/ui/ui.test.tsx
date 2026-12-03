@@ -59,6 +59,35 @@ describe("Dialog", () => {
     expect(screen.getByRole("button", { name: "open" })).toHaveFocus();
   });
 
+  it("wraps Tab at the last element Tab reaches, past buttons it skips", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        open
+        onClose={() => undefined}
+        title="Title"
+        closeLabel="Close"
+        footer={
+          <>
+            <button type="button">last</button>
+            {/* A tab of a tab list that is not selected: arrows reach it, Tab does not. */}
+            <button type="button" tabIndex={-1}>
+              skipped
+            </button>
+          </>
+        }
+      >
+        <input aria-label="field" />
+      </Dialog>,
+    );
+    const close = screen.getByRole("button", { name: "Close" });
+    screen.getByRole("button", { name: "last" }).focus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "last" })).toHaveFocus();
+  });
+
   it("closes on the scrim only where the call site allows it", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<DialogHarness />);

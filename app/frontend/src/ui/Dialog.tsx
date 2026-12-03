@@ -7,11 +7,14 @@ import { IconButton } from "./Button";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** Focusables that can really take focus. `closest('[hidden]')` rather than `offsetParent`, which is
- *  null inside any fixed layer (and always in jsdom), and would switch the trap off silently. */
+/** Focusables Tab really reaches. `closest('[hidden]')` rather than `offsetParent`, which is null
+ *  inside any fixed layer (and always in jsdom), and would switch the trap off silently. A button
+ *  taken out of the tab order (`tabIndex` -1, a tab list's unselected tab) is not one: were it the
+ *  last, Tab would never reach it, and leave the dialog from the one before. */
 function focusables(panel: HTMLElement): HTMLElement[] {
   return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (element) =>
+      element.tabIndex >= 0 &&
       !element.hasAttribute("disabled") &&
       !element.closest("[hidden]") &&
       element.getAttribute("aria-hidden") !== "true",

@@ -334,6 +334,16 @@ struct Live {
 }
 
 impl Live {
+    /// What a connection starts from, the signed-in player being `me`: a champ select it finds
+    /// counts as joined under way until it sees the client in another phase.
+    fn connected(me: String) -> Self {
+        Self {
+            me,
+            joined_champ_select: true,
+            ..Self::default()
+        }
+    }
+
     /// Forgets everything tied to one champ select.
     fn reset_champ_select(&mut self) {
         self.attempts.clear();
@@ -1253,11 +1263,7 @@ impl Service {
             credentials,
             platform_id: platform_id.clone(),
             data: Arc::default(),
-            live: Arc::new(Mutex::new(Live {
-                me: summoner.puuid.clone(),
-                joined_champ_select: true,
-                ..Live::default()
-            })),
+            live: Arc::new(Mutex::new(Live::connected(summoner.puuid.clone()))),
         };
         *self
             .inner
@@ -4267,6 +4273,17 @@ mod tests {
         assert!(service.is_current_platform("gz100").await);
         assert!(service.is_current_platform(" GZ100 ").await);
         assert!(!service.is_current_platform("HN1").await);
+    }
+
+    #[test]
+    fn a_new_connection_takes_a_champ_select_it_finds_for_one_under_way() {
+        let live = Live::connected("me".into());
+        assert_eq!(live.me, "me");
+        assert!(
+            live.joined_champ_select,
+            "what the client holds there may be the player's own (`loadout`)"
+        );
+        assert!(!Live::default().joined_champ_select);
     }
 
     /// A connection whose client never answers (port 1): enough for what the views do with the

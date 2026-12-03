@@ -1111,7 +1111,7 @@ export const en: Record<MessageKey, string> = {
     "Your setup for this champion in this mode: {what}. With Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in.",
   "loadout.saveMine": "Save as my setup",
   "loadout.saveMineHint":
-    "Keep the rune page, spells and items you have now as this champion's setup in this mode",
+    "Keep the client's current rune page and spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
   "loadout.applyMine": "Apply my setup",
   "loadout.restore": "Back to recommended",
   "loadout.restoreHint": "Delete the setup shown here and set up the recommended runes and spells",
@@ -1223,9 +1223,11 @@ export const en: Record<MessageKey, string> = {
   "setups.noItems": "No items",
   "setups.savedAt": "Saved {time}",
   "setups.update": "Update from the client",
-  "setups.updateHint": "Replace this setup with the runes, spells and items the client has now",
+  "setups.updateHint":
+    "Update this setup with the client's current runes and spells. The items come from the item set winer wrote in this champ select; without one, the saved items stay, and a setup with none takes the recommended build",
   "setups.updateOff": "Only in champ select with this champion in hand, in a game of the same mode",
-  "setups.updated": "Updated with the runes, spells and items the client has now",
+  "setups.updated":
+    "Updated with the client's current runes and spells; the items come from the item set winer wrote in this champ select, else the saved ones stay, or the recommended build where there were none",
   "setups.spells": "Change spells",
   "setups.spellsPick": "Choose two summoner spells",
   "setups.spellsNone": "Connect to the client to list the summoner spells of this mode.",

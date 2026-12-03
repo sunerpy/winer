@@ -475,7 +475,11 @@ export function answerText(
       ok: false,
     };
   }
-  if (done?.runes === "noPage") return { text: text(language, "loadoutNoRoom"), ok: false };
+  if (done?.runes === "noPage")
+    return {
+      text: text(language, done.itemSetsFull ? "loadoutNoRoomItemSetsFull" : "loadoutNoRoom"),
+      ok: false,
+    };
   // A full list of item sets kept back only the setup's items.
   if (done?.itemSetsFull) {
     const applied = done.runes === "written" || done.spells;

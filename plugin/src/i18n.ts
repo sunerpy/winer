@@ -158,6 +158,10 @@ const STRINGS = {
     "装备方案放满了：在客户端里删掉一些后再试",
     "The item sets are full: delete some in the client and try again",
   ],
+  loadoutNoRoomItemSetsFull: [
+    "没有空位放 winer 的符文页，出装也没有写入：装备方案放满了，在客户端里删掉一些后再试",
+    "No room for winer's rune page, and the items did not go up: the item sets are full; delete some in the client and try again",
+  ],
   loadoutAppliedItemSetsFull: [
     "已应用，但出装没有写入：装备方案放满了，在客户端里删掉一些后再试",
     "Applied, but the items did not go up: the item sets are full; delete some in the client and try again",

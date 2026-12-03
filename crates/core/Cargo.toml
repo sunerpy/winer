@@ -31,6 +31,8 @@ tracing.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]
+# `Lcu::plain`: the tests' stand-in for the client answers plain HTTP.
+lcu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 # `test-util`: tests that wait minutes on the client run on a paused clock.
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

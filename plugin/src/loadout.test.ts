@@ -375,6 +375,17 @@ describe("what the runes panel shows", () => {
       text: "The item sets are full: delete some in the client and try again",
       ok: false,
     });
+    // No room for the rune page, and the list of item sets full too: both, in one line.
+    expect(
+      answerText(
+        result({ done: { runes: "noPage", spells: true, itemSet: false, itemSetsFull: true } }),
+        "applyMine",
+        "zh-CN",
+      ),
+    ).toEqual({
+      text: "没有空位放 winer 的符文页，出装也没有写入：装备方案放满了，在客户端里删掉一些后再试",
+      ok: false,
+    });
     expect(
       answerText(result({ error: { code: "stale", message: "old" } }), "applyRunes", "zh-CN"),
     ).toEqual({ text: "选人已经变化，请再点一次", ok: false, stale: true });

@@ -201,6 +201,13 @@ for one client build or one privilege level, it says so.
 - **Item sets edited in the client's editor**: not measured whether the editor keeps a set's `uid`,
   by which winer finds its own sets again (`ItemSets::ours_for`), nor its title or its associated
   champion and maps.
+- **Connecting while champ select is under way**: not measured whether a client that restarts, or a
+  websocket that comes back, while champ select is under way ever answers the first
+  `/lol-gameflow/v1/gameflow-phase` read with another phase than `ChampSelect`. winer takes a
+  champ select first seen through a connection that has not seen another phase for one under way
+  before it, and leaves the champion already locked in as the client holds it
+  (`Watch::joined`); any other phase first, and the champ select counts as seen from its start, so
+  that champion is set up, over whatever the player had made before winer connected.
 
 ## Profile and chat presence
 
