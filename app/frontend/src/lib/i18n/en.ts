@@ -1145,7 +1145,7 @@ export const en: Record<MessageKey, string> = {
   "loadout.section": "Runes and summoner spells",
   "loadout.rule": "Set up runes and summoner spells",
   "loadout.ruleHint":
-    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, writing the items saved with it as the item set too; else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Runes or spells you changed yourself in this champ select, before or after the lock, stay as they are.",
+    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, writing the items saved with it as the item set too; else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Runes or spells you changed yourself while a champion was in hand (declared, hovered or locked in), before the lock as well as after it, stay as they are when winer sets that champion up, as long as the client still holds them; a change made with no champion in hand counts for none. When winer connects to the client after champ select began, a champion already locked in is not set up.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
     "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells; off, it sets up only your own setups.",
@@ -1236,6 +1236,7 @@ export const en: Record<MessageKey, string> = {
   "setups.copyReplace": "A setup is saved there already; copying replaces it.",
   "setups.copyNoRunes": "Hextech ARAM has no rune page: the runes are not copied.",
   "setups.copyNoSpells": "{mode} does not offer these two summoner spells: they are not copied.",
+  "setups.copyNoItems": "No item set is written in {mode}: the items are not copied.",
   "setups.copyNothing": "Nothing of this setup can be used in {mode}.",
   "setups.copyDo": "Copy",
   "setups.copied": "Copied to {where}",

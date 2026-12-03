@@ -191,7 +191,13 @@ for one client build or one privilege level, it says so.
   that lands on the temporary page for the client's when another champion is in hand than at the
   read before, or when the temporary page before named another champion
   (`service::loadout::page_change`), and every other change it did not write for the player's,
-  which the loadout rule then leaves.
+  which the loadout rule then leaves. To measure next: whether the client ever makes its temporary
+  page current in place of one of the player's own pages as the champion in hand changes. If it
+  does, and a read of the page falls between the champion changing and the page changing (the 2 s
+  poll, another `currentpage` event, a set-up's own read), the two reads around the page change hold
+  the same champion and the page before is not temporary, so winer takes the client's page for the
+  player's and leaves it in place of their setup or the recommendation. Telling it apart would take
+  a temporary page with another id whose `recommendationChampionId` names the champion in hand.
 - **Item sets edited in the client's editor**: not measured whether the editor keeps a set's `uid`,
   by which winer finds its own sets again (`ItemSets::ours_for`), nor its title or its associated
   champion and maps.

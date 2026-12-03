@@ -158,6 +158,10 @@ const STRINGS = {
     "装备方案放满了：在客户端里删掉一些后再试",
     "The item sets are full: delete some in the client and try again",
   ],
+  loadoutAppliedItemSetsFull: [
+    "已应用，但出装没有写入：装备方案放满了，在客户端里删掉一些后再试",
+    "Applied, but the items did not go up: the item sets are full; delete some in the client and try again",
+  ],
 } as const;
 
 export function text(language: Language, key: keyof typeof STRINGS): string {

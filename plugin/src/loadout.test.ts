@@ -308,7 +308,7 @@ describe("what the runes panel shows", () => {
         {
           type: "loadoutResult",
           requestId: 1,
-          done: { runes: null, spells: false, itemSet: true },
+          done: { runes: null, spells: false, itemSet: true, itemSetsFull: false },
           error: null,
         },
         "writeItemSet",
@@ -339,7 +339,7 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: null, spells: false, itemSet: false } }),
+        result({ done: { runes: null, spells: false, itemSet: false, itemSetsFull: false } }),
         "saveMine",
         "zh-CN",
       ),
@@ -349,11 +349,32 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: "noPage", spells: true, itemSet: false } }),
+        result({ done: { runes: "noPage", spells: true, itemSet: false, itemSetsFull: false } }),
         "applyMine",
         "zh-CN",
       ).ok,
     ).toBe(false);
+    // A full list of item sets keeps back only the setup's items: the rest went up.
+    expect(
+      answerText(
+        result({ done: { runes: "written", spells: true, itemSet: false, itemSetsFull: true } }),
+        "applyMine",
+        "zh-CN",
+      ),
+    ).toEqual({
+      text: "已应用，但出装没有写入：装备方案放满了，在客户端里删掉一些后再试",
+      ok: false,
+    });
+    expect(
+      answerText(
+        result({ done: { runes: null, spells: false, itemSet: false, itemSetsFull: true } }),
+        "applyMine",
+        "en",
+      ),
+    ).toEqual({
+      text: "The item sets are full: delete some in the client and try again",
+      ok: false,
+    });
     expect(
       answerText(result({ error: { code: "stale", message: "old" } }), "applyRunes", "zh-CN"),
     ).toEqual({ text: "选人已经变化，请再点一次", ok: false, stale: true });
@@ -396,7 +417,7 @@ describe("the runes panel on the page", () => {
       panel.answer({
         type: "loadoutResult",
         requestId: 1,
-        done: { runes: null, spells: false, itemSet: false },
+        done: { runes: null, spells: false, itemSet: false, itemSetsFull: false },
         error: null,
       }),
     ).toBe(true);

@@ -9,6 +9,8 @@ import type {
   ChampSelectView,
   Event,
   GameView,
+  LoadoutAction,
+  LoadoutDone,
   MatchSummary,
   Mode,
   Seat,
@@ -1540,6 +1542,40 @@ describe("loadout", () => {
     expect(await screen.findByText(zhCN["loadout.itemSetsFull"])).toBeInTheDocument();
   });
 
+  it("says only the items stayed out when my setup is applied and the item sets are full", async () => {
+    const base = demoBackend();
+    const call = base.call.bind(base) as (
+      command: CommandName,
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    const backend: Backend = {
+      ...base,
+      call: (async (command: CommandName, ...args: unknown[]) => {
+        const answer = await call(command, ...args);
+        const asked = args[0] as { action?: LoadoutAction } | undefined;
+        return command === "loadout_action" && asked?.action?.kind === "applyMine"
+          ? { ...(answer as LoadoutDone), itemSet: false, itemSetsFull: true }
+          : answer;
+      }) as Backend["call"],
+    };
+    const { user } = await openLive(backend);
+    const bar = await screen.findByRole("group", { name: zhCN["loadout.mine"] });
+    await user.click(within(bar).getByRole("button", { name: zhCN["loadout.saveMine"] }));
+    await user.click(await within(bar).findByRole("button", { name: zhCN["loadout.applyMine"] }));
+    // The newest toasts: an earlier test's may still be listed above them.
+    const toasts = () =>
+      Array.from(
+        document.querySelectorAll('ol[aria-live="polite"] > li'),
+        (toast) => toast.textContent,
+      );
+    await waitFor(() =>
+      expect(toasts().slice(-2), "the runes and spells are up; the items are not").toEqual([
+        zhCN["loadout.appliedMine"],
+        zhCN["loadout.itemSetsFull"],
+      ]),
+    );
+  });
+
   it("shows the pick suggestions with their reasons, and nothing to click in them", async () => {
     const backend = demoWith({
       get_snapshot: () =>
@@ -1737,6 +1773,19 @@ describe("loadout", () => {
     expect(
       await within(dialog).findByRole("listitem", { name: "金克丝 · 排位 · 下路" }),
     ).toBeInTheDocument();
+  });
+
+  it("counts the setups again once one changes in 设置 › 我的方案", async () => {
+    const { user, nav } = await renderApp(demoBackend({ setups: true }));
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    expect(await screen.findByText("我的方案 3 套")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: zhCN["loadout.presetsManage"] }));
+    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    // Leona's setup is not the champion in hand's: champ select is not drawn again for it.
+    const leona = await within(dialog).findByRole("listitem", { name: "蕾欧娜 · 极地大乱斗" });
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.delete"] }));
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.confirmDelete"] }));
+    expect(await screen.findByText("我的方案 2 套")).toBeInTheDocument();
   });
 
   it("names the old file without calling it unreadable when it holds nothing", async () => {

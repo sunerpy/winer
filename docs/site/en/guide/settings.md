@@ -148,13 +148,15 @@ save one.
 - **Copy to…**: choose another mode, and on ranked and normal games a lane, then **Copy**. A setup
   saved there already is named first, and the copy replaces it. Copied to Hextech ARAM a setup
   leaves its runes behind; spells the mode does not offer stay behind too (Smite copied to ARAM,
-  say), and the items go along as they are.
+  say); copied to the other modes it leaves its items behind, since no item set is written there.
+  Otherwise the items go along as they are.
 - **Update from the client**: shown beside a setup only while champ select has its champion in hand
   in a game of the same mode. It replaces the setup with the client's current rune page, summoner
   spells and items; an incomplete rune page leaves the saved runes as they were. The items come as
-  they do when saving: the item set winer wrote into the client for the champion, else the
-  recommended build, and where there is neither the saved items stay. Runes are changed in the
-  client only; this brings them back into the setup.
+  they do when saving: where winer wrote an item set for the champion in this mode and lane during
+  this champ select, the set as the client holds it now, else the recommended build for this mode
+  and lane, and where there is neither the saved items stay; other modes keep no items. Runes are
+  changed in the client only; this brings them back into the setup.
 - **Delete**: the bin turns into **Delete it**; a second click deletes that setup alone. Left alone
   for a few seconds, it turns back.
 

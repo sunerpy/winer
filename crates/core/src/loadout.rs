@@ -299,11 +299,15 @@ pub struct SavedSetup {
 }
 
 /// `setup` as a setup for a game of `mode`: without runes where it takes none ([`takes_runes`]),
-/// and without spells `allowed` (the spells the mode offers, where known) does not hold; the items
-/// stay. `None` when nothing is left.
+/// without spells `allowed` (the spells the mode offers, where known) does not hold, and without
+/// items where its shop has no map for an item set ([`has_item_sets`]). `None` when nothing is
+/// left.
 pub fn for_mode(mut setup: Setup, mode: Mode, allowed: Option<&[i64]>) -> Option<Setup> {
     if !takes_runes(mode) {
         setup.runes = None;
+    }
+    if !has_item_sets(mode) {
+        setup.items = None;
     }
     if let (Some(pair), Some(allowed)) = (setup.spells, allowed)
         && !pair.iter().all(|spell| allowed.contains(spell))
@@ -922,6 +926,9 @@ pub struct LoadoutDone {
     pub spells: bool,
     /// winer's item set was written.
     pub item_set: bool,
+    /// The setup's items did not go up, the client's list of item sets being full; the runes and
+    /// spells did.
+    pub item_sets_full: bool,
 }
 
 /// The champion the local player has in `session`: the one held, or the one hovered before.
@@ -1000,6 +1007,17 @@ impl Watch {
             self.item_set = Some(champion);
             champion
         })
+    }
+
+    /// A champ select first seen under way, `session` its first state: the champion already the
+    /// player's counts as set up, its runes, spells and item set alike. Nothing tells whether what
+    /// the client holds for it is the player's own, so none of it is written over.
+    pub fn joined(&mut self, session: &ChampSelectSession) {
+        self.follow(session.game_id);
+        if let Some(champion) = held_champion(session) {
+            self.loadout = Some(champion);
+            self.item_set = Some(champion);
+        }
     }
 }
 
@@ -1253,25 +1271,18 @@ impl ItemSets {
     }
 
     /// The items of winer's set for `champion_id` in a game of `mode` as the client holds it now,
-    /// edits made in the client's item-set editor included: the set under the mode's own uid, else
-    /// winer's set for the champion on the same map, the one the shop shows (`with`). The set is
-    /// told by its uid alone, which the editor is not known to change (not measured).
+    /// edits made in the client's item-set editor included: the set under that mode's own uid
+    /// only, never another mode's on the same map. The set is told by its uid alone, which the
+    /// editor is not known to change (not measured), and the uid does not name a lane: the
+    /// service reads one back only where it wrote it in the champ select under way, for the
+    /// lane the setup is for.
     pub fn ours_for(&self, champion_id: i64, mode: Mode) -> Option<ItemBuild> {
         let own = item_set_uid(champion_id, mode);
-        let maps = item_set_maps(mode);
-        let on_the_map = |uid: &str| {
-            our_uid(uid).is_some_and(|(champion, other)| {
-                champion == champion_id && item_set_maps(other).iter().any(|map| maps.contains(map))
-            })
-        };
-        let find = |wanted: &dyn Fn(&str) -> bool| {
-            self.item_sets
-                .iter()
-                .rev()
-                .find(|set| uid(set).is_some_and(|uid| wanted(&uid)))
-                .and_then(|set| ItemBuild::from_set(set))
-        };
-        find(&|uid| uid == own).or_else(|| find(&on_the_map))
+        self.item_sets
+            .iter()
+            .rev()
+            .find(|set| uid(set).is_some_and(|uid| uid == own))
+            .and_then(|set| ItemBuild::from_set(set))
     }
 
     /// Without any of winer's sets; how many went.
@@ -1285,6 +1296,12 @@ impl ItemSets {
         }
         (self, removed)
     }
+}
+
+/// Whether a kind of game has a map whose shop shows an item set: not the other modes, whose maps
+/// the queue does not say. No item set is saved, copied or written for one.
+pub fn has_item_sets(mode: Mode) -> bool {
+    !item_set_maps(mode).is_empty()
 }
 
 /// The maps a kind of game is played on, for a set to show on.
@@ -1592,6 +1609,34 @@ mod tests {
         let mut watch = Watch::default();
         watch.loadout_due(&aram(22));
         assert_eq!(watch.loadout_due(&next), Some(22));
+    }
+
+    #[test]
+    fn a_champion_already_the_players_when_champ_select_is_joined_is_never_set_up() {
+        // Joined with the pick locked: neither the runes and spells nor the item set go up.
+        let mut watch = Watch::default();
+        watch.joined(&session("finalization"));
+        assert_eq!(watch.loadout_due(&session("finalization")), None);
+        assert_eq!(watch.item_set_due(&session("finalization")), None);
+        // Joined in ARAM: the champion handed out is left, the next one from the bench is not.
+        let mut watch = Watch::default();
+        watch.joined(&aram(22));
+        assert_eq!(watch.loadout_due(&aram(22)), None);
+        assert_eq!(watch.loadout_due(&aram(99)), Some(99));
+        // Joined while the pick was only hovered: the champion locked afterwards is set up as ever.
+        let hovering: ChampSelectSession = serde_json::from_value(serde_json::json!({
+            "gameId": 5,
+            "localPlayerCellId": 0,
+            "myTeam": [{"cellId": 0, "championId": 157}],
+            "actions": [[{"id": 1, "actorCellId": 0, "type": "pick", "isInProgress": true, "championId": 157}]]
+        }))
+        .unwrap();
+        let mut locked = hovering.clone();
+        locked.actions[0][0].completed = true;
+        let mut watch = Watch::default();
+        watch.joined(&hovering);
+        assert_eq!(watch.loadout_due(&locked), Some(157));
+        assert_eq!(watch.item_set_due(&locked), Some(157));
     }
 
     #[test]
@@ -2405,21 +2450,26 @@ mod tests {
             None
         );
 
-        // Found in the client's list by its uid: the mode's own, else the champion's on the map.
+        // Found in the client's list by the mode's own uid, and only by it.
         let list = sets(&format!(
             r#"{{"accountId":1,"itemSets":[{FOREIGN},{},{{"uid":"winer-202-aram","blocks":[{{"type":"A","items":[{{"id":"3020","count":1}}]}}]}}],"timestamp":1}}"#,
             edited.get()
         ));
-        assert_eq!(list.ours_for(202, Mode::Normal), Some(read.clone()));
+        assert_eq!(list.ours_for(202, Mode::Normal), Some(read));
+        assert_eq!(
+            list.ours_for(202, Mode::Aram),
+            Some(items(&[("A", &[(3020, 1)])]))
+        );
+        // The client holds only another mode's set on the same map: none is taken.
         assert_eq!(
             list.ours_for(202, Mode::Ranked),
-            Some(read),
-            "normal games are on the Rift too"
+            None,
+            "a normal game's set is not a ranked game's, both on the Rift"
         );
         assert_eq!(
             list.ours_for(202, Mode::Hextech),
-            Some(items(&[("A", &[(3020, 1)])])),
-            "Hextech ARAM shares the Howling Abyss"
+            None,
+            "nor ARAM's Hextech ARAM's, both on the Howling Abyss"
         );
         assert_eq!(list.ours_for(202, Mode::Arena), None);
         assert_eq!(
@@ -2545,6 +2595,35 @@ mod tests {
             for_mode(rift.clone(), Mode::Normal, None).unwrap().spells,
             rift.spells,
             "the spells stay where the catalog is not known"
+        );
+        // The other modes have no map an item set shows on: the items stay behind.
+        let other = for_mode(rift.clone(), Mode::Other, None).unwrap();
+        assert_eq!(other.items, None);
+        assert_eq!(
+            (other.runes, other.spells),
+            (rift.runes.clone(), rift.spells)
+        );
+        assert!(!has_item_sets(Mode::Other));
+        assert!(
+            [
+                Mode::Ranked,
+                Mode::Normal,
+                Mode::Aram,
+                Mode::Hextech,
+                Mode::Arena
+            ]
+            .into_iter()
+            .all(has_item_sets)
+        );
+        let only_items = Setup {
+            runes: None,
+            spells: None,
+            ..rift.clone()
+        };
+        assert_eq!(
+            for_mode(only_items, Mode::Other, None),
+            None,
+            "nothing left"
         );
         let bare = Setup {
             items: None,

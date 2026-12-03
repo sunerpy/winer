@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
 import { useT } from "../../lib/i18n";
-import { useLive, useSettings, useStore } from "../../lib/store";
+import { useLive, useSetupsChanged, useSettings, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { useShell } from "../../shell/navigation";
 import { Badge, Button, Panel, Row, Toggle, toast } from "../../ui";
@@ -26,10 +26,15 @@ export function LoadoutPanel({
   const t = useT();
   const store = useStore();
   const { openSettings } = useShell();
-  // A setup saved in champ select is one more: champ select's view moving is when to count again.
+  // A setup saved in champ select is one more: champ select's view moving is when to count again,
+  // and so is any change made in 设置 › 我的方案, which the open dialog keeps this page under.
   const revision = useLive((snapshot) => snapshot.champSelect?.loadout?.revision ?? 0);
   const phase = useLive((snapshot) => snapshot.phase);
-  const summary = useAsync(() => store.backend.call("get_loadout_summary"), [phase, revision]);
+  const managed = useSetupsChanged();
+  const summary = useAsync(
+    () => store.backend.call("get_loadout_summary"),
+    [phase, revision, managed],
+  );
   const [busy, setBusy] = useState<"presets" | "legacy" | null>(null);
   const presets = summary.data?.presets ?? 0;
   const legacy = summary.data?.legacy ?? null;

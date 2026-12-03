@@ -6,7 +6,7 @@
 import type { Mode, Position, PresetKey, SavedSetup, Setup } from "@winer/shared";
 import { positionLabel, relativeTime } from "@winer/shared";
 import { Bookmark, Copy, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { AssetIcon, ChampionIcon } from "../../game/icons";
 import { errorCode, errorMessage } from "../../lib/backend";
@@ -14,7 +14,7 @@ import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { APPLICABLE, MODE_LABEL, MODES } from "../../lib/modes";
 import { useCatalog, useLive, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
-import { Button, EmptyState, ErrorNote, IconButton, Segmented, Skeleton, toast } from "../../ui";
+import { Button, EmptyState, ErrorNote, Segmented, Skeleton, toast } from "../../ui";
 import { LANES, isRift, setupItems } from "../live/builds";
 import { backupTime } from "../tools/profile";
 
@@ -25,6 +25,12 @@ function keyOf({ championId, mode, lane }: PresetKey): string {
 
 /** The kinds of game a setup can be kept for: the rule's (no Arena). */
 const SETUP_MODES: readonly Mode[] = APPLICABLE.loadout;
+
+/** Whether a setup's items go up in a game of `mode`: where its shop has a map for an item set, as
+ *  the core's `loadout::has_item_sets` (the item-set rule's modes; not the other modes). */
+function takesItems(mode: Mode): boolean {
+  return APPLICABLE.itemSets.includes(mode);
+}
 
 /** Where a copy goes first: the other Rift queue, the other ARAM, else ranked. */
 function copyTarget(key: PresetKey): PresetKey {
@@ -177,6 +183,7 @@ function SpellsEditor({
         <Button
           size="sm"
           variant="accent"
+          data-action="save"
           loading={busy}
           disabled={first === undefined || second === undefined}
           onClick={() => {
@@ -223,12 +230,14 @@ function CopyEditor({
   const spellsGo =
     saved.setup.spells !== null &&
     (!offered || offered.length === 0 || saved.setup.spells.every((id) => offered.includes(id)));
-  const itemsGo = setupItems(saved.setup.items).length > 0;
+  const hasItems = setupItems(saved.setup.items).length > 0;
+  const itemsGo = hasItems && takesItems(to.mode);
   const nothing = !runesGo && !spellsGo && !itemsGo;
   const notes: string[] = [];
   if (taken.has(keyOf(to)) && !same) notes.push(t("setups.copyReplace"));
   if (saved.setup.runes && to.mode === "hextech") notes.push(t("setups.copyNoRunes"));
   if (saved.setup.spells && !spellsGo) notes.push(t("setups.copyNoSpells", { mode: modeName }));
+  if (hasItems && !itemsGo) notes.push(t("setups.copyNoItems", { mode: modeName }));
   if (nothing) notes.push(t("setups.copyNothing", { mode: modeName }));
   const laneValue = to.lane ?? "none";
   return (
@@ -267,6 +276,7 @@ function CopyEditor({
           size="sm"
           variant="accent"
           icon={Copy}
+          data-action="copyDo"
           loading={busy}
           disabled={same || nothing}
           onClick={() => onCopy(to)}
@@ -279,6 +289,12 @@ function CopyEditor({
 }
 
 type Busy = { key: string; action: "update" | "spells" | "copy" | "delete" } | null;
+
+/** A button of a setup's row (`data-action`): the row's own, or its open editor's. */
+type Spot = {
+  key: string | null;
+  action: "update" | "spells" | "copy" | "delete" | "save" | "copyDo";
+};
 
 export function SetupsSection() {
   const t = useT();
@@ -297,6 +313,25 @@ export function SetupsSection() {
   const [open, setOpen] = useState<{ key: string; editor: "spells" | "copy" } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // Where the focus goes once the section is drawn again, where the button that held it went or
+  // was turned off meanwhile: left on the page's body, it is out of the dialog's reach, whose Esc
+  // and Tab then do nothing. A focus the user moved elsewhere stays there.
+  const refocus = useRef<Spot | null>(null);
+  useEffect(() => {
+    const spot = refocus.current;
+    if (!spot) return;
+    refocus.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const button =
+      spot.key === null
+        ? null
+        : root.current?.querySelector<HTMLElement>(
+            `[data-setup="${spot.key}"] [data-action="${spot.action}"]`,
+          );
+    (button ?? root.current)?.focus();
+  });
 
   useEffect(() => {
     if (loaded.data) setList(loaded.data);
@@ -332,18 +367,29 @@ export function SetupsSection() {
   }, [list, catalog]);
   const taken = useMemo(() => new Set((list ?? []).map((saved) => keyOf(saved.key))), [list]);
 
+  /** Runs a change of `saved`. Done, the focus goes to `done`: the setup next to a deleted one, the
+   *  button that opened an editor; failed, it stays on the button that asked. */
   const run = async (
     saved: SavedSetup,
     action: NonNullable<Busy>["action"],
     call: () => Promise<SavedSetup[]>,
     said: string,
+    done: Spot,
   ) => {
-    setBusy({ key: keyOf(saved.key), action });
+    const key = keyOf(saved.key);
+    setBusy({ key, action });
     try {
       setList(await call());
       setOpen(null);
+      refocus.current = done;
+      // The automation page counts the setups.
+      store.setupsChanged.update((count) => count + 1);
       toast(said, "ok");
     } catch (error) {
+      refocus.current = {
+        key,
+        action: action === "spells" ? "save" : action === "copy" ? "copyDo" : action,
+      };
       if (errorCode(error) === "stale" && action !== "update") {
         // Gone meanwhile, or changed from champ select: the list is read again.
         loaded.reload();
@@ -365,12 +411,22 @@ export function SetupsSection() {
       return;
     }
     setConfirming(null);
+    // The one after it takes the focus, else the one before it.
+    const at = sorted.findIndex((other) => keyOf(other.key) === key);
+    const next = sorted[at + 1] ?? sorted[at - 1];
     void run(
       saved,
       "delete",
       () => store.backend.call("delete_loadout_preset", { key: saved.key }),
       t("setups.deleted"),
+      { key: next ? keyOf(next.key) : null, action: "delete" },
     );
+  };
+
+  /** Closes the editor `key`'s `opener` opened, the focus going back to that button. */
+  const close = (key: string, opener: "spells" | "copy") => {
+    refocus.current = { key, action: opener };
+    setOpen(null);
   };
 
   if (loaded.error !== undefined && list === null)
@@ -392,7 +448,7 @@ export function SetupsSection() {
       </div>
     );
   return (
-    <div className="flex flex-col gap-3 py-3">
+    <div ref={root} tabIndex={-1} className="flex flex-col gap-3 py-3 outline-none">
       <p className="text-[12px] leading-4 text-fg-muted">{t("setups.hint")}</p>
       {sorted.length === 0 ? (
         <EmptyState compact icon={Bookmark} title={t("setups.empty")}>
@@ -407,10 +463,12 @@ export function SetupsSection() {
             const working = (action: NonNullable<Busy>["action"]) =>
               busy?.key === key && busy.action === action;
             const editor = open?.key === key ? open.editor : null;
+            const asking = confirming === key;
             return (
               <li
                 key={key}
                 aria-label={label}
+                data-setup={key}
                 className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0"
               >
                 <div className="flex items-center gap-3">
@@ -436,6 +494,7 @@ export function SetupsSection() {
                         variant="accent"
                         icon={RefreshCw}
                         title={t("setups.updateHint")}
+                        data-action="update"
                         loading={working("update")}
                         disabled={busy !== null}
                         onClick={() =>
@@ -444,6 +503,7 @@ export function SetupsSection() {
                             "update",
                             () => store.backend.call("update_loadout_preset", { key: saved.key }),
                             t("setups.updated"),
+                            { key, action: "update" },
                           )
                         }
                       >
@@ -455,6 +515,7 @@ export function SetupsSection() {
                       variant="ghost"
                       icon={Pencil}
                       aria-expanded={editor === "spells"}
+                      data-action="spells"
                       disabled={busy !== null}
                       onClick={() =>
                         setOpen(editor === "spells" ? null : { key, editor: "spells" })
@@ -467,24 +528,26 @@ export function SetupsSection() {
                       variant="ghost"
                       icon={Copy}
                       aria-expanded={editor === "copy"}
+                      data-action="copy"
                       disabled={busy !== null}
                       onClick={() => setOpen(editor === "copy" ? null : { key, editor: "copy" })}
                     >
                       {t("setups.copy")}
                     </Button>
-                    {confirming === key ? (
-                      <Button size="sm" variant="danger" onClick={() => remove(saved)}>
-                        {t("setups.confirmDelete")}
-                      </Button>
-                    ) : (
-                      <IconButton
-                        icon={Trash2}
-                        tone="danger"
-                        label={t("setups.delete")}
-                        disabled={busy !== null}
-                        onClick={() => remove(saved)}
-                      />
-                    )}
+                    {/* One button that asks once more: the focus stays on it either way. */}
+                    <Button
+                      size="sm"
+                      variant={asking ? "danger" : "ghost"}
+                      icon={asking ? undefined : Trash2}
+                      aria-label={asking ? undefined : t("setups.delete")}
+                      title={asking ? undefined : t("setups.delete")}
+                      className={asking ? undefined : "w-7 px-0! text-fg-muted! hover:text-danger!"}
+                      data-action="delete"
+                      disabled={busy !== null}
+                      onClick={() => remove(saved)}
+                    >
+                      {asking ? t("setups.confirmDelete") : null}
+                    </Button>
                   </span>
                 </div>
                 <div className="pl-12">
@@ -495,7 +558,7 @@ export function SetupsSection() {
                     <SpellsEditor
                       saved={saved}
                       busy={working("spells")}
-                      onCancel={() => setOpen(null)}
+                      onCancel={() => close(key, "spells")}
                       onSave={(spells) =>
                         void run(
                           saved,
@@ -506,6 +569,7 @@ export function SetupsSection() {
                               spells,
                             }),
                           t("setups.spellsSaved"),
+                          { key, action: "spells" },
                         )
                       }
                     />
@@ -517,7 +581,7 @@ export function SetupsSection() {
                       saved={saved}
                       taken={taken}
                       busy={working("copy")}
-                      onCancel={() => setOpen(null)}
+                      onCancel={() => close(key, "copy")}
                       onCopy={(to) =>
                         void run(
                           saved,
@@ -526,6 +590,7 @@ export function SetupsSection() {
                           t("setups.copied", {
                             where: `${name(saved.key.championId)} · ${where(to)}`,
                           }),
+                          { key, action: "copy" },
                         )
                       }
                     />

@@ -421,6 +421,11 @@ export function demoLoadout(
     revision += 1;
     changed();
   };
+  /** One made in 设置 › 我的方案 changes the view only where it shows that setup: the core's view
+   *  keeps its revision while its contents stay. */
+  const touchedAt = (key: string) => {
+    if (key === own) touched();
+  };
   const list = (): SavedSetup[] =>
     [...presets.entries()].map(([key, setup]) => ({ key: parseKey(key), setup }));
   const offered = (mode: Mode) =>
@@ -451,7 +456,7 @@ export function demoLoadout(
       )
         throw stale();
       const mine = presets.get(own) ?? null;
-      let done: LoadoutDone = { runes: null, spells: false, itemSet: false };
+      let done: LoadoutDone = { runes: null, spells: false, itemSet: false, itemSetsFull: false };
       switch (action.kind) {
         case "saveMine":
           // With winer's item set for the champion, as the client holds it.
@@ -474,6 +479,7 @@ export function demoLoadout(
             runes: mine.runes ? "written" : null,
             spells: mine.spells !== null,
             itemSet: mine.items !== null,
+            itemSetsFull: false,
           };
           break;
         case "applyRunes": {
@@ -481,7 +487,7 @@ export function demoLoadout(
           if (!option) throw stale();
           set(option.page, null);
           applied = { ...applied, runes: "client", noPage: false };
-          done = { runes: "written", spells: false, itemSet: false };
+          done = { runes: "written", spells: false, itemSet: false, itemSetsFull: false };
           break;
         }
         case "applySpells": {
@@ -489,14 +495,14 @@ export function demoLoadout(
           if (!option) throw stale();
           set(null, option.spells);
           applied = { ...applied, spells: "client" };
-          done = { runes: null, spells: true, itemSet: false };
+          done = { runes: null, spells: true, itemSet: false, itemSetsFull: false };
           break;
         }
         case "restoreRecommended":
           presets.delete(own);
           set(DOMINATION, [4, 32]);
           applied = { runes: "client", spells: "client", noPage: false };
-          done = { runes: "written", spells: true, itemSet: false };
+          done = { runes: "written", spells: true, itemSet: false, itemSetsFull: false };
           break;
       }
       touched();
@@ -510,7 +516,7 @@ export function demoLoadout(
     list,
     remove: (key) => {
       if (!presets.delete(presetKey(key))) throw gone();
-      touched();
+      touchedAt(presetKey(key));
       return list();
     },
     copy: (from, to) => {
@@ -524,10 +530,12 @@ export function demoLoadout(
           ? setup.spells
           : null;
       const runes = target.mode === "hextech" ? null : setup.runes;
-      if (!runes && !spells && !setup.items)
+      // No item set is written in the other modes, whose map the queue does not say.
+      const items = target.mode === "other" ? null : setup.items;
+      if (!runes && !spells && !items)
         throw invalid("nothing of the setup is for that kind of game");
-      presets.set(presetKey(target), { runes, spells, items: setup.items, savedAt: Date.now() });
-      touched();
+      presets.set(presetKey(target), { runes, spells, items, savedAt: Date.now() });
+      touchedAt(presetKey(target));
       return list();
     },
     setSpells: (key, spells) => {
@@ -536,7 +544,7 @@ export function demoLoadout(
       if (spells[0] === spells[1] || !spells.every((spell) => offered(key.mode).includes(spell)))
         throw invalid(`not two summoner spells of ${key.mode} games`);
       presets.set(presetKey(key), { ...setup, spells, savedAt: Date.now() });
-      touched();
+      touchedAt(presetKey(key));
       return list();
     },
     update: (key) => {
@@ -550,7 +558,7 @@ export function demoLoadout(
         items: DEMO_SAVED_ITEMS,
         savedAt: Date.now(),
       });
-      touched();
+      touchedAt(presetKey(key));
       return list();
     },
   };

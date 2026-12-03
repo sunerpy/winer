@@ -53,6 +53,13 @@ there. The automation switches on the overview list their modes too.
   the panel or on the Live game page stay too once the champion is locked in. Whether the client
   changes the rune page or the spells by itself in champ select, beyond its temporary page, is not
   measured on a live client yet.
+- **Connected after champ select began**: when winer connects to the client with champ select
+  already under way (just started, restarted or updated), a champion already locked in is not set
+  up: its runes, spells and item set stay as they are, since nothing tells whether what the client
+  holds is yours. A champion not locked in yet is set up once it is; what you changed on it before
+  winer connected, winer cannot know, and it goes as usual. When the connection drops and comes back
+  in the same champ select, winer goes on where it was: a champion set up is not set up again, and
+  what you changed still stays.
 - **Where the recommendation comes from**:
 
   | Mode           | Recommended runes and spells                                                                    |
@@ -96,12 +103,16 @@ Flash and Ghost in Hextech ARAM. In Hextech ARAM a setup keeps no runes; elsewhe
 rune page is not a full one, it keeps no runes either, and the runes still follow the
 recommendation.
 
-The items are saved with the runes and spells: winer first reads the item set it wrote into the
-client for the champion (the one on the mode's map), so if you edited it in the client's item-set
-editor, the edited set is what is saved; without one of winer's sets in the client, the
-recommended build of the moment is saved (with **Builds** on); with neither, the setup has no
-items. Once the champion is locked in, in a mode where **Set up runes and summoner spells** is on,
-the saved items go up as the champion's item set, without the experimental **Write item sets**.
+The items are saved with the runes and spells: where winer wrote an item set for the champion in
+this mode and lane during this champ select, the set as the client holds it now is saved, so if you
+edited it in the client's item-set editor, the edited set is what is saved; otherwise (the client
+holding only winer's sets of another mode or lane, or of earlier games, included) the recommended
+build of the moment for this mode and lane is saved (with **Builds** on). With neither, a setup
+saved for the first time has no items; saved again over one that has some, it keeps the items saved
+before: to drop them, delete the setup and save again. No item set is written in other modes, and
+no items are saved there. Once the champion is locked in, in a mode where **Set up runes and
+summoner spells** is on, the saved items go up as the champion's item set, without the experimental
+**Write item sets**.
 Whether the client keeps the identifier winer finds its set by (its `uid`) once the set is edited
 in the client's editor is not measured on a live client yet.
 
@@ -109,9 +120,11 @@ Saved setups can be seen, given other spells, copied to another mode or lane, up
 client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
 
 - **Apply my setup**: sets up the saved setup at once, writing its items as the item set where it
-  has some.
-- **Back to recommended**: deletes the setup the panel shows and sets up the recommendation at
-  once. When that was a lane's own setup in Ranked or Normal and one saved with no lane remains,
+  has some (not in other modes). When the client's list of item sets is full, the runes and spells
+  still go up; only the items do not, and winer asks you to delete some item sets in the client.
+- **Back to recommended**: deletes the setup the panel shows and sets up the recommended runes and
+  spells at once; an item set already written into the client stays as it is. When that was a
+  lane's own setup in Ranked or Normal and one saved with no lane remains,
   that lane uses the lane-less one from then on; the panel shows it, and a second press deletes it
   too.
 - Each button acts on what the panel showed when you pressed it: if champ select changed before
@@ -128,7 +141,11 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
   runes and summoner spells** is on for the mode, those items go up once it is locked in, not the
   recommendation, and the switch above is not needed; the activity feed says "Wrote the items of my
   setup as Jhin's item set". A setup without items changes nothing: the recommended set goes up only
-  with the switch above on, in the modes it covers.
+  with the switch above on, in the modes it covers. Other modes, whose map winer does not know, get
+  nothing.
+- When winer connects to the client after champ select began, a champion already locked in gets no
+  item set, as with its runes and spells (see [Runes and summoner
+  spells](#runes-and-summoner-spells)).
 - A champion keeps one of winer's item sets per map, named after the champion: Ranked and Normal
   share Summoner's Rift and the two ARAMs the Howling Abyss. Your own item sets stay as they are.
 - winer keeps only the 20 item sets it wrote last. The client's list holds about 64 KB of item sets,

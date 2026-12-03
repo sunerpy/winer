@@ -1236,7 +1236,12 @@ export type LoadoutDone = { runes: PageOutcome | null, spells: boolean,
 /**
  * winer's item set was written.
  */
-itemSet: boolean, };
+itemSet: boolean, 
+/**
+ * The setup's items did not go up, the client's list of item sets being full; the runes and
+ * spells did.
+ */
+itemSetsFull: boolean, };
 
 export type BuildSource = "tencent" | "tencentHextech" | "opGg" | "aramGg";
 

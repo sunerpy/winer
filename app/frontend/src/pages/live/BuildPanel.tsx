@@ -897,8 +897,11 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
         revision: loadout.revision,
       };
       const done = await store.backend.call("loadout_action", { target, action });
+      // A full list of item sets keeps back only the setup's items: what else went up is said.
+      const others = done.runes === "written" || done.spells;
       if (done.runes === "noPage") toast(t("loadout.runesNoPage"), "danger");
-      else toast(t(said), "ok");
+      else if (!done.itemSetsFull || others) toast(t(said), "ok");
+      if (done.itemSetsFull) toast(t("loadout.itemSetsFull"), "danger");
     } catch (error) {
       toast(errorCode(error) === "stale" ? t("loadout.stale") : errorMessage(error), "danger");
     } finally {

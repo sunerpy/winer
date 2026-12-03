@@ -194,4 +194,92 @@ describe("settings › 我的方案", () => {
     expect(await screen.findByText(zhCN["setups.empty"])).toBeInTheDocument();
     expect(screen.getByText(zhCN["setups.emptyHint"])).toBeInTheDocument();
   });
+
+  it("keeps the focus on the one delete button as it asks once more, then on the setup next to it", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const deleteOf = (label: string) =>
+      within(row(list, label)).getByRole("button", { name: zhCN["setups.delete"] });
+    const trash = deleteOf("金克丝 · 排位 · 下路");
+    await user.click(trash);
+    const confirm = within(row(list, "金克丝 · 排位 · 下路")).getByRole("button", {
+      name: zhCN["setups.confirmDelete"],
+    });
+    expect(confirm, "the same button, asking once more").toBe(trash);
+    expect(confirm).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(call).toHaveBeenCalledWith("delete_loadout_preset", {
+      key: { championId: 222, mode: "ranked", lane: "bottom" },
+    });
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(2));
+    expect(deleteOf("蕾欧娜 · 极地大乱斗"), "the next one's").toHaveFocus();
+    // The last one gone: the one before it.
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(1));
+    expect(deleteOf("阿狸 · 海克斯大乱斗")).toHaveFocus();
+  });
+
+  it("keeps every delete button off while another request is under way", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const leona = row(list, "蕾欧娜 · 极地大乱斗");
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.delete"] }));
+    // Jinx's copy goes out and does not come back while Leona's delete asks once more.
+    call.mockImplementationOnce((() => new Promise(() => undefined)) as never);
+    const jinx = row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx).getByRole("button", { name: zhCN["setups.copy"] }));
+    await user.click(within(jinx).getByRole("button", { name: zhCN["setups.copyDo"] }));
+    expect(
+      within(leona).getByRole("button", { name: zhCN["setups.confirmDelete"] }),
+    ).toBeDisabled();
+  });
+
+  it("gives the focus back to the button that opened an editor once it closes", async () => {
+    const user = userEvent.setup();
+    const { list } = await openSetups();
+    const leona = () => row(list, "蕾欧娜 · 极地大乱斗");
+    const spells = within(leona()).getByRole("button", { name: zhCN["setups.spells"] });
+    await user.click(spells);
+    await user.click(within(leona()).getByRole("button", { name: zhCN["common.cancel"] }));
+    expect(spells, "closed with 取消").toHaveFocus();
+    await user.click(spells);
+    const picker = within(leona()).getByRole("group", { name: zhCN["setups.spellsPick"] });
+    await user.click(within(picker).getByRole("button", { name: "引燃" }));
+    await user.click(within(picker).getByRole("button", { name: "标记" }));
+    await user.click(within(leona()).getByRole("button", { name: zhCN["common.save"] }));
+    await waitFor(() =>
+      expect(within(leona()).queryByRole("group", { name: zhCN["setups.spellsPick"] })).toBeNull(),
+    );
+    expect(spells, "closed by the save").toHaveFocus();
+
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    const copy = within(jinx()).getByRole("button", { name: zhCN["setups.copy"] });
+    await user.click(copy);
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] }));
+    expect(
+      await within(list).findByRole("listitem", { name: "金克丝 · 匹配 · 下路" }),
+    ).toBeVisible();
+    expect(copy, "closed by the copy").toHaveFocus();
+  });
+
+  it("copies no items to the other modes, where no item set is written", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    const note = "其他模式不写入装备方案，不复制出装。";
+    expect(within(jinx()).queryByText(note), "normal games take them").toBeNull();
+    const modes = within(jinx()).getByRole("radiogroup", { name: zhCN["setups.copyMode"] });
+    await user.click(within(modes).getByRole("radio", { name: zhCN["mode.other"] }));
+    expect(within(jinx()).getByText(note)).toBeVisible();
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] }));
+    expect(call).toHaveBeenCalledWith("copy_loadout_preset", {
+      from: { championId: 222, mode: "ranked", lane: "bottom" },
+      to: { championId: 222, mode: "other", lane: null },
+    });
+    const copied = await within(list).findByRole("listitem", { name: "金克丝 · 其他模式" });
+    expect(within(copied).getByText(zhCN["setups.noItems"])).toBeVisible();
+    expect(icons(copied, "spells")).toEqual(["闪现", "治疗术"]);
+  });
 });

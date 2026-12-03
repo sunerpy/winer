@@ -107,6 +107,9 @@ export class AppStore {
   readonly hotkey = new Observable<HotkeyStatus | null>(null);
   /** The latest history asked for from inside the client, which the shell's route follows. */
   readonly historyRequest = new Observable<HistoryRequest | null>(null);
+  /** Counts the changes made in 设置 › 我的方案, so what counts the setups reads them again: outside
+   *  champ select, nothing else says they changed. */
+  readonly setupsChanged = new Observable<number>(0);
   /** History: what the History page has shown, for the signed-in account (`historyCache.ts`). */
   readonly history = new HistoryCache();
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
@@ -307,6 +310,11 @@ export function useNotices(): readonly NoticeEntry[] {
 
 export function useHotkeyStatus(): HotkeyStatus | null {
   return useObservable(useStore().hotkey);
+}
+
+/** How many changes 设置 › 我的方案 has made (`AppStore.setupsChanged`). */
+export function useSetupsChanged(): number {
+  return useObservable(useStore().setupsChanged);
 }
 
 /** The augment descriptions, asking for them the first time a component needs one. */

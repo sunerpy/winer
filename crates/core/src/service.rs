@@ -324,6 +324,11 @@ struct Live {
     recommend: Option<recommend::RecommendState>,
     /// What was set up for the champion in hand, and the champ select to remember (`loadout`).
     loadout: loadout::LoadoutLive,
+    /// The connection has not seen the client outside champ select yet: a champ select it finds
+    /// was under way before it, and what the client holds there may be the player's own, from
+    /// before winer was there to see (`loadout`). Set as a connection starts, so a first read of
+    /// the phase that fails counts as finding one.
+    joined_champ_select: bool,
     /// The trades the user asks for in this champ select (`crate::comeback::trade_events`).
     trade_watch: crate::comeback::TradeWatch,
 }
@@ -1250,6 +1255,7 @@ impl Service {
             data: Arc::default(),
             live: Arc::new(Mutex::new(Live {
                 me: summoner.puuid.clone(),
+                joined_champ_select: true,
                 ..Live::default()
             })),
         };
@@ -1366,6 +1372,9 @@ impl Service {
                 live.accept_generation = live.accept_generation.wrapping_add(1);
                 live.accepting = false;
             }
+            if phase != Phase::ChampSelect {
+                live.joined_champ_select = false;
+            }
             previous
         };
         if game_over(previous, phase) {
@@ -1375,7 +1384,7 @@ impl Service {
         if profile::after_a_game(previous, phase) {
             self.open_presence_window(client);
         }
-        self.loadout_phase(client, phase);
+        self.loadout_phase(phase);
         if phase != Phase::ChampSelect {
             self.on_champ_select(client, None);
         }
@@ -1554,7 +1563,7 @@ impl Service {
             }
             // Each session as it becomes the client's: a change of spells in it may be the
             // player's own, which the rule then leaves (`loadout`).
-            live.loadout.session_read(&session);
+            self.loadout_session(&session, live.joined_champ_select);
             live.champ_select = Some(session.clone());
         }
         let focus = queue_focus(lock(&client.data).as_deref(), session.queue_id, "");
