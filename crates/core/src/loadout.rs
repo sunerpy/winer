@@ -8,7 +8,10 @@ use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use serde::{Deserialize, Serialize};
@@ -1001,6 +1004,26 @@ pub fn held_champion(session: &ChampSelectSession) -> Option<i64> {
     (handed_out || picks.any(|action| action.completed)).then_some(me.champion_id)
 }
 
+/// A champion marked as set up (`Watch`), numbered as it is marked: the same champion marked
+/// again later, as after a swap away and back, is another mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub champion: i64,
+    pub seq: u64,
+}
+
+/// Numbers every mark of this run, so no two are alike, whichever champ select they are in.
+static MARKS: AtomicU64 = AtomicU64::new(0);
+
+impl Mark {
+    fn new(champion: i64) -> Self {
+        Self {
+            champion,
+            seq: MARKS.fetch_add(1, Ordering::Relaxed) + 1,
+        }
+    }
+}
+
 /// What has been set up in the champ select under way, so nothing is set up twice for one
 /// champion: a change the user makes afterwards stands. A champion swapped away and back is set
 /// up again, since what is on the page then belongs to the other one: what the player made for it
@@ -1008,8 +1031,8 @@ pub fn held_champion(session: &ChampSelectSession) -> Option<i64> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Watch {
     game_id: i64,
-    loadout: Option<i64>,
-    item_set: Option<i64>,
+    loadout: Option<Mark>,
+    item_set: Option<Mark>,
 }
 
 impl Watch {
@@ -1022,37 +1045,32 @@ impl Watch {
         }
     }
 
-    /// The champion whose runes and spells to set up now, marked as done.
-    pub fn loadout_due(&mut self, session: &ChampSelectSession) -> Option<i64> {
+    /// The champion whose runes and spells to set up now, marked as done: the mark.
+    pub fn loadout_due(&mut self, session: &ChampSelectSession) -> Option<Mark> {
         let champion = held_champion(session)?;
         self.follow(session.game_id);
-        (self.loadout != Some(champion)).then(|| {
-            self.loadout = Some(champion);
-            champion
-        })
+        due(&mut self.loadout, champion)
     }
 
-    /// The champion whose item set to write now, marked as done.
-    pub fn item_set_due(&mut self, session: &ChampSelectSession) -> Option<i64> {
+    /// The champion whose item set to write now, marked as done: the mark.
+    pub fn item_set_due(&mut self, session: &ChampSelectSession) -> Option<Mark> {
         let champion = held_champion(session)?;
         self.follow(session.game_id);
-        (self.item_set != Some(champion)).then(|| {
-            self.item_set = Some(champion);
-            champion
-        })
+        due(&mut self.item_set, champion)
     }
 
-    /// `champion`'s runes and spells in champ select `game_id` were not set up after all: the
-    /// connection that was to do it ended before its turn. Due again, while still the one marked.
-    pub fn release_loadout(&mut self, game_id: i64, champion: i64) {
-        if self.game_id == game_id && self.loadout == Some(champion) {
+    /// The runes and spells marked by `mark` in champ select `game_id` were not set up after
+    /// all: the connection that was to do it ended before its turn. Due again, while `mark` is
+    /// still the one held; a mark made since, for the same champion too, stays.
+    pub fn release_loadout(&mut self, game_id: i64, mark: Mark) {
+        if self.game_id == game_id && self.loadout == Some(mark) {
             self.loadout = None;
         }
     }
 
-    /// The same for `champion`'s item set.
-    pub fn release_item_set(&mut self, game_id: i64, champion: i64) {
-        if self.game_id == game_id && self.item_set == Some(champion) {
+    /// The same for the item set marked by `mark`.
+    pub fn release_item_set(&mut self, game_id: i64, mark: Mark) {
+        if self.game_id == game_id && self.item_set == Some(mark) {
             self.item_set = None;
         }
     }
@@ -1063,10 +1081,20 @@ impl Watch {
     pub fn joined(&mut self, session: &ChampSelectSession) {
         self.follow(session.game_id);
         if let Some(champion) = held_champion(session) {
-            self.loadout = Some(champion);
-            self.item_set = Some(champion);
+            self.loadout = Some(Mark::new(champion));
+            self.item_set = Some(Mark::new(champion));
         }
     }
+}
+
+/// A new mark for `champion` in `slot`, unless it holds one for that champion already.
+fn due(slot: &mut Option<Mark>, champion: i64) -> Option<Mark> {
+    if slot.is_some_and(|mark| mark.champion == champion) {
+        return None;
+    }
+    let mark = Mark::new(champion);
+    *slot = Some(mark);
+    Some(mark)
 }
 
 /// The map the client recommends pages for: the Rift's or the Howling Abyss's. Arena has no rune
@@ -1626,56 +1654,83 @@ mod tests {
         assert_eq!(held_champion(&aram(0)), None);
     }
 
+    /// The champion a mark is for.
+    fn marked(mark: Option<Mark>) -> Option<i64> {
+        mark.map(|mark| mark.champion)
+    }
+
     #[test]
     fn each_champion_is_set_up_once_and_again_after_a_swap() {
         let mut watch = Watch::default();
         assert_eq!(watch.loadout_due(&session("ban-pick")), None);
         let locked = session("finalization");
-        assert_eq!(watch.loadout_due(&locked), Some(236));
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(236));
         assert_eq!(
             watch.loadout_due(&locked),
             None,
             "once, so a change by hand stands"
         );
         assert_eq!(
-            watch.item_set_due(&locked),
+            marked(watch.item_set_due(&locked)),
             Some(236),
             "the item set keeps its own count"
         );
         assert_eq!(watch.item_set_due(&locked), None);
 
-        // ARAM: a swap from the bench is a new champion, and so is swapping back.
+        // ARAM: a swap from the bench is a new champion, and so is swapping back, under a new mark.
         let mut watch = Watch::default();
-        assert_eq!(watch.loadout_due(&aram(22)), Some(22));
+        let first = watch.loadout_due(&aram(22));
+        assert_eq!(marked(first), Some(22));
         assert_eq!(watch.loadout_due(&aram(22)), None);
-        assert_eq!(watch.loadout_due(&aram(99)), Some(99));
-        assert_eq!(watch.loadout_due(&aram(22)), Some(22));
+        assert_eq!(marked(watch.loadout_due(&aram(99))), Some(99));
+        let back = watch.loadout_due(&aram(22));
+        assert_eq!(marked(back), Some(22));
+        assert_ne!(back, first);
 
         // A new game starts over.
         let mut next = aram(22);
         next.game_id = 78;
         let mut watch = Watch::default();
         watch.loadout_due(&aram(22));
-        assert_eq!(watch.loadout_due(&next), Some(22));
+        assert_eq!(marked(watch.loadout_due(&next)), Some(22));
     }
 
     #[test]
     fn a_set_up_that_did_not_happen_is_due_again() {
         let locked = session("finalization");
         let mut watch = Watch::default();
-        assert_eq!(watch.loadout_due(&locked), Some(236));
-        assert_eq!(watch.item_set_due(&locked), Some(236));
-        // Released for another champion, or another champ select: nothing changes.
-        watch.release_loadout(locked.game_id, 22);
-        watch.release_item_set(locked.game_id + 1, 236);
+        let runes = watch.loadout_due(&locked).unwrap();
+        let items = watch.item_set_due(&locked).unwrap();
+        assert_eq!((runes.champion, items.champion), (236, 236));
+        // Released under another mark, or in another champ select: nothing changes.
+        watch.release_loadout(
+            locked.game_id,
+            Mark {
+                champion: 22,
+                ..runes
+            },
+        );
+        watch.release_item_set(locked.game_id, runes);
+        watch.release_item_set(locked.game_id + 1, items);
         assert_eq!(watch.loadout_due(&locked), None);
         assert_eq!(watch.item_set_due(&locked), None);
-        // Released for that champion, one half at a time.
-        watch.release_loadout(locked.game_id, 236);
+        // Released under its own mark, one half at a time.
+        watch.release_loadout(locked.game_id, runes);
         assert_eq!(watch.item_set_due(&locked), None);
-        assert_eq!(watch.loadout_due(&locked), Some(236));
-        watch.release_item_set(locked.game_id, 236);
-        assert_eq!(watch.item_set_due(&locked), Some(236));
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(236));
+        watch.release_item_set(locked.game_id, items);
+        assert_eq!(marked(watch.item_set_due(&locked)), Some(236));
+
+        // ARAM: the champion swapped away and back is marked anew, which the first mark's release
+        // leaves.
+        let mut watch = Watch::default();
+        let first = watch.loadout_due(&aram(22)).unwrap();
+        watch.loadout_due(&aram(99));
+        let back = watch.loadout_due(&aram(22)).unwrap();
+        watch.release_loadout(aram(22).game_id, first);
+        assert_eq!(watch.loadout_due(&aram(22)), None, "still marked");
+        watch.release_loadout(aram(22).game_id, back);
+        assert_eq!(marked(watch.loadout_due(&aram(22))), Some(22));
     }
 
     #[test]
@@ -1689,7 +1744,7 @@ mod tests {
         let mut watch = Watch::default();
         watch.joined(&aram(22));
         assert_eq!(watch.loadout_due(&aram(22)), None);
-        assert_eq!(watch.loadout_due(&aram(99)), Some(99));
+        assert_eq!(marked(watch.loadout_due(&aram(99))), Some(99));
         // Joined while the pick was only hovered: the champion locked afterwards is set up as ever.
         let hovering: ChampSelectSession = serde_json::from_value(serde_json::json!({
             "gameId": 5,
@@ -1702,8 +1757,8 @@ mod tests {
         locked.actions[0][0].completed = true;
         let mut watch = Watch::default();
         watch.joined(&hovering);
-        assert_eq!(watch.loadout_due(&locked), Some(157));
-        assert_eq!(watch.item_set_due(&locked), Some(157));
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(157));
+        assert_eq!(marked(watch.item_set_due(&locked)), Some(157));
     }
 
     #[test]

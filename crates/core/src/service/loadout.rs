@@ -26,7 +26,7 @@ use crate::{
     loadout::{
         self, AppliedLoadout, ItemBuild, ItemSets, ItemsLeft, LoadoutAction, LoadoutCurrent,
         LoadoutDone, LoadoutOrigin, LoadoutPart, LoadoutRecommendation, LoadoutStore,
-        LoadoutSummary, LoadoutTarget, LoadoutView, PageOutcome, PageTarget, PerkInventory,
+        LoadoutSummary, LoadoutTarget, LoadoutView, Mark, PageOutcome, PageTarget, PerkInventory,
         PerkPage, Plan, PresetKey, RecommendationState, RecommendedPage, SavedSetup, Setup,
         SetupUpdate, Watch,
     },
@@ -733,11 +733,18 @@ impl Service {
             };
             (setup, item_set)
         };
-        if let Some(champion) = setup {
-            self.set_up(client, champion, mode, session.game_id);
+        if let Some(mark) = setup {
+            self.set_up(client, mark.champion, mode, session.game_id, Some(mark.seq));
         }
-        if let Some(champion) = item_set {
-            self.write_item_set_by_rule(client, champion, mode, lane, session.game_id);
+        if let Some(mark) = item_set {
+            self.write_item_set_by_rule(
+                client,
+                mark.champion,
+                mode,
+                lane,
+                session.game_id,
+                Some(mark.seq),
+            );
         }
     }
 
@@ -853,20 +860,33 @@ impl Service {
     }
 
     /// A task `client` sent off for `champion` in champ select `game_id` (its set-up, or its item
-    /// set) found in its turn that another connection took its place, or none has yet: it did
-    /// nothing, so its mark comes off (`Watch::release_loadout`), and the connection there now
-    /// takes the champ select up from its own session. Without one yet, the next one does with its
-    /// first session.
-    fn hand_over(&self, client: &Client, game_id: i64, champion: i64, item_set: bool) {
+    /// set) under the watch's mark `seq` found in its turn that another connection took its place,
+    /// or none has yet: it did nothing, so its mark comes off while it is still the one held
+    /// (`Watch::release_loadout`; a later one, as after a swap away and back, is the next
+    /// connection's), and the connection there now takes the champ select up from its own session.
+    /// Without one yet, the next one does with its first session. A task no mark sent off has
+    /// nothing to hand over.
+    fn hand_over(
+        &self,
+        client: &Client,
+        game_id: i64,
+        champion: i64,
+        seq: Option<u64>,
+        item_set: bool,
+    ) {
+        let Some(seq) = seq else {
+            return;
+        };
         {
             let mut memory = lock(&self.inner.loadout.memory);
             if memory.game_id != game_id {
                 return;
             }
+            let mark = Mark { champion, seq };
             if item_set {
-                memory.watch.release_item_set(game_id, champion);
+                memory.watch.release_item_set(game_id, mark);
             } else {
-                memory.watch.release_loadout(game_id, champion);
+                memory.watch.release_loadout(game_id, mark);
             }
         }
         let Ok(current) = self.client() else {
@@ -1263,8 +1283,9 @@ impl Service {
     /// while the client still holds it; a half of their own the client no longer holds, as after a
     /// swap away and back, goes back up in place of the plan (`settle_made`). A half they change
     /// while winer writes the other stays too (`Decided`). A set-up whose connection ended before
-    /// its turn hands the champion to the next one (`hand_over`).
-    fn set_up(&self, client: &Client, champion: i64, mode: Mode, game_id: i64) {
+    /// its turn hands the champion to the next one (`hand_over`), by `mark`, the number of the
+    /// watch's mark it went off under (`Watch::loadout_due`; `None` where none sent it).
+    fn set_up(&self, client: &Client, champion: i64, mode: Mode, game_id: i64, mark: Option<u64>) {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             let Some(session) = holding(&client, game_id, champion) else {
@@ -1304,7 +1325,7 @@ impl Service {
             // or the connection ended. An ended one's session stays as it last was, while the
             // champ select goes on under the next one, which is handed the set-up.
             if !service.is_current(&client) {
-                service.hand_over(&client, game_id, champion, false);
+                service.hand_over(&client, game_id, champion, mark, false);
                 return;
             }
             if holding(&client, game_id, champion).is_none() {
@@ -1334,7 +1355,7 @@ impl Service {
             else {
                 // The connection may have ended while the page was read.
                 if !service.is_current(&client) {
-                    service.hand_over(&client, game_id, champion, false);
+                    service.hand_over(&client, game_id, champion, mark, false);
                 }
                 return;
             };
@@ -2068,7 +2089,8 @@ impl Service {
     /// Writes winer's item set for the champion now that it is the player's, once: the items of the
     /// user's own setup for it where it has some and the rule acts in the mode, else the
     /// recommended build where the item-set switch acts in it. A setup saved or deleted meanwhile
-    /// counts as it is in winer's turn.
+    /// counts as it is in winer's turn. `mark` numbers the watch's mark it went off under
+    /// (`Watch::item_set_due`), as for a set-up.
     fn write_item_set_by_rule(
         &self,
         client: &Client,
@@ -2076,6 +2098,7 @@ impl Service {
         mode: Mode,
         lane: Option<Position>,
         game_id: i64,
+        mark: Option<u64>,
     ) {
         // No shop shows an item set in a kind of game whose map the queue does not say.
         if !loadout::has_item_sets(mode) {
@@ -2097,7 +2120,7 @@ impl Service {
             // A connection that ended keeps its last session, while the champ select goes on under
             // the next one, which is handed the item set.
             if !service.is_current(&client) {
-                service.hand_over(&client, game_id, champion, true);
+                service.hand_over(&client, game_id, champion, mark, true);
                 return;
             }
             if holding(&client, game_id, champion).is_none() {
@@ -2528,7 +2551,8 @@ impl Service {
     /// Copies the setup `from` names to `to`, in place of any there, as a setup for `to`'s kind of
     /// game: without runes where it takes none, and without spells it does not offer
     /// (`loadout::for_mode`), which a catalog read in this run must say (`offered_spells`; else
-    /// `CoreError::NotConnected`, for a setup with spells). Blocking.
+    /// `CoreError::NotConnected`, for a setup with spells copied to another kind of game; to
+    /// another lane of its own kind, its spells go as they are). Blocking.
     pub fn copy_loadout_preset(
         &self,
         from: PresetKey,
@@ -3881,7 +3905,7 @@ mod tests {
             .unwrap();
         service.note_asked(9, 202, None, Some([21, 4]));
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Ranked, 9);
+        service.set_up(&client, 202, Mode::Ranked, 9, None);
         let notice = tokio::time::timeout(Duration::from_secs(20), async {
             loop {
                 if let Ok(Event::Notice(notice)) = events.recv().await
@@ -3912,7 +3936,7 @@ mod tests {
     /// What the set-up of `champion` said it did, or that it failed.
     async fn set_up_notice(service: &Service, client: &Client, champion: i64) -> NoticeKind {
         let mut events = service.subscribe();
-        service.set_up(client, champion, Mode::Ranked, 9);
+        service.set_up(client, champion, Mode::Ranked, 9, None);
         loadout_notice(&mut events).await
     }
 
@@ -4313,7 +4337,7 @@ mod tests {
         sessions(&service, &client, std::slice::from_ref(&locked));
         fake.hold_page();
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Ranked, 9);
+        service.set_up(&client, 202, Mode::Ranked, 9, None);
         until("the set-up reads the page", || {
             fake.was_asked("GET", CURRENT_PAGE)
         })
@@ -4367,7 +4391,7 @@ mod tests {
         let page = format!("{PAGES}/{winers}");
         fake.hold("PUT", &page);
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Ranked, 9);
+        service.set_up(&client, 202, Mode::Ranked, 9, None);
         until("the set-up writes the page", || {
             fake.was_asked("PUT", &page)
         })
@@ -4421,7 +4445,7 @@ mod tests {
         sessions(&service, &client, std::slice::from_ref(&locked));
         fake.hold("GET", PAGES);
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Ranked, 9);
+        service.set_up(&client, 202, Mode::Ranked, 9, None);
         until("the set-up reads the pages to write", || {
             fake.was_asked("GET", PAGES)
         })
@@ -4489,8 +4513,8 @@ mod tests {
         );
         // A set-up and an item set the old connection sent off before it ended touch nothing.
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Ranked, 9);
-        service.write_item_set_by_rule(&client, 202, Mode::Ranked, Some(Position::Bottom), 9);
+        service.set_up(&client, 202, Mode::Ranked, 9, None);
+        service.write_item_set_by_rule(&client, 202, Mode::Ranked, Some(Position::Bottom), 9, None);
         tasks_done(&client).await;
         assert_eq!(
             fake.asked(),
@@ -4577,7 +4601,7 @@ mod tests {
         read(&service, &client, fake.current_page());
         sessions(&service, &client, &[bench(202, [4, 7])]);
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -4636,7 +4660,7 @@ mod tests {
         read(&service, &client, fake.current_page());
         sessions(&service, &client, &[bench(202, [4, 7])]);
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -4690,7 +4714,7 @@ mod tests {
             &[bench(22, [4, 14]), bench(202, [4, 14])],
         );
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -4737,7 +4761,7 @@ mod tests {
             &[bench(22, [4, 14]), bench(202, [4, 14])],
         );
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -4783,7 +4807,7 @@ mod tests {
             &[bench(22, [4, 32]), bench(202, [4, 32])],
         );
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -4835,7 +4859,7 @@ mod tests {
             &[bench(22, [4, 32]), bench(202, [4, 32])],
         );
         let mut events = service.subscribe();
-        service.set_up(&client, 202, Mode::Aram, 9);
+        service.set_up(&client, 202, Mode::Aram, 9, None);
         assert_eq!(
             loadout_notice(&mut events).await,
             NoticeKind::LoadoutApplied {
@@ -5060,6 +5084,109 @@ mod tests {
             old.asked()
         );
         assert_eq!(still_due(&service, &locked), (false, false), "set up once");
+    }
+
+    #[tokio::test]
+    async fn a_late_set_up_of_an_ended_connection_leaves_the_next_ones_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (FakeLcu::start(), FakeLcu::start());
+        let winers = 10;
+        new.with(|answers| {
+            answers.pages = vec![page_json(winers, "winer · 烬", &runes_with(8005))];
+            answers.current = Some(winers);
+        });
+        let jhin = bench(202, [4, 7]);
+        let (service, client) = in_champ_select_on_fake(&dir, &jhin, &old);
+        // The rule on for ARAM with the recommendation, Jhin's setup holding runes only: his
+        // set-up looks the recommendation up before its turn.
+        let mut settings = service.settings();
+        settings.automation.loadout.enabled = true;
+        settings.automation.scopes.loadout = vec![Mode::Aram];
+        service.set_settings(settings).unwrap();
+        service
+            .inner
+            .loadout
+            .presets
+            .put(
+                loadout::preset_key(202, Mode::Aram, None),
+                Setup {
+                    runes: Some(runes_with(8021)),
+                    spells: None,
+                    items: None,
+                    saved_at: 1,
+                },
+            )
+            .unwrap();
+        sessions(&service, &client, std::slice::from_ref(&jhin));
+        // Jhin's set-up on this connection waits on the client's recommended pages.
+        let recommended = "/lol-perks/v1/recommended-pages/champion/202/position/none/map/12";
+        old.hold("GET", recommended);
+        let mark = lock(&service.inner.loadout.memory)
+            .watch
+            .loadout_due(&jhin)
+            .unwrap();
+        assert_eq!(mark.champion, 202);
+        service.set_up(&client, 202, Mode::Aram, 9, Some(mark.seq));
+        until("the set-up looks the recommendation up", || {
+            old.was_asked("GET", recommended)
+        })
+        .await;
+        // The websocket drops; on the next connection the player swaps Jhin for Ashe and back,
+        // and Jhin is set up there.
+        let credentials = Credentials::new(new.port, "t");
+        let again = Client {
+            lcu: Lcu::plain(&credentials).unwrap(),
+            credentials,
+            live: Arc::default(),
+            ..client.clone()
+        };
+        {
+            let mut live = lock(&again.live);
+            live.phase = Phase::ChampSelect;
+            live.joined_champ_select = true;
+            // No page poll on it: only its set-ups hold the connection.
+            live.loadout.polling = Some(9);
+        }
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(again.clone());
+        let mut events = service.subscribe();
+        for session in [jhin.clone(), bench(22, [4, 7]), jhin.clone()] {
+            sessions(&service, &again, std::slice::from_ref(&session));
+            service.loadout_champ_select(&again, &session);
+        }
+        assert_eq!(
+            loadout_notice(&mut events).await,
+            NoticeKind::LoadoutApplied {
+                champion_id: 202,
+                runes: Some(loadout::LoadoutOrigin::Mine),
+                spells: None,
+                no_page: false,
+                kept: Vec::new(),
+            }
+        );
+        let settled = || Arc::strong_count(&again.live) == 2;
+        until("the next connection's set-ups are done", settled).await;
+        // The old set-up gets its turn: Jhin's mark is the next connection's now.
+        old.release();
+        tasks_done(&client).await;
+        until("the next connection's set-ups are done", settled).await;
+        assert_eq!(
+            new.bodies("PUT", &format!("{PAGES}/{winers}")).len(),
+            1,
+            "Jhin's page written once"
+        );
+        while let Ok(event) = events.try_recv() {
+            if let Event::Notice(notice) = event {
+                assert!(
+                    !matches!(notice.kind, NoticeKind::LoadoutApplied { .. }),
+                    "set up again: {:?}",
+                    notice.kind
+                );
+            }
+        }
     }
 
     #[tokio::test]

@@ -1,6 +1,7 @@
 // 设置 › 我的方案: every setup of the user's own, one by one, on the demo's few saved setups.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { SavedSetup } from "@winer/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { demoBackend } from "../../lib/demo";
@@ -9,7 +10,7 @@ import { AppStore, StoreContext } from "../../lib/store";
 import { Toaster } from "../../ui";
 import { SettingsDialog } from "./SettingsDialog";
 
-async function openSetups({ saveAhri = false, catalog = true } = {}) {
+async function openSetups({ saveAhri = false, catalog = true, extra = [] as SavedSetup[] } = {}) {
   const backend = demoBackend({ setups: true });
   // The demo's champ select holds Ahri in a ranked game: her setup there can be taken from it.
   if (saveAhri)
@@ -17,14 +18,17 @@ async function openSetups({ saveAhri = false, catalog = true } = {}) {
       target: { gameId: 1, championId: 103, revision: 1 },
       action: { kind: "saveMine" },
     });
-  // No client connected yet in this run: no catalog says what each mode offers.
-  if (!catalog) {
-    const answer = backend.call.bind(backend) as (command: string, ...args: unknown[]) => unknown;
-    backend.call = ((command: string, ...args: unknown[]) =>
-      command === "get_game_data"
-        ? Promise.resolve(null)
-        : answer(command, ...args)) as typeof backend.call;
-  }
+  // Without a catalog no client has been connected in this run, so nothing says what each mode
+  // offers. `extra` setups are listed beside the demo's, as an older winer may have kept them.
+  const answer = backend.call.bind(backend) as (
+    command: string,
+    ...args: unknown[]
+  ) => Promise<unknown>;
+  backend.call = (async (command: string, ...args: unknown[]) => {
+    if (command === "get_game_data" && !catalog) return null;
+    const result = await answer(command, ...args);
+    return command === "list_loadout_presets" ? [...(result as SavedSetup[]), ...extra] : result;
+  }) as typeof backend.call;
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
   await store.start();
@@ -479,5 +483,43 @@ describe("settings › 我的方案", () => {
       })) as never);
     await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] }));
     expect(await screen.findByText(zhCN["setups.needsClient"])).toBeInTheDocument();
+  });
+
+  it("leaves spells their mode does not offer behind in a copy to another lane of that mode", async () => {
+    const user = userEvent.setup();
+    // Spells only, Mark among them, which ranked games do not offer: kept by an older winer.
+    const { list } = await openSetups({
+      extra: [
+        {
+          key: { championId: 222, mode: "ranked", lane: "top" },
+          setup: { runes: null, spells: [4, 32], items: null, savedAt: Date.now() },
+        },
+      ],
+    });
+    const top = () => row(list, "金克丝 · 排位 · 上单");
+    await user.click(within(top()).getByRole("button", { name: zhCN["setups.copy"] }));
+    const modes = within(top()).getByRole("radiogroup", { name: zhCN["setups.copyMode"] });
+    await user.click(within(modes).getByRole("radio", { name: "排位" }));
+    const lanes = within(top()).getByRole("radiogroup", { name: zhCN["setups.copyLane"] });
+    await user.click(within(lanes).getByRole("radio", { name: "中单" }));
+    expect(within(top()).getByText(said("setups.copyNoSpells", { mode: "排位" }))).toBeVisible();
+    expect(
+      within(top()).getByRole("button", { name: zhCN["setups.copyDo"] }),
+      "nothing of it goes there",
+    ).toBeDisabled();
+  });
+
+  it("says in the window's words that a copy took nothing where the core finds nothing to copy", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    call.mockImplementationOnce((() =>
+      Promise.reject({
+        code: "invalid",
+        message: "nothing of the setup is for that kind of game",
+      })) as never);
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] }));
+    expect(await screen.findByText(zhCN["setups.copyRefused"])).toBeInTheDocument();
   });
 });

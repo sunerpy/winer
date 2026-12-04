@@ -198,6 +198,12 @@ for one client build or one privilege level, it says so.
   the same champion and the page before is not temporary, so winer takes the client's page for the
   player's and leaves it in place of their setup or the recommendation. Telling it apart would take
   a temporary page with another id whose `recommendationChampionId` names the champion in hand.
+  Not measured either whether the temporary page keeps its id when the client makes it over: capture
+  `/lol-perks/v1/pages` and the `currentpage` events across an ARAM bench swap and a draft hover or
+  lock, for whether the id changes and whether that comes before or after the session's update. It
+  matters because a set-up writes the runes only while the current page still has the id it decided
+  on (`service::loadout::page_moved`): a page made over under another id in between makes winer
+  leave the runes, reported as the player's own.
 - **Item sets edited in the client's editor**: not measured whether the editor keeps a set's `uid`,
   by which winer finds its own sets again (`ItemSets::ours_for`), nor its title or its associated
   champion and maps.

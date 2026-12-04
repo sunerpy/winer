@@ -1264,6 +1264,7 @@ export const en: Record<MessageKey, string> = {
     "winer does not know yet which summoner spells {mode} offers: connect the client to copy a setup with spells there.",
   "setups.copyNoItems": "No item set is written in {mode}: the items are not copied.",
   "setups.copyNothing": "Nothing of this setup can be used in {mode}.",
+  "setups.copyRefused": "Nothing of this setup can be used there: nothing was copied",
   "setups.copyDo": "Copy",
   "setups.copied": "Copied to {where}",
   "setups.delete": "Delete this setup",

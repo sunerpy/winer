@@ -1215,6 +1215,7 @@ export const zhCN = {
     "winer 还不知道{mode}能用哪些召唤师技能：先连上客户端，才能把带召唤师技能的方案复制过去。",
   "setups.copyNoItems": "{mode}不写入装备方案，不复制出装。",
   "setups.copyNothing": "这套方案没有能用在{mode}的内容。",
+  "setups.copyRefused": "这套方案没有能用在那里的内容，没有复制",
   "setups.copyDo": "复制",
   "setups.copied": "已复制到{where}",
   "setups.delete": "删除这套方案",

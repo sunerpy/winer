@@ -125,12 +125,12 @@ holding only winer's sets of another mode or lane, or of earlier games, included
 panel shows keeps its items where it has some (the one saved with no lane, which every lane falls
 back to, included), and one without takes the recommended build of the moment for this mode and
 lane (with **Builds** on), or none where there is no recommendation either. To take the recommended
-build instead: where winer has not written an item set for the champion in this champ select yet,
-delete the setup and save again; where it has (its setup's items went up once the champion was
-locked in, say), a save after deleting takes that set back from the client, so press **Write the
-item set** in the Live game page's build panel (**Items**) or in the client's runes panel first,
-then **Save as my setup**. After winer restarts, an item set it wrote before the restart no longer
-counts as written in this champ select. No item set is written in
+build instead, press **Write the item set** in the Live game page's build panel (**Items**) first
+(in Hextech ARAM the client's runes panel has the same button), then **Save as my setup**: the
+save keeps the recommended set just written. Deleting the setup and saving again may not do it:
+where winer wrote an item set in this champ select, the save takes that set back from the client,
+and where a setup with no lane is saved, it takes that one's items. After winer restarts, an item
+set it wrote before the restart no longer counts as written in this champ select. No item set is written in
 other modes, and no items are saved there. Once the champion is locked in, in a mode where **Set up
 runes and summoner spells** is on, the saved items go up as the champion's item set, without the
 experimental **Write item sets**.

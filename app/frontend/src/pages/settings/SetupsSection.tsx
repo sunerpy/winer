@@ -264,11 +264,14 @@ function CopyEditor({
   const modeName = t(MODE_LABEL[to.mode]);
   const offered = catalog?.modeSpells.get(to.mode) ?? [];
   const spells = saved.setup.spells;
-  // To another lane of the same mode the spells go as they are.
+  // The spells go by the mode's list, as the core takes them, the same mode's too; while no
+  // list is known, to another lane of the same mode as they are, and to another mode not at all.
   const sameMode = to.mode === saved.key.mode;
   const unknown = spells !== null && !sameMode && offered.length === 0;
   const runesGo = saved.setup.runes !== null && to.mode !== "hextech";
-  const spellsGo = spells !== null && (sameMode || spells.every((id) => offered.includes(id)));
+  const spellsGo =
+    spells !== null &&
+    (offered.length === 0 ? sameMode : spells.every((id) => offered.includes(id)));
   const hasItems = setupItems(saved.setup.items).length > 0;
   const itemsGo = hasItems && takesItems(to.mode);
   const nothing = !runesGo && !spellsGo && !itemsGo;
@@ -447,6 +450,10 @@ export function SetupsSection() {
       } else if (errorCode(error) === "notConnected" && action !== "update") {
         // Spells for another mode, before a client said what it offers.
         toast(t("setups.needsClient"), "danger");
+      } else if (errorCode(error) === "invalid" && action === "copy") {
+        // Nothing of it goes there by the core's list of the mode's spells, where the window
+        // had none to say so beforehand (a catalog read again while no client was connected).
+        toast(t("setups.copyRefused"), "danger");
       } else {
         toast(errorMessage(error), "danger");
       }
