@@ -1,5 +1,6 @@
-// Teammates' form inside the client's champ select: a line under each name in the client's own
-// party rows, or, when those rows cannot be found, a compact panel of the same facts.
+// Teammates' form inside the client's champ select: a line of pills under each name in the client's
+// own party rows, or, when those rows cannot be found, a compact panel of the same facts; and each
+// player's card beside them while the pointer is on their line or row (`card.ts`).
 import {
   GRADE_LETTERS,
   TELLING_GAMES,
@@ -25,7 +26,8 @@ import {
   type Side,
 } from "@winer/shared";
 
-import { championIcon, h } from "./dom";
+import { clearCard, setCard } from "./card";
+import { championIcon, h, profileIcon } from "./dom";
 import { premadeChip } from "./groups";
 import { text, textWith } from "./i18n";
 
@@ -97,134 +99,255 @@ function shownRank(summary: PlayerSummary, record: RankedRecord | null | undefin
   return record ? record.rank : (summary.ranked.solo ?? summary.ranked.flex);
 }
 
-/** `本英雄 8场 63%`, or `本英雄 近48场未用`; nothing where the player has none of the kind of game. */
-function pickChip(pick: PickStats, language: Language): HTMLElement | null {
-  if (pick.window === 0) return null;
-  if (pick.games === 0)
-    return h("span", { class: "winer-muted" }, textWith(language, "pickNone", { n: pick.window }));
-  const ratio = winRate(pick.wins, pick.games);
-  // A rate over a game or two is shown, not coloured.
-  const tone = pick.games < TELLING_GAMES ? "" : rateClass(ratio);
+/** A figure of the line as a filled pill (DESIGN.md, In the client): neutral, a win rate's colour, or
+ *  gold for mastery. */
+type PillTone = "neutral" | "win" | "loss" | "gold";
+
+function pill(tone: PillTone, ...children: (Node | string)[]): HTMLElement {
+  return h("span", { class: `winer-pill winer-pill--${tone}` }, ...children);
+}
+
+/** A win rate's pill tone: green and red away from half, as `rateClass`; a rate over a game or two
+ *  (`few`) is shown, not coloured. */
+function rateTone(ratio: number | null, few = false): PillTone {
+  if (few) return "neutral";
+  const tone = rateClass(ratio);
+  return tone === "winer-win" ? "win" : tone === "winer-loss" ? "loss" : "neutral";
+}
+
+/** The tier as a filled pill in its tone, its grade letter first where the scheme grades. */
+function tierPill(rating: SeatRating | null): HTMLElement | null {
+  if (!rating) return null;
+  const grade = rating.grade === null ? undefined : GRADE_LETTERS[rating.grade];
   return h(
     "span",
-    {},
-    textWith(language, "pickGames", { games: pick.games }),
-    " ",
-    h("span", { class: tone }, percent(ratio)),
+    { class: `winer-pill winer-pill--tier winer-pill--${tierTone(rating.tier, rating.tiers)}` },
+    grade ? `${grade} ${rating.label}` : rating.label,
   );
 }
 
-/** `熟练度 41.2万`; `熟练度 0` where the player has never earned a point with the champion. */
-function masteryChip(pick: PickStats, language: Language): HTMLElement | null {
+/** `本英雄 8场 63%`, or `本英雄 近48场未用`; nothing where the player has none of the kind of game. */
+function pickPill(pick: PickStats, language: Language): HTMLElement | null {
+  if (pick.window === 0) return null;
+  if (pick.games === 0) return pill("neutral", textWith(language, "pickNone", { n: pick.window }));
+  const ratio = winRate(pick.wins, pick.games);
+  return pill(
+    rateTone(ratio, pick.games < TELLING_GAMES),
+    `${textWith(language, "pickGames", { games: pick.games })} ${percent(ratio)}`,
+  );
+}
+
+/** `熟练 32级`; `熟练 0` where the player has never earned a point with the champion. */
+function masteryPill(pick: PickStats, language: Language): HTMLElement | null {
   const mastery = pick.mastery;
   if (!mastery) return null;
+  return mastery.points > 0
+    ? pill("gold", textWith(language, "masteryLevel", { level: mastery.level }))
+    : pill("neutral", text(language, "masteryZero"));
+}
+
+/** The words a recent form is read within, after its count: `近 20 场峡谷`. */
+function familyWord(family: PlayerSummary["recent"]["family"], language: Language): string {
+  return family === "rift"
+    ? text(language, "familyRift")
+    : family === "aram"
+      ? text(language, "familyAram")
+      : family === "arena"
+        ? text(language, "familyArena")
+        : "";
+}
+
+/** One of the card's figures: what it is, the figure, and what it is of. */
+function tile(label: string, figure: string, sub: string, tone = ""): HTMLElement {
   return h(
-    "span",
-    {},
-    mastery.points > 0
-      ? textWith(language, "mastery", { points: masteryPoints(mastery.points, language) })
-      : text(language, "masteryNone"),
+    "div",
+    { class: "winer-card-tile" },
+    h("span", { class: "winer-card-label" }, label),
+    h("span", { class: tone ? `winer-card-figure ${tone}` : "winer-card-figure" }, figure),
+    h("span", { class: "winer-card-sub" }, sub),
   );
 }
 
-/** What a seat's line leaves out once it shows the champion (`statsLine`), one fact a line for the
- *  tooltip: the roast title, the recent form, the champion's games and mastery, the ranked record.
- *  Empty for a seat without a champion, whose line shows its form itself. */
-export function seatDetails(seat: Seat, language: Language, now = Date.now()): string {
-  const summary = summaryOf(seat);
-  const pick = seat.pick;
-  if (!summary || !pick) return "";
-  const lines: string[] = [];
-  if (seat.rating?.title) lines.push(textWith(language, "titleLine", { title: seat.rating.title }));
-  const form = summary.recent;
-  if (form.games > 0) {
-    const family =
-      form.family === "rift"
-        ? text(language, "familyRift")
-        : form.family === "aram"
-          ? text(language, "familyAram")
-          : form.family === "arena"
-            ? text(language, "familyArena")
-            : "";
-    const recent = textWith(language, "recentLine", {
-      n: form.games,
-      mode: family,
-      rate: percent(winRate(form.wins, form.games)),
-      kda: formatKda(kda(form.kills, form.deaths, form.assists)),
-    });
-    lines.push([recent, streakLabel(form.streak, language)].filter(Boolean).join(" · "));
-  }
-  if (pick.window > 0)
-    lines.push(
-      pick.games > 0
-        ? textWith(language, "pickHint", {
-            n: pick.window,
-            games: pick.games,
-            wins: pick.wins,
-            losses: pick.games - pick.wins,
-          })
-        : textWith(language, "pickHintNone", { n: pick.window }),
-    );
-  const mastery = pick.mastery;
-  if (mastery) {
-    const when = playedAgo(mastery.lastPlayed, now, language);
-    const figures = { level: mastery.level, points: mastery.points.toLocaleString(language) };
-    lines.push(
-      mastery.points === 0
-        ? text(language, "masteryHintNever")
-        : when
-          ? textWith(language, "masteryHint", { ...figures, when })
-          : textWith(language, "masteryHintShort", figures),
-    );
-  }
-  // The rank is the line's last part, the first the ellipsis takes.
-  const record = seat.rankedRecord;
+/** The rank line of the card: the record of the queue the game is ranked by where there is one
+ *  (`单双排 钻石 II · 19 场，胜率 53%`, `灵活组排 未定级`), else the rank (`段位 钻石 II`). */
+function rankPart(
+  summary: PlayerSummary,
+  record: RankedRecord | null | undefined,
+  language: Language,
+) {
   const rank = shownRank(summary, record);
   const label = rank ? rankLabel(rank, language, true) : text(language, "unranked");
   const games = rank ? rank.wins + rank.losses : 0;
   if (record && rank && games > 0)
-    lines.push(
-      textWith(language, "rankedRecord", {
-        queue: text(language, record.queue),
-        rank: label,
-        games,
-        rate: percent(winRate(rank.wins, games)),
-      }),
-    );
-  else if (record)
-    lines.push(
-      textWith(language, "rankedQueue", { queue: text(language, record.queue), rank: label }),
-    );
-  else lines.push(textWith(language, "rankLine", { rank: label }));
-  return lines.join("\n");
+    return textWith(language, "rankedRecord", {
+      queue: text(language, record.queue),
+      rank: label,
+      games,
+      rate: percent(winRate(rank.wins, games)),
+    });
+  if (record)
+    return textWith(language, "rankedQueue", { queue: text(language, record.queue), rank: label });
+  return textWith(language, "rankLine", { rank: label });
 }
 
-/** `蓝色方 · 开黑 1 · 峡谷公务员 · 版本答案 · 钻石 II · 60% · KDA 3.2 · 3 连胜`, the side on the
- *  local player's line only, the party where one is known. Once the seat has a champion the row's
- *  220px go to it instead: `峡谷公务员 · 本英雄 8场 63% · 熟练度 41.2万 · 钻石 II`, the title, the form,
- *  the KDA and the streak in the tooltip (`seatDetails`). */
+/** A player's card beside their line (`card.ts`): who they are, their tier and title, the chips
+ *  their line has (note, side, party), the rank and form score; then the figures as tiles, the
+ *  recent win rate and KDA, and once they have a champion their games and mastery with it; the
+ *  tier's quip, the note's text, and what a click does. `null` for a seat without stats. */
+export function seatCard(
+  seat: Seat,
+  language: Language,
+  side: Side | null = null,
+  now = Date.now(),
+): HTMLElement | null {
+  const summary = summaryOf(seat);
+  if (!summary) return null;
+  const rating = seat.rating;
+  const name = seat.name ?? summary.name;
+  const chips = [tierPill(rating), titleChip(rating), ...contextChips(seat, language, side)];
+  const meta = [
+    rankPart(summary, seat.rankedRecord, language),
+    rating && textWith(language, "cardScore", { score: rating.score.toFixed(1) }),
+  ];
+  const form = summary.recent;
+  const tiles: HTMLElement[] = [];
+  if (form.games > 0) {
+    const ratio = winRate(form.wins, form.games);
+    const span = textWith(language, "cardRecentSub", {
+      n: form.games,
+      mode: familyWord(form.family, language),
+    });
+    tiles.push(
+      tile(
+        text(language, "cardRecent"),
+        percent(ratio),
+        [span, streakLabel(form.streak, language)].filter(Boolean).join(" · "),
+        rateClass(ratio),
+      ),
+      tile(
+        "KDA",
+        formatKda(kda(form.kills, form.deaths, form.assists)),
+        textWith(language, "cardKdaSub", { n: form.games }),
+      ),
+    );
+  }
+  const pick = seat.pick;
+  if (pick && pick.window > 0) {
+    const ratio = winRate(pick.wins, pick.games);
+    tiles.push(
+      pick.games > 0
+        ? tile(
+            text(language, "cardPick"),
+            percent(ratio),
+            textWith(language, "cardPickSub", {
+              games: pick.games,
+              wins: pick.wins,
+              losses: pick.games - pick.wins,
+            }),
+            // A rate over a game or two is shown, not coloured.
+            pick.games < TELLING_GAMES ? "" : rateClass(ratio),
+          )
+        : tile(
+            text(language, "cardPick"),
+            "—",
+            textWith(language, "cardPickNone", { n: pick.window }),
+          ),
+    );
+  }
+  const mastery = pick?.mastery;
+  if (mastery)
+    tiles.push(
+      mastery.points > 0
+        ? tile(
+            text(language, "cardMastery"),
+            textWith(language, "cardMasteryLevel", { level: mastery.level }),
+            [masteryPoints(mastery.points, language), playedAgo(mastery.lastPlayed, now, language)]
+              .filter(Boolean)
+              .join(" · "),
+          )
+        : tile(text(language, "cardMastery"), "0", text(language, "masteryHintNever")),
+    );
+  return h(
+    "div",
+    { class: "winer-card-body" },
+    h(
+      "div",
+      { class: "winer-card-head" },
+      seat.championId > 0
+        ? championIcon(seat.championId, 34)
+        : (profileIcon(summary.iconId, 34) ?? championIcon(0, 34)),
+      h(
+        "div",
+        { class: "winer-card-who" },
+        h(
+          "div",
+          { class: "winer-card-name" },
+          name ? name.gameName : text(language, "hidden"),
+          name?.tagLine ? h("span", { class: "winer-muted" }, `#${name.tagLine}`) : null,
+        ),
+        chips.some(Boolean) ? h("div", { class: "winer-card-chips" }, ...chips) : null,
+        h("div", { class: "winer-card-meta" }, meta.filter(Boolean).join(" · ")),
+      ),
+    ),
+    tiles.length > 0
+      ? h("div", { class: "winer-card-tiles" }, ...tiles)
+      : h("div", { class: "winer-card-line" }, text(language, "noGames")),
+    form.games === 0 && tiles.length > 0
+      ? h("div", { class: "winer-card-line" }, text(language, "noGames"))
+      : null,
+    rating?.quip ? h("div", { class: "winer-card-quip" }, rating.quip) : null,
+    seat.note?.text
+      ? h(
+          "div",
+          { class: "winer-card-line" },
+          textWith(language, "cardNote", { text: seat.note.text }),
+        )
+      : null,
+    seat.puuid ? h("div", { class: "winer-card-foot" }, text(language, "cardOpen")) : null,
+  );
+}
+
+/** What a seat's card shows, so an unchanged card is not drawn again: the line's own key, and who
+ *  the player is. */
+function cardKey(seat: Seat, language: Language, side: Side | null): string {
+  const summary = summaryOf(seat);
+  return [
+    lineKey(seat, language, side),
+    seat.puuid,
+    riotId(seat.name ?? summary?.name ?? null),
+  ].join("|");
+}
+
+/** Who the player is to the user, on their line and in their card: the note's tag, the side on the
+ *  local player's line, the party where one is known. */
+function contextChips(seat: Seat, language: Language, side: Side | null): (HTMLElement | null)[] {
+  return [
+    seat.note ? noteChip(seat.note, language) : null,
+    sideChip(seat, side, language),
+    seat.premade === null ? null : premadeChip(seat.premade, language, seat.premadeInferred),
+  ];
+}
+
+/** `[峡谷公务员] [近48场 60%] [KDA 3.2]` as pills; once the seat has a champion the figures are its:
+ *  `[峡谷公务员] [本英雄 8场 63%] [熟练 32级]`. The note's tag, the side and the party go between the
+ *  first figure and the second: the row has 220px (`style.css`), so the tier and the first figure
+ *  always show, and what does not fit is cut with an ellipsis. All of it is in the player's card
+ *  (`seatCard`). */
 export function statsLine(seat: Seat, language: Language, side: Side | null = null): HTMLElement {
   const summary = summaryOf(seat);
-  const chip = sideChip(seat, side, language);
-  const party =
-    seat.premade === null ? null : premadeChip(seat.premade, language, seat.premadeInferred);
-  const note = seat.note && noteChip(seat.note, language);
+  const context = contextChips(seat, language, side);
   if (seat.stats.state === "loading")
     return h(
       "span",
       { class: "winer-line" },
-      chip,
-      party,
-      note,
+      ...context,
       h("span", { class: "winer-muted" }, text(language, "loading")),
     );
   if (!summary)
     return h(
       "span",
       { class: "winer-line" },
-      chip,
-      party,
-      note,
+      ...context,
       h(
         "span",
         { class: "winer-muted" },
@@ -235,29 +358,26 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
     return h(
       "span",
       { class: "winer-line" },
-      chip,
-      party,
-      note,
-      standingChip(seat.rating),
-      pickChip(seat.pick, language),
-      masteryChip(seat.pick, language),
-      rankChip(summary, language, seat.rankedRecord),
+      tierPill(seat.rating),
+      pickPill(seat.pick, language),
+      ...context,
+      masteryPill(seat.pick, language),
     );
   const form = summary.recent;
   const ratio = winRate(form.wins, form.games);
-  const streak = streakLabel(form.streak, language);
   return h(
     "span",
     { class: "winer-line" },
-    chip,
-    party,
-    note,
-    standingChip(seat.rating),
-    titleChip(seat.rating),
-    rankChip(summary, language, seat.rankedRecord),
-    form.games > 0 && h("span", { class: rateClass(ratio) }, percent(ratio)),
-    form.games > 0 && h("span", {}, `KDA ${formatKda(kda(form.kills, form.deaths, form.assists))}`),
-    streak && h("span", { class: form.streak > 0 ? "winer-win" : "winer-loss" }, streak),
+    tierPill(seat.rating),
+    form.games > 0
+      ? pill(
+          rateTone(ratio),
+          textWith(language, "recentPill", { n: form.games, rate: percent(ratio) }),
+        )
+      : pill("neutral", text(language, "noGames")),
+    ...context,
+    form.games > 0 &&
+      pill("neutral", `KDA ${formatKda(kda(form.kills, form.deaths, form.assists))}`),
   );
 }
 
@@ -268,15 +388,13 @@ const NOTE_TAG = {
   troll: "noteTroll",
 } as const;
 
-/** The user's note from winer: its tag (or 备注), with the text on hover. Never in a chat line. */
+/** The user's note from winer: its tag (or 备注); its text is in the player's card. Never in a chat
+ *  line. */
 function noteChip(note: PlayerNote, language: Language): HTMLElement {
   const label = text(language, note.tag ? NOTE_TAG[note.tag] : "note");
   return h(
     "span",
-    {
-      class: note.tag ? `winer-note winer-note--${note.tag}` : "winer-note",
-      title: note.text || label,
-    },
+    { class: note.tag ? `winer-note winer-note--${note.tag}` : "winer-note" },
     label,
   );
 }
@@ -362,13 +480,16 @@ export function decorateRows(root: ParentNode, view: ChampSelectView, language: 
       if (puuid) line.setAttribute(PUUID_ATTRIBUTE, puuid);
       else line.removeAttribute(PUUID_ATTRIBUTE);
     }
-    const title = [seatDetails(seat, language), puuid ? text(language, "open") : ""]
-      .filter(Boolean)
-      .join("\n");
-    if ((line.getAttribute("title") ?? "") !== title) {
-      if (title) line.setAttribute("title", title);
-      else line.removeAttribute("title");
-    }
+    // The card shows at once; a system tooltip, from a line an older plugin drew, would follow it.
+    if (line.hasAttribute("title")) line.removeAttribute("title");
+    if (summaryOf(seat))
+      setCard(
+        line,
+        cardKey(seat, language, view.side),
+        () => seatCard(seat, language, view.side) ?? h("div"),
+        row,
+      );
+    else clearCard(line);
   });
   return rows.length;
 }
@@ -405,14 +526,20 @@ export function panelRows(
       ];
       const kind = seat.isSelf ? "winer-row winer-row--self" : "winer-row";
       const puuid = seat.puuid;
-      if (!open || !puuid) return h("li", { class: kind }, ...content);
-      const title = [seatDetails(seat, language), text(language, "open")]
-        .filter(Boolean)
-        .join("\n");
-      const button = h(
-        "button",
-        { type: "button", class: `${kind} winer-row--button`, title },
-        ...content,
+      // Each row shows its player's card, as the client's own rows' lines do.
+      const card = (element: HTMLElement) => {
+        if (summary)
+          setCard(
+            element,
+            cardKey(seat, language, view.side),
+            () => seatCard(seat, language, view.side) ?? h("div"),
+            element,
+          );
+        return element;
+      };
+      if (!open || !puuid) return card(h("li", { class: kind }, ...content));
+      const button = card(
+        h("button", { type: "button", class: `${kind} winer-row--button` }, ...content),
       );
       button.addEventListener("click", () => open(puuid, button));
       return h("li", {}, button);

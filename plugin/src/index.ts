@@ -5,6 +5,7 @@ import type { ChampSelectView, Language, LobbyView, Settings, Snapshot } from "@
 
 import { BENCH_STYLE, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { Bridge, type HistoryResult } from "./bridge";
+import { HoverCard } from "./card";
 import { h } from "./dom";
 import { decorateFriends } from "./friends";
 import {
@@ -65,6 +66,8 @@ export class Controller {
   readonly history: HistoryPanel;
   // The runes panel in champ select.
   readonly loadout: LoadoutPanel;
+  /** A player's card beside their line in champ select, while the pointer is on it. */
+  readonly card: HoverCard;
 
   constructor(private readonly doc: Document = document) {
     this.bridge = new Bridge(
@@ -97,6 +100,10 @@ export class Controller {
           : null,
       () => this.schedule(),
     );
+    this.card = new HoverCard(
+      this.doc,
+      () => this.doc.documentElement.dataset.winerOwner === this.context,
+    );
   }
 
   start(): void {
@@ -107,6 +114,7 @@ export class Controller {
     interceptBenchClicks(this.doc, (championId) => this.swap(championId));
     interceptAvatarClicks(this.doc, (puuid, card) => this.pick(puuid, card));
     interceptPlayerClicks(this.doc, (puuid, line) => this.pick(puuid, line));
+    this.card.start();
     new MutationObserver(() => this.schedule()).observe(this.doc.documentElement, {
       childList: true,
       subtree: true,
@@ -146,7 +154,16 @@ export class Controller {
   }
 
   render(): void {
-    if (!this.owns()) return;
+    if (!this.owns()) {
+      this.card.hide();
+      return;
+    }
+    this.#render();
+    // A card whose line went, or now shows something else, follows it.
+    this.card.sync();
+  }
+
+  #render(): void {
     const { snapshot, settings } = this.state;
     this.#home(settings);
     this.#bench(Boolean(settings?.plugin.benchNoCooldown) && snapshot?.phase === "ChampSelect");

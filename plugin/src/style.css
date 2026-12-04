@@ -761,6 +761,199 @@
   color: #ece6d6;
 }
 
+/* A line with a card (card.ts) takes the pointer for it, a hidden player's included, whose line
+ * opens no history. */
+.winer-inline[data-winer-card] {
+  width: max-content;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+/* The line's figures as filled pills, each its own, so they read at a glance in the client's dark
+ * rows (DESIGN.md, In the client). 14px: the row leaves that much below the name. */
+.winer-pill {
+  display: inline-block;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.winer-pill--neutral {
+  background: rgba(155, 167, 179, 0.16);
+  color: #dfe5ea;
+}
+
+.winer-pill--win {
+  background: rgba(76, 203, 147, 0.2);
+  color: #6fe0ad;
+}
+
+.winer-pill--loss {
+  background: rgba(240, 115, 106, 0.2);
+  color: #ff8f86;
+}
+
+.winer-pill--gold {
+  background: rgba(227, 189, 102, 0.2);
+  color: #f1d58f;
+}
+
+/* The tier, filled in its tone: best gold, good green, middle slate, weak amber, worst red; every
+ * pair is at least 5:1. */
+.winer-pill--tier {
+  background: #5b6b7c;
+  color: #f2f5f7;
+}
+
+.winer-pill--tier.winer-pill--best {
+  background: #e3bd66;
+  color: #0f1a26;
+}
+
+.winer-pill--tier.winer-pill--good {
+  background: #2fa877;
+  color: #06150f;
+}
+
+.winer-pill--tier.winer-pill--weak {
+  background: #d99a3a;
+  color: #1a1204;
+}
+
+.winer-pill--tier.winer-pill--worst {
+  background: #b8372f;
+  color: #fff4f3;
+}
+
+/* A player's card beside their line (card.ts): the panels' frame, above the page, never taking the
+ * pointer, so the client and a click on the line work as before. */
+.winer-card {
+  position: fixed;
+  z-index: 9100;
+  width: 300px;
+  border: 1px solid #2e4157;
+  border-radius: 10px;
+  background: #101923;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(200, 170, 110, 0.08);
+  color: #ece6d6;
+  font:
+    12px/16px "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
+  pointer-events: none;
+}
+
+.winer-card[hidden] {
+  display: none;
+}
+
+.winer-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #223142;
+}
+
+.winer-card-head > .winer-icon {
+  border-radius: 50%;
+}
+
+.winer-card-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.winer-card-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.winer-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-meta {
+  margin-top: 3px;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+
+.winer-card-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #162230;
+}
+
+.winer-card-label {
+  color: #748190;
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.winer-card-figure {
+  font:
+    700 18px/22px "JetBrains Mono",
+    Consolas,
+    monospace;
+}
+
+.winer-card-sub {
+  overflow: hidden;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.winer-card-quip,
+.winer-card-line {
+  padding: 4px 12px 0;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-body > :last-child:not(.winer-card-foot) {
+  padding-bottom: 10px;
+}
+
+.winer-card-foot {
+  margin-top: 6px;
+  padding: 7px 12px 9px;
+  border-top: 1px solid #223142;
+  color: #d9bf86;
+  font-size: 11px;
+  line-height: 14px;
+}
+
 /* Champ select (16.19): the client clips a row's details column to its three lines, and the name's
  * box inside it to one 16px line. The line goes at the end of the column (team.ts) and shows below
  * it, in the 14px the 78px row leaves there, cut with an ellipsis short of the champion grid. */
@@ -783,6 +976,12 @@
 
 .player-details > .winer-inline > .winer-line > * + * {
   margin-left: 6px;
+}
+
+/* Pills sit closer: their own fill parts them. At 3px the tier, 本英雄 21场 71% and 熟练 47级 fit
+ * the 220px (215px measured in Microsoft YaHei UI). */
+.player-details > .winer-inline > .winer-line > .winer-pill + .winer-pill {
+  margin-left: 3px;
 }
 
 /* A fallback panel's own row keeps its highlight as a button. */

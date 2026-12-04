@@ -48,15 +48,22 @@ has already asked for those rights to connect to it, so the activation asks noth
 
 ## What you see in the client
 
-- **Teammate panel in champ select**: a line under each teammate's name in champ select: tier and
-  title, rank, recent win rate, KDA and streak; your own line also carries your side of the map.
-  Once a teammate picks or hovers a champion, the line shows that champion instead: tier, "This champ
-  8 63%" (their games and win rate with it within recent form), mastery points and rank; the title,
-  recent win rate, KDA and streak move to the line's tooltip, which also has the rank, the wins and losses,
-  the mastery level and the ranked record. Teammates whose names ranked champ select hides get
-  the line too.
-  Where the client's team list cannot be found, a compact panel shows the same. A click on the line,
-  or on a teammate in the panel, shows their history: see **Recent games inside the client** below.
+- **Teammate panel in champ select**: a line of coloured pills under each teammate's name in champ
+  select: tier, recent win rate ("Last 48 60%") and KDA. Once a teammate picks or hovers a champion,
+  the last two give way to that champion's: "This champ 8 63%" (their games and win rate with it in
+  the recent games) and their mastery level ("Mastery 32"). A high win rate is green, a low one red,
+  and the champion's rate over fewer than 5 games is not coloured. Your note, the party number and,
+  on your own line, the side you are on come after the first two pills. The line has little room:
+  what does not fit is cut with "…", and the tier and the first figure always show. Point at the
+  line and the teammate's card shows beside it at once: name, tier, title, your note, side and
+  party, rank and ranked record, form score, four figures (recent win rate, KDA, the champion's win
+  rate with its wins and losses, mastery level with its points and when they last played it), and
+  the tier's quip; it goes when the pointer leaves, and has everything the line cut. Teammates whose
+  names ranked champ select
+  hides get the line and the card too. Where the client's team list cannot be found, a compact
+  panel shows the same, and pointing at a teammate in it shows the card as well. A click on the
+  line, or on a teammate in the panel, shows their history: see **Recent games inside the client**
+  below.
 - **Instant bench swaps in the client**: in ARAM, a click on a bench champion in the client swaps it
   in without the client's cooldown.
 - **Friends' games in the friends list**: in the client's friends list on the right, a friend in a

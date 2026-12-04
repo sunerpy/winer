@@ -456,7 +456,10 @@ describe("clicks on winer's lines", () => {
     );
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(lines.map((line) => line.getAttribute("data-winer-puuid"))).toEqual(["p", null]);
-    expect(lines[0]?.title).toBe("查看战绩");
+    // What a click does is in the player's card, shown at once; no system tooltip waits under it.
+    expect(lines[0]?.getAttribute("title")).toBeNull();
+    expect(lines[0]?.hasAttribute("data-winer-card")).toBe(true);
+    expect(lines[1]?.hasAttribute("data-winer-card"), "a hidden player has no card").toBe(false);
 
     const picked: [string, Element][] = [];
     let take = true;

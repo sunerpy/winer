@@ -12,8 +12,9 @@ One row per player:
   and losses and when they last played it. Mastery 0 means the account has never earned mastery
   with the champion; the champion's win rate over fewer than 5 games is not coloured. Under the tier is its
   quip. Teammates whose names ranked champ select hides get the same: recent form, their
-  champion's games and win rate, and their mastery; a seat whose player cannot be told shows as
-  "Hidden player" and gets no tier.
+  champion's games and win rate, and their mastery; where winer can tell who they are, it shows
+  their name, which the client itself hides. A seat whose player cannot be told shows as "Hidden
+  player" and gets no tier.
 - **Recent form counts the mode being played**: the Rift, ARAM (ARAM and Hextech ARAM together),
   Arena and each rotating mode on their own, custom games, games against the computer and remakes
   left out; the line under the board's title says which mode it is.
@@ -21,8 +22,8 @@ One row per player:
   win rate ("Diamond II 236 games 52%"). Solo/Duo and Flex games show their own queue's rank, and
   "Unranked" for a player without one there rather than their other rank; normal, Swiftplay and Clash
   games show Solo/Duo's, else Flex's where the player has no Solo/Duo games. The numbers come from
-  the client's rank data; other modes (ARAM, Arena, rotating modes), games against the computer and
-  custom games show none.
+  the client's rank data; other modes (ARAM, Arena, rotating modes), Classic 5v5 ranked, games
+  against the computer and custom games show none, and Classic 5v5 ranked shows the Solo/Duo rank.
 - **Right**: the latest 6 to 12 games (more on a wider window), one tile each: champion,
   kills/deaths/assists and mode; a win is green, a loss red, a remake grey. Hover a tile for its
   queue, result and age. When a player's history could not be read, **Retry** here reads it again;

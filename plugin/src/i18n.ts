@@ -20,29 +20,30 @@ const STRINGS = {
   lobby: ["房间成员", "Lobby"],
   premade: ["开黑", "Party"],
   premadeInferred: ["疑似开黑", "Likely party"],
-  // Champ select, once a seat has a champion: the player's games with it and their mastery of it on
-  // the line, what the line has no room for in its tooltip.
+  // Champ select's line, as pills: the recent form, or once a seat has a champion the player's
+  // games with it and their mastery level of it.
+  recentPill: ["近{n}场 {rate}", "Last {n} {rate}"],
   pickGames: ["本英雄 {games}场", "This champ {games}"],
   pickNone: ["本英雄 近{n}场未用", "This champ: none in {n}"],
-  mastery: ["熟练度 {points}", "Mastery {points}"],
-  masteryNone: ["熟练度 0", "Mastery 0"],
-  titleLine: ["称号：{title}", "Title: {title}"],
-  recentLine: ["近 {n} 场{mode} 胜率 {rate} · KDA {kda}", "Last {n}{mode}: {rate} won · KDA {kda}"],
+  masteryLevel: ["熟练 {level}级", "Mastery {level}"],
+  masteryZero: ["熟练 0", "Mastery 0"],
   // The kind of game a recent form is read within, after its count: `近 20 场峡谷`.
   familyRift: ["峡谷", " Rift"],
   familyAram: ["大乱斗", " ARAM"],
   familyArena: ["斗魂竞技场", " Arena"],
-  pickHint: [
-    "近 {n} 场里用这个英雄打了 {games} 场：{wins} 胜 {losses} 负",
-    "This champion in {games} of the last {n}: {wins}W {losses}L",
-  ],
-  pickHintNone: ["近 {n} 场里没用过这个英雄", "Not played in the last {n}"],
-  masteryHint: [
-    "熟练度 {level} 级，{points} 点，{when}用过",
-    "Mastery level {level}, {points} points, last played {when}",
-  ],
-  masteryHintShort: ["熟练度 {level} 级，{points} 点", "Mastery level {level}, {points} points"],
+  // The player's card beside their line: what the line has no room for.
+  cardScore: ["战力 {score}", "Form {score}"],
+  cardRecent: ["近期胜率", "Recent win rate"],
+  cardRecentSub: ["近 {n} 场{mode}", "Last {n}{mode}"],
+  cardKdaSub: ["近 {n} 场平均", "Over the last {n}"],
+  cardPick: ["本英雄", "This champion"],
+  cardPickSub: ["{games} 场 {wins} 胜 {losses} 负", "{games} games: {wins}W {losses}L"],
+  cardPickNone: ["近 {n} 场未用", "None in the last {n}"],
+  cardMastery: ["熟练度", "Mastery"],
+  cardMasteryLevel: ["{level}级", "Level {level}"],
   masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],
+  cardNote: ["备注：{text}", "Note: {text}"],
+  cardOpen: ["点击查看完整战绩", "Click for their full history"],
   rankedRecord: [
     "{queue} {rank} · {games} 场，胜率 {rate}",
     "{queue} {rank}: {games} games, {rate} won",

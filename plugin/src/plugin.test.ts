@@ -6,7 +6,7 @@ import { backoff, parseBootstrap } from "./bridge";
 import { Controller } from "./index";
 import { hidePenguToasts, quietPengu } from "./pengu";
 import { PluginState } from "./state";
-import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatDetails } from "./team";
+import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatCard } from "./team";
 
 function summary(wins: number, games: number, streak: number): PlayerSummary {
   return {
@@ -128,6 +128,13 @@ describe("state", () => {
   });
 });
 
+/** A card's four figures: each tile's label, big figure and line under it. */
+function tiles(card: HTMLElement | null): string[][] {
+  return [...(card?.querySelectorAll(".winer-card-tile") ?? [])].map((tile) =>
+    [...tile.children].map((part) => part.textContent ?? ""),
+  );
+}
+
 describe("team", () => {
   it("writes one line under each party row and leaves an unchanged one alone", () => {
     document.body.replaceChildren(partyRows(2));
@@ -137,10 +144,10 @@ describe("team", () => {
     ]);
     expect(decorateRows(document, team, "zh-CN")).toBe(2);
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
-    expect(lines.map((line) => line.textContent)).toEqual([
-      "钻石 II60%KDA 6.03 连胜",
-      "正在读取战绩",
-    ]);
+    expect(lines.map((line) => line.textContent)).toEqual(["近20场 60%KDA 6.0", "正在读取战绩"]);
+    expect(lines[0]?.querySelectorAll(".winer-pill"), "each figure a pill of its own").toHaveLength(
+      2,
+    );
 
     const first = lines[0]?.firstChild;
     decorateRows(document, team, "zh-CN");
@@ -162,14 +169,20 @@ describe("team", () => {
       quip: null,
     });
     decorateRows(document, view([rated]), "zh-CN");
-    const chip = document.querySelector(".winer-standing--best");
+    const chip = document.querySelector(".winer-pill--tier.winer-pill--best");
     expect(chip?.textContent).toBe("上等马");
-    expect(chip?.getAttribute("title")).toBe("7.4");
+    expect(
+      chip?.getAttribute("title"),
+      "the score is in the card, not a system tooltip",
+    ).toBeNull();
+    expect(seatCard(rated, "zh-CN")?.querySelector(".winer-card-meta")?.textContent).toBe(
+      "段位 钻石 II · 战力 7.4",
+    );
     expect(document.querySelector(".winer-title")).toBeNull();
     expect(lineKey(rated, "zh-CN")).not.toBe(lineKey({ ...rated, rating: null }, "zh-CN"));
   });
 
-  it("puts a grade's letter before its name and the roast title after it", () => {
+  it("puts a grade's letter before its name, and the roast title and quip in the card", () => {
     document.body.replaceChildren(partyRows(1));
     const rating = {
       score: 7.8,
@@ -182,10 +195,13 @@ describe("team", () => {
     };
     const graded = seat({ state: "ready", ...summary(12, 20, 0) }, 103, rating);
     decorateRows(document, view([graded]), "zh-CN");
-    const chip = document.querySelector(".winer-standing--best");
+    const chip = document.querySelector(".winer-pill--tier.winer-pill--best");
     expect(chip?.textContent).toBe("S+ 峡谷通天代");
-    expect(chip?.getAttribute("title")).toBe("7.8 · 对面五个人举报代练的水平");
-    expect(chip?.nextElementSibling?.textContent).toBe("版本答案");
+    expect(document.querySelector(".winer-inline .winer-title"), "the line has no room").toBeNull();
+    const card = seatCard(graded, "zh-CN");
+    expect(card?.querySelector(".winer-card-chips")?.textContent).toBe("S+ 峡谷通天代版本答案");
+    expect(card?.querySelector(".winer-card-quip")?.textContent).toBe("对面五个人举报代练的水平");
+    expect(card?.querySelector(".winer-card-meta")?.textContent).toBe("段位 钻石 II · 战力 7.8");
     expect(lineKey(graded, "zh-CN"), "a new title rewrites the line").not.toBe(
       lineKey({ ...graded, rating: { ...rating, title: null } }, "zh-CN"),
     );
@@ -206,6 +222,50 @@ describe("team", () => {
     expect(document.querySelector(".winer-side"), "a mode without sides shows none").toBeNull();
   });
 
+  it("keeps the tier and the first figure ahead of the note, side and party, all in the card", () => {
+    document.body.replaceChildren(partyRows(2));
+    const rating = {
+      score: 6.8,
+      tier: 1,
+      tiers: 5,
+      label: "人形防御塔",
+      grade: null,
+      title: null,
+      quip: null,
+    };
+    const me: Seat = {
+      ...seat({ state: "ready", ...summary(12, 20, 0) }, 103, rating),
+      isSelf: true,
+      premade: 1,
+      pick: {
+        championId: 103,
+        games: 21,
+        wins: 15,
+        window: 40,
+        mastery: { level: 47, points: 689_000, lastPlayed: 0 },
+      },
+    };
+    const mate: Seat = {
+      ...seat({ state: "ready", ...summary(12, 20, 0) }, 64, rating),
+      premade: 1,
+      note: { tag: "reliable", text: "", name: null, updatedAt: 1 },
+    };
+    decorateRows(document, { ...view([me, mate]), side: "blue" }, "zh-CN");
+    const parts = [...document.querySelectorAll<HTMLElement>(".winer-inline")].map((line) =>
+      [...line.querySelectorAll(":scope > .winer-line > *")].map((part) => part.textContent),
+    );
+    expect(parts, "what the 220px cut first goes last").toEqual([
+      ["人形防御塔", "本英雄 21场 71%", "蓝色方", "开黑 1", "熟练 47级"],
+      ["人形防御塔", "近20场 60%", "靠谱", "开黑 1", "KDA 6.0"],
+    ]);
+    const chips = (card: HTMLElement | null) =>
+      [...(card?.querySelector(".winer-card-chips")?.children ?? [])].map(
+        (chip) => chip.textContent,
+      );
+    expect(chips(seatCard(me, "zh-CN", "blue"))).toEqual(["人形防御塔", "蓝色方", "开黑 1"]);
+    expect(chips(seatCard(mate, "zh-CN", "blue"))).toEqual(["人形防御塔", "靠谱", "开黑 1"]);
+  });
+
   it("keys a line by what it shows", () => {
     const ready = seat({ state: "ready", ...summary(1, 2, 0) });
     expect(lineKey(ready, "zh-CN")).toBe(
@@ -215,8 +275,9 @@ describe("team", () => {
     expect(lineKey(ready, "zh-CN")).not.toBe(lineKey(seat({ state: "loading" }), "zh-CN"));
   });
 
-  it("gives the line to the champion once a seat has one, the rest to its tooltip", () => {
+  it("gives the line to the champion once a seat has one, as pills, and the rest to its card", () => {
     document.body.replaceChildren(partyRows(2));
+    const now = Date.now();
     const rated = seat({ state: "ready", ...summary(12, 20, 3) }, 103, {
       score: 6.8,
       tier: 1,
@@ -233,7 +294,7 @@ describe("team", () => {
         games: 8,
         wins: 5,
         window: 20,
-        mastery: { level: 24, points: 412_345, lastPlayed: Date.now() - 3 * 86_400_000 },
+        mastery: { level: 24, points: 412_345, lastPlayed: now - 3 * 86_400_000 },
       },
       rankedRecord: {
         queue: "solo",
@@ -253,60 +314,87 @@ describe("team", () => {
     decorateRows(document, view([picked, unplayed]), "zh-CN");
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(lines.map((line) => line.textContent)).toEqual([
-      "人形防御塔本英雄 8场 63%熟练度 41.2万钻石 II",
-      "本英雄 近20场未用熟练度 0钻石 II",
+      "人形防御塔本英雄 8场 63%熟练 24级",
+      "本英雄 近20场未用熟练 0",
     ]);
-    expect(lines[0]?.title).toBe(
-      [
-        "称号：版本答案",
-        "近 20 场 胜率 60% · KDA 6.0 · 3 连胜",
-        "近 20 场里用这个英雄打了 8 场：5 胜 3 负",
-        "熟练度 24 级，412,345 点，3 天前用过",
-        "单双排 钻石 II · 19 场，胜率 53%",
-        "查看战绩",
-      ].join("\n"),
+    for (const line of lines) {
+      expect(line.getAttribute("title"), "no system tooltip: the card shows at once").toBeNull();
+      expect(line.hasAttribute("data-winer-card")).toBe(true);
+    }
+    const card = seatCard(picked, "zh-CN", null, now);
+    expect(card?.querySelector(".winer-card-name")?.textContent).toBe("Ann#1");
+    expect(card?.querySelector(".winer-card-chips")?.textContent).toBe("人形防御塔版本答案");
+    expect(card?.querySelector(".winer-card-meta")?.textContent).toBe(
+      "单双排 钻石 II · 19 场，胜率 53% · 战力 6.8",
     );
-    expect(lines[1]?.title).toBe(
-      [
-        "近 20 场 胜率 60% · KDA 6.0",
-        "近 20 场里没用过这个英雄",
-        "这个号还没用这个英雄得过熟练度",
-        "段位 钻石 II",
-        "查看战绩",
-      ].join("\n"),
-    );
+    expect(tiles(card)).toEqual([
+      ["近期胜率", "60%", "近 20 场 · 3 连胜"],
+      ["KDA", "6.0", "近 20 场平均"],
+      ["本英雄", "63%", "8 场 5 胜 3 负"],
+      ["熟练度", "24级", "41.2万 · 3 天前"],
+    ]);
+    expect(card?.querySelector(".winer-card-foot")?.textContent).toBe("点击查看完整战绩");
+    expect(tiles(seatCard(unplayed, "zh-CN", null, now)).slice(2)).toEqual([
+      ["本英雄", "—", "近 20 场未用"],
+      ["熟练度", "0", "这个号还没用这个英雄得过熟练度"],
+    ]);
+    expect(
+      seatCard(unplayed, "zh-CN", null, now)?.querySelector(".winer-card-meta")?.textContent,
+    ).toBe("段位 钻石 II");
     const aram = picked.stats.state === "ready" ? picked.stats : null;
     const inAram: Seat = {
       ...picked,
       stats: aram ? { ...aram, recent: { ...aram.recent, family: "aram" } } : picked.stats,
     };
-    expect(seatDetails(inAram, "zh-CN").split("\n")[1]).toBe(
-      "近 20 场大乱斗 胜率 60% · KDA 6.0 · 3 连胜",
+    expect(tiles(seatCard(inAram, "zh-CN", null, now))[0]?.[2]).toBe("近 20 场大乱斗 · 3 连胜");
+    expect(tiles(seatCard(inAram, "en", null, now))[0]).toEqual([
+      "Recent win rate",
+      "60%",
+      "Last 20 ARAM · 3W streak",
+    ]);
+    expect(lines[0]?.querySelector(".winer-pill--win")?.textContent, "eight games: coloured").toBe(
+      "本英雄 8场 63%",
     );
-    expect(seatDetails(inAram, "en").split("\n")[1]).toBe(
-      "Last 20 ARAM: 60% won · KDA 6.0 · 3W streak",
-    );
-    expect(lines[0]?.querySelector(".winer-win")?.textContent, "eight games: coloured").toBe("63%");
+    expect(lines[0]?.querySelector(".winer-pill--gold")?.textContent).toBe("熟练 24级");
     const once: Seat = { ...picked, pick: { ...picked.pick!, games: 1, wins: 1 } };
     decorateRows(document, view([once]), "zh-CN");
-    const rate = [...document.querySelectorAll(".winer-inline span")].find(
-      (span) => span.textContent === "100%",
+    const pill = [...document.querySelectorAll(".winer-inline .winer-pill")].find(
+      (span) => span.textContent === "本英雄 1场 100%",
     );
-    expect(rate?.className, "one game won: shown, not coloured").toBe("");
-    // A Flex game shows the Flex rank, unranked included, with a champion or without one.
+    expect(
+      pill?.classList.contains("winer-pill--neutral"),
+      "one game won: shown, not coloured",
+    ).toBe(true);
+    expect(tiles(seatCard(once, "zh-CN", null, now))[2]?.[1]).toBe("100%");
+    expect(
+      seatCard(once, "zh-CN", null, now)
+        ?.querySelectorAll(".winer-card-tile")[2]
+        ?.querySelector(".winer-win"),
+      "nor in the card",
+    ).toBeNull();
+    // A Flex game shows the Flex rank, unranked included, with a champion or without one: in the
+    // card, the line has no room for it.
     const flex: Seat = { ...picked, rankedRecord: { queue: "flex", rank: null } };
     const waiting: Seat = { ...flex, pick: undefined };
     document.body.replaceChildren(partyRows(2));
     decorateRows(document, view([flex, waiting]), "zh-CN");
     const flexLines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(flexLines.map((line) => line.textContent)).toEqual([
-      "人形防御塔本英雄 8场 63%熟练度 41.2万未定级",
-      "人形防御塔版本答案未定级60%KDA 6.03 连胜",
+      "人形防御塔本英雄 8场 63%熟练 24级",
+      "人形防御塔近20场 60%KDA 6.0",
     ]);
-    expect(flexLines[0]?.title.split("\n")).toContain("灵活组排 未定级");
+    expect(seatCard(flex, "zh-CN", null, now)?.querySelector(".winer-card-meta")?.textContent).toBe(
+      "灵活组排 未定级 · 战力 6.8",
+    );
+    expect(
+      tiles(seatCard(waiting, "zh-CN", null, now)),
+      "no champion yet: the form alone",
+    ).toHaveLength(2);
     const panel = panelRows(view([picked]), "en", () => {});
-    expect(panel.textContent).toContain("This champ 8 63%Mastery 412kDiamond II");
-    expect(panel.querySelector("button")?.title).toContain("Mastery level 24, 412,345 points");
+    expect(panel.textContent).toContain("This champ 8 63%Mastery 24");
+    const button = panel.querySelector("button");
+    expect(button?.getAttribute("title"), "the panel's rows show the card too").toBeNull();
+    expect(button?.hasAttribute("data-winer-card")).toBe(true);
     expect(lineKey(picked, "zh-CN"), "another champion rewrites the line").not.toBe(
       lineKey({ ...picked, championId: 64, pick: { ...picked.pick!, championId: 64 } }, "zh-CN"),
     );

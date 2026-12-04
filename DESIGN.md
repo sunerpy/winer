@@ -371,6 +371,22 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   a neutral badge led by its colour, with the number. A row opens the friend's history. In the
   client, a friend in a game gets the same `mode · time` line under their name in Hextech gold,
   and a group the same stripe; the lobby's members get one line of form above their banner.
+- **Champ select's lines in the client.** Each teammate's line under their name is a row of filled
+  pills, 14px high and 10.5px bold, at most 220px: the tier filled in its tone (best `#e3bd66` on
+  navy, good green, middle slate, weak amber, worst `#b8372f`, every pair ≥ 5:1), then the recent
+  win rate and KDA, or once a champion is on the seat its games and win rate (`本英雄 8场 63%`) and
+  the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half,
+  neutral under 5 games. Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
+  `熟练 32级` fit (215px). The note, side and party chips go between the first figure and the
+  second: a full line loses its end to an ellipsis, never the tier or the first figure, and the
+  card shows everything. Pointing at the line shows the player's card at once (no system tooltip
+  delay): a 300px card in the panels' frame beside the row, on its left where the right has no
+  room, never taking the pointer. Its head is the champion's icon, the Riot ID (the tag in
+  `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
+  form score in `fg-muted`; then up to four tiles on `inset` (label, a mono figure 18px, what it is
+  of): recent win rate, KDA, the champion's win rate, mastery; the quip and the note's text in
+  `fg-muted`; 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
+  show the same card.
 - **History in the client.** A click on a lobby member (their line or picture) or a champ-select
   teammate's line opens a 320px card beside them over the client page, in the plugin's panel
   frame: profile icon, Riot ID (the tag in `fg-muted`), the line's summary as chips (tier, title,
