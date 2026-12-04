@@ -96,7 +96,9 @@ has already asked for those rights to connect to it, so the activation asks noth
   runes and spells you have now (marked as your setup, the recommendation, or other), the
   recommended runes and spells (each with **Apply**), and **Save as my setup**, **Apply my setup**
   and **Back to recommended**, explained in [My setup](/en/guide/automation#my-setup); a save keeps
-  the items too, and the panel says what the setup holds ("runes, spells and items saved"). It sits
+  the items too, and the panel says what the setup holds ("runes, spells and items saved"); back to
+  recommended writes the recommended item set too with **Builds** on, and the panel says why where
+  it does not. It sits
   above the client's bottom bar, clear of the lock-in, rune and spell buttons. Every champ select
   opens with the panel unfolded; a click on its title folds it for the rest of that champ select
   (through champion changes and reloads of the client's interface), and the next champ select opens

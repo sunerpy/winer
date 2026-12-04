@@ -131,6 +131,17 @@ const STRINGS = {
   loadoutSaved: ["已保存为我的方案", "Saved as your setup"],
   loadoutApplied: ["已应用", "Applied"],
   loadoutRestored: ["已恢复推荐", "Back to the recommendation"],
+  loadoutRestoredWithItems: [
+    "已恢复推荐的符文、召唤师技能和出装",
+    "Back to the recommended runes, spells and items",
+  ],
+  loadoutRestoredItemsLeft: [
+    "已恢复推荐的符文和召唤师技能；装备方案没有改动：{why}",
+    "Back to the recommended runes and spells; the item sets are as they were: {why}",
+  ],
+  loadoutItemsLeftBuildsOff: ["配装推荐已关闭", "the build panel is off"],
+  loadoutItemsLeftNoItemSets: ["这个模式不写入装备方案", "no item set is written in this mode"],
+  loadoutItemsLeftNoBuild: ["没有拿到推荐出装", "no recommended build came back"],
   loadoutNoRoom: [
     "没有空位放 winer 的符文页：删掉一页符文页后再试",
     "No room for winer's rune page: delete a page and try again",

@@ -1,4 +1,4 @@
-import type { AugmentInfo, AugmentOption, Build, NoticeKind } from "@winer/shared";
+import type { AugmentInfo, AugmentOption, Build, LoadoutDone, NoticeKind } from "@winer/shared";
 import { describe, expect, it } from "vitest";
 
 import { demoBuild } from "../../lib/demoLoadout";
@@ -12,6 +12,7 @@ import {
   listParts,
   rate,
   rateTone,
+  restoredText,
   setupHolds,
   setupItems,
   sourceOff,
@@ -148,6 +149,55 @@ describe("build panel", () => {
     );
     expect(zh({ kind: "itemSetsFull" })).toBe(translate("zh-CN", "loadout.itemSetsFull"));
     expect(isFailure({ kind: "itemSetsFull" }), "drawn as a failure").toBe(true);
+  });
+
+  it("says plainly when what the player made themselves went back up", () => {
+    type Origin = "mine" | "recommended" | "client" | "yours" | null;
+    const notice = (runes: Origin, spells: Origin, kept: ("runes" | "spells")[] = []) =>
+      ({ kind: "loadoutApplied", championId: 202, runes, spells, noPage: false, kept }) as const;
+    const zh = (kind: NoticeKind) =>
+      noticeText(kind, (key, params) => translate("zh-CN", key, params), null);
+    expect(zh(notice("yours", "yours"))).toBe("已为 #202 换回你自己改的符文和召唤师技能");
+    expect(zh(notice("mine", "yours"))).toBe(
+      "已为 #202 应用符文（我的方案）；换回了你自己改的召唤师技能",
+    );
+    expect(zh(notice(null, "yours", ["runes"]))).toBe(
+      "已为 #202 换回你自己改的召唤师技能；符文是你自己改的，没有覆盖",
+    );
+    const en = noticeText(
+      notice("mine", "yours"),
+      (key, params) => translate("en", key, params),
+      null,
+    );
+    expect(en).toBe(
+      "Set up runes (my setup) for #202; put back the summoner spells you changed yourself",
+    );
+  });
+
+  it("says what back to recommended did with the item sets", () => {
+    const zh = (done: Partial<LoadoutDone>) =>
+      restoredText(
+        {
+          runes: "written",
+          spells: true,
+          itemSet: false,
+          itemSetsFull: false,
+          itemsLeft: null,
+          ...done,
+        },
+        (key, params) => translate("zh-CN", key, params),
+      );
+    expect(zh({ itemSet: true })).toBe("已恢复推荐的符文、召唤师技能和出装");
+    expect(zh({ itemsLeft: "buildsOff" })).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：配装推荐已关闭",
+    );
+    expect(zh({ itemsLeft: "noItemSets" })).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：这个模式不写入装备方案",
+    );
+    expect(zh({ itemsLeft: "noBuild" })).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：没有拿到推荐出装",
+    );
+    expect(zh({ itemSetsFull: true }), "the full list is said apart").toBe("已恢复推荐");
   });
 
   it("names what a setup of the player's holds, its items included", () => {

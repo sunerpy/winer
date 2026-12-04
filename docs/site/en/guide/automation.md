@@ -37,23 +37,33 @@ there. The automation switches on the overview list their modes too.
   items saved with your setup go up as the champion's item set too (see [Item sets](#item-sets)).
   The two ARAMs have no lock-in, so it happens each time your champion changes (a bench swap, a
   reroll). A champion held throughout is set up once, so a change you make afterwards stands; in
-  ARAM, one swapped away and back is set up again (see the next item). Hextech ARAM has no rune
-  page, so only the spells are set up there. Arena has no rune page and gives everyone the same
-  spells, so it is not one of the modes.
-- **What you changed stays while the client holds it**: in one champ select, runes or spells you changed yourself
-  while a champion was in hand (declared, hovered or locked in), before the lock as well as after
-  it, stay as they are when winer sets that champion up; only the other half is set up, and the
-  activity feed says which half was yours. For the runes winer watches the current page: making
-  another page current, or changing the runes on it, is your change; what winer wrote is not. The
-  client keeps a temporary page with its recommended runes for the champion in hand when there is
-  no page to use, and makes it over for the next champion; that is not taken for yours either. A
-  change made while no champion is in hand counts for none, and a change counts for the champion in
-  hand then only: a champion picked after it is set up as usual. In ARAM, a champion swapped away
-  and back keeps your change while the page and spells still hold it, and is set up again once they
-  hold something else (another champion's setup, say). Runes and spells you put up with **Apply** in
-  the panel or on the Live game page stay too once the champion is locked in. Whether the client
-  changes the rune page or the spells by itself in champ select, beyond its temporary page, is not
-  measured on a live client yet.
+  ARAM, one swapped away and back gets back what you changed for it (see the next item). Hextech
+  ARAM has no rune page, so only the spells are set up there. Arena has no rune page and gives
+  everyone the same spells, so it is not one of the modes.
+- **What you changed yourself is kept**: in one champ select, runes or spells you change yourself
+  count for the champion in hand then (declared, hovered or locked in, before the lock as well as
+  after it); a change made while no champion is in hand (in blind pick before you click a champion,
+  in draft before any declaration) counts for the first champion that becomes yours, and that one
+  only. A change counts for its champion only: a champion picked after it is set up as usual, and in
+  ARAM the spells you took for one champion do not carry over to the next. When winer sets a
+  champion up:
+  - Where the client still holds your change, it stays as it is; only the other half is set up, and
+    the activity feed says which half was yours.
+  - Where it no longer does (in ARAM, the champion swapped away and back, another champion's setup
+    up meanwhile), what you made for this champion goes back up: the rune page you used is made
+    current again where it still holds those runes, else those runes go on winer's page; the spells
+    go back to the two you took. The activity feed says what of yours was put back. Only a half you
+    made nothing for takes your setup or the recommendation, and so does a rune page you had not
+    finished, which cannot go back up.
+
+  For the runes winer watches the current page: making another page current, or changing the runes
+  on it, is your change; what winer wrote is not. The client keeps a temporary page with its
+  recommended runes for the champion in hand when there is no page to use, and makes it over for
+  the next champion; that is not taken for yours either. Runes and spells you put up with **Apply**
+  in the panel or on the Live game page stay too once the champion is locked in, and a change you
+  made before that does not go back up over them. Whether the client changes the rune page or the
+  spells by itself in champ select, beyond its temporary page, is not measured on a live client yet.
+
 - **Connected after champ select began**: when winer connects to the client with champ select
   already under way (just started, restarted or updated), a champion already locked in is not set
   up: its runes, spells and item set stay as they are, since nothing tells whether what the client
@@ -89,8 +99,9 @@ there. The automation switches on the overview list their modes too.
   here offers **Delete**.
 
 Each setup is noted in **Activity** on the overview, saying where the runes and the spells came
-from, for example "Set up runes (recommended) and summoner spells (my setup) for Jhin"; a failure
-says why. Nothing is posted to chat.
+from, for example "Set up runes (recommended) and summoner spells (my setup) for Jhin"; what of
+yours was put back, as "Put back the runes you changed yourself for Jhin"; a failure says why.
+Nothing is posted to chat.
 
 ### My setup
 
@@ -125,8 +136,11 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
   has some (not in other modes). When the client's list of item sets is full, the runes and spells
   still go up; only the items do not, and winer asks you to delete some item sets in the client.
 - **Back to recommended**: deletes the setup the panel shows and sets up the recommended runes and
-  spells at once; an item set already written into the client stays as it is. When that was a
-  lane's own setup in Ranked or Normal and one saved with no lane remains,
+  spells at once. With **Builds** on, in a mode item sets are written in, the recommended build for
+  this mode and lane goes up as the champion's item set too; with **Builds** off, in other modes, or
+  where no recommended build came back, the item sets stay as they are and the result says why.
+  When the client's list of item sets is full, the runes and spells still go up and only the items
+  do not. When that was a lane's own setup in Ranked or Normal and one saved with no lane remains,
   that lane uses the lane-less one from then on; the panel shows it, and a second press deletes it
   too.
 - Each button acts on what the panel showed when you pressed it: if champ select changed before

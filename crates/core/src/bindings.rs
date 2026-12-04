@@ -174,6 +174,7 @@ pub fn typescript() -> String {
         loadout::LoadoutTarget,
         loadout::LoadoutAction,
         loadout::LoadoutDone,
+        loadout::ItemsLeft,
         builds::BuildSource,
         builds::Build,
         builds::Rates,

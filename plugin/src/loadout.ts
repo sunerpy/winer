@@ -7,6 +7,7 @@ import type {
   AssetInfo,
   AugmentPick,
   ItemOption,
+  ItemsLeft,
   Language,
   LoadoutAction,
   LoadoutTarget,
@@ -19,7 +20,7 @@ import type {
 
 import type { LoadoutResult } from "./bridge";
 import { h } from "./dom";
-import { text } from "./i18n";
+import { text, textWith } from "./i18n";
 import { removePanels } from "./lobby";
 
 /** The panel's kind among the plugin's panels (`data-winer-panel`). */
@@ -488,16 +489,33 @@ export function answerText(
       ok: false,
     };
   }
+  // Back to recommended: the recommended item set went up with it, or why the item sets stayed.
+  if (action === "restoreRecommended" && done?.itemsLeft)
+    return {
+      text: textWith(language, "loadoutRestoredItemsLeft", {
+        why: text(language, ITEMS_LEFT[done.itemsLeft]),
+      }),
+      ok: true,
+    };
   const key =
     action === "saveMine"
       ? "loadoutSaved"
       : action === "restoreRecommended"
-        ? "loadoutRestored"
+        ? done?.itemSet
+          ? "loadoutRestoredWithItems"
+          : "loadoutRestored"
         : action === "writeItemSet"
           ? "loadoutItemSetWritten"
           : "loadoutApplied";
   return { text: text(language, key), ok: true };
 }
+
+/** Why back to recommended left the item sets as they were. */
+const ITEMS_LEFT = {
+  buildsOff: "loadoutItemsLeftBuildsOff",
+  noItemSets: "loadoutItemsLeftNoItemSets",
+  noBuild: "loadoutItemsLeftNoBuild",
+} as const satisfies Record<ItemsLeft, string>;
 
 /** The champ select the panel was folded in, by its game id; `null` while it is not folded. */
 function foldedIn(store: Store | undefined): number | null {

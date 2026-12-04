@@ -7,6 +7,7 @@ import type {
   BuildSettings,
   BuildSource,
   ItemBuild,
+  LoadoutDone,
   Mode,
   Position,
   Rarity,
@@ -46,6 +47,19 @@ export function setupHolds(setup: Setup): ("runes" | "spells" | "items")[] {
   if (setup.spells) parts.push("spells");
   if (setupItems(setup.items).length > 0) parts.push("items");
   return parts;
+}
+
+/** What the build panel says once back to recommended is done: the recommended item set went up
+ *  with the runes and spells, or why the item sets stayed as they were. A full list of item sets
+ *  is said apart (`loadout.itemSetsFull`). */
+export function restoredText(
+  done: LoadoutDone,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+): string {
+  if (done.itemSet) return t("loadout.restoredWithItems");
+  if (done.itemsLeft)
+    return t("loadout.restoredItemsLeft", { why: t(`loadout.itemsLeft.${done.itemsLeft}`) });
+  return t("loadout.restored");
 }
 
 /** `符文、召唤师技能和出装`: `parts` named and listed in the locale's way. */

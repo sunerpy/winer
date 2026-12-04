@@ -1114,12 +1114,19 @@ export const en: Record<MessageKey, string> = {
     "Keep the client's current rune page and spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
   "loadout.applyMine": "Apply my setup",
   "loadout.restore": "Back to recommended",
-  "loadout.restoreHint": "Delete the setup shown here and set up the recommended runes and spells",
+  "loadout.restoreHint":
+    "Delete the setup shown here and set up the recommended runes and spells; with Builds on, the recommended item set too",
   "loadout.savedMine": "Saved as your setup: this champion uses it first in this mode from now on",
   "loadout.savedMineOff":
     "Saved as your setup; with Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in",
   "loadout.appliedMine": "Your setup is applied",
   "loadout.restored": "Back to the recommendation",
+  "loadout.restoredWithItems": "Back to the recommended runes, spells and items",
+  "loadout.restoredItemsLeft":
+    "Back to the recommended runes and spells; the item sets are as they were: {why}",
+  "loadout.itemsLeft.buildsOff": "the build panel is off",
+  "loadout.itemsLeft.noItemSets": "no item set is written in this mode",
+  "loadout.itemsLeft.noBuild": "no recommended build came back",
   "loadout.stale": "Champ select has changed; click again",
   "loadout.priority": "Max order",
   "loadout.sequence": "Points for the first {n} levels",
@@ -1145,7 +1152,7 @@ export const en: Record<MessageKey, string> = {
   "loadout.section": "Runes and summoner spells",
   "loadout.rule": "Set up runes and summoner spells",
   "loadout.ruleHint":
-    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, writing the items saved with it as the item set too; else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Runes or spells you changed yourself while a champion was in hand (declared, hovered or locked in), before the lock as well as after it, stay as they are when winer sets that champion up, as long as the client still holds them; a change made with no champion in hand counts for none. When winer connects to the client after champ select began, a champion already locked in is not set up.",
+    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, writing the items saved with it as the item set too; else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up, and only the halves you made nothing for take your setup or the recommendation. When winer connects to the client after champ select began, a champion already locked in is not set up.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
     "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells; off, it sets up only your own setups.",
@@ -1196,9 +1203,12 @@ export const en: Record<MessageKey, string> = {
   "loadout.notice.and": " and ",
   "loadout.notice.kept": "you changed the {what} yourself, so they stay",
   "loadout.notice.keptOnly": "You changed {champion}'s {what} yourself, so they stay",
+  "loadout.notice.restored": "Put back the {what} you changed yourself for {champion}",
+  "loadout.notice.restoredToo": "{applied}; put back the {what} you changed yourself",
   "loadout.origin.mine": "my setup",
   "loadout.origin.recommended": "recommended",
   "loadout.origin.client": "the client's recommendation",
+  "loadout.origin.yours": "your own",
   "loadout.notice.itemSet": "Wrote the item set for {champion}",
   "loadout.notice.itemSetMine": "Wrote the items of my setup as {champion}'s item set",
   "loadout.itemSetsFull":

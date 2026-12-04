@@ -1214,7 +1214,7 @@ buildFrom: RecommendedBy | null, };
 
 export type RecommendedBy = "tencent" | "opGg" | "aramGg" | "client";
 
-export type LoadoutOrigin = "mine" | "recommended" | "client";
+export type LoadoutOrigin = "mine" | "recommended" | "client" | "yours";
 
 export type AppliedLoadout = { 
 /**
@@ -1238,10 +1238,17 @@ export type LoadoutDone = { runes: PageOutcome | null, spells: boolean,
  */
 itemSet: boolean, 
 /**
- * The setup's items did not go up, the client's list of item sets being full; the runes and
- * spells did.
+ * The items did not go up, the client's list of item sets being full; the runes and spells
+ * did.
  */
-itemSetsFull: boolean, };
+itemSetsFull: boolean, 
+/**
+ * Back to recommended left the client's item sets as they were, and why; `None` where it
+ * wrote winer's recommended set or tried to, and for the other requests.
+ */
+itemsLeft: ItemsLeft | null, };
+
+export type ItemsLeft = "noItemSets" | "buildsOff" | "noBuild";
 
 export type BuildSource = "tencent" | "tencentHextech" | "opGg" | "aramGg";
 

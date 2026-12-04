@@ -1244,6 +1244,7 @@ export function demoBackend({
       });
     },
     setups,
+    () => settings.builds.enabled,
   );
   const withLoadout = (): ChampSelectView => ({ ...champSelect(), loadout: loadout.view() });
 

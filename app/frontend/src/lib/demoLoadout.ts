@@ -384,6 +384,8 @@ export function demoLoadout(
   changed: () => void,
   /** Start with a few setups saved, for the browser preview. */
   seeded = false,
+  /** Whether the build panel is on: back to recommended writes the recommended item set then. */
+  buildsOn: () => boolean = () => true,
 ): DemoLoadout {
   let revision = 1;
   const presets = seeded ? demoPresets(Date.now()) : new Map<string, Setup>();
@@ -456,7 +458,13 @@ export function demoLoadout(
       )
         throw stale();
       const mine = presets.get(own) ?? null;
-      let done: LoadoutDone = { runes: null, spells: false, itemSet: false, itemSetsFull: false };
+      let done: LoadoutDone = {
+        runes: null,
+        spells: false,
+        itemSet: false,
+        itemSetsFull: false,
+        itemsLeft: null,
+      };
       switch (action.kind) {
         case "saveMine":
           // With winer's item set for the champion, as the client holds it.
@@ -480,6 +488,7 @@ export function demoLoadout(
             spells: mine.spells !== null,
             itemSet: mine.items !== null,
             itemSetsFull: false,
+            itemsLeft: null,
           };
           break;
         case "applyRunes": {
@@ -487,7 +496,13 @@ export function demoLoadout(
           if (!option) throw stale();
           set(option.page, null);
           applied = { ...applied, runes: "client", noPage: false };
-          done = { runes: "written", spells: false, itemSet: false, itemSetsFull: false };
+          done = {
+            runes: "written",
+            spells: false,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          };
           break;
         }
         case "applySpells": {
@@ -495,14 +510,28 @@ export function demoLoadout(
           if (!option) throw stale();
           set(null, option.spells);
           applied = { ...applied, spells: "client" };
-          done = { runes: null, spells: true, itemSet: false, itemSetsFull: false };
+          done = {
+            runes: null,
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          };
           break;
         }
         case "restoreRecommended":
           presets.delete(own);
           set(DOMINATION, [4, 32]);
           applied = { runes: "client", spells: "client", noPage: false };
-          done = { runes: "written", spells: true, itemSet: false, itemSetsFull: false };
+          // The demo's ranked game has a map for an item set: the recommended one goes up with
+          // the build panel on.
+          done = {
+            runes: "written",
+            spells: true,
+            itemSet: buildsOn(),
+            itemSetsFull: false,
+            itemsLeft: buildsOn() ? null : "buildsOff",
+          };
           break;
       }
       touched();

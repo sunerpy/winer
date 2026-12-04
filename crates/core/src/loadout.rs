@@ -478,6 +478,9 @@ pub enum LoadoutOrigin {
     Recommended,
     /// The client's own recommended pages.
     Client,
+    /// What the player made for the champion themselves in this champ select, put back as it
+    /// came back into hand (an ARAM swap away and back, say).
+    Yours,
 }
 
 /// Where a recommendation's options come from.
@@ -877,7 +880,7 @@ pub struct AppliedLoadout {
 }
 
 /// One half of a setup.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum LoadoutPart {
     Runes,
@@ -912,7 +915,9 @@ pub enum LoadoutAction {
     /// the rune page and spells, with the items of winer's set for the champion as the client holds
     /// it, else of the build winer would write now.
     SaveMine,
-    /// The user's own setup goes, and the recommendation goes up.
+    /// The user's own setup goes, and the recommendation goes up, with winer's recommended item set
+    /// where the build panel is on and the mode has a map an item set shows on
+    /// (`LoadoutDone::items_left` says why not).
     RestoreRecommended,
     /// winer's item set for the champion, from the build the recommendation's items come from.
     WriteItemSet,
@@ -926,9 +931,24 @@ pub struct LoadoutDone {
     pub spells: bool,
     /// winer's item set was written.
     pub item_set: bool,
-    /// The setup's items did not go up, the client's list of item sets being full; the runes and
-    /// spells did.
+    /// The items did not go up, the client's list of item sets being full; the runes and spells
+    /// did.
     pub item_sets_full: bool,
+    /// Back to recommended left the client's item sets as they were, and why; `None` where it
+    /// wrote winer's recommended set or tried to, and for the other requests.
+    pub items_left: Option<ItemsLeft>,
+}
+
+/// Why back to recommended wrote no item set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemsLeft {
+    /// The kind of game has no map an item set shows on ([`has_item_sets`]).
+    NoItemSets,
+    /// The build panel (配装推荐) is off: there is no recommended build.
+    BuildsOff,
+    /// The build panel's numbers did not answer.
+    NoBuild,
 }
 
 /// The champion the local player has in `session`: the one held, or the one hovered before.
@@ -970,8 +990,8 @@ pub fn held_champion(session: &ChampSelectSession) -> Option<i64> {
 
 /// What has been set up in the champ select under way, so nothing is set up twice for one
 /// champion: a change the user makes afterwards stands. A champion swapped away and back is set
-/// up again, since what is on the page then belongs to the other one; a half that still holds
-/// what the player made for it stays (`service::loadout`'s `Changes`).
+/// up again, since what is on the page then belongs to the other one: what the player made for it
+/// goes back up, the plan only where they made nothing (`service::loadout`'s `settle_made`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Watch {
     game_id: i64,

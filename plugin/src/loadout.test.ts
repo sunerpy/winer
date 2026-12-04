@@ -1,4 +1,4 @@
-import type { LoadoutView, Settings, Snapshot } from "@winer/shared";
+import type { LoadoutDone, LoadoutView, Settings, Snapshot } from "@winer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadoutResult } from "./bridge";
@@ -308,7 +308,7 @@ describe("what the runes panel shows", () => {
         {
           type: "loadoutResult",
           requestId: 1,
-          done: { runes: null, spells: false, itemSet: true, itemSetsFull: false },
+          done: { runes: null, spells: false, itemSet: true, itemSetsFull: false, itemsLeft: null },
           error: null,
         },
         "writeItemSet",
@@ -339,7 +339,15 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: null, spells: false, itemSet: false, itemSetsFull: false } }),
+        result({
+          done: {
+            runes: null,
+            spells: false,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          },
+        }),
         "saveMine",
         "zh-CN",
       ),
@@ -349,7 +357,15 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: "noPage", spells: true, itemSet: false, itemSetsFull: false } }),
+        result({
+          done: {
+            runes: "noPage",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          },
+        }),
         "applyMine",
         "zh-CN",
       ).ok,
@@ -357,7 +373,15 @@ describe("what the runes panel shows", () => {
     // A full list of item sets keeps back only the setup's items: the rest went up.
     expect(
       answerText(
-        result({ done: { runes: "written", spells: true, itemSet: false, itemSetsFull: true } }),
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: true,
+            itemsLeft: null,
+          },
+        }),
         "applyMine",
         "zh-CN",
       ),
@@ -367,7 +391,9 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: null, spells: false, itemSet: false, itemSetsFull: true } }),
+        result({
+          done: { runes: null, spells: false, itemSet: false, itemSetsFull: true, itemsLeft: null },
+        }),
         "applyMine",
         "en",
       ),
@@ -375,10 +401,66 @@ describe("what the runes panel shows", () => {
       text: "The item sets are full: delete some in the client and try again",
       ok: false,
     });
+    // Back to recommended: winer's recommended item set went up with it, or why the item sets
+    // stayed as they were.
+    const restored = (change: Partial<LoadoutDone>) =>
+      answerText(
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+            ...change,
+          },
+        }),
+        "restoreRecommended",
+        "zh-CN",
+      );
+    expect(restored({ itemSet: true })).toEqual({
+      text: "已恢复推荐的符文、召唤师技能和出装",
+      ok: true,
+    });
+    expect(restored({ itemsLeft: "buildsOff" })).toEqual({
+      text: "已恢复推荐的符文和召唤师技能；装备方案没有改动：配装推荐已关闭",
+      ok: true,
+    });
+    expect(restored({ itemsLeft: "noItemSets" }).text).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：这个模式不写入装备方案",
+    );
+    expect(restored({ itemsLeft: "noBuild" }).text).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：没有拿到推荐出装",
+    );
+    expect(
+      answerText(
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: "buildsOff",
+          },
+        }),
+        "restoreRecommended",
+        "en",
+      ).text,
+    ).toBe(
+      "Back to the recommended runes and spells; the item sets are as they were: the build panel is off",
+    );
     // No room for the rune page, and the list of item sets full too: both, in one line.
     expect(
       answerText(
-        result({ done: { runes: "noPage", spells: true, itemSet: false, itemSetsFull: true } }),
+        result({
+          done: {
+            runes: "noPage",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: true,
+            itemsLeft: null,
+          },
+        }),
         "applyMine",
         "zh-CN",
       ),
@@ -428,7 +510,7 @@ describe("the runes panel on the page", () => {
       panel.answer({
         type: "loadoutResult",
         requestId: 1,
-        done: { runes: null, spells: false, itemSet: false, itemSetsFull: false },
+        done: { runes: null, spells: false, itemSet: false, itemSetsFull: false, itemsLeft: null },
         error: null,
       }),
     ).toBe(true);

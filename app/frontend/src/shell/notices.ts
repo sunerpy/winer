@@ -55,14 +55,13 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
     // Runes, spells and item sets.
     case "loadoutApplied": {
       const name = champion(kind.championId);
+      const halves = [
+        ["runes", kind.runes],
+        ["spells", kind.spells],
+      ] as const;
       // Each half set up, with where it came from: 我的方案, the recommendation, the client's own.
-      const parts = (
-        [
-          ["runes", kind.runes],
-          ["spells", kind.spells],
-        ] as const
-      )
-        .filter(([, origin]) => origin !== null)
+      const parts = halves
+        .filter(([, origin]) => origin !== null && origin !== "yours")
         .map(([what, origin]) =>
           t("loadout.notice.part", {
             what: t(`loadout.what.${what}`),
@@ -76,6 +75,14 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
               parts: parts.join(t("loadout.notice.and")),
             })
           : null;
+      // What the player made for the champion themselves, put back as it came back into hand.
+      const yours = halves.filter(([, origin]) => origin === "yours").map(([what]) => what);
+      if (yours.length > 0) {
+        const what = t(`loadout.what.${yours.length > 1 ? "both" : (yours[0] ?? "runes")}`);
+        line = line
+          ? t("loadout.notice.restoredToo", { applied: line, what })
+          : t("loadout.notice.restored", { champion: name, what });
+      }
       if (kind.noPage)
         line = line
           ? t("loadout.notice.noPageToo", { applied: line })

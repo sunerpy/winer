@@ -1435,7 +1435,8 @@ describe("loadout", () => {
       target: { gameId: 1, championId: 103, revision: 2 },
       action: { kind: "restoreRecommended" },
     });
-    expect(await screen.findByText(zhCN["loadout.restored"])).toBeInTheDocument();
+    // With the build panel on, winer's recommended item set went up too.
+    expect(await screen.findByText(zhCN["loadout.restoredWithItems"])).toBeInTheDocument();
     expect(await within(bar).findByText(zhCN["loadout.mineNone"])).toBeInTheDocument();
   });
 

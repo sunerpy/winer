@@ -1068,12 +1068,18 @@ export const zhCN = {
     "把客户端里现在的符文页和召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
   "loadout.applyMine": "应用我的方案",
   "loadout.restore": "恢复推荐",
-  "loadout.restoreHint": "删掉这里显示的方案，换上推荐的符文和召唤师技能",
+  "loadout.restoreHint":
+    "删掉这里显示的方案，换上推荐的符文和召唤师技能；打开了配装推荐时，同时写入推荐出装",
   "loadout.savedMine": "已保存为我的方案，以后这个英雄在这个模式会先用它",
   "loadout.savedMineOff":
     "已保存为我的方案；在自动化里为这个模式打开「自动配置符文和召唤师技能」后，锁定英雄时会先用它",
   "loadout.appliedMine": "已应用我的方案",
   "loadout.restored": "已恢复推荐",
+  "loadout.restoredWithItems": "已恢复推荐的符文、召唤师技能和出装",
+  "loadout.restoredItemsLeft": "已恢复推荐的符文和召唤师技能；装备方案没有改动：{why}",
+  "loadout.itemsLeft.buildsOff": "配装推荐已关闭",
+  "loadout.itemsLeft.noItemSets": "这个模式不写入装备方案",
+  "loadout.itemsLeft.noBuild": "没有拿到推荐出装",
   "loadout.stale": "选人已经变化，请再点一次",
   "loadout.priority": "主升",
   "loadout.sequence": "前 {n} 级的加点",
@@ -1098,7 +1104,7 @@ export const zhCN = {
   "loadout.section": "符文与召唤师技能",
   "loadout.rule": "自动配置符文和召唤师技能",
   "loadout.ruleHint":
-    "锁定英雄后（大乱斗里每换一次英雄），换上这个英雄的符文和召唤师技能：有「我的方案」就用你的方案，方案里存了出装的，同时写入装备方案；没有方案就用推荐。排位和匹配的推荐来自腾讯 101（或设置里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐，只换你保存的方案。某个英雄在手时（亮出意向、预选或已锁定）你自己改过的符文或召唤师技能，锁定前改的也算，给这个英雄配置时只要客户端里还是你改的样子就不动；还没有英雄在手时的改动不算。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。",
+    "锁定英雄后（大乱斗里每换一次英雄），换上这个英雄的符文和召唤师技能：有「我的方案」就用你的方案，方案里存了出装的，同时写入装备方案；没有方案就用推荐。排位和匹配的推荐来自腾讯 101（或设置里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐，只换你保存的方案。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的，你没改过的部分才用方案或推荐。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。",
   "loadout.recommended": "没有我的方案时用推荐",
   "loadout.recommendedHint":
     "这个英雄在这个模式里没有你保存的方案时，换上推荐的符文和召唤师技能；关闭后只换你自己的方案。",
@@ -1149,9 +1155,12 @@ export const zhCN = {
   "loadout.notice.and": "和",
   "loadout.notice.kept": "{what}是你自己改的，没有覆盖",
   "loadout.notice.keptOnly": "{champion} 的{what}是你自己改的，没有覆盖",
+  "loadout.notice.restored": "已为 {champion} 换回你自己改的{what}",
+  "loadout.notice.restoredToo": "{applied}；换回了你自己改的{what}",
   "loadout.origin.mine": "我的方案",
   "loadout.origin.recommended": "推荐",
   "loadout.origin.client": "客户端推荐",
+  "loadout.origin.yours": "你自己改的",
   "loadout.notice.itemSet": "已为 {champion} 写入装备方案",
   "loadout.notice.itemSetMine": "已为 {champion} 写入我的方案里的出装",
   "loadout.itemSetsFull":
