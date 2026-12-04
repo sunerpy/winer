@@ -3,10 +3,10 @@
 // another mode or lane, given two other summoner spells, or taken from the client again while
 // champ select has its champion in hand in a game of its mode. The runes themselves are edited in
 // the client: winer has no rune editor.
-import type { Mode, Position, PresetKey, SavedSetup, Setup } from "@winer/shared";
+import type { Mode, Position, PresetKey, SavedSetup, Setup, SetupUpdate } from "@winer/shared";
 import { positionLabel, relativeTime } from "@winer/shared";
 import { Bookmark, Copy, Pencil, RefreshCw, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { AssetIcon, ChampionIcon } from "../../game/icons";
 import { errorCode, errorMessage } from "../../lib/backend";
@@ -15,7 +15,7 @@ import { APPLICABLE, MODE_LABEL, MODES } from "../../lib/modes";
 import { useCatalog, useLive, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { Button, EmptyState, ErrorNote, Segmented, Skeleton, toast } from "../../ui";
-import { LANES, isRift, setupItems } from "../live/builds";
+import { LANES, isRift, listParts, setupItems } from "../live/builds";
 import { backupTime } from "../tools/profile";
 
 /** Where a setup lives, as the core keys it (`loadout::preset_key`). */
@@ -33,6 +33,28 @@ const SECTION_TAB = "settings-tab-setups";
  *  the core's `loadout::has_item_sets` (the item-set rule's modes; not the other modes). */
 function takesItems(mode: Mode): boolean {
   return APPLICABLE.itemSets.includes(mode);
+}
+
+/** What 从当前更新 takes in a game of `mode`: no runes in Hextech ARAM, which has no rune page, and
+ *  items only where an item set is written. */
+function updateHint(mode: Mode, t: Translate): string {
+  const what = listParts(mode === "hextech" ? ["spells"] : ["runes", "spells"], t);
+  return t("setups.updateHint", { what }) + (takesItems(mode) ? t("setups.updateHintItems") : "");
+}
+
+/** What 从当前更新 says it did: what went in from the client, the saved runes kept where no full
+ *  page was read, and where the items come from in a mode that keeps them. */
+function updatedText(update: SetupUpdate, mode: Mode, t: Translate): string {
+  const parts: ("runes" | "spells")[] = [];
+  if (update.runes) parts.push("runes");
+  if (update.spells) parts.push("spells");
+  let text =
+    parts.length > 0
+      ? t("setups.updated", { what: listParts(parts, t) })
+      : t("setups.updatedNothing");
+  if (!update.runes && mode !== "hextech") text += t("setups.updatedRunesKept");
+  if (takesItems(mode)) text += t("setups.updatedItems");
+  return text;
 }
 
 /** Where a copy goes first: the other Rift queue, the other ARAM, else ranked. */
@@ -118,15 +140,20 @@ function SetupLine({ setup, t }: { setup: Setup; t: Translate }) {
   );
 }
 
-/** Two other summoner spells, from those the setup's mode offers. */
+/** Two other summoner spells, from those the setup's mode offers: by a catalog a client gave in
+ *  this run, which the core also goes by once the client has gone. Without one, none. */
 function SpellsEditor({
   saved,
   busy,
+  blocked,
   onSave,
   onCancel,
 }: {
   saved: SavedSetup;
+  /** This save is under way. */
   busy: boolean;
+  /** Another request is under way. */
+  blocked: boolean;
   onSave: (spells: [number, number]) => void;
   onCancel: () => void;
 }) {
@@ -188,7 +215,7 @@ function SpellsEditor({
           variant="accent"
           data-action="save"
           loading={busy}
-          disabled={first === undefined || second === undefined}
+          disabled={blocked || first === undefined || second === undefined}
           onClick={() => {
             if (first !== undefined && second !== undefined) onSave([first, second]);
           }}
@@ -200,24 +227,31 @@ function SpellsEditor({
   );
 }
 
-/** Another mode and, on the Rift, lane to copy the setup to, with what will not go along. */
+/** Another mode and, on the Rift, lane to copy the setup to, with what will not go along. Its
+ *  spells go to another mode only by what a catalog a client gave in this run says it offers, as
+ *  the core goes by: without one, such a copy waits for a client. */
 function CopyEditor({
   saved,
   taken,
   busy,
+  blocked,
   onCopy,
   onCancel,
 }: {
   saved: SavedSetup;
   /** The keys a setup is saved under now. */
   taken: ReadonlySet<string>;
+  /** This copy is under way. */
   busy: boolean;
+  /** Another request is under way. */
+  blocked: boolean;
   onCopy: (to: PresetKey) => void;
   onCancel: () => void;
 }) {
   const t = useT();
   const language = useLanguage();
   const catalog = useCatalog();
+  const notesId = useId();
   const [mode, setMode] = useState<Mode>(() => copyTarget(saved.key).mode);
   // Kept apart from the mode, so a mode without lanes chosen on the way loses none.
   const [lane, setLane] = useState<Position | null>(saved.key.lane);
@@ -228,20 +262,23 @@ function CopyEditor({
   };
   const same = keyOf(to) === keyOf(saved.key);
   const modeName = t(MODE_LABEL[to.mode]);
-  const offered = catalog?.modeSpells.get(to.mode);
+  const offered = catalog?.modeSpells.get(to.mode) ?? [];
+  const spells = saved.setup.spells;
+  // To another lane of the same mode the spells go as they are.
+  const sameMode = to.mode === saved.key.mode;
+  const unknown = spells !== null && !sameMode && offered.length === 0;
   const runesGo = saved.setup.runes !== null && to.mode !== "hextech";
-  const spellsGo =
-    saved.setup.spells !== null &&
-    (!offered || offered.length === 0 || saved.setup.spells.every((id) => offered.includes(id)));
+  const spellsGo = spells !== null && (sameMode || spells.every((id) => offered.includes(id)));
   const hasItems = setupItems(saved.setup.items).length > 0;
   const itemsGo = hasItems && takesItems(to.mode);
   const nothing = !runesGo && !spellsGo && !itemsGo;
   const notes: string[] = [];
   if (taken.has(keyOf(to)) && !same) notes.push(t("setups.copyReplace"));
   if (saved.setup.runes && to.mode === "hextech") notes.push(t("setups.copyNoRunes"));
-  if (saved.setup.spells && !spellsGo) notes.push(t("setups.copyNoSpells", { mode: modeName }));
+  if (unknown) notes.push(t("setups.copyNeedsClient", { mode: modeName }));
+  else if (spells && !spellsGo) notes.push(t("setups.copyNoSpells", { mode: modeName }));
   if (hasItems && !itemsGo) notes.push(t("setups.copyNoItems", { mode: modeName }));
-  if (nothing) notes.push(t("setups.copyNothing", { mode: modeName }));
+  if (nothing && !unknown) notes.push(t("setups.copyNothing", { mode: modeName }));
   const laneValue = to.lane ?? "none";
   return (
     <div className="flex flex-col gap-2 rounded-8 bg-inset px-3 py-2.5 hairline">
@@ -266,11 +303,15 @@ function CopyEditor({
           />
         )}
       </div>
-      {notes.map((note) => (
-        <p key={note} className="text-[12px] leading-4 text-fg-muted">
-          {note}
-        </p>
-      ))}
+      {/* Read out as the mode or lane changes, and with 复制 when it takes the focus: a copy
+          replaces a setup there without asking again. */}
+      <div id={notesId} aria-live="polite" className="flex flex-col gap-2 empty:-mt-2">
+        {notes.map((note) => (
+          <p key={note} className="text-[12px] leading-4 text-fg-muted">
+            {note}
+          </p>
+        ))}
+      </div>
       <div className="flex items-center justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onCancel}>
           {t("common.cancel")}
@@ -280,8 +321,9 @@ function CopyEditor({
           variant="accent"
           icon={Copy}
           data-action="copyDo"
+          aria-describedby={notes.length > 0 ? notesId : undefined}
           loading={busy}
-          disabled={same || nothing}
+          disabled={blocked || same || nothing || unknown}
           onClick={() => onCopy(to)}
         >
           {t("setups.copyDo")}
@@ -371,19 +413,21 @@ export function SetupsSection() {
   }, [list, catalog]);
   const taken = useMemo(() => new Set((list ?? []).map((saved) => keyOf(saved.key))), [list]);
 
-  /** Runs a change of `saved`. Done, the focus goes to `done`: the setup next to a deleted one, the
-   *  button that opened an editor; failed, it stays on the button that asked. */
+  /** Runs a change of `saved`, one at a time: `call` answers with the list and what to say. Done,
+   *  the focus goes to `done`: the setup next to a deleted one, the button that opened an editor;
+   *  failed, it stays on the button that asked. */
   const run = async (
     saved: SavedSetup,
     action: NonNullable<Busy>["action"],
-    call: () => Promise<SavedSetup[]>,
-    said: string,
+    call: () => Promise<{ setups: SavedSetup[]; said: string }>,
     done: Spot,
   ) => {
+    if (busy !== null) return;
     const key = keyOf(saved.key);
     setBusy({ key, action });
     try {
-      setList(await call());
+      const { setups, said } = await call();
+      setList(setups);
       setOpen(null);
       refocus.current = done;
       // The automation page counts the setups.
@@ -400,6 +444,9 @@ export function SetupsSection() {
         toast(t("setups.gone"), "danger");
       } else if (errorCode(error) === "stale" || errorCode(error) === "busy") {
         toast(t("setups.updateOff"), "danger");
+      } else if (errorCode(error) === "notConnected" && action !== "update") {
+        // Spells for another mode, before a client said what it offers.
+        toast(t("setups.needsClient"), "danger");
       } else {
         toast(errorMessage(error), "danger");
       }
@@ -422,8 +469,10 @@ export function SetupsSection() {
     void run(
       saved,
       "delete",
-      () => store.backend.call("delete_loadout_preset", { key: saved.key }),
-      t("setups.deleted"),
+      async () => ({
+        setups: await store.backend.call("delete_loadout_preset", { key: saved.key }),
+        said: t("setups.deleted"),
+      }),
       { key: next ? keyOf(next.key) : null, action: "spells" },
     );
   };
@@ -498,7 +547,7 @@ export function SetupsSection() {
                         size="sm"
                         variant="accent"
                         icon={RefreshCw}
-                        title={t("setups.updateHint")}
+                        title={updateHint(saved.key.mode, t)}
                         data-action="update"
                         loading={working("update")}
                         disabled={busy !== null}
@@ -506,8 +555,15 @@ export function SetupsSection() {
                           void run(
                             saved,
                             "update",
-                            () => store.backend.call("update_loadout_preset", { key: saved.key }),
-                            t("setups.updated"),
+                            async () => {
+                              const update = await store.backend.call("update_loadout_preset", {
+                                key: saved.key,
+                              });
+                              return {
+                                setups: update.setups,
+                                said: updatedText(update, saved.key.mode, t),
+                              };
+                            },
                             { key, action: "update" },
                           )
                         }
@@ -554,7 +610,12 @@ export function SetupsSection() {
                       onKeyDown={(event) => {
                         if (event.key === "Enter" && event.repeat) event.preventDefault();
                       }}
-                      onClick={() => remove(saved)}
+                      // A double click's second click lands on the button already asking: only
+                      // the first counts (a click from the keyboard counts none, `detail` 0).
+                      onClick={(event) => {
+                        if (event.detail > 1) return;
+                        remove(saved);
+                      }}
                     >
                       {asking ? t("setups.confirmDelete") : null}
                     </Button>
@@ -568,17 +629,19 @@ export function SetupsSection() {
                     <SpellsEditor
                       saved={saved}
                       busy={working("spells")}
+                      blocked={busy !== null && !working("spells")}
                       onCancel={() => close(key, "spells")}
                       onSave={(spells) =>
                         void run(
                           saved,
                           "spells",
-                          () =>
-                            store.backend.call("set_loadout_preset_spells", {
+                          async () => ({
+                            setups: await store.backend.call("set_loadout_preset_spells", {
                               key: saved.key,
                               spells,
                             }),
-                          t("setups.spellsSaved"),
+                            said: t("setups.spellsSaved"),
+                          }),
                           { key, action: "spells" },
                         )
                       }
@@ -591,14 +654,20 @@ export function SetupsSection() {
                       saved={saved}
                       taken={taken}
                       busy={working("copy")}
+                      blocked={busy !== null && !working("copy")}
                       onCancel={() => close(key, "copy")}
                       onCopy={(to) =>
                         void run(
                           saved,
                           "copy",
-                          () => store.backend.call("copy_loadout_preset", { from: saved.key, to }),
-                          t("setups.copied", {
-                            where: `${name(saved.key.championId)} · ${where(to)}`,
+                          async () => ({
+                            setups: await store.backend.call("copy_loadout_preset", {
+                              from: saved.key,
+                              to,
+                            }),
+                            said: t("setups.copied", {
+                              where: `${name(saved.key.championId)} · ${where(to)}`,
+                            }),
                           }),
                           { key, action: "copy" },
                         )

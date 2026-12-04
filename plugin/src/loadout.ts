@@ -10,6 +10,7 @@ import type {
   ItemsLeft,
   Language,
   LoadoutAction,
+  LoadoutDone,
   LoadoutTarget,
   LoadoutView,
   Rates,
@@ -98,7 +99,14 @@ export function currentIs(view: LoadoutView): "mine" | "recommended" | "changed"
   const spells = (want: readonly number[] | null | undefined) => sameSpells(current.spells, want);
   const firstRunes = recommended?.runes[0]?.page;
   const firstSpells = recommended?.spells[0]?.spells;
-  if (mine && runes(mine.runes ?? firstRunes) && spells(mine.spells ?? firstSpells)) return "mine";
+  // A setup with items only has no say in the runes and spells.
+  if (
+    mine &&
+    (mine.runes || mine.spells) &&
+    runes(mine.runes ?? firstRunes) &&
+    spells(mine.spells ?? firstSpells)
+  )
+    return "mine";
   if (recommended && runes(firstRunes) && spells(firstSpells)) return "recommended";
   return "changed";
 }
@@ -489,25 +497,41 @@ export function answerText(
       ok: false,
     };
   }
-  // Back to recommended: the recommended item set went up with it, or why the item sets stayed.
-  if (action === "restoreRecommended" && done?.itemsLeft)
+  // Back to recommended: what of the recommendation went up (no runes in Hextech ARAM, nothing of
+  // an empty one), and why the item sets stayed where they did.
+  if (action === "restoreRecommended")
     return {
-      text: textWith(language, "loadoutRestoredItemsLeft", {
-        why: text(language, ITEMS_LEFT[done.itemsLeft]),
-      }),
+      text: done ? restoredText(done, language) : text(language, "loadoutRestored"),
       ok: true,
     };
   const key =
     action === "saveMine"
       ? "loadoutSaved"
-      : action === "restoreRecommended"
-        ? done?.itemSet
-          ? "loadoutRestoredWithItems"
-          : "loadoutRestored"
-        : action === "writeItemSet"
-          ? "loadoutItemSetWritten"
-          : "loadoutApplied";
+      : action === "writeItemSet"
+        ? "loadoutItemSetWritten"
+        : "loadoutApplied";
   return { text: text(language, key), ok: true };
+}
+
+/** What back to recommended put up, as `done` says, named in the language's way. */
+function restoredText(done: LoadoutDone, language: Language): string {
+  const names: string[] = [];
+  if (done.runes === "written") names.push(text(language, "loadoutWhatRunes"));
+  if (done.spells) names.push(text(language, "loadoutWhatSpells"));
+  if (done.itemSet) names.push(text(language, "loadoutWhatItems"));
+  const what =
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(text(language, "loadoutWhatSep"))}${text(language, "loadoutWhatAnd")}${names.at(-1)}`;
+  if (done.itemsLeft) {
+    const why = text(language, ITEMS_LEFT[done.itemsLeft]);
+    return what
+      ? textWith(language, "loadoutRestoredItemsLeft", { what, why })
+      : textWith(language, "loadoutRestoredOnlyItemsLeft", { why });
+  }
+  return what
+    ? textWith(language, "loadoutRestoredParts", { what })
+    : text(language, "loadoutRestored");
 }
 
 /** Why back to recommended left the item sets as they were. */

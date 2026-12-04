@@ -54,6 +54,7 @@ import {
   sourceOff,
   isRift,
   listParts,
+  mineHints,
   rate,
   rateTone,
   restoredText,
@@ -912,6 +913,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
     }
   };
   const mine = loadout.mine;
+  const hints = mineHints(loadout.takesRunes);
   const what = mine ? listParts(setupHolds(mine), t) : "";
   // Only what the rule will do: with it off, or not for this mode, nothing goes up by itself.
   const line = mine
@@ -941,7 +943,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
       <Button
         size="sm"
         icon={Save}
-        title={t("loadout.saveMineHint")}
+        title={t(hints.save)}
         loading={busy === "saveMine"}
         disabled={busy !== null}
         onClick={() =>
@@ -970,7 +972,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
           size="sm"
           variant="ghost"
           icon={RotateCcw}
-          title={t("loadout.restoreHint")}
+          title={t(hints.restore)}
           loading={busy === "restoreRecommended"}
           disabled={busy !== null}
           onClick={() => void run({ kind: "restoreRecommended" }, "loadout.restored")}

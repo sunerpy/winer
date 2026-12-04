@@ -161,9 +161,11 @@ pub fn typescript() -> String {
         loadout::ItemBuild,
         loadout::ItemBlock,
         loadout::ItemCount,
-        // 设置 › 我的方案: each setup with what it is for, and the spells each mode offers.
+        // 设置 › 我的方案: each setup with what it is for, what an update took from the client,
+        // and the spells each mode offers.
         loadout::PresetKey,
         loadout::SavedSetup,
+        loadout::SetupUpdate,
         view::ModeSpells,
         loadout::RecommendationState,
         loadout::LoadoutRecommendation,

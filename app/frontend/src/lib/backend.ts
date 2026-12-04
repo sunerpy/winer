@@ -50,6 +50,7 @@ import type {
   RunePage,
   SavedSetup,
   Settings,
+  SetupUpdate,
   SkinChoice,
   Snapshot,
   StorageReport,
@@ -159,8 +160,8 @@ export interface Commands {
   copy_loadout_preset: Command<{ from: PresetKey; to: PresetKey }, SavedSetup[]>;
   set_loadout_preset_spells: Command<{ key: PresetKey; spells: [number, number] }, SavedSetup[]>;
   /** The client's current runes, spells and items into the setup, in champ select with its
-   *  champion in hand. */
-  update_loadout_preset: Command<{ key: PresetKey }, SavedSetup[]>;
+   *  champion in hand: the list, with what went in. */
+  update_loadout_preset: Command<{ key: PresetKey }, SetupUpdate>;
   // The callout typed into the game's chat.
   /** What the callout's shortcut would type in the game, with the user's own form. */
   preview_game_callout: Command<{ rule: CalloutRule; general: General }, string[]>;

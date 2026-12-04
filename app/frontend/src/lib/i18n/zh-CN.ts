@@ -1066,17 +1066,22 @@ export const zhCN = {
   "loadout.saveMine": "保存为我的方案",
   "loadout.saveMineHint":
     "把客户端里现在的符文页和召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
+  "loadout.saveMineHintSpells":
+    "把客户端里现在的召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
   "loadout.applyMine": "应用我的方案",
   "loadout.restore": "恢复推荐",
   "loadout.restoreHint":
     "删掉这里显示的方案，换上推荐的符文和召唤师技能；打开了配装推荐时，同时写入推荐出装",
+  "loadout.restoreHintSpells":
+    "删掉这里显示的方案，换上推荐的召唤师技能；打开了配装推荐时，同时写入推荐出装",
   "loadout.savedMine": "已保存为我的方案，以后这个英雄在这个模式会先用它",
   "loadout.savedMineOff":
     "已保存为我的方案；在自动化里为这个模式打开「自动配置符文和召唤师技能」后，锁定英雄时会先用它",
   "loadout.appliedMine": "已应用我的方案",
   "loadout.restored": "已恢复推荐",
-  "loadout.restoredWithItems": "已恢复推荐的符文、召唤师技能和出装",
-  "loadout.restoredItemsLeft": "已恢复推荐的符文和召唤师技能；装备方案没有改动：{why}",
+  "loadout.restoredParts": "已恢复推荐的{what}",
+  "loadout.restoredItemsLeft": "已恢复推荐的{what}；装备方案没有改动：{why}",
+  "loadout.restoredOnlyItemsLeft": "已恢复推荐；装备方案没有改动：{why}",
   "loadout.itemsLeft.buildsOff": "配装推荐已关闭",
   "loadout.itemsLeft.noItemSets": "这个模式不写入装备方案",
   "loadout.itemsLeft.noBuild": "没有拿到推荐出装",
@@ -1185,11 +1190,17 @@ export const zhCN = {
   "setups.noItems": "没有出装",
   "setups.savedAt": "保存于 {time}",
   "setups.update": "从当前更新",
-  "setups.updateHint":
-    "用客户端里现在的符文和召唤师技能更新这套方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留原来的出装，原来没有出装的用推荐出装",
+  "setups.updateHint": "用客户端里现在的{what}更新这套方案",
+  "setups.updateHintItems":
+    "。出装取自这次选人里 winer 写入的装备方案；没写入过就保留原来的出装，原来没有出装的用推荐出装",
   "setups.updateOff": "英雄选择中选了这个英雄、模式也相同时，才能从客户端更新",
-  "setups.updated":
-    "已用客户端里现在的符文和召唤师技能更新；出装取自这次选人里 winer 写入的装备方案，没写入过就保留原来的，原来没有的用推荐出装",
+  "setups.updated": "已用客户端里现在的{what}更新这套方案",
+  "setups.updatedNothing": "已更新这套方案",
+  "setups.updatedRunesKept": "；没读到完整的符文页，保留了原来的符文",
+  "setups.updatedItems":
+    "；出装取自这次选人里 winer 写入的装备方案，没写入过就保留原来的，原来没有的用推荐出装",
+  "setups.needsClient":
+    "winer 还不知道那个模式能用哪些召唤师技能：先连上客户端，winer 读到之后再试",
   "setups.spells": "改召唤师技能",
   "setups.spellsPick": "选两个召唤师技能",
   "setups.spellsNone": "连上客户端后，才能列出这个模式能用的召唤师技能。",
@@ -1200,6 +1211,8 @@ export const zhCN = {
   "setups.copyReplace": "那里已经有一套方案，复制后会替换它。",
   "setups.copyNoRunes": "海克斯大乱斗没有符文页，不复制符文。",
   "setups.copyNoSpells": "{mode}不能用这两个召唤师技能，不复制召唤师技能。",
+  "setups.copyNeedsClient":
+    "winer 还不知道{mode}能用哪些召唤师技能：先连上客户端，才能把带召唤师技能的方案复制过去。",
   "setups.copyNoItems": "{mode}不写入装备方案，不复制出装。",
   "setups.copyNothing": "这套方案没有能用在{mode}的内容。",
   "setups.copyDo": "复制",

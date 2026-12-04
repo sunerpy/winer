@@ -1186,6 +1186,17 @@ export type PresetKey = { championId: number, mode: Mode, lane: Position | null,
 
 export type SavedSetup = { key: PresetKey, setup: Setup, };
 
+export type SetupUpdate = { setups: Array<SavedSetup>, 
+/**
+ * The current rune page went in. Not where the kind of game takes none (Hextech ARAM), nor
+ * while the page is not a full one: the runes saved stay then.
+ */
+runes: boolean, 
+/**
+ * The two spells held went in.
+ */
+spells: boolean, };
+
 export type ModeSpells = { mode: Mode, spells: Array<number>, };
 
 export type RecommendationState = { "state": "loading" } | { "state": "ready", recommendation: LoadoutRecommendation, } | { "state": "off" } | { "state": "nothing" } | { "state": "failed", message: string, };

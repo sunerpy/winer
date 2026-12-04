@@ -9,7 +9,7 @@ import { AppStore, StoreContext } from "../../lib/store";
 import { Toaster } from "../../ui";
 import { SettingsDialog } from "./SettingsDialog";
 
-async function openSetups({ saveAhri = false } = {}) {
+async function openSetups({ saveAhri = false, catalog = true } = {}) {
   const backend = demoBackend({ setups: true });
   // The demo's champ select holds Ahri in a ranked game: her setup there can be taken from it.
   if (saveAhri)
@@ -17,6 +17,14 @@ async function openSetups({ saveAhri = false } = {}) {
       target: { gameId: 1, championId: 103, revision: 1 },
       action: { kind: "saveMine" },
     });
+  // No client connected yet in this run: no catalog says what each mode offers.
+  if (!catalog) {
+    const answer = backend.call.bind(backend) as (command: string, ...args: unknown[]) => unknown;
+    backend.call = ((command: string, ...args: unknown[]) =>
+      command === "get_game_data"
+        ? Promise.resolve(null)
+        : answer(command, ...args)) as typeof backend.call;
+  }
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
   await store.start();
@@ -33,7 +41,12 @@ async function openSetups({ saveAhri = false } = {}) {
   );
   const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });
   const list = await within(dialog).findByRole("list", { name: zhCN["setups.list"] });
-  return { call, dialog, list };
+  return { backend, call, dialog, list };
+}
+
+/** `key`'s text with its `{name}` slots filled, as the window says it. */
+function said(key: keyof typeof zhCN, params: Record<string, string> = {}): string {
+  return zhCN[key].replace(/\{(\w+)\}/g, (slot, name: string) => params[name] ?? slot);
 }
 
 /** The row of the setup a champion, mode and lane name. */
@@ -170,11 +183,40 @@ describe("settings › 我的方案", () => {
         name: zhCN["setups.update"],
       }),
     ).toBe(update[0]);
+    expect(update[0]).toHaveAttribute(
+      "title",
+      "用客户端里现在的符文和召唤师技能更新这套方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留原来的出装，原来没有出装的用推荐出装",
+    );
     await user.click(update[0] as HTMLElement);
     expect(call).toHaveBeenCalledWith("update_loadout_preset", {
       key: { championId: 103, mode: "ranked", lane: null },
     });
-    expect(await screen.findByText(zhCN["setups.updated"])).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "已用客户端里现在的符文和召唤师技能更新这套方案；出装取自这次选人里 winer 写入的装备方案，没写入过就保留原来的，原来没有的用推荐出装",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says the saved runes stay where the client's page was not a full one", async () => {
+    const user = userEvent.setup();
+    const { backend, call, list } = await openSetups({ saveAhri: true });
+    // The page is still being made: only the spells go in.
+    call.mockImplementationOnce((async () => ({
+      setups: await backend.call("list_loadout_presets"),
+      runes: false,
+      spells: true,
+    })) as never);
+    await user.click(
+      within(row(list, "阿狸 · 排位 · 不分路")).getByRole("button", {
+        name: zhCN["setups.update"],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "已用客户端里现在的召唤师技能更新这套方案；没读到完整的符文页，保留了原来的符文；出装取自这次选人里 winer 写入的装备方案，没写入过就保留原来的，原来没有的用推荐出装",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("says what to do while nothing is saved", async () => {
@@ -334,5 +376,108 @@ describe("settings › 我的方案", () => {
     const copied = await within(list).findByRole("listitem", { name: "金克丝 · 其他模式" });
     expect(within(copied).getByText(zhCN["setups.noItems"])).toBeVisible();
     expect(icons(copied, "spells")).toEqual(["闪现", "治疗术"]);
+  });
+
+  it("asks once more and deletes nothing on a double click of the delete button", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const leona = row(list, "蕾欧娜 · 极地大乱斗");
+    await user.dblClick(within(leona).getByRole("button", { name: zhCN["setups.delete"] }));
+    expect(within(leona).getByRole("button", { name: zhCN["setups.confirmDelete"] })).toBeVisible();
+    expect(call).not.toHaveBeenCalledWith("delete_loadout_preset", expect.anything());
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("keeps an open editor's 保存 off while another setup's request is under way", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups({ saveAhri: true });
+    const leona = () => row(list, "蕾欧娜 · 极地大乱斗");
+    // Leona's spells open, the two saved chosen: then Ahri's update goes out and stays out.
+    await user.click(within(leona()).getByRole("button", { name: zhCN["setups.spells"] }));
+    const save = within(leona()).getByRole("button", { name: zhCN["common.save"] });
+    expect(save).toBeEnabled();
+    call.mockImplementationOnce((() => new Promise(() => undefined)) as never);
+    await user.click(
+      within(row(list, "阿狸 · 排位 · 不分路")).getByRole("button", {
+        name: zhCN["setups.update"],
+      }),
+    );
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(call).not.toHaveBeenCalledWith("set_loadout_preset_spells", expect.anything());
+  });
+
+  it("keeps an open editor's 复制 off while another setup's request is under way", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups({ saveAhri: true });
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    const copy = within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] });
+    expect(copy).toBeEnabled();
+    call.mockImplementationOnce((() => new Promise(() => undefined)) as never);
+    await user.click(
+      within(row(list, "阿狸 · 排位 · 不分路")).getByRole("button", {
+        name: zhCN["setups.update"],
+      }),
+    );
+    expect(copy).toBeDisabled();
+    await user.click(copy);
+    expect(call).not.toHaveBeenCalledWith("copy_loadout_preset", expect.anything());
+  });
+
+  it("ties what a copy replaces or leaves behind to its button, read out as it changes", async () => {
+    const user = userEvent.setup();
+    const { list } = await openSetups();
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    const copy = within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] });
+    expect(copy, "nothing to say about a copy to normal games").not.toHaveAttribute(
+      "aria-describedby",
+    );
+    const modes = within(jinx()).getByRole("radiogroup", { name: zhCN["setups.copyMode"] });
+    await user.click(within(modes).getByRole("radio", { name: "海克斯大乱斗" }));
+    expect(copy).toHaveAccessibleDescription(zhCN["setups.copyNoRunes"]);
+    const notes = document.getElementById(copy.getAttribute("aria-describedby") ?? "");
+    expect(notes).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("copies spells to another mode, or changes them, only once a client has said what it offers", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups({ catalog: false });
+    // No catalog: the champions go by their ids.
+    const jinx = () => row(list, "#222 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    const copy = within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] });
+    expect(
+      within(jinx()).getByText(said("setups.copyNeedsClient", { mode: "匹配" })),
+    ).toBeVisible();
+    expect(copy, "another kind of game").toBeDisabled();
+    // Another lane of the same kind of game: the spells go as they are.
+    const modes = within(jinx()).getByRole("radiogroup", { name: zhCN["setups.copyMode"] });
+    await user.click(within(modes).getByRole("radio", { name: "排位" }));
+    const lanes = within(jinx()).getByRole("radiogroup", { name: zhCN["setups.copyLane"] });
+    await user.click(within(lanes).getByRole("radio", { name: "上单" }));
+    expect(copy).toBeEnabled();
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["common.cancel"] }));
+    // Nor can the spells be changed.
+    const leona = row(list, "#89 · 极地大乱斗");
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.spells"] }));
+    expect(within(leona).getByText(zhCN["setups.spellsNone"])).toBeVisible();
+    expect(within(leona).getByRole("button", { name: zhCN["common.save"] })).toBeDisabled();
+    expect(call).not.toHaveBeenCalledWith("copy_loadout_preset", expect.anything());
+  });
+
+  it("says what to do where the core does not know what a mode offers yet", async () => {
+    const user = userEvent.setup();
+    const { call, list } = await openSetups();
+    const jinx = () => row(list, "金克丝 · 排位 · 下路");
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copy"] }));
+    call.mockImplementationOnce((() =>
+      Promise.reject({
+        code: "notConnected",
+        message: "the League client is not connected",
+      })) as never);
+    await user.click(within(jinx()).getByRole("button", { name: zhCN["setups.copyDo"] }));
+    expect(await screen.findByText(zhCN["setups.needsClient"])).toBeInTheDocument();
   });
 });

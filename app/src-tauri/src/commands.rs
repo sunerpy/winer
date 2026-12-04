@@ -13,7 +13,7 @@ use winer_core::{
     export::{self, ExportFormat},
     loadout::{
         LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome, PresetKey,
-        SavedSetup,
+        SavedSetup, SetupUpdate,
     },
     notes::{NoteEntry, NoteTag, PlayerNote},
     plugin::PluginStatus,
@@ -755,12 +755,12 @@ async fn set_loadout_preset_spells<R: Runtime>(
 }
 
 /// Takes the client's current runes, spells and items into the setup `key` names, in champ select
-/// with its champion in hand.
+/// with its champion in hand; says what went in.
 #[tauri::command]
 async fn update_loadout_preset<R: Runtime>(
     app: AppHandle<R>,
     key: PresetKey,
-) -> Result<Vec<SavedSetup>> {
+) -> Result<SetupUpdate> {
     Ok(service(&app).update_loadout_preset(key).await?)
 }
 

@@ -143,12 +143,15 @@ items (in the item set's blocks) and when it was saved. With none saved, the sec
 save one.
 
 - **Change spells**: pick two of the summoner spells the mode offers, then **Save**. What a mode
-  offers follows the client's own spell list; the other modes list Summoner's Rift's. Without a
-  connected client the list is empty, so nothing can be changed.
+  offers follows the client's own spell list; the other modes list Summoner's Rift's. Once winer has
+  been connected to the client since it started, it remembers that list, so spells can be changed
+  after the client is closed too; before that the list is empty, so nothing can be changed.
 - **Copy to…**: choose another mode, and on ranked and normal games a lane, then **Copy**. A setup
   saved there already is named first, and the copy replaces it. Copied to Hextech ARAM a setup
   leaves its runes behind; spells the mode does not offer stay behind too (Smite copied to ARAM,
-  say); copied to the other modes it leaves its items behind, since no item set is written there.
+  say), by the same list: before winer has been connected to the client since it started, a setup
+  with spells goes only to another lane of its own mode, and another mode waits for the client.
+  Copied to the other modes it leaves its items behind, since no item set is written there.
   Otherwise the items go along as they are.
 - **Update from the client**: shown beside a setup only while champ select has its champion in hand
   in a game of the same mode. It updates the setup with the client's current rune page and summoner

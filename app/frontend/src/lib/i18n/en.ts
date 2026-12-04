@@ -1112,18 +1112,24 @@ export const en: Record<MessageKey, string> = {
   "loadout.saveMine": "Save as my setup",
   "loadout.saveMineHint":
     "Keep the client's current rune page and spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
+  "loadout.saveMineHintSpells":
+    "Keep the client's current spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
   "loadout.applyMine": "Apply my setup",
   "loadout.restore": "Back to recommended",
   "loadout.restoreHint":
     "Delete the setup shown here and set up the recommended runes and spells; with Builds on, the recommended item set too",
+  "loadout.restoreHintSpells":
+    "Delete the setup shown here and set up the recommended spells; with Builds on, the recommended item set too",
   "loadout.savedMine": "Saved as your setup: this champion uses it first in this mode from now on",
   "loadout.savedMineOff":
     "Saved as your setup; with Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in",
   "loadout.appliedMine": "Your setup is applied",
   "loadout.restored": "Back to the recommendation",
-  "loadout.restoredWithItems": "Back to the recommended runes, spells and items",
+  "loadout.restoredParts": "Back to the recommended {what}",
   "loadout.restoredItemsLeft":
-    "Back to the recommended runes and spells; the item sets are as they were: {why}",
+    "Back to the recommended {what}; the item sets are as they were: {why}",
+  "loadout.restoredOnlyItemsLeft":
+    "Back to the recommendation; the item sets are as they were: {why}",
   "loadout.itemsLeft.buildsOff": "the build panel is off",
   "loadout.itemsLeft.noItemSets": "no item set is written in this mode",
   "loadout.itemsLeft.noBuild": "no recommended build came back",
@@ -1233,11 +1239,17 @@ export const en: Record<MessageKey, string> = {
   "setups.noItems": "No items",
   "setups.savedAt": "Saved {time}",
   "setups.update": "Update from the client",
-  "setups.updateHint":
-    "Update this setup with the client's current runes and spells. The items come from the item set winer wrote in this champ select; without one, the saved items stay, and a setup with none takes the recommended build",
+  "setups.updateHint": "Update this setup with the client's current {what}",
+  "setups.updateHintItems":
+    ". The items come from the item set winer wrote in this champ select; without one, the saved items stay, and a setup with none takes the recommended build",
   "setups.updateOff": "Only in champ select with this champion in hand, in a game of the same mode",
-  "setups.updated":
-    "Updated with the client's current runes and spells; the items come from the item set winer wrote in this champ select, else the saved ones stay, or the recommended build where there were none",
+  "setups.updated": "Updated with the client's current {what}",
+  "setups.updatedNothing": "The setup is updated",
+  "setups.updatedRunesKept": "; no full rune page was read, so the saved runes stay",
+  "setups.updatedItems":
+    "; the items come from the item set winer wrote in this champ select, else the saved ones stay, or the recommended build where there were none",
+  "setups.needsClient":
+    "winer does not know yet which summoner spells that mode offers: connect the client, then try again once winer has read them",
   "setups.spells": "Change spells",
   "setups.spellsPick": "Choose two summoner spells",
   "setups.spellsNone": "Connect to the client to list the summoner spells of this mode.",
@@ -1248,6 +1260,8 @@ export const en: Record<MessageKey, string> = {
   "setups.copyReplace": "A setup is saved there already; copying replaces it.",
   "setups.copyNoRunes": "Hextech ARAM has no rune page: the runes are not copied.",
   "setups.copyNoSpells": "{mode} does not offer these two summoner spells: they are not copied.",
+  "setups.copyNeedsClient":
+    "winer does not know yet which summoner spells {mode} offers: connect the client to copy a setup with spells there.",
   "setups.copyNoItems": "No item set is written in {mode}: the items are not copied.",
   "setups.copyNothing": "Nothing of this setup can be used in {mode}.",
   "setups.copyDo": "Copy",

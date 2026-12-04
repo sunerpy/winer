@@ -24,6 +24,7 @@ import type {
   SavedSetup,
   Settings,
   Setup,
+  SetupUpdate,
 } from "@winer/shared";
 
 import type { Commands } from "./backend";
@@ -375,7 +376,7 @@ export interface DemoLoadout {
   remove(key: PresetKey): SavedSetup[];
   copy(from: PresetKey, to: PresetKey): SavedSetup[];
   setSpells(key: PresetKey, spells: [number, number]): SavedSetup[];
-  update(key: PresetKey): SavedSetup[];
+  update(key: PresetKey): SetupUpdate;
 }
 
 export function demoLoadout(
@@ -588,7 +589,7 @@ export function demoLoadout(
         savedAt: Date.now(),
       });
       touchedAt(presetKey(key));
-      return list();
+      return { setups: list(), runes: current.runes !== null, spells: true };
     },
   };
 }

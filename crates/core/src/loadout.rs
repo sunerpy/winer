@@ -298,6 +298,19 @@ pub struct SavedSetup {
     pub setup: Setup,
 }
 
+/// What 设置 › 我的方案's update took from the client into a setup, with every setup after it.
+/// The items come as a save takes them, in a kind of game that keeps items ([`has_item_sets`]).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupUpdate {
+    pub setups: Vec<SavedSetup>,
+    /// The current rune page went in. Not where the kind of game takes none (Hextech ARAM), nor
+    /// while the page is not a full one: the runes saved stay then.
+    pub runes: bool,
+    /// The two spells held went in.
+    pub spells: bool,
+}
+
 /// `setup` as a setup for a game of `mode`: without runes where it takes none ([`takes_runes`]),
 /// without spells `allowed` (the spells the mode offers, where known) does not hold, and without
 /// items where its shop has no map for an item set ([`has_item_sets`]). `None` when nothing is
@@ -1029,6 +1042,21 @@ impl Watch {
         })
     }
 
+    /// `champion`'s runes and spells in champ select `game_id` were not set up after all: the
+    /// connection that was to do it ended before its turn. Due again, while still the one marked.
+    pub fn release_loadout(&mut self, game_id: i64, champion: i64) {
+        if self.game_id == game_id && self.loadout == Some(champion) {
+            self.loadout = None;
+        }
+    }
+
+    /// The same for `champion`'s item set.
+    pub fn release_item_set(&mut self, game_id: i64, champion: i64) {
+        if self.game_id == game_id && self.item_set == Some(champion) {
+            self.item_set = None;
+        }
+    }
+
     /// A champ select first seen under way, `session` its first state: the champion already the
     /// player's counts as set up, its runes, spells and item set alike. Nothing tells whether what
     /// the client holds for it is the player's own, so none of it is written over.
@@ -1629,6 +1657,25 @@ mod tests {
         let mut watch = Watch::default();
         watch.loadout_due(&aram(22));
         assert_eq!(watch.loadout_due(&next), Some(22));
+    }
+
+    #[test]
+    fn a_set_up_that_did_not_happen_is_due_again() {
+        let locked = session("finalization");
+        let mut watch = Watch::default();
+        assert_eq!(watch.loadout_due(&locked), Some(236));
+        assert_eq!(watch.item_set_due(&locked), Some(236));
+        // Released for another champion, or another champ select: nothing changes.
+        watch.release_loadout(locked.game_id, 22);
+        watch.release_item_set(locked.game_id + 1, 236);
+        assert_eq!(watch.loadout_due(&locked), None);
+        assert_eq!(watch.item_set_due(&locked), None);
+        // Released for that champion, one half at a time.
+        watch.release_loadout(locked.game_id, 236);
+        assert_eq!(watch.item_set_due(&locked), None);
+        assert_eq!(watch.loadout_due(&locked), Some(236));
+        watch.release_item_set(locked.game_id, 236);
+        assert_eq!(watch.item_set_due(&locked), Some(236));
     }
 
     #[test]

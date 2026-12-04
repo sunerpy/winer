@@ -131,14 +131,21 @@ const STRINGS = {
   loadoutSaved: ["已保存为我的方案", "Saved as your setup"],
   loadoutApplied: ["已应用", "Applied"],
   loadoutRestored: ["已恢复推荐", "Back to the recommendation"],
-  loadoutRestoredWithItems: [
-    "已恢复推荐的符文、召唤师技能和出装",
-    "Back to the recommended runes, spells and items",
-  ],
+  loadoutRestoredParts: ["已恢复推荐的{what}", "Back to the recommended {what}"],
   loadoutRestoredItemsLeft: [
-    "已恢复推荐的符文和召唤师技能；装备方案没有改动：{why}",
-    "Back to the recommended runes and spells; the item sets are as they were: {why}",
+    "已恢复推荐的{what}；装备方案没有改动：{why}",
+    "Back to the recommended {what}; the item sets are as they were: {why}",
   ],
+  loadoutRestoredOnlyItemsLeft: [
+    "已恢复推荐；装备方案没有改动：{why}",
+    "Back to the recommendation; the item sets are as they were: {why}",
+  ],
+  // What a request put up, listed: `符文、召唤师技能和出装`.
+  loadoutWhatRunes: ["符文", "runes"],
+  loadoutWhatSpells: ["召唤师技能", "spells"],
+  loadoutWhatItems: ["出装", "items"],
+  loadoutWhatSep: ["、", ", "],
+  loadoutWhatAnd: ["和", " and "],
   loadoutItemsLeftBuildsOff: ["配装推荐已关闭", "the build panel is off"],
   loadoutItemsLeftNoItemSets: ["这个模式不写入装备方案", "no item set is written in this mode"],
   loadoutItemsLeftNoBuild: ["没有拿到推荐出装", "no recommended build came back"],

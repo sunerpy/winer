@@ -1356,6 +1356,8 @@ impl Service {
             for attempt in 1..=5 {
                 let data = catalog::load(&client.lcu).await;
                 let complete = !data.champions.is_empty() && !data.queues.is_empty();
+                // 设置 › 我的方案 goes by the spells it lists after this client has gone.
+                service.keep_offered_spells(&data);
                 *lock(&client.data) = Some(Arc::new(data));
                 let _ = service.inner.events.send(Event::GameData);
                 // Friends' modes are named from the catalog's queues.

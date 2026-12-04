@@ -10,6 +10,7 @@ import {
   defaultTab,
   hasNumbers,
   listParts,
+  mineHints,
   rate,
   rateTone,
   restoredText,
@@ -197,7 +198,39 @@ describe("build panel", () => {
     expect(zh({ itemsLeft: "noBuild" })).toBe(
       "已恢复推荐的符文和召唤师技能；装备方案没有改动：没有拿到推荐出装",
     );
-    expect(zh({ itemSetsFull: true }), "the full list is said apart").toBe("已恢复推荐");
+    expect(zh({ itemSetsFull: true }), "the full list is said apart").toBe(
+      "已恢复推荐的符文和召唤师技能",
+    );
+    // Only what went up is named: no runes in Hextech ARAM, nothing of an empty recommendation.
+    expect(zh({ runes: null, itemSet: true })).toBe("已恢复推荐的召唤师技能和出装");
+    expect(zh({ runes: null, itemsLeft: "buildsOff" })).toBe(
+      "已恢复推荐的召唤师技能；装备方案没有改动：配装推荐已关闭",
+    );
+    expect(zh({ runes: null, spells: false, itemSet: true })).toBe("已恢复推荐的出装");
+    expect(zh({ runes: null, spells: false, itemsLeft: "buildsOff" })).toBe(
+      "已恢复推荐；装备方案没有改动：配装推荐已关闭",
+    );
+    expect(
+      restoredText(
+        { runes: null, spells: true, itemSet: true, itemSetsFull: false, itemsLeft: null },
+        (key, params) => translate("en", key, params),
+      ),
+    ).toBe("Back to the recommended summoner spells and items");
+  });
+
+  it("names no runes in the setup buttons' hints where the game takes none", () => {
+    const zh = (takesRunes: boolean) => {
+      const hints = mineHints(takesRunes);
+      return [translate("zh-CN", hints.save), translate("zh-CN", hints.restore)];
+    };
+    expect(zh(true)).toEqual([
+      "把客户端里现在的符文页和召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
+      "删掉这里显示的方案，换上推荐的符文和召唤师技能；打开了配装推荐时，同时写入推荐出装",
+    ]);
+    expect(zh(false), "Hextech ARAM").toEqual([
+      "把客户端里现在的召唤师技能存成这个英雄在这个模式的方案。出装取自这次选人里 winer 写入的装备方案；没写入过就保留方案里已有的出装，还没有出装的用推荐出装",
+      "删掉这里显示的方案，换上推荐的召唤师技能；打开了配装推荐时，同时写入推荐出装",
+    ]);
   });
 
   it("names what a setup of the player's holds, its items included", () => {

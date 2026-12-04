@@ -57,20 +57,23 @@ there. The automation switches on the overview list their modes too.
     finished, which cannot go back up.
 
   For the runes winer watches the current page: making another page current, or changing the runes
-  on it, is your change; what winer wrote is not. The client keeps a temporary page with its
+  on it, is your change; what winer wrote is not. Going back to what winer wrote after a change of
+  yours, runes or spells alike, is your change too. The client keeps a temporary page with its
   recommended runes for the champion in hand when there is no page to use, and makes it over for
   the next champion; that is not taken for yours either. Runes and spells you put up with **Apply**
-  in the panel or on the Live game page stay too once the champion is locked in, and a change you
-  made before that does not go back up over them. Whether the client changes the rune page or the
-  spells by itself in champ select, beyond its temporary page, is not measured on a live client yet.
+  in the panel or on the Live game page (**Apply my setup** and **Back to recommended** included)
+  stay too once the champion is locked in, and what you changed of that half before is dropped: it
+  does not go back up, not even after a swap away and back. Whether the client changes the rune page
+  or the spells by itself in champ select, beyond its temporary page, is not measured on a live
+  client yet.
 
 - **Connected after champ select began**: when winer connects to the client with champ select
   already under way (just started, restarted or updated), a champion already locked in is not set
   up: its runes, spells and item set stay as they are, since nothing tells whether what the client
   holds is yours. A champion not locked in yet is set up once it is; what you changed on it before
   winer connected, winer cannot know, and it goes as usual. When the connection drops and comes back
-  in the same champ select, winer goes on where it was: a champion set up is not set up again, and
-  what you changed still stays.
+  in the same champ select, winer goes on where it was: a champion set up is not set up again, one it
+  had not got to before the drop is set up once it is back, and what you changed still stays.
 - **Where the recommendation comes from**:
 
   | Mode           | Recommended runes and spells                                                                    |
@@ -118,11 +121,16 @@ recommendation.
 The items are saved with the runes and spells: where winer wrote an item set for the champion in
 this mode and lane during this champ select, the set as the client holds it now is saved, so if you
 edited it in the client's item-set editor, the edited set is what is saved. Otherwise (the client
-holding only winer's sets of another mode or lane, or of earlier games, included), a setup that
-already has items keeps them, and one without takes the recommended build of the moment for this
-mode and lane (with **Builds** on), or none where there is no recommendation either. To take the
-recommended build instead, delete the setup and save again. After winer restarts, an item set it
-wrote before the restart no longer counts as written in this champ select. No item set is written in
+holding only winer's sets of another mode or lane, or of earlier games, included), the setup the
+panel shows keeps its items where it has some (the one saved with no lane, which every lane falls
+back to, included), and one without takes the recommended build of the moment for this mode and
+lane (with **Builds** on), or none where there is no recommendation either. To take the recommended
+build instead: where winer has not written an item set for the champion in this champ select yet,
+delete the setup and save again; where it has (its setup's items went up once the champion was
+locked in, say), a save after deleting takes that set back from the client, so press **Write the
+item set** in the Live game page's build panel (**Items**) or in the client's runes panel first,
+then **Save as my setup**. After winer restarts, an item set it wrote before the restart no longer
+counts as written in this champ select. No item set is written in
 other modes, and no items are saved there. Once the champion is locked in, in a mode where **Set up
 runes and summoner spells** is on, the saved items go up as the champion's item set, without the
 experimental **Write item sets**.

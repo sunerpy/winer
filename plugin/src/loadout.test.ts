@@ -126,6 +126,12 @@ describe("what the runes panel shows", () => {
       "neither theirs nor the recommendation, which may be the page they always had",
     ).toBe("其他");
     expect(currentIs(loadout({ current: { runes: null, page: "", spells: [4, 32] } }))).toBeNull();
+    // A setup with items only has no say in the runes and spells: those are the recommendation's.
+    const items = { blocks: [{ name: "核心装备", items: [{ id: 3031, count: 1 }] }] };
+    expect(
+      currentIs(loadout({ mine: { runes: null, spells: null, items, savedAt: 1 } })),
+      "the recommendation's, not the setup's",
+    ).toBe("recommended");
   });
 
   it("names where the numbers come from and says the rates the source gives", () => {
@@ -449,6 +455,24 @@ describe("what the runes panel shows", () => {
     ).toBe(
       "Back to the recommended runes and spells; the item sets are as they were: the build panel is off",
     );
+    // Only what went up is named: no runes in Hextech ARAM, nothing of an empty recommendation.
+    expect(restored({ runes: null, itemSet: true }).text).toBe("已恢复推荐的召唤师技能和出装");
+    expect(restored({ runes: null, itemsLeft: "buildsOff" }).text).toBe(
+      "已恢复推荐的召唤师技能；装备方案没有改动：配装推荐已关闭",
+    );
+    expect(restored({ runes: null, spells: false, itemSet: true }).text).toBe("已恢复推荐的出装");
+    expect(restored({ runes: null, spells: false, itemsLeft: "noBuild" }).text).toBe(
+      "已恢复推荐；装备方案没有改动：没有拿到推荐出装",
+    );
+    expect(
+      answerText(
+        result({
+          done: { runes: null, spells: true, itemSet: true, itemSetsFull: false, itemsLeft: null },
+        }),
+        "restoreRecommended",
+        "en",
+      ).text,
+    ).toBe("Back to the recommended spells and items");
     // No room for the rune page, and the list of item sets full too: both, in one line.
     expect(
       answerText(

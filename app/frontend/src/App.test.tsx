@@ -1436,7 +1436,7 @@ describe("loadout", () => {
       action: { kind: "restoreRecommended" },
     });
     // With the build panel on, winer's recommended item set went up too.
-    expect(await screen.findByText(zhCN["loadout.restoredWithItems"])).toBeInTheDocument();
+    expect(await screen.findByText("已恢复推荐的符文、召唤师技能和出装")).toBeInTheDocument();
     expect(await within(bar).findByText(zhCN["loadout.mineNone"])).toBeInTheDocument();
   });
 
