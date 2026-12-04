@@ -801,6 +801,9 @@ pub struct LoadoutView {
     pub current: LoadoutCurrent,
     /// The user's own setup for the champion, kind of game and lane (我的方案).
     pub mine: Option<Setup>,
+    /// The lane `mine` was saved for; `None` for the one every lane falls back to (saved with no
+    /// lane assigned) and off the Rift.
+    pub mine_lane: Option<Position>,
     pub recommendation: RecommendationState,
     /// What winer set up for this champion in this champ select, by itself or when asked.
     pub applied: Option<AppliedLoadout>,
@@ -809,7 +812,7 @@ pub struct LoadoutView {
     pub assets: Vec<crate::view::AssetInfo>,
 }
 
-/// What 自动配置符文和召唤师技能 does for the champion in hand once it is the player's.
+/// What 自动应用我的方案 does for the champion in hand once it is the player's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum LoadoutAuto {
@@ -1588,10 +1591,13 @@ mod tests {
         let mut rule = Automation::default();
         assert_eq!(
             LoadoutAuto::of(&rule, Mode::Ranked),
-            LoadoutAuto::Off,
-            "off by default"
+            LoadoutAuto::Mine,
+            "my setups by default, no recommendation"
         );
-        rule.loadout.enabled = true;
+        rule.loadout.apply_mine = false;
+        assert_eq!(LoadoutAuto::of(&rule, Mode::Ranked), LoadoutAuto::Off);
+        rule.loadout.apply_mine = true;
+        rule.loadout.recommended = true;
         rule.scopes.loadout = vec![Mode::Ranked, Mode::Other];
         assert_eq!(
             LoadoutAuto::of(&rule, Mode::Ranked),

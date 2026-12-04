@@ -287,8 +287,8 @@ pub struct Automation {
     pub bench: BenchRule,
     /// The kinds of game each rule acts in; a switched-on rule does nothing elsewhere.
     pub scopes: Scopes,
-    /// Runes and summoner spells set up once a champion is the player's: the user's own setup, else
-    /// the recommendation (`loadout`).
+    /// Runes and summoner spells set up once a champion is the player's: the user's own setup, and
+    /// the recommendation where that switch is on (`loadout`).
     pub loadout: LoadoutRule,
     /// Experimental: write winer's item set for a champion once it is locked in (`loadout`).
     pub item_sets: bool,
@@ -303,9 +303,9 @@ impl Automation {
         self.play_again && self.scopes.covers(Scoped::PlayAgain, mode)
     }
 
-    /// Whether runes and spells are set up in a game of `mode`.
+    /// Whether runes and spells are set up in a game of `mode` (自动应用我的方案).
     pub fn restores_loadout(&self, mode: Option<Mode>) -> bool {
-        self.loadout.enabled && self.scopes.covers(Scoped::Loadout, mode)
+        self.loadout.apply_mine && self.scopes.covers(Scoped::Loadout, mode)
     }
 
     /// Whether winer's item set is written by itself in a game of `mode`.
@@ -902,6 +902,9 @@ pub struct PluginSettings {
     /// In the client's champ select, a panel at the bottom right with the runes and spells the
     /// player has, winer's recommendation and their own setup, and buttons that set them up.
     pub loadout_panel: bool,
+    /// 每次选人自动展开: that panel starts unfolded at each champ select; off, folded, a click on its
+    /// head unfolding it. Either way what the user does with it lasts that champ select only.
+    pub loadout_panel_open: bool,
 }
 
 impl Default for PluginSettings {
@@ -918,6 +921,7 @@ impl Default for PluginSettings {
             // The history panel in the client.
             history_in_client: true,
             loadout_panel: true,
+            loadout_panel_open: true,
         }
     }
 }
@@ -957,22 +961,60 @@ impl Default for RankDisguise {
 
 // Runes, spells, builds and item sets (`loadout`, `builds`).
 
-/// In champ select, set up the runes and summoner spells last played on the champion in this kind
-/// of game, once the champion is locked in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
+/// In champ select, once the champion is the player's: the user's own setup for it in this kind of
+/// game and lane (我的方案) goes up, and winer's recommendation where they saved none, or for a
+/// half the setup lacks. Read through `LoadoutRuleFile`, which brings a file from before the rename
+/// over.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct LoadoutRule {
-    pub enabled: bool,
-    /// With nothing remembered for the champion, use the client's own recommended page.
+    /// 自动应用我的方案: the user's own setup goes up. On by default.
+    pub apply_mine: bool,
+    /// 没有我的方案时用推荐: the recommendation goes up where the user saved no setup, and for the
+    /// half a setup lacks. Off by default.
     pub recommended: bool,
 }
 
 impl Default for LoadoutRule {
     fn default() -> Self {
         Self {
-            enabled: false,
-            recommended: true,
+            apply_mine: true,
+            recommended: false,
         }
+    }
+}
+
+/// `automation.loadout` as a file holds it. Up to 0.0.27 the rule was 自动配置符文和召唤师技能,
+/// `enabled` (off by default, `recommended` on by default); a file written since names it
+/// `applyMine`, which is how the two are told apart. From an older file every user gets their own
+/// setups put up, and the recommendation stays only where the old rule was on with it: one who had
+/// the rule off does not start getting recommendations.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct LoadoutRuleFile {
+    apply_mine: Option<bool>,
+    enabled: Option<bool>,
+    recommended: Option<bool>,
+}
+
+impl From<LoadoutRuleFile> for LoadoutRule {
+    fn from(file: LoadoutRuleFile) -> Self {
+        match file.apply_mine {
+            Some(apply_mine) => Self {
+                apply_mine,
+                recommended: file.recommended.unwrap_or(Self::default().recommended),
+            },
+            None => Self {
+                apply_mine: true,
+                recommended: file.enabled.unwrap_or(false) && file.recommended.unwrap_or(true),
+            },
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for LoadoutRule {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        LoadoutRuleFile::deserialize(deserializer).map(Self::from)
     }
 }
 
@@ -2092,6 +2134,113 @@ mod tests {
     }
 
     #[test]
+    fn the_runes_panel_unfolds_at_each_champ_select_unless_switched_off() {
+        assert!(PluginSettings::default().loadout_panel_open);
+        let old: Settings = serde_json::from_str(r#"{"plugin":{"loadoutPanel":true}}"#).unwrap();
+        assert!(
+            old.plugin.loadout_panel_open,
+            "a file from before it gets it on"
+        );
+        let off: Settings =
+            serde_json::from_str(r#"{"plugin":{"loadoutPanelOpen":false}}"#).unwrap();
+        assert!(!off.normalized().plugin.loadout_panel_open);
+    }
+
+    /// The rule's two switches as a file `json` gives them (`automation.loadout`).
+    fn loadout_rule(json: &str) -> (bool, bool) {
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        let rule = settings.automation.loadout;
+        (rule.apply_mine, rule.recommended)
+    }
+
+    #[test]
+    fn my_setups_go_up_by_default_and_a_file_from_before_the_rename_is_brought_over() {
+        // A fresh install: my setups go up, the recommendation does not.
+        let rule = Settings::default().automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+        let dir = tempfile::tempdir().unwrap();
+        let fresh = SettingsStore::open(dir.path().join("settings.json")).get();
+        let rule = fresh.automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+
+        // Up to 0.0.27 the rule was 自动配置符文和召唤师技能 (`enabled`): everyone gets their setups
+        // put up now; the recommendation stays only where that rule was on with it.
+        let old = |rule: &str| loadout_rule(&format!(r#"{{"automation":{{"loadout":{rule}}}}}"#));
+        assert_eq!(
+            old(r#"{"enabled":false,"recommended":true}"#),
+            (true, false),
+            "the rule off: no recommendation starts now"
+        );
+        assert_eq!(old(r#"{"enabled":true,"recommended":true}"#), (true, true));
+        assert_eq!(
+            old(r#"{"enabled":true,"recommended":false}"#),
+            (true, false)
+        );
+        assert_eq!(
+            old(r#"{"enabled":true}"#),
+            (true, true),
+            "the recommendation was on by default then"
+        );
+        assert_eq!(old(r#"{"recommended":true}"#), (true, false));
+        assert_eq!(old("{}"), (true, false));
+        assert_eq!(
+            loadout_rule(r#"{"automation":{"scopes":{"accept":["ranked"]}}}"#),
+            (true, false),
+            "a file from before the rule"
+        );
+
+        // A file this version wrote keeps both switches as the user left them, both off too.
+        for (apply_mine, recommended) in
+            [(false, false), (false, true), (true, true), (true, false)]
+        {
+            let mut settings = Settings::default();
+            settings.automation.loadout = LoadoutRule {
+                apply_mine,
+                recommended,
+            };
+            let written = serde_json::to_value(&settings).unwrap();
+            let loadout = &written["automation"]["loadout"];
+            assert_eq!(loadout["applyMine"], apply_mine);
+            assert!(
+                loadout.get("enabled").is_none(),
+                "the old name is not written"
+            );
+            let read: Settings = serde_json::from_value(written).unwrap();
+            let rule = read.automation.loadout;
+            assert_eq!(
+                (rule.apply_mine, rule.recommended),
+                (apply_mine, recommended)
+            );
+        }
+        // The new name wins over an old one beside it.
+        assert_eq!(
+            old(r#"{"applyMine":false,"enabled":true,"recommended":true}"#),
+            (false, true)
+        );
+
+        // Through the store: an old file is brought over as it is read, and written in the new
+        // form once the settings are saved.
+        let path = dir.path().join("old.json");
+        std::fs::write(
+            &path,
+            r#"{"automation":{"loadout":{"enabled":false,"recommended":true}}}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::open(&path);
+        let rule = store.get().automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+        let mut settings = store.get();
+        settings.automation.loadout.apply_mine = false;
+        store.set(settings).unwrap();
+        let rule = SettingsStore::open(&path).get().automation.loadout;
+        assert_eq!(
+            (rule.apply_mine, rule.recommended),
+            (false, false),
+            "switched off since: it stays off"
+        );
+    }
+
+    #[test]
     fn the_history_panel_in_the_client_starts_on_and_can_be_switched_off() {
         assert!(PluginSettings::default().history_in_client);
         let old: Settings =
@@ -2106,10 +2255,10 @@ mod tests {
     }
 
     #[test]
-    fn loadouts_and_item_sets_start_off_and_act_only_where_they_can() {
+    fn my_setups_start_on_item_sets_off_and_each_acts_only_where_it_can() {
         let settings = Settings::default();
         let automation = &settings.automation;
-        assert!(!automation.loadout.enabled && automation.loadout.recommended);
+        assert!(automation.loadout.apply_mine && !automation.loadout.recommended);
         assert!(!automation.item_sets);
         assert!(
             settings.builds.enabled,
@@ -2123,7 +2272,7 @@ mod tests {
         assert!(!Scoped::ItemSets.applicable().contains(&Mode::Other));
 
         let mut on = Settings::default();
-        on.automation.loadout.enabled = true;
+        on.automation.loadout.apply_mine = true;
         on.automation.item_sets = true;
         on.automation.scopes.loadout = vec![Mode::Arena, Mode::Aram, Mode::Ranked];
         let on = on.normalized();
@@ -2137,7 +2286,7 @@ mod tests {
         assert!(on.automation.writes_item_sets(Some(Mode::Arena)));
         assert!(!on.automation.writes_item_sets(Some(Mode::Other)));
 
-        // A file from before these existed keeps them off and scoped everywhere they can act.
+        // A file from before these existed gets them scoped everywhere they can act.
         let old: Settings =
             serde_json::from_str(r#"{"automation":{"scopes":{"accept":["ranked"]}}}"#).unwrap();
         assert_eq!(old.automation.scopes.loadout, Scoped::Loadout.applicable());

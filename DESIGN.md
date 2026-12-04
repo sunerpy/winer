@@ -125,8 +125,9 @@ Footer entries: the theme switch (opens a menu) and 设置 Settings (opens a dia
 `aria-haspopup="dialog"`, never `aria-current`). Collapse lives in the brand row, not the footer.
 
 The settings dialog's sections are 外观, 通用, 我的方案, 评级 and 关于, a vertical tab rail on the left.
-我的方案 lists the user's saved setups by champion, one row each with hairlines between: the 36px
-champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
+我的方案 opens with 自动应用我的方案, the Automation page's own switch in a Row whose help says its modes
+and 没有我的方案时用推荐 are set on that page, then lists the user's saved setups by champion, one row
+each with hairlines between: the 36px champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
 under it the keystone (22px) and the two styles (14px), the two spells and the items (20px, a small gap
 between the item set's blocks), a `fg-subtle` word where a part is missing. The row's actions sit at
 its right: 从当前更新 (accent, only on the setups of the champion in hand in its mode), 改召唤师技能
@@ -409,6 +410,15 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   and length, K / D / A, MVP and SVP as chips after the queue; 在 winer 中查看完整战绩 at the foot.
   One card at a time; it takes the focus and gives it back, and Esc, its ✕, a second click on the
   player, leaving the lobby or champ select, and the match-found dialog close it.
+- **Runes panel in the client.** 264px at the client's bottom right in champ select, in the
+  plugin's panel frame, top to bottom: 当前 (the page and spells on an inset strip, a tag saying
+  whose they are); 我的方案 with its mode and lane in `fg-muted` and one row of the setup's keystone
+  and styles (none in Hextech ARAM), spells, 出装 N 件 and 应用; 推荐 with its options; the setup's
+  buttons; the status line. The first button reads 更新我的方案 once there is a setup, 保存为我的方案
+  before, and turns gold while the client holds other runes or spells than the setup; after a
+  recommended page or pair of spells goes up, the status line asks whether to keep it, naming that
+  button. Its title folds it. On 客户端增强, 每次选人自动展开 is an indented row under the panel's
+  switch, disabled while that is off: on, each champ select starts unfolded; off, folded.
 - **Sides.** On a map of two sides a team carries its side: the board's switch says 我方 · 红色方,
   a lone team a `side-blue` or `side-red` dot and its name. The callout's first line names the side
   (【蓝色方】) before the opening line. In the client the local player's line starts with the same

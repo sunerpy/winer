@@ -97,6 +97,25 @@ describe("settings › 我的方案", () => {
     expect(within(list).queryByRole("button", { name: zhCN["setups.update"] })).toBeNull();
   });
 
+  it("switches 自动应用我的方案 at the top, the same setting as the Automation page's", async () => {
+    const user = userEvent.setup();
+    const { call, dialog } = await openSetups();
+    const rule = within(dialog).getByRole("switch", { name: "自动应用我的方案" });
+    expect(rule).toBeChecked();
+    expect(within(dialog).getByText(zhCN["setups.ruleHint"])).toBeVisible();
+    await user.click(rule);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("set_settings", {
+        settings: expect.objectContaining({
+          automation: expect.objectContaining({
+            loadout: { applyMine: false, recommended: true },
+          }),
+        }),
+      }),
+    );
+    expect(rule).not.toBeChecked();
+  });
+
   it("deletes a setup after asking once more", async () => {
     const user = userEvent.setup();
     const { call, list } = await openSetups();

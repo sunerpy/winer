@@ -1062,12 +1062,17 @@ impl Service {
         let champion = loadout::champion_in_hand(session)?;
         let lane = lane_of(session, mode);
         let held = loadout::held_champion(session) == Some(champion);
-        let mine = self
+        let found = self
             .inner
             .loadout
             .presets
-            .find(&loadout::preset_keys(champion, mode, lane))
-            .map(|(_, setup)| setup);
+            .find(&loadout::preset_keys(champion, mode, lane));
+        // The lane's own setup, or the one every lane falls back to: the panels name which.
+        let mine_lane = found
+            .as_ref()
+            .and_then(|(key, _)| PresetKey::parse(key))
+            .and_then(|key| key.lane);
+        let mine = found.map(|(_, setup)| setup);
         let key = RecommendationKey {
             game_id: session.game_id,
             champion,
@@ -1129,6 +1134,7 @@ impl Service {
             takes_runes: loadout::takes_runes(mode),
             current,
             mine,
+            mine_lane,
             recommendation,
             applied,
             assets,
@@ -2926,7 +2932,7 @@ mod tests {
         std::fs::write(&old, b"{ not json").unwrap();
         let (service, client) = (service(&dir), client(&[3120]));
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         service.set_settings(settings).unwrap();
         service.loadout_champ_select(&client, &locked());
         service.loadout_phase(Phase::GameStart);
@@ -2950,11 +2956,14 @@ mod tests {
         let session = locked();
         assert_eq!(queue_mode(&client, session.queue_id), Some(Mode::Aram));
         // Off: the champion is not used up, so turning the rules on still acts on it.
+        let mut off = service.settings();
+        off.automation.loadout.apply_mine = false;
+        service.set_settings(off).unwrap();
         service.loadout_champ_select(&client, &session);
         assert_eq!(still_due(&service, &session), (true, true));
 
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.item_sets = true;
         settings.automation.scopes.loadout = vec![Mode::Ranked];
         settings.automation.scopes.item_sets = vec![Mode::Ranked];
@@ -3435,9 +3444,11 @@ mod tests {
         let service = service(dir);
         let mut settings = service.settings();
         // Nothing to look up in a test, on the internet or in the client: no recommendation is
-        // asked for, and no page read in the background.
+        // asked for, and no page read in the background. Nothing is set up either, unless a test
+        // turns the rule on.
         settings.builds.enabled = false;
         settings.plugin.loadout_panel = false;
+        settings.automation.loadout.apply_mine = false;
         service.set_settings(settings).unwrap();
         let data = GameData {
             queues: vec![
@@ -3686,6 +3697,7 @@ mod tests {
             Some(&setup),
             "the one without a lane, for bottom too"
         );
+        assert_eq!(view.mine_lane, None, "and the view says it is that one");
         let lane = Setup {
             spells: Some([4, 21]),
             ..setup
@@ -3703,6 +3715,7 @@ mod tests {
             .loadout_view(&client, &session, Some(Mode::Ranked), &settings)
             .unwrap();
         assert_eq!(view.mine, Some(lane), "the lane's own first");
+        assert_eq!(view.mine_lane, Some(Position::Bottom));
         assert_eq!(
             service
                 .loadout_view(&client, &session, Some(Mode::Normal), &settings)
@@ -3730,7 +3743,7 @@ mod tests {
             },
         ));
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.scopes.loadout = vec![Mode::Ranked];
         service.set_settings(settings).unwrap();
     }
@@ -4547,7 +4560,7 @@ mod tests {
     /// setup, and what the player made.
     fn aram_rule(service: &Service, mine: Setup) {
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.loadout.recommended = false;
         settings.automation.scopes.loadout = vec![Mode::Aram];
         service.set_settings(settings).unwrap();
@@ -4745,7 +4758,7 @@ mod tests {
         let (service, client) = in_champ_select_on_fake(&dir, &jhin, &fake);
         // The rule on, no setup and no recommendation: nothing of the rule's own goes up.
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.loadout.recommended = false;
         settings.automation.scopes.loadout = vec![Mode::Aram];
         service.set_settings(settings).unwrap();
@@ -5100,7 +5113,8 @@ mod tests {
         // The rule on for ARAM with the recommendation, Jhin's setup holding runes only: his
         // set-up looks the recommendation up before its turn.
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
+        settings.automation.loadout.recommended = true;
         settings.automation.scopes.loadout = vec![Mode::Aram];
         service.set_settings(settings).unwrap();
         service
@@ -5321,6 +5335,8 @@ mod tests {
     #[test]
     fn the_panel_wants_the_recommendation_only_while_a_plugin_is_connected() {
         let mut settings = Settings::default();
+        // The rule off: only the panel wants it.
+        settings.automation.loadout.apply_mine = false;
         settings.plugin.loadout_panel = true;
         assert!(!wants_loadout(&settings, Mode::Ranked, 0));
         assert!(wants_loadout(&settings, Mode::Ranked, 2));
@@ -5330,7 +5346,7 @@ mod tests {
         );
         settings.plugin.loadout_panel = false;
         assert!(!wants_loadout(&settings, Mode::Ranked, 2));
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.scopes.loadout = vec![Mode::Ranked];
         assert!(wants_loadout(&settings, Mode::Ranked, 0), "the rule's own");
     }
@@ -5958,7 +5974,7 @@ mod tests {
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.scopes.loadout = vec![Mode::Aram];
         settings.automation.item_sets = false;
         settings.builds.enabled = false;
@@ -6438,7 +6454,7 @@ mod tests {
         }
         assert_eq!(queue_mode(&client, 420), Some(Mode::Other));
         let mut settings = service.settings();
-        settings.automation.loadout.enabled = true;
+        settings.automation.loadout.apply_mine = true;
         settings.automation.scopes.loadout = vec![Mode::Other];
         service.set_settings(settings).unwrap();
         // An empty recommendation in hand, as `rule_on` has one, so the views look nothing up.

@@ -1108,8 +1108,9 @@ export const en: Record<MessageKey, string> = {
   "loadout.mineSavedOnly":
     "Your setup for this champion in this mode: {what}. It goes up once the champion is locked in.",
   "loadout.mineSavedOff":
-    "Your setup for this champion in this mode: {what}. With Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in.",
+    "Your setup for this champion in this mode: {what}. With Apply my setup automatically on for this mode in Automation, it goes up once the champion is locked in.",
   "loadout.saveMine": "Save as my setup",
+  "loadout.updateMine": "Update my setup",
   "loadout.saveMineHint":
     "Keep the client's current rune page and spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
   "loadout.saveMineHintSpells":
@@ -1122,7 +1123,7 @@ export const en: Record<MessageKey, string> = {
     "Delete the setup shown here and set up the recommended spells; with Builds on, the recommended item set too",
   "loadout.savedMine": "Saved as your setup: this champion uses it first in this mode from now on",
   "loadout.savedMineOff":
-    "Saved as your setup; with Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in",
+    "Saved as your setup; with Apply my setup automatically on for this mode in Automation, it goes up once the champion is locked in",
   "loadout.appliedMine": "Your setup is applied",
   "loadout.restored": "Back to the recommendation",
   "loadout.restoredParts": "Back to the recommended {what}",
@@ -1156,12 +1157,12 @@ export const en: Record<MessageKey, string> = {
   "loadout.mode": "Mode",
   "loadout.rift": "Summoner's Rift",
   "loadout.section": "Runes and summoner spells",
-  "loadout.rule": "Set up runes and summoner spells",
+  "loadout.rule": "Apply my setup automatically",
   "loadout.ruleHint":
-    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, writing the items saved with it as the item set too; else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up, and only the halves you made nothing for take your setup or the recommendation. When winer connects to the client after champ select began, a champion already locked in is not set up.",
+    "Once a champion is locked in (in ARAM, each time it changes), the setup you saved for it in this mode (and lane, on ranked and normal games) goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up. On by default.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
-    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells; off, it sets up only your own setups.",
+    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells, and the half a setup of yours lacks too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. Off by default: only your own setups go up.",
   "loadout.presets": "My setups: {n}",
   "loadout.presetsHint":
     "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too) with its items, on this computer only. See, change and delete them one by one in Settings › My setups.",
@@ -1180,7 +1181,7 @@ export const en: Record<MessageKey, string> = {
   "loadout.itemSetsSection": "Item sets",
   "loadout.itemSets": "Write item sets",
   "loadout.itemSetsHint":
-    "Once your champion is locked in, writes the build as the champion's item set. Only winer's own sets change; yours stay as they are. A champion whose setup of yours holds items needs no switch: with Set up runes and summoner spells on, its saved items go up once it is locked in.",
+    "Once your champion is locked in, writes the build as the champion's item set. Only winer's own sets change; yours stay as they are. A champion whose setup of yours holds items needs no switch: with Apply my setup automatically on, its saved items go up once it is locked in.",
   "loadout.experimental": "Experimental",
   "loadout.itemSetsNote":
     "Not recommended yet, still an experiment: a set written in champ select is in that game's shop; one written after the game started, from the next game.",
@@ -1227,7 +1228,9 @@ export const en: Record<MessageKey, string> = {
 
   // Settings › My setups: the user's setups one by one.
   "setups.hint":
-    "Each champion's setups are kept per mode, and on ranked and normal games per lane too, on this computer only. With Set up runes and summoner spells on, the setup here goes up first once the champion is locked in. Runes are changed in the client: with a champion in hand in champ select, its setups for that mode offer Update from the client.",
+    "Each champion's setups are kept per mode, and on ranked and normal games per lane too, on this computer only. With Apply my setup automatically on, the setup here goes up once the champion is locked in. Runes are changed in the client: with a champion in hand in champ select, its setups for that mode offer Update from the client.",
+  "setups.ruleHint":
+    "Once a champion is locked in (in ARAM, each one handed out), the setup saved here for it in that mode and lane goes up. Its modes and Use the recommendation without a setup of mine are set on the Automation page.",
   "setups.empty": "No setups saved yet",
   "setups.emptyHint":
     "In champ select, set up the runes and spells you want, then click Save as my setup on the Live page or in the runes panel at the bottom right of the client.",
@@ -1338,7 +1341,10 @@ export const en: Record<MessageKey, string> = {
     "A click on a player in the lobby or in champ select shows their latest games in a panel inside the client; off, it opens their history in winer's window.",
   "overlay.loadoutPanel": "Runes panel in champ select",
   "overlay.loadoutPanelHint":
-    "In champ select, the client shows your runes and summoner spells and the recommended ones at the bottom right, with buttons that apply the recommendation, save your setup or go back to the recommendation. On, winer reads the recommendation for the champion you choose.",
+    "In champ select, the client shows your runes and summoner spells, your setup and the recommendation at the bottom right, with buttons that apply them, save or update your setup, or go back to the recommendation. On, winer reads the recommendation for the champion you choose.",
+  "overlay.loadoutPanelOpen": "Unfold at each champ select",
+  "overlay.loadoutPanelOpenHint":
+    "On, the panel starts unfolded at each champ select; off, it starts folded, and a click on its title unfolds it for that champ select only.",
   // Callout: the shortcut that sends it, and the enemy lines it types into the game's chat.
   "callout.hotkey": "Shortcut to send the callout",
   "callout.hotkeyHint":

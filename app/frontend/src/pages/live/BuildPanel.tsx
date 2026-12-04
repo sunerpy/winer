@@ -953,7 +953,8 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
           )
         }
       >
-        {t("loadout.saveMine")}
+        {/* The same request: with a setup saved, it updates that one. */}
+        {t(mine ? "loadout.updateMine" : "loadout.saveMine")}
       </Button>
       {mine && (
         <Button

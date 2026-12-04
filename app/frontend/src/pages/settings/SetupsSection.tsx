@@ -12,9 +12,9 @@ import { AssetIcon, ChampionIcon } from "../../game/icons";
 import { errorCode, errorMessage } from "../../lib/backend";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { APPLICABLE, MODE_LABEL, MODES } from "../../lib/modes";
-import { useCatalog, useLive, useStore } from "../../lib/store";
+import { useCatalog, useLive, useSettings, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
-import { Button, EmptyState, ErrorNote, Segmented, Skeleton, toast } from "../../ui";
+import { Button, EmptyState, ErrorNote, Row, Segmented, Skeleton, Toggle, toast } from "../../ui";
 import { LANES, isRift, listParts, setupItems } from "../live/builds";
 import { backupTime } from "../tools/profile";
 
@@ -336,6 +336,33 @@ function CopyEditor({
   );
 }
 
+/** 自动应用我的方案, the Automation page's switch, here too: its modes and 没有我的方案时用推荐 stay
+ *  on that page. */
+function RuleRow() {
+  const t = useT();
+  const store = useStore();
+  const rule = useSettings().automation.loadout;
+  return (
+    <Row label={t("loadout.rule")} help={t("setups.ruleHint")}>
+      <Toggle
+        checked={rule.applyMine}
+        onChange={(applyMine) =>
+          void store
+            .updateSettings((settings) => ({
+              ...settings,
+              automation: {
+                ...settings.automation,
+                loadout: { ...settings.automation.loadout, applyMine },
+              },
+            }))
+            .catch((error: unknown) => toast(errorMessage(error), "danger"))
+        }
+        label={t("loadout.rule")}
+      />
+    </Row>
+  );
+}
+
 type Busy = { key: string; action: "update" | "spells" | "copy" | "delete" } | null;
 
 /** A button of a setup's row (`data-action`): the row's own, or its open editor's. */
@@ -492,7 +519,8 @@ export function SetupsSection() {
 
   if (loaded.error !== undefined && list === null)
     return (
-      <div className="py-3">
+      <div className="flex flex-col gap-3 py-3">
+        <RuleRow />
         <ErrorNote
           title={t("setups.loadFailed")}
           detail={errorMessage(loaded.error)}
@@ -504,12 +532,14 @@ export function SetupsSection() {
   if (list === null)
     return (
       <div className="flex flex-col gap-2 py-3">
+        <RuleRow />
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-16 w-full" />
       </div>
     );
   return (
     <div ref={root} className="flex flex-col gap-3 py-3">
+      <RuleRow />
       <p className="text-[12px] leading-4 text-fg-muted">{t("setups.hint")}</p>
       {sorted.length === 0 ? (
         <EmptyState compact icon={Bookmark} title={t("setups.empty")}>

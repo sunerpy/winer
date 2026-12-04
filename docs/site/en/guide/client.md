@@ -92,20 +92,36 @@ has already asked for those rights to connect to it, so the activation asks noth
   closes the card; it also closes when the client leaves the lobby or champ select, or shows the
   match-found prompt. With this option off, a click on a player opens their history in winer's
   window instead.
-- **Runes panel in champ select**: in champ select, a panel at the client's bottom right shows the
-  runes and spells you have now (marked as your setup, the recommendation, or other), the
-  recommended runes and spells (each with **Apply**), and **Save as my setup**, **Apply my setup**
-  and **Back to recommended**, explained in [My setup](/en/guide/automation#my-setup); a save keeps
-  the items too, and the panel says what the setup holds ("runes, spells and items saved"); back to
-  recommended writes the recommended item set too with **Builds** on, and the panel says why where
-  it does not. It sits
-  above the client's bottom bar, clear of the lock-in, rune and spell buttons. Every champ select
-  opens with the panel unfolded; a click on its title folds it for the rest of that champ select
-  (through champion changes and reloads of the client's interface), and the next champ select opens
-  it unfolded again. Hextech ARAM has no rune page: there the panel
-  shows the spells, the champion's augment tiers (S to C and how often each is taken, its name on
-  hover; Riot's developer policy does not allow showing augment win rates), the core items and boots
-  (pick and win rates), and **Write the item set**. Arena has no rune page and shows no panel.
+- **Runes panel in champ select**: in champ select, a panel at the client's bottom right shows, from
+  the top:
+  - **Now**: the runes and spells you have now, marked as your setup, the recommendation, or other.
+  - **My setup**: its title names the mode and lane the setup is for ("My setup · Ranked · Jungle";
+    the mode alone for the one every lane falls back to), and one row shows its runes, spells and
+    how many items it holds, with **Apply** to put it up at once. Without a setup, the line says
+    what lock-in does.
+  - **Recommended**: the recommended runes and spells, each with **Apply**.
+  - **Save as my setup** (**Update my setup** once there is one) and **Back to recommended**,
+    explained in [My setup](/en/guide/automation#my-setup). **Update my setup** lights up while the
+    client holds other runes or spells than the setup. After **Apply** on a recommended page or
+    pair of spells, the line at the bottom asks whether to use it from now on: **Update my setup**
+    (**Save as my setup** without one) keeps it.
+
+  A save keeps the items too; back to recommended writes the recommended item set too with
+  **Builds** on, and the panel says why where it does not. The panel sits above the client's bottom
+  bar, clear of the lock-in, rune and spell buttons. By default every champ select opens with the
+  panel unfolded; a click on its title folds it for the rest of that champ select (through champion
+  changes and reloads of the client's interface), and the next champ select opens it unfolded
+  again. With **Unfold at each champ select** (below) off, it is the other way round: every champ
+  select opens with the panel folded, and a click on its title unfolds it for that champ select
+  only. Hextech ARAM has no rune page: there the setup's row shows its spells and items, and the
+  recommendation the spells, the champion's augment tiers (S to C and how often each is taken, its
+  name on hover; Riot's developer policy does not allow showing augment win rates), the core items
+  and boots (pick and win rates), and **Write the item set**. Arena has no rune page and shows no
+  panel.
+
+- **Unfold at each champ select** (on by default): under the runes panel's switch, and fixed while
+  that is off. On, the panel starts unfolded at each champ select; off, it starts folded, and a
+  click on its title unfolds it for that champ select only.
 - **Hide home-page promotions**: hides the esports pop-up and puts a short note in place of the
   news and events on the client's home page. **Show for now** on the note brings them back until the
   client restarts; with the option off, the home page shows as usual.

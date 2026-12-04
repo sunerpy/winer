@@ -645,8 +645,8 @@ playAgain: boolean, callout: CalloutRule, bench: BenchRule,
  */
 scopes: Scopes, 
 /**
- * Runes and summoner spells set up once a champion is the player's: the user's own setup, else
- * the recommendation (`loadout`).
+ * Runes and summoner spells set up once a champion is the player's: the user's own setup, and
+ * the recommendation where that switch is on (`loadout`).
  */
 loadout: LoadoutRule, 
 /**
@@ -825,7 +825,12 @@ historyInClient: boolean,
  * In the client's champ select, a panel at the bottom right with the runes and spells the
  * player has, winer's recommendation and their own setup, and buttons that set them up.
  */
-loadoutPanel: boolean, };
+loadoutPanel: boolean, 
+/**
+ * 每次选人自动展开: that panel starts unfolded at each champ select; off, folded, a click on its
+ * head unfolding it. Either way what the user does with it lasts that champ select only.
+ */
+loadoutPanelOpen: boolean, };
 
 export type ProfileSettings = { rankDisguise: RankDisguise, presence: PresenceRule, };
 
@@ -1039,9 +1044,14 @@ export type PluginMessage = { "type": "hello", version: string, context: string,
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
-export type LoadoutRule = { enabled: boolean, 
+export type LoadoutRule = { 
 /**
- * With nothing remembered for the champion, use the client's own recommended page.
+ * 自动应用我的方案: the user's own setup goes up. On by default.
+ */
+applyMine: boolean, 
+/**
+ * 没有我的方案时用推荐: the recommendation goes up where the user saved no setup, and for the
+ * half a setup lacks. Off by default.
  */
 recommended: boolean, };
 
@@ -1119,7 +1129,12 @@ takesRunes: boolean, current: LoadoutCurrent,
 /**
  * The user's own setup for the champion, kind of game and lane (我的方案).
  */
-mine: Setup | null, recommendation: RecommendationState, 
+mine: Setup | null, 
+/**
+ * The lane `mine` was saved for; `None` for the one every lane falls back to (saved with no
+ * lane assigned) and off the Rift.
+ */
+mineLane: Position | null, recommendation: RecommendationState, 
 /**
  * What winer set up for this champion in this champ select, by itself or when asked.
  */

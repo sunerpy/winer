@@ -1430,6 +1430,9 @@ describe("loadout", () => {
         "已保存这个英雄在这个模式的方案：符文、召唤师技能和出装。锁定后先用它，没有的部分用推荐。",
       ),
     ).toBeInTheDocument();
+    // With a setup saved, the same request updates it.
+    expect(within(bar).getByRole("button", { name: "更新我的方案" })).toBeInTheDocument();
+    expect(within(bar).queryByRole("button", { name: zhCN["loadout.saveMine"] })).toBeNull();
     await user.click(within(bar).getByRole("button", { name: zhCN["loadout.restore"] }));
     expect(call).toHaveBeenCalledWith("loadout_action", {
       target: { gameId: 1, championId: 103, revision: 2 },
@@ -1802,12 +1805,16 @@ describe("loadout", () => {
     const { user, nav } = await renderApp(backend);
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
 
-    await user.click(await screen.findByRole("switch", { name: zhCN["loadout.rule"] }));
+    // 自动应用我的方案 is on in the demo, as by default: switched off, the recommendation's switch
+    // stays as it was.
+    const rule = await screen.findByRole("switch", { name: "自动应用我的方案" });
+    expect(rule).toHaveAttribute("aria-checked", "true");
+    await user.click(rule);
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
         settings: expect.objectContaining({
           automation: expect.objectContaining({
-            loadout: { enabled: true, recommended: true },
+            loadout: { applyMine: false, recommended: true },
           }),
         }),
       }),
@@ -1968,6 +1975,33 @@ describe("the history panel in the client", () => {
           plugin: expect.objectContaining({ loadoutPanel: false, historyInClient: true }),
         }),
       }),
+    );
+  });
+
+  it("unfolds the runes panel at each champ select unless switched off, under the panel's own switch", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.plugin"] }));
+    const open = await screen.findByRole("switch", { name: "每次选人自动展开" });
+    expect(open).toBeChecked();
+    expect(
+      screen.getByText(
+        "开着时，每次选人面板都先展开；关掉后，每次选人都先收起，点标题展开，只管这一次选人。",
+      ),
+    ).toBeInTheDocument();
+    await user.click(open);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("set_settings", {
+        settings: expect.objectContaining({
+          plugin: expect.objectContaining({ loadoutPanel: true, loadoutPanelOpen: false }),
+        }),
+      }),
+    );
+    // With the panel itself off, there is nothing to unfold.
+    await user.click(screen.getByRole("switch", { name: zhCN["overlay.loadoutPanel"] }));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "每次选人自动展开" })).toBeDisabled(),
     );
   });
 });

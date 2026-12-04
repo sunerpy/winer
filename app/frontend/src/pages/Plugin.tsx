@@ -247,6 +247,19 @@ function FeaturesPanel() {
           label={t("overlay.loadoutPanel")}
         />
       </Row>
+      {/* The panel's own: off with it. */}
+      <Row
+        label={t("overlay.loadoutPanelOpen")}
+        help={t("overlay.loadoutPanelOpenHint")}
+        className="pl-6"
+      >
+        <Toggle
+          checked={plugin.loadoutPanelOpen}
+          disabled={!plugin.loadoutPanel}
+          onChange={(loadoutPanelOpen) => save((value) => ({ ...value, loadoutPanelOpen }))}
+          label={t("overlay.loadoutPanelOpen")}
+        />
+      </Row>
       <Row label={t("plugin.hidePromotions")} help={t("plugin.hidePromotionsHint")}>
         <Toggle
           checked={plugin.hidePromotions}

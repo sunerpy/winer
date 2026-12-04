@@ -1048,7 +1048,7 @@ const DEFAULT_SETTINGS: Settings = {
     },
     bench: { enabled: true, champions: [103, 99, 22] },
     scopes: defaultScopes(),
-    loadout: { enabled: false, recommended: true },
+    loadout: { applyMine: true, recommended: true },
     itemSets: false,
     claimRewards: false,
   },
@@ -1064,6 +1064,7 @@ const DEFAULT_SETTINGS: Settings = {
     // The history panel in the client.
     historyInClient: true,
     loadoutPanel: true,
+    loadoutPanelOpen: true,
   },
   profile: {
     rankDisguise: { enabled: false, queue: "solo", tier: "DIAMOND", division: "I" },

@@ -32,14 +32,18 @@ there. The automation switches on the overview list their modes too.
 
 ## Runes and summoner spells
 
-- **Set up runes and summoner spells**: once your champion is locked in, sets up its runes and
-  summoner spells: [your own setup](#my-setup) where you saved one, else the recommendation; the
-  items saved with your setup go up as the champion's item set too (see [Item sets](#item-sets)).
-  The two ARAMs have no lock-in, so it happens each time your champion changes (a bench swap, a
-  reroll). A champion held throughout is set up once, so a change you make afterwards stands; in
-  ARAM, one swapped away and back gets back what you changed for it (see the next item). Hextech
-  ARAM has no rune page, so only the spells are set up there. Arena has no rune page and gives
-  everyone the same spells, so it is not one of the modes.
+- **Apply my setup automatically** (on by default): once your champion is locked in, the
+  [setup you saved](#my-setup) for it in this mode goes up: its runes and summoner spells, and the
+  items saved with it as the champion's item set (see [Item sets](#item-sets)). A champion without
+  a setup gets the recommendation only with **Use the recommendation without a setup of mine** on
+  (below), and is left as it is otherwise. The two ARAMs have no lock-in, so it happens each time
+  your champion changes (a bench swap, a reroll). A champion held throughout is set up once, so a
+  change you make afterwards stands; in ARAM, one swapped away and back gets back what you changed
+  for it (see the next item). Hextech ARAM has no rune page, so only the spells are set up there.
+  Arena has no rune page and gives everyone the same spells, so it is not one of the modes. Up to
+  0.0.27 this switch was **Set up runes and summoner spells**, off by default; the update turns it
+  on for everyone, also where it was off. The recommendation stays on where both switches were on,
+  and goes off everywhere else.
 - **What you changed yourself is kept**: in one champ select, runes or spells you change yourself
   count for the champion in hand then (declared, hovered or locked in, before the lock as well as
   after it); a change made while no champion is in hand (in blind pick before you click a champion,
@@ -60,9 +64,9 @@ there. The automation switches on the overview list their modes too.
   on it, is your change; what winer wrote is not. Going back to what winer wrote after a change of
   yours, runes or spells alike, is your change too. The client keeps a temporary page with its
   recommended runes for the champion in hand when there is no page to use, and makes it over for
-  the next champion; that is not taken for yours either. Runes and spells you put up with **Apply**
-  in the panel or on the Live game page (**Apply my setup** and **Back to recommended** included)
-  stay too once the champion is locked in, and what you changed of that half before is dropped: it
+  the next champion; that is not taken for yours either. Runes and spells you put up with **Apply**,
+  **Apply my setup** or **Back to recommended**, in the panel or on the Live game page, stay too once
+  the champion is locked in, and what you changed of that half before is dropped: it
   does not go back up, not even after a swap away and back. Whether the client changes the rune page
   or the spells by itself in champ select, beyond its temporary page, is not measured on a live
   client yet.
@@ -86,8 +90,10 @@ there. The automation switches on the overview list their modes too.
   When the numbers cannot be read, or with **Builds** off in **Settings › General**, the client's own
   recommended pages are used.
 
-- **Use the recommendation without a setup of mine** (on by default): off, only your own setups are
-  set up, and a champion without one is left as it is.
+- **Use the recommendation without a setup of mine** (off by default): on, a champion without a
+  setup gets the recommended runes and spells once it is locked in, and so does the half a setup
+  lacks (one that holds only spells, say). Off, only your own setups go up: a champion without one,
+  and the half a setup lacks, are left as they are.
 - **The rune page**: winer uses one page, named after the champion ("winer · Jhin" for Jhin), and
   rewrites it each time. Without one it creates it while there is room; without room it only writes
   over the temporary page the client made for the champion in hand, never one of your own pages.
@@ -111,7 +117,10 @@ Nothing is posted to chat.
 When the recommendation is not how you play a champion, change its runes and spells in champ
 select, then press **Save as my setup** above the build panel on the Live game page, or the same
 button in the [runes panel](/en/guide/client#what-you-see-in-the-client) at the client's bottom
-right. A setup is kept per champion and mode, and on the Rift per lane as well; one saved with no
+right. Once there is a setup, the button reads **Update my setup** and rewrites it with the runes
+and spells the client holds now; where the setup shown on the Rift is the one saved with no lane,
+the update is saved as this lane's own and the lane-less one stays. A setup is kept per champion
+and mode, and on the Rift per lane as well; one saved with no
 lane assigned serves every lane. It stays on this computer. Say Hextech ARAM recommends Flash and
 Mark (the snowball), and you take Flash and Ghost instead and save: from then on that champion gets
 Flash and Ghost in Hextech ARAM. In Hextech ARAM a setup keeps no runes; elsewhere, saved while the
@@ -131,8 +140,8 @@ save keeps the recommended set just written. Deleting the setup and saving again
 where winer wrote an item set in this champ select, the save takes that set back from the client,
 and where a setup with no lane is saved, it takes that one's items. After winer restarts, an item
 set it wrote before the restart no longer counts as written in this champ select. No item set is written in
-other modes, and no items are saved there. Once the champion is locked in, in a mode where **Set up
-runes and summoner spells** is on, the saved items go up as the champion's item set, without the
+other modes, and no items are saved there. Once the champion is locked in, in a mode where **Apply
+my setup automatically** is on, the saved items go up as the champion's item set, without the
 experimental **Write item sets**.
 Whether the client keeps the identifier winer finds its set by (its `uid`) once the set is edited
 in the client's editor is not measured on a live client yet.
@@ -140,8 +149,8 @@ in the client's editor is not measured on a live client yet.
 Saved setups can be seen, given other spells, copied to another mode or lane, updated from the
 client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
 
-- **Apply my setup**: sets up the saved setup at once, writing its items as the item set where it
-  has some (not in other modes). When the client's list of item sets is full, the runes and spells
+- **Apply my setup** (in the client's runes panel, **Apply** on the setup's row): sets up the saved
+  setup at once, writing its items as the item set where it has some (not in other modes). When the client's list of item sets is full, the runes and spells
   still go up; only the items do not, and winer asks you to delete some item sets in the client.
 - **Back to recommended**: deletes the setup the panel shows and sets up the recommended runes and
   spells at once. With **Builds** on, in a mode item sets are written in, the recommended build for
@@ -161,8 +170,8 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
   late options, each named with the source and patch. Off by default and not recommended yet, still an
   experiment: a set written in champ select is in that game's shop, one written after the game
   started only from the next game.
-- **The items of my setup**: where the champion's [own setup](#my-setup) holds items and **Set up
-  runes and summoner spells** is on for the mode, those items go up once it is locked in, not the
+- **The items of my setup**: where the champion's [own setup](#my-setup) holds items and **Apply my
+  setup automatically** is on for the mode, those items go up once it is locked in, not the
   recommendation, and the switch above is not needed; the activity feed says "Wrote the items of my
   setup as Jhin's item set". A setup without items changes nothing: the recommended set goes up only
   with the switch above on, in the modes it covers. Other modes, whose map winer does not know, get

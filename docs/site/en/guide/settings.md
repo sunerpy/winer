@@ -136,11 +136,17 @@ Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar.
 
 ### My setups
 
-Every [setup of yours](/en/guide/automation#my-setup) you saved, by champion: the champion's icon
-and name, the mode (with the lane on ranked and normal games, **Any lane** for one saved without an
-assigned position), the runes (the keystone and the two styles' icons), the summoner spells, the
-items (in the item set's blocks) and when it was saved. With none saved, the section says how to
-save one.
+At the top, **Apply my setup automatically** is the
+[same switch](/en/guide/automation#runes-and-summoner-spells) as on the **Automation** page: on,
+once a champion is locked in (in ARAM, each one handed out), the setup saved here for it in that
+mode and lane goes up. Its modes and **Use the recommendation without a setup of mine** are set on
+the **Automation** page.
+
+Below it, every [setup of yours](/en/guide/automation#my-setup) you saved, by champion: the
+champion's icon and name, the mode (with the lane on ranked and normal games, **Any lane** for one
+saved without an assigned position), the runes (the keystone and the two styles' icons), the
+summoner spells, the items (in the item set's blocks) and when it was saved. With none saved, the
+section says how to save one.
 
 - **Change spells**: pick two of the summoner spells the mode offers, then **Save**. What a mode
   offers follows the client's own spell list; the other modes list Summoner's Rift's. Once winer has

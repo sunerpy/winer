@@ -105,7 +105,7 @@ home:
             status: available
             link: /guide/automation#对局结束
           - title: 符文与召唤师技能
-            body: 锁定英雄后换上推荐的符文和召唤师技能，保存过「我的方案」时用你的方案；选人时客户端右下角有面板，可以一键切换。
+            body: 把改好的符文和召唤师技能存成「我的方案」，锁定英雄后自动换上，没有方案时也可以换上推荐；选人时客户端右下角有面板，可以一键切换。
             status: available
             link: /guide/automation#符文与召唤师技能
           - title: 装备方案

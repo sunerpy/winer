@@ -14,8 +14,9 @@ places it connects to:
 | jsDelivr and GitHub                | a plain web request                                            | only when you press download in **Quick chat › Online library**: the open 祖安语录 library, from jsDelivr's mirrors first, then GitHub                 |
 
 The build panel reads the statistics of the champion on the Live game page only (yours, in champ
-select and in the game); while item sets are written by themselves, runes and spells are set up for
-you or the client's runes panel shows, champ select also reads them once for the champion you hover
+select and in the game); while item sets are written by themselves, Apply my setup automatically is
+on (as it is by default) or the client's runes panel shows, champ select also reads them once for
+the champion you hover
 or lock in. A request carries the champion, mode, lane and patch and nothing about your account or
 any player; with **Builds** off in **Settings › General**, nothing is read.
 

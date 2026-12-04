@@ -447,6 +447,8 @@ export function demoLoadout(
       takesRunes: true,
       current,
       mine: presets.get(own) ?? null,
+      // The demo's champ select assigns no lane: its setup is the one every lane falls back to.
+      mineLane: null,
       recommendation: { state: "ready", recommendation },
       applied,
       assets: [],

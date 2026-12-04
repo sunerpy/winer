@@ -54,8 +54,8 @@ export function LoadoutPanel({
     <Panel eyebrow={eyebrow} className="col-span-12">
       <Row label={t("loadout.rule")} help={t("loadout.ruleHint")}>
         <Toggle
-          checked={rule.enabled}
-          onChange={(enabled) => onChange((value) => ({ ...value, enabled }))}
+          checked={rule.applyMine}
+          onChange={(applyMine) => onChange((value) => ({ ...value, applyMine }))}
           label={t("loadout.rule")}
         />
       </Row>

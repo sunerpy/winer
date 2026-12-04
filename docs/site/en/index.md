@@ -105,7 +105,7 @@ home:
             status: available
             link: /en/guide/automation#after-the-game
           - title: Runes and summoner spells
-            body: Once your champion is locked in, sets up the recommended runes and spells, or your own setup where you saved one; in champ select a panel at the client's bottom right switches them in one click.
+            body: Save the runes and spells you made as your own setup, and it goes up once the champion is locked in; without one, the recommendation can go up instead. In champ select a panel at the client's bottom right switches them in one click.
             status: available
             link: /en/guide/automation#runes-and-summoner-spells
           - title: Item sets

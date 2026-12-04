@@ -475,11 +475,12 @@ export class Controller {
       if (this.loadout.isShown) this.loadout.hide();
       else removePanels(this.doc, LOADOUT_PANEL);
       this.#reports.delete("loadout");
-      // A fold lasts one champ select: the next one starts unfolded.
+      // A fold lasts one champ select: the next one starts as 每次选人自动展开 says.
       if (snapshot && snapshot.phase !== "ChampSelect") this.loadout.endFold();
       return;
     }
-    this.loadout.show(view, settings.general.language);
+    // On where the settings came from before the switch.
+    this.loadout.show(view, settings.general.language, settings.plugin.loadoutPanelOpen !== false);
     this.#log(`runes panel: shown (${view.mode}, ${view.recommendation.state})`, "loadout");
   }
 

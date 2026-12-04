@@ -131,7 +131,7 @@ function ModeSummary({ automation, mode }: { automation: Automation; mode: Mode 
     { rule: "callout", label: t("auto.calloutAuto"), on: automation.callout.auto },
     { rule: "bench", label: t("auto.bench"), on: automation.bench.enabled },
     { rule: "playAgain", label: t("auto.playAgain"), on: automation.playAgain },
-    { rule: "loadout", label: t("loadout.rule"), on: automation.loadout.enabled },
+    { rule: "loadout", label: t("loadout.rule"), on: automation.loadout.applyMine },
     { rule: "itemSets", label: t("loadout.itemSets"), on: automation.itemSets },
   ];
   const name = t(MODE_LABEL[mode]);
