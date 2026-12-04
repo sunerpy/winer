@@ -415,9 +415,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   whose they are); 我的方案 with its mode and lane in `fg-muted` and one row of the setup's keystone
   and styles (none in Hextech ARAM), spells, 出装 N 件 and 应用; 推荐 with its options; the setup's
   buttons; the status line. The first button reads 更新我的方案 once there is a setup, 保存为我的方案
-  before, and turns gold while the client holds other runes or spells than the setup; after a
-  recommended page or pair of spells goes up, the status line asks whether to keep it, naming that
-  button. Its title folds it. On 客户端增强, 每次选人自动展开 is an indented row under the panel's
+  before, and turns gold while the client holds other runes or spells than the setup, once the
+  champion is the player's (before lock-in the setup has not gone up yet); after a recommended page
+  or pair of spells goes up, the status line asks whether to keep it, naming that button. Its title
+  folds it. On 客户端增强, 每次选人自动展开 is an indented row under the panel's
   switch, disabled while that is off: on, each champ select starts unfolded; off, folded.
 - **Sides.** On a map of two sides a team carries its side: the board's switch says 我方 · 红色方,
   a lone team a `side-blue` or `side-red` dot and its name. The callout's first line names the side

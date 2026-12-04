@@ -39,9 +39,11 @@
   public statistics listed above, and winer does not guarantee they are accurate or current. Those
   sources are not offered for third-party tools and may change or stop at any time; the panels then
   say the numbers cannot be read.
-- Apply my setup automatically is on by default and puts up only the setups you saved yourself;
-  a champion without one is left as it is. Using the recommendation without a setup and writing
-  item sets change the client only once you switch them on; both are off by default.
+- Apply my setup automatically is on by default and puts up only the setups you saved yourself.
+  A champion without one gets no recommendation: only what you changed for it in this champ select
+  and the client no longer holds goes back (after an ARAM swap away and back, say). Using the
+  recommendation without a setup and writing item sets change the client only once you switch
+  them on; both are off by default.
 - winer is provided "as is" under the MIT licence, without warranty of any kind; its authors are not
   liable for any loss from its use.
 

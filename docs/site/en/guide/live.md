@@ -286,8 +286,9 @@ mode at the bottom of the page. The panel has sections:
   section opens first while the game runs.
 
 A section without numbers is left out; Hextech ARAM, for one, has no rune page and no spell
-statistics, so setting up runes and spells and the client's runes panel handle the spells alone
-there, from the client's own recommended pages. On Summoner's Rift a switch on the right changes the lane; with no lane assigned (blind pick,
+statistics, so Apply my setup automatically and the client's runes panel handle the spells alone
+there, the recommendation coming from the client's own recommended pages; putting it up at
+lock-in takes **Use the recommendation without a setup of mine**. On Summoner's Rift a switch on the right changes the lane; with no lane assigned (blind pick,
 a lookup), the lane the champion is played in most comes first.
 
 In champ select, a **My setup** bar sits above the panel: **Save as my setup** keeps your current

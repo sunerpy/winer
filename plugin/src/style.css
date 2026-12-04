@@ -1153,7 +1153,8 @@ html[data-winer-team-panel="true"] .winer-panel[data-winer-panel="loadout"] {
   color: #d9bf86;
 }
 
-/* The client holds other runes or spells than the setup: updating it is the step to take. */
+/* The client holds other runes or spells than the setup, the champion being the player's: updating
+ * it is the step to take. */
 .winer-loadout-button--hot {
   border-color: #c8aa6e;
   background: #1d2a1f;

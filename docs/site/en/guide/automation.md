@@ -124,8 +124,9 @@ and mode, and on the Rift per lane as well; one saved with no
 lane assigned serves every lane. It stays on this computer. Say Hextech ARAM recommends Flash and
 Mark (the snowball), and you take Flash and Ghost instead and save: from then on that champion gets
 Flash and Ghost in Hextech ARAM. In Hextech ARAM a setup keeps no runes; elsewhere, saved while the
-rune page is not a full one, it keeps no runes either, and the runes still follow the
-recommendation.
+rune page is not a full one, it keeps no runes either: at lock-in the runes are then left as they
+are, and follow the recommendation only with **Use the recommendation without a setup of mine**
+on.
 
 The items are saved with the runes and spells: where winer wrote an item set for the champion in
 this mode and lane during this champ select, the set as the client holds it now is saved, so if you

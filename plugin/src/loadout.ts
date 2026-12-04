@@ -261,10 +261,14 @@ function setupFor(view: LoadoutView, language: Language): string {
 }
 
 /** The client holds other runes or spells than the user's own setup: only what the setup holds
- *  counts, the runes where the kind of game takes a page, and not before they are read. */
+ *  counts, the runes where the kind of game takes a page, and not before they are read. Before
+ *  the champion is the player's, the setup goes up by itself once it is (unless 自动应用我的方案 is
+ *  off): until then the client holding something else is the setup's turn not yet come, and saving
+ *  over it then would keep the last champion's page. */
 function differsFromMine(view: LoadoutView): boolean {
   const { current, mine } = view;
   if (!mine) return false;
+  if (!view.held && view.auto !== "off") return false;
   const runes =
     view.takesRunes && !!mine.runes && !!current.runes && !samePage(current.runes, mine.runes);
   const spells =

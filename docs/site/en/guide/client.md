@@ -101,8 +101,10 @@ has already asked for those rights to connect to it, so the activation asks noth
     what lock-in does.
   - **Recommended**: the recommended runes and spells, each with **Apply**.
   - **Save as my setup** (**Update my setup** once there is one) and **Back to recommended**,
-    explained in [My setup](/en/guide/automation#my-setup). **Update my setup** lights up while the
-    client holds other runes or spells than the setup. After **Apply** on a recommended page or
+    explained in [My setup](/en/guide/automation#my-setup). Once the champion is yours (locked in,
+    or handed out in ARAM), **Update my setup** lights up while the client holds other runes or
+    spells than the setup; before lock-in the setup has not gone up yet and it stays unlit, unless
+    Apply my setup automatically is off. After **Apply** on a recommended page or
     pair of spells, the line at the bottom asks whether to use it from now on: **Update my setup**
     (**Save as my setup** without one) keeps it.
 

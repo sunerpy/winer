@@ -329,6 +329,11 @@ describe("what the runes panel shows", () => {
       hot({ mine, current: { runes: null, page: "", spells: [4, 6] } }),
       "the page not read yet",
     ).toBe(false);
+    // Hovered, not locked in: the setup goes up once the champion is the player's, so the last
+    // champion's page still on is no reason to update it, unless nothing puts the setup up.
+    expect(hot({ mine, held: false }), "its turn not come yet").toBe(false);
+    expect(hot({ mine, held: false, auto: "mine" })).toBe(false);
+    expect(hot({ mine, held: false, auto: "off" }), "nothing puts it up by itself").toBe(true);
     // Hextech ARAM: the spells alone.
     expect(
       hot({
