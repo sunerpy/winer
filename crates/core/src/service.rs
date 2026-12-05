@@ -246,6 +246,9 @@ type AugmentDetails = HashMap<Language, (Instant, Arc<Vec<AugmentDetail>>)>;
 /// that copes again is noticed.
 struct HistoryServer {
     slots: Semaphore,
+    /// One more, for a game read while the user waits (a scoreboard, `shard_game`): at the peak
+    /// the records champ select reads can queue hundreds of places on `slots`, 20–30 s of waiting.
+    interactive: Semaphore,
     busy_at: Mutex<Option<Instant>>,
 }
 
@@ -253,6 +256,7 @@ impl HistoryServer {
     fn new() -> Self {
         Self {
             slots: Semaphore::new(SERVER_SLOTS),
+            interactive: Semaphore::new(1),
             busy_at: Mutex::new(None),
         }
     }
@@ -678,9 +682,10 @@ impl Service {
 
     /// One game's scoreboard, scored from the copy of the game its history page was, so that it
     /// names the score, grade and award the list did. A game a kept page of the shard's server
-    /// holds is drawn from that page (`history`); any other is read once, from that server where
-    /// the shard has one, and from the client where it has none or the server cannot answer
-    /// (`fetch_game`).
+    /// holds is drawn from that page (`history`); any other is read from that server where the
+    /// shard has one, and from the client where it has none or the server cannot answer
+    /// (`fetch_game`). What is read is kept, but for the client's copy of a game on a shard with a
+    /// server: the next look asks the server again.
     pub async fn match_detail(&self, game_id: i64) -> Result<MatchDetail, CoreError> {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
@@ -696,8 +701,11 @@ impl Service {
                         Some(shard_game(&self.inner.history_server, &shard, game_id).await)
                     }
                 };
+                let keep = !matches!(server, Some(Err(_)));
                 let game = Arc::new(fetch_game(&client, server, game_id).await?);
-                lock(&self.inner.history).put_game(&me, game.clone(), Instant::now());
+                if keep {
+                    lock(&self.inner.history).put_game(&me, game.clone(), Instant::now());
+                }
                 game
             }
         };
@@ -3678,30 +3686,47 @@ async fn shard_page(
         count,
     )
     .await
-    .map_err(|failure| match failure {
+    .map_err(server_failure)
+}
+
+/// A request to the shard's server that failed: [`CoreError::Unavailable`] where it said it was
+/// too busy, which [`HistoryServer::note`] takes note of.
+fn server_failure(failure: sgp::Failure) -> CoreError {
+    match failure {
         sgp::Failure::Busy(message) => {
             CoreError::Unavailable(format!("the match-history server is busy: {message}"))
         }
         sgp::Failure::Other(message) => CoreError::Remote(message),
-    })
+    }
 }
 
-/// Game `game_id` from `shard`'s server, once one of the server's slots is free.
+/// Game `game_id` from `shard`'s server, for a scoreboard: on the server's slot for reads the user
+/// waits on, and asked again while refused as too busy, [`SINGLE_TRIES`] times in all, as a place
+/// of a history is ([`read_places`]). A refusal is noted, so History's pages read single games for
+/// a while.
 async fn shard_game(
     server: &HistoryServer,
     shard: &Shard,
     game_id: i64,
 ) -> Result<Game, CoreError> {
-    let _slot = server.slots.acquire().await;
-    sgp::game(
-        shard.base,
-        &shard.token,
-        &shard.user_agent,
-        &shard.platform,
-        game_id,
-    )
-    .await
-    .map_err(CoreError::Remote)
+    let _slot = server.interactive.acquire().await;
+    let mut tries = 1;
+    loop {
+        let answer = sgp::game(
+            shard.base,
+            &shard.token,
+            &shard.user_agent,
+            &shard.platform,
+            game_id,
+        )
+        .await
+        .map_err(server_failure);
+        server.note(&answer, Instant::now());
+        match answer {
+            Err(CoreError::Unavailable(_)) if tries < SINGLE_TRIES => tries += 1,
+            answer => return answer,
+        }
+    }
 }
 
 /// The shard's match-history server, with what a request to it needs. The token stays in memory.
@@ -5955,14 +5980,197 @@ mod tests {
         lock(&service.inner.history).sweep(now + crate::history::OLDER_TTL);
         let detail = service.match_detail(id).await.unwrap();
         assert_eq!(healer_line(&detail), without_healing);
-        let asked = lock(&asked).clone();
-        let at = |wanted: &str| asked.iter().position(|path| path == wanted);
+        let paths = lock(&asked).clone();
+        let at = |wanted: &str| paths.iter().position(|path| path == wanted);
         assert!(
             matches!(
                 (at("/entitlements/v1/token"), at(&games_path)),
                 (Some(token), Some(game)) if token < game
             ),
-            "the server's token is asked for first, then the client's copy: {asked:?}"
+            "the server's token is asked for first, then the client's copy: {paths:?}"
+        );
+        // The client's copy stood in for a server that could not answer this time: it is not
+        // kept, and the next look asks the server again.
+        assert!(
+            lock(&service.inner.history).game(HEALER, id).is_none(),
+            "the client's copy is not kept while the shard has a server"
+        );
+        service.match_detail(id).await.unwrap();
+        let tokens = lock(&asked)
+            .iter()
+            .filter(|path| *path == "/entitlements/v1/token")
+            .count();
+        assert_eq!(tokens, 2, "the server is asked again");
+    }
+
+    /// The shard's answer for one game, `{metadata, json}`, as its single-game endpoint sends it.
+    fn healing_entry() -> String {
+        let page: serde_json::Value = serde_json::from_str(&fixture_text(
+            "live/responses/sgp-match-history-healing.json",
+        ))
+        .unwrap();
+        page["games"][0].to_string()
+    }
+
+    /// A stand-in for the shard's server over plain HTTP: it answers its requests with `replies`
+    /// in turn, the last of them again after that, and keeps each request's method and path.
+    fn server_stand_in(replies: Vec<(u16, String)>) -> (&'static str, Arc<Mutex<Vec<String>>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let line: Vec<&str> = request.split_whitespace().take(2).collect();
+                let answered = {
+                    let mut seen = lock(&seen);
+                    seen.push(line.join(" "));
+                    seen.len()
+                };
+                let (status, body) = &replies[answered.min(replies.len()) - 1];
+                let reason = if *status == 200 { "OK" } else { "Unavailable" };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} {reason}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (Box::leak(url.into_boxed_str()), asked)
+    }
+
+    /// GZ100's server as a request to it needs it, at `base`.
+    fn stand_in_shard(base: &'static str) -> Shard {
+        Shard {
+            base,
+            platform: "GZ100".into(),
+            token: "t".into(),
+            user_agent: sgp::user_agent(""),
+        }
+    }
+
+    /// What the server answers at the peak to a request it cannot serve in time.
+    fn too_busy() -> (u16, String) {
+        (
+            503,
+            r#"{"status":{"message":"Service Unavailable - Connection retries limit exceeded. Response timed out.","status_code":503}}"#.into(),
+        )
+    }
+
+    /// A scoreboard no kept page holds, read from the shard's single-game endpoint: the game's own
+    /// path under its platform, the copy the list was scored from, nothing asked of the client.
+    #[tokio::test]
+    async fn a_scoreboard_read_from_the_server_is_the_listed_copy_and_asks_nothing_of_the_client() {
+        let game = healing_game();
+        let id = game.game_id;
+        let (base, served) = server_stand_in(vec![(200, healing_entry())]);
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path, fixture_text(CLIENT_COPY))]);
+        let client = healer_client(credentials);
+        let roles = live_roles();
+        let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
+            .expect("the healer's game")
+            .line;
+
+        let server = HistoryServer::new();
+        let answer = shard_game(&server, &stand_in_shard(base), id).await;
+        let read = fetch_game(&client, Some(answer), id).await.unwrap();
+        assert_eq!(
+            *lock(&served),
+            [format!(
+                "GET /match-history-query/v1/products/lol/GZ100_{id}/SUMMARY"
+            )]
+        );
+        assert_eq!(
+            healer_line(&analysis::match_detail(&read, &roles)),
+            (listed.score, listed.grade, listed.award)
+        );
+        assert!(lock(&asked).is_empty(), "the client is not asked");
+    }
+
+    /// At the evening's peak the server refuses requests it cannot serve in time (502–504). A
+    /// scoreboard's game is asked for again, three tries in all as a place of a history is, and the
+    /// server is noted busy, so History's pages read single games for a while.
+    #[tokio::test]
+    async fn a_scoreboard_refused_as_too_busy_is_asked_for_again_and_marks_the_server_busy() {
+        let id = healing_game().game_id;
+        let (base, served) = server_stand_in(vec![too_busy(), too_busy(), (200, healing_entry())]);
+        let server = HistoryServer::new();
+        let read = shard_game(&server, &stand_in_shard(base), id).await;
+        assert!(matches!(&read, Ok(game) if game.game_id == id), "{read:?}");
+        assert_eq!(lock(&served).len(), 3);
+        assert!(server.busy(Instant::now()), "the server is noted busy");
+
+        let (base, served) = server_stand_in(vec![too_busy()]);
+        let server = HistoryServer::new();
+        let refused = shard_game(&server, &stand_in_shard(base), id).await;
+        assert!(
+            matches!(&refused, Err(CoreError::Unavailable(_))),
+            "{refused:?}"
+        );
+        assert_eq!(lock(&served).len(), SINGLE_TRIES as usize);
+    }
+
+    /// Where the shard has no server, the client's copy is the scoreboard, kept as a page's game
+    /// is: it is asked of the client once.
+    #[tokio::test]
+    async fn a_scoreboard_on_a_shard_without_a_server_is_the_clients_copy_and_kept() {
+        let id = healing_game().game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![
+            (games_path.clone(), fixture_text(CLIENT_COPY)),
+            (
+                "/entitlements/v1/token".into(),
+                r#"{"accessToken":"t","issuer":"https://auth.riotgames.com"}"#.into(),
+            ),
+        ]);
+        let mut client = healer_client(credentials);
+        client.platform_id = "NA1".into();
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client);
+        service.scope_account(HEALER);
+        service.match_detail(id).await.unwrap();
+        assert!(lock(&service.inner.history).game(HEALER, id).is_some());
+        service.match_detail(id).await.unwrap();
+        let reads = lock(&asked)
+            .iter()
+            .filter(|path| **path == games_path)
+            .count();
+        assert_eq!(reads, 1, "asked of the client once");
+    }
+
+    /// A scoreboard is read while the user waits, on a slot of its own: the records champ select
+    /// reads at the peak, every slot of theirs taken and hundreds of places queued, do not hold it.
+    #[tokio::test]
+    async fn a_scoreboard_is_read_while_every_record_slot_is_taken() {
+        let id = healing_game().game_id;
+        let (base, _) = server_stand_in(vec![(200, healing_entry())]);
+        let server = HistoryServer::new();
+        let _records = server
+            .slots
+            .acquire_many(SERVER_SLOTS as u32)
+            .await
+            .unwrap();
+        let read = tokio::time::timeout(
+            Duration::from_secs(5),
+            shard_game(&server, &stand_in_shard(base), id),
+        )
+        .await;
+        assert!(
+            matches!(&read, Ok(Ok(game)) if game.game_id == id),
+            "{read:?}"
         );
     }
 }

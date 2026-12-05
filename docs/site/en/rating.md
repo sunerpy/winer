@@ -362,8 +362,8 @@ exactly as without it. A support's weight is four times the others' because keep
 is its job, while other champions' healing mostly comes from a summoner spell or an item. The bonus
 was not fitted, and WeGame appears to weigh healing less: the 126 and 139 games above
 carry no healing figures, so those numbers are without it; on another 155 Hextech ARAM games that do
-carry them, counting healing makes winer's MVP differ from WeGame's in 2 more games and its SVP in 1
-more. The client's own records carry neither figure, and a game read from them gets no bonus. Recent
+carry them, counting healing makes winer's MVP and its SVP each differ from WeGame's in 2 more
+games. The client's own records carry neither figure, and a game read from them gets no bonus. Recent
 form does not count it yet (see each game's score, above).
 
 x, the weighted parts plus the healing bonus over the sum of the weights (how many average players

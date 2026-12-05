@@ -92,8 +92,8 @@ impl Weights {
 /// changes what an ordinary line looks like, a set per role.
 ///
 /// Fitted on games WeGame scored (October 2026, `fixtures/wegame/`), so that the best line of each
-/// side is the one WeGame names MVP or SVP. On those games winer's MVP and SVP are WeGame's in 85%
-/// and 83% of 126 Summoner's Rift games and in 80% and 73% of 139 Hextech ARAM games; the previous
+/// side is the one WeGame names MVP or SVP. On those games winer's MVP and SVP are WeGame's in 86%
+/// and 83% of 126 Summoner's Rift games and in 79% and 74% of 139 Hextech ARAM games; the previous
 /// weights, one set for every mode, managed 68%/58% and 68%/56%. The two kinds of game want
 /// different weights: farming and vision only exist on a map with lanes, and gold says more where
 /// nobody farms. WeGame is said to compare each player with others on the same champion; in ARAM,
@@ -197,7 +197,7 @@ const CAP: f64 = 3.0;
 /// support's weighted parts and 0.02 to anyone else's, about 0.8 and 0.2 of a point in the middle
 /// of the scale. The owner asked for it (2026-11-26), and it was set rather than fitted: WeGame
 /// appears to weigh healing less, and of the 155 Hextech ARAM games it scored, two of winer's MVPs
-/// and one SVP stop matching WeGame's with it.
+/// and two of its SVPs stop matching WeGame's with it.
 const HEALING: f64 = 0.04;
 /// The same for every champion that is not a support.
 const HEALING_OTHERS: f64 = 0.01;
@@ -1732,11 +1732,14 @@ mod tests {
                 .iter()
                 .map(|row| wegame_line(row, &roles))
                 .collect();
+            // Ranked as shown, to a tenth; awarded as the scoreboard awards them, on the scores as
+            // scored.
             let scores = game_scores(&lines, Scoring::of("KIWI"));
             let wegame: Vec<f64> = game.players.iter().map(|row| row[2]).collect();
             within += spearman(&scores, &wegame);
             let won: Vec<bool> = game.players.iter().map(|row| row[0] == 1.0).collect();
-            for (row, award) in game.players.iter().zip(awards(&scores, &won)) {
+            let exact = exact_scores(&lines, Scoring::of("KIWI"));
+            for (row, award) in game.players.iter().zip(awards(&exact, &won)) {
                 mvp += i32::from(award == Some(Award::Mvp) && row[15] == 1.0);
                 svp += i32::from(award == Some(Award::Svp) && row[15] == 2.0);
             }
@@ -1779,7 +1782,8 @@ mod tests {
                     })
                     .collect();
                 let won: Vec<bool> = game.players.iter().map(|row| row[0] == 1.0).collect();
-                let scores = game_scores(&lines, Scoring::of("KIWI"));
+                // As the scoreboard awards them: on the scores as scored.
+                let scores = exact_scores(&lines, Scoring::of("KIWI"));
                 for (row, award) in game.players.iter().zip(awards(&scores, &won)) {
                     mvp += i32::from(award == Some(Award::Mvp) && row[15] == 1.0);
                     svp += i32::from(award == Some(Award::Svp) && row[15] == 2.0);
@@ -1788,8 +1792,8 @@ mod tests {
             (mvp, svp)
         };
         // WeGame weighs healing less than winer does (the owner's request, 2026-11-26): of 155
-        // games, two MVPs and one SVP stop matching.
-        assert_eq!((matches(false), matches(true)), ((121, 111), (119, 110)));
+        // games, two MVPs and two SVPs stop matching.
+        assert_eq!((matches(false), matches(true)), ((121, 112), (119, 110)));
     }
 
     #[derive(serde::Deserialize)]

@@ -547,6 +547,31 @@ describe("the History page", () => {
     expect(options()[0]).toHaveAccessibleName(/^新对局，/);
   });
 
+  it("takes the rows 刷新战绩 reads again though no game came in", async () => {
+    // Read before the client's champion list came, the newest game was scored with its champions'
+    // roles unknown; the core scores it with them now.
+    const demo = demoBackend();
+    let early = true;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        const [newest, ...rest] = page.games;
+        if (!early || args.begin > 0 || !newest) return page;
+        return { ...page, games: [{ ...newest, line: { ...newest.line, score: 1.5 } }, ...rest] };
+      },
+    });
+    const now = await demo.call("get_match_history", { puuid: "demo-me", begin: 0, count: 50 });
+    const score = now.games[0]?.line.score?.toFixed(1);
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    expect(options()[0]).toHaveAccessibleName(/评分 1\.5/);
+
+    early = false;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    expect(await screen.findByText(zhCN["history.upToDate"])).toBeInTheDocument();
+    await waitFor(() => expect(options()[0]).toHaveAccessibleName(new RegExp(`评分 ${score}`)));
+  });
+
   it("still reads the newest games for a 刷新战绩 pressed while an earlier re-read was on its way", async () => {
     const demo = demoBackend();
     const games = await myGames();

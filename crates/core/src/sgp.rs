@@ -78,6 +78,28 @@ pub enum Failure {
     Other(String),
 }
 
+impl Failure {
+    /// What went wrong, in the server's or the connection's words.
+    pub fn into_message(self) -> String {
+        match self {
+            Self::Busy(message) | Self::Other(message) => message,
+        }
+    }
+}
+
+/// A request that failed: too busy where the server answered 502, 503 or 504, otherwise as it came.
+fn failure(error: reqwest::Error) -> Failure {
+    let busy = error
+        .status()
+        .is_some_and(|status| matches!(status.as_u16(), 502..=504));
+    let message = error.without_url().to_string();
+    if busy {
+        Failure::Busy(message)
+    } else {
+        Failure::Other(message)
+    }
+}
+
 /// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token.
 pub async fn history(
     base: &str,
@@ -92,17 +114,7 @@ pub async fn history(
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| {
-            let busy = error
-                .status()
-                .is_some_and(|status| matches!(status.as_u16(), 502..=504));
-            let message = error.without_url().to_string();
-            if busy {
-                Failure::Busy(message)
-            } else {
-                Failure::Other(message)
-            }
-        })?;
+        .map_err(failure)?;
     let body = response
         .bytes()
         .await
@@ -122,7 +134,10 @@ pub(crate) async fn summoner_by_puuid(
 ) -> Result<Option<crate::model::Summoner>, String> {
     let path = format!("/summoner-ledge/v1/regions/{platform}/summoners/puuids");
     let body = serde_json::to_vec(&[puuid]).map_err(|e| e.to_string())?;
-    let Some(value) = identity_request(base, token, user_agent, &path, Some(body)).await? else {
+    let Some(value) = identity_request(base, token, user_agent, &path, Some(body))
+        .await
+        .map_err(Failure::into_message)?
+    else {
         return Ok(None);
     };
     let values = value
@@ -142,8 +157,8 @@ async fn identity_request(
     user_agent: &str,
     path: &str,
     body: Option<Vec<u8>>,
-) -> Result<Option<serde_json::Value>, String> {
-    let http = net::client()?;
+) -> Result<Option<serde_json::Value>, Failure> {
+    let http = net::client().map_err(Failure::Other)?;
     let url = format!("{base}{path}");
     let request = match body {
         Some(body) => http
@@ -159,20 +174,19 @@ async fn identity_request(
         .timeout(TIMEOUT)
         .send()
         .await
-        .map_err(|e| e.without_url().to_string())?;
+        .map_err(failure)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    let response = response
-        .error_for_status()
-        .map_err(|e| e.without_url().to_string())?;
     let bytes = response
+        .error_for_status()
+        .map_err(failure)?
         .bytes()
         .await
-        .map_err(|e| e.without_url().to_string())?;
+        .map_err(failure)?;
     serde_json::from_slice(&bytes)
         .map(Some)
-        .map_err(|e| e.to_string())
+        .map_err(|e| Failure::Other(e.to_string()))
 }
 
 fn decode_summoner(value: serde_json::Value) -> Result<crate::model::Summoner, String> {
@@ -200,24 +214,26 @@ fn decode_summoner(value: serde_json::Value) -> Result<crate::model::Summoner, S
 }
 
 /// A scoreboard not retained by a history page, fetched from its own shard rather than the LCU.
+/// Refused as too busy, as a page is (502, 503 or 504), it says so ([`Failure::Busy`]).
 pub(crate) async fn game(
     base: &str,
     token: &str,
     user_agent: &str,
     platform: &str,
     game_id: i64,
-) -> Result<Game, String> {
+) -> Result<Game, Failure> {
+    let other = |message: &str| Failure::Other(message.to_owned());
     let path = format!("/match-history-query/v1/products/lol/{platform}_{game_id}/SUMMARY");
     let value = identity_request(base, token, user_agent, &path, None)
         .await?
-        .ok_or_else(|| "this game's scoreboard was not found on the selected server".to_owned())?;
-    let entry: Entry = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        .ok_or_else(|| other("this game's scoreboard was not found on the selected server"))?;
+    let entry: Entry = serde_json::from_value(value).map_err(|e| Failure::Other(e.to_string()))?;
     let game = entry
         .json
         .into_game()
-        .ok_or_else(|| "the game has not been recorded".to_owned())?;
+        .ok_or_else(|| other("the game has not been recorded"))?;
     if game.game_id != game_id {
-        return Err("the scoreboard belongs to a different game".into());
+        return Err(other("the scoreboard belongs to a different game"));
     }
     Ok(game)
 }
@@ -847,12 +863,33 @@ mod tests {
                 .contains("authorization: bearer test-entitlement")
         );
         let (base, server) = reply_once("200 OK", r#"{"json":{"gameId":99}}"#);
+        let other = game(&base, "t", "u", "HN1", 77).await;
         assert!(
-            game(&base, "t", "u", "HN1", 77)
-                .await
-                .unwrap_err()
-                .contains("different game")
+            matches!(&other, Err(Failure::Other(message)) if message.contains("different game")),
+            "{other:?}"
         );
+        server.join().unwrap();
+    }
+
+    /// One game is refused as too busy as a page is (502, 503 or 504), apart from other failures.
+    #[tokio::test]
+    async fn a_game_the_server_is_too_busy_for_says_so_apart_from_other_failures() {
+        for status in [
+            "502 Bad Gateway",
+            "503 Service Unavailable",
+            "504 Gateway Timeout",
+        ] {
+            let (base, server) = reply_once(status, r#"{"status":{"status_code":503}}"#);
+            let refused = game(&base, "t", "u", "GZ100", 77).await;
+            assert!(
+                matches!(&refused, Err(Failure::Busy(_))),
+                "{status}: {refused:?}"
+            );
+            server.join().unwrap();
+        }
+        let (base, server) = reply_once("500 Internal Server Error", "{}");
+        let failed = game(&base, "t", "u", "GZ100", 77).await;
+        assert!(matches!(&failed, Err(Failure::Other(_))), "{failed:?}");
         server.join().unwrap();
     }
 }

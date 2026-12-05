@@ -41,22 +41,24 @@ const NOTHING_YET: Loaded = {
   short: false,
 };
 
-/** The newest page, read again over a list from the cache: `same` when nothing came in; the list
- *  with the new games on top when the page reaches back into it unchanged (every later page has
- *  moved down by as many places); `null` when it does not, and the list starts over. */
+/** The newest page, read again over a list from the cache, when it reaches back into the list
+ *  unchanged: the list with the new games on top (every later page has moved down by as many
+ *  places, none when nothing came in) and the page's own rows for the games it holds, scored as
+ *  the core scores them now (a row read before the client's champion list came was scored with the
+ *  roles unknown); `null` when it does not, and the list starts over. */
 export function mergeTop(
   before: { games: readonly MatchSummary[]; next: number },
   page: MatchPage,
-): "same" | { games: MatchSummary[]; next: number; added: number[] } | null {
+): { games: MatchSummary[]; next: number; added: number[] } | null {
   const fresh = page.games;
-  if (fresh.every((game, index) => before.games[index]?.gameId === game.gameId)) return "same";
-  const top = fresh.findIndex((game) => game.gameId === before.games[0]?.gameId);
-  if (top <= 0) return null;
+  const same = fresh.every((game, index) => before.games[index]?.gameId === game.gameId);
+  const top = same ? 0 : fresh.findIndex((game) => game.gameId === before.games[0]?.gameId);
+  if (!same && top <= 0) return null;
   const rest = fresh.slice(top);
   if (!rest.every((game, index) => before.games[index]?.gameId === game.gameId)) return null;
   const added = fresh.slice(0, top);
   return {
-    games: [...added, ...before.games],
+    games: [...fresh, ...before.games.slice(rest.length)],
     next: before.next + added.length,
     added: added.map((game) => game.gameId),
   };
@@ -183,14 +185,6 @@ export function useReading({
         const short = result.hasMore && result.next - begin < CHUNK;
         if (revalidating) {
           const merged = mergeTop(before, result);
-          if (merged === "same") {
-            setLoaded((previous) => ({
-              ...previous,
-              loading: false,
-              stale: asks.current !== asked,
-            }));
-            return;
-          }
           if (merged) {
             setLoaded((previous) => ({
               ...previous,
@@ -200,7 +194,7 @@ export function useReading({
               error: null,
               stale: asks.current !== asked,
             }));
-            setFresh((before) => [...merged.added, ...before]);
+            if (merged.added.length > 0) setFresh((before) => [...merged.added, ...before]);
             return;
           }
           const seen = new Set(before.games.map((game) => game.gameId));

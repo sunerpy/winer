@@ -602,17 +602,7 @@ impl Service {
             .game(&context.viewer, game_id);
         let game = match kept {
             Some(game) => game,
-            None => Arc::new(
-                sgp::game(
-                    context.shard.base,
-                    &context.shard.token,
-                    &context.shard.user_agent,
-                    &context.platform,
-                    game_id,
-                )
-                .await
-                .map_err(CoreError::Remote)?,
-            ),
+            None => Arc::new(shard_game(&context.server, &context.shard, game_id).await?),
         };
         self.same_account(&context.client, &context.viewer)?;
         lock(&self.inner.regional_history)

@@ -357,7 +357,25 @@ Measured on NJ100, 16.19, 2026-10-05.
   `/lol-match-history/v1/games/{id}` does for the analysis (the test
   `a_page_from_the_server_describes_its_game_as_the_client_does`, on both captures of one game),
   but for healing on teammates. So a scoreboard opened from a server page is drawn from that page's
-  game, with no request.
+  game while winer keeps the page, with no request (`HistoryCache::game`, which finds it in a kept
+  page though more than 600 whole games have been kept since). A game no kept page holds any more
+  (half an hour after its page was read, or its page trimmed past the cap) is read again from the
+  single-game endpoint below; the client's copy stands in only where the shard has no server or
+  the server cannot answer, and is not kept then, because it scores healers lower (below).
+- One game alone: `GET https://gz100-sgp.lol.qq.com:21019/match-history-query/v1/products/lol/GZ100_{gameId}/SUMMARY`,
+  the platform id before the game id, with the same bearer token and user agent, answered `200`
+  with the game as a single entry, `{metadata, json}` where a page holds `{games: [...]}`: all ten
+  players, `totalHealsOnTeammates` and `totalDamageShieldedOnTeammates` included, 113 KB for a
+  Hextech ARAM game (GZ100, 16.23, 2026-12-05 about 11:20 Beijing, a quiet hour; not measured at
+  the evening's peak). Another region's scoreboard reads it (`match_detail_in`), and since
+  2026-12-05 so does the connected shard's for a game no kept page holds (`shard_game`): on a slot
+  of its own beside the ten that pages share, so the records champ select reads at the peak do not
+  queue ahead of it, and asked again while refused as too busy (502–504, `Failure::Busy` as for
+  pages), three tries as a place of a history gets. In the same hour
+  `player/{puuid}/SUMMARY?startIndex=600&count=1` answered one game from 2026-08-28 and
+  `startIndex=1500&count=1` none (`200`, `games: []`): the owner's history held between 600 and
+  1,500 games, more than winer keeps whole, which is how the newest games' copies had gone (the
+  History page reads the whole history through, and the earliest kept go first).
 - Only the server's copy of a game carries `totalHealsOnTeammates` and
   `totalDamageShieldedOnTeammates`. The client's has `totalHeal` and `totalUnitsHealed`, and
   `totalHeal` counts the champion's own healing too: in that Hextech ARAM game (16.17) Vladimir has
