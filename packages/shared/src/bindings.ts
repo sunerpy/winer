@@ -295,7 +295,12 @@ export type MatchDetail = { gameId: number, queueId: number, gameMode: string, g
 
 export type TeamDetail = { teamId: number, win: boolean, bans: Array<number>, kills: number, gold: number, towers: number, dragons: number, barons: number, players: Array<PlayerLine>, };
 
-export type PlayerLine = { puuid: string, name: RiotId | null, iconId: number, championId: number, championLevel: number, position: Position | null, spells: [number, number], items: [number, number, number, number, number, number, number], 
+export type PlayerLine = { puuid: string, name: RiotId | null, iconId: number, championId: number, championLevel: number, position: Position | null, 
+/**
+ * What the line played in this game (`role::game_role`), shown as a chip; absent where the
+ * client's catalog does not name the champion's role.
+ */
+role: Role | null, spells: [number, number], items: [number, number, number, number, number, number, number], 
 /**
  * Arena and Hextech ARAM augments, in the order picked.
  */
@@ -1664,3 +1669,95 @@ onDone: boolean,
  * the language's own (`comeback::default_thanks`).
  */
 thanks: string, };
+
+export type Role = "tank" | "support" | "mage" | "assassin" | "marksman" | "fighter";
+
+export type AbilityMode = "normal" | "solo" | "flex" | "aram" | "hextech";
+
+export type AbilityView = { mode: AbilityMode, 
+/**
+ * The role chosen; `None` for 全部.
+ */
+role: Role | null, 
+/**
+ * How many of the mode's newest games the card reads ([`GAMES`]).
+ */
+window: number, 
+/**
+ * The fewest counted games of the role chosen that draw a radar ([`MIN_GAMES`]).
+ */
+minGames: number, 
+/**
+ * The counted games of the role chosen (of every role for 全部), among the mode's newest
+ * [`GAMES`]: remakes are not counted.
+ */
+games: number, 
+/**
+ * The mode's counted games of every role: the 全部 chip's count.
+ */
+total: number, 
+/**
+ * Each role's counted games, in the chips' order ([`ROLES`]), those without any included.
+ */
+roles: Array<RoleGames>, 
+/**
+ * The axes in [`AXES`]' order; empty under [`MIN_GAMES`] counted games, and where the sample
+ * has no numbers for the mode.
+ */
+axes: Array<AbilityAxis>, 
+/**
+ * The counted games' damage to champions by type; absent without axes or damage.
+ */
+damageMix: DamageMix | null, 
+/**
+ * The sample's mix for the role whose average is drawn; absent without axes.
+ */
+averageMix: DamageMix | null, 
+/**
+ * Whose average the average line is: the role chosen, or the whole mode (`None`) for 全部 and
+ * where the sample has no numbers for the role.
+ */
+averageRole: Role | null, 
+/**
+ * The sample the average line comes from; absent where the table has no entry for the mode.
+ */
+sample: SampleLabel | null, };
+
+export type RoleGames = { role: Role, games: number, };
+
+export type AbilityAxis = { key: AbilityKey, 
+/**
+ * 0 to 100: the player's mean a minute as a percentile of the mode's sample, inverted for
+ * survival (fewer deaths stand higher); 50 is the middle of the sample.
+ */
+value: number, 
+/**
+ * The average line's place on the same scale.
+ */
+average: number, 
+/**
+ * The player's mean a minute: deaths for survival, seconds for control.
+ */
+perMinute: number, averagePerMinute: number, };
+
+export type AbilityKey = "kills" | "survival" | "assists" | "damage" | "defense" | "control" | "gold";
+
+export type DamageMix = { physical: number, magic: number, true: number, };
+
+export type SampleLabel = { 
+/**
+ * The sample's games of the mode.
+ */
+games: number, players: number, 
+/**
+ * The shard the sample was read on (`HN1`); empty where the table does not say.
+ */
+platform: string, 
+/**
+ * When it was read (`2026-12`).
+ */
+date: string, 
+/**
+ * The table is the stand-in shipped for tests and the demo, not a sample.
+ */
+placeholder: boolean, };

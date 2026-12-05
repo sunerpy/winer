@@ -323,6 +323,11 @@ pub struct Stats {
     pub neutral_minions_killed: i64,
     pub gold_earned: i64,
     pub total_damage_dealt_to_champions: i64,
+    /// The damage to champions by type, which the ability radar's damage mix reads (`ability`).
+    /// Both the client's own documents and the shard's server send them, alike.
+    pub physical_damage_dealt_to_champions: i64,
+    pub magic_damage_dealt_to_champions: i64,
+    pub true_damage_dealt_to_champions: i64,
     pub total_damage_taken: i64,
     pub damage_self_mitigated: i64,
     pub damage_dealt_to_objectives: i64,

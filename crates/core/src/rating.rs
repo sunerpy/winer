@@ -6,10 +6,15 @@
 
 use std::{cmp::Ordering, collections::HashMap};
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 use crate::view::{Award, ModeFamily, Position, RecentForm};
 
-/// What a champion is for, as the client's champion list names it first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// What a champion is for, as the client's champion list names it first. A line's role in one game
+/// is `role::game_role`'s word, which the window shows as a chip (坦克, 法师, …).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub enum Role {
     Tank,
     Support,

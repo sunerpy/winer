@@ -623,6 +623,9 @@ pub struct PlayerLine {
     pub champion_id: i64,
     pub champion_level: i64,
     pub position: Option<Position>,
+    /// What the line played in this game (`role::game_role`), shown as a chip; absent where the
+    /// client's catalog does not name the champion's role.
+    pub role: Option<crate::rating::Role>,
     pub spells: [i64; 2],
     pub items: [i64; 7],
     /// Arena and Hextech ARAM augments, in the order picked.

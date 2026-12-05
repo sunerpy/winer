@@ -2753,6 +2753,25 @@ describe("history", () => {
     ).toHaveAttribute("aria-selected", "true");
   });
 
+  it("shows the signed-in player's ability card on the overview, under the two cards about them", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    await renderApp(backend);
+    const radar = await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 全部：/ });
+    expect(call.mock.calls.find(([name]) => name === "get_ability")?.[1]).toEqual({
+      puuid: "demo-me",
+      mode: null,
+      role: null,
+    });
+    const card = radar.closest("div.rounded-10") as HTMLElement;
+    expect(within(card).getByText(zhCN["ability.title"])).toBeInTheDocument();
+    const follows = (first: Element, then: Element) =>
+      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
+    expect(follows(heading(zhCN["overview.form"]), card)).toBe(true);
+    expect(follows(card, heading(zhCN["overview.automation"]))).toBe(true);
+  });
+
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {
     const custom = (game: MatchSummary): MatchSummary => ({
       ...game,

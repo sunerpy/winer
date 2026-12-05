@@ -8,6 +8,7 @@ use std::{
 use crate::{
     model::{ChampionMastery, Game, Participant, RankedEntry, RankedStats, Stats, Summoner},
     rating::{self, Contribution, Played, Roles},
+    role::game_role,
     view::{
         ChampionForm, Feat, FormScope, FormSource, GameKind, Mastery, MatchDetail, MatchSummary,
         ModeFamily, PickStats, PlayerLine, PlayerProfile, PlayerSummary, Position, Rank, Ranked,
@@ -185,7 +186,8 @@ pub fn summary(
     }
 }
 
-fn is_remake(game: &Game, participant: &Participant) -> bool {
+/// A game left early by agreement (the surrender vote of a remake), or one too short to count.
+pub(crate) fn is_remake(game: &Game, participant: &Participant) -> bool {
     participant.stats.game_ended_in_early_surrender
         || (game.game_duration > 0 && game.game_duration < REMAKE_SECONDS)
 }
@@ -300,7 +302,7 @@ fn read(game: &Game, participant: &Participant, roles: &Roles) -> Read {
     // (`fixtures/sgp/` kept none), and against them every game of a support would score high.
     let contribution_of = |row: &Participant| Contribution {
         healing: 0,
-        ..contribution(&row.stats, roles.get(&row.champion_id).copied())
+        ..contribution(&row.stats, game_role(game, row, roles))
     };
     let score = if remake {
         None
@@ -329,7 +331,7 @@ fn read(game: &Game, participant: &Participant, roles: &Roles) -> Read {
     let par = rating::par(
         family,
         position_of(participant),
-        roles.get(&participant.champion_id).copied(),
+        game_role(game, participant, roles),
     );
     let stats = &participant.stats;
     Read {
@@ -485,7 +487,7 @@ fn form(
     (form, scope)
 }
 
-fn line(game: &Game, participant: &Participant) -> PlayerLine {
+fn line(game: &Game, participant: &Participant, roles: &Roles) -> PlayerLine {
     let player = game.identity(participant.participant_id);
     let stats = &participant.stats;
     PlayerLine {
@@ -497,6 +499,7 @@ fn line(game: &Game, participant: &Participant) -> PlayerLine {
         champion_id: participant.champion_id,
         champion_level: stats.champ_level,
         position: Position::parse(&participant.timeline.lane),
+        role: game_role(game, participant, roles),
         spells: [participant.spell1_id, participant.spell2_id],
         items: stats.items(),
         augments: stats.augments(),
@@ -620,9 +623,9 @@ pub fn match_summary(
             .into_iter()
             .flat_map(|team| team.players)
             .find(|line| line.puuid == puuid)
-            .unwrap_or_else(|| line(game, participant))
+            .unwrap_or_else(|| line(game, participant, roles))
     } else {
-        line(game, participant)
+        line(game, participant, roles)
     };
     Some(MatchSummary {
         game_id: game.game_id,
@@ -683,14 +686,13 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
         let team = &mut teams[index];
         team.kills += participant.stats.kills;
         team.gold += participant.stats.gold_earned;
-        team.players.push(line(game, participant));
+        let line = line(game, participant, roles);
+        let role = line.role;
+        team.players.push(line);
         placed.push((
             index,
             team.players.len() - 1,
-            contribution(
-                &participant.stats,
-                roles.get(&participant.champion_id).copied(),
-            ),
+            contribution(&participant.stats, role),
         ));
     }
 

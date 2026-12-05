@@ -100,16 +100,19 @@ fn failure(error: reqwest::Error) -> Failure {
     }
 }
 
-/// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token.
+/// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token: of
+/// every queue, or of `queue` alone, which the server keeps apart with `tag=q_<queue>` (one tag a
+/// request; two return nothing, `docs/platform-notes.md`).
 pub async fn history(
     base: &str,
     token: &str,
     user_agent: &str,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
 ) -> Result<Page, Failure> {
-    let response = request(base, token, user_agent, puuid, begin, count)
+    let response = request(base, token, user_agent, puuid, queue, begin, count)
         .map_err(Failure::Other)?
         .send()
         .await
@@ -246,7 +249,7 @@ pub async fn probe(
     user_agent: &str,
     puuid: &str,
 ) -> Result<(), CheckFailure> {
-    let response = request(base, token, user_agent, puuid, 0, 1)
+    let response = request(base, token, user_agent, puuid, None, 0, 1)
         .map_err(|_| CheckFailure::Other)?
         .send()
         .await
@@ -262,11 +265,15 @@ fn request(
     token: &str,
     user_agent: &str,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
 ) -> Result<reqwest::RequestBuilder, String> {
+    let tag = queue
+        .map(|queue| format!("&tag=q_{queue}"))
+        .unwrap_or_default();
     let url = format!(
-        "{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY?startIndex={begin}&count={count}"
+        "{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY?startIndex={begin}&count={count}{tag}"
     );
     Ok(net::client()?
         .get(url)
@@ -340,6 +347,9 @@ struct SgpParticipant {
     neutral_minions_killed: i64,
     gold_earned: i64,
     total_damage_dealt_to_champions: i64,
+    physical_damage_dealt_to_champions: i64,
+    magic_damage_dealt_to_champions: i64,
+    true_damage_dealt_to_champions: i64,
     total_damage_taken: i64,
     damage_self_mitigated: i64,
     damage_dealt_to_objectives: i64,
@@ -512,6 +522,9 @@ impl SgpParticipant {
                 neutral_minions_killed: self.neutral_minions_killed,
                 gold_earned: self.gold_earned,
                 total_damage_dealt_to_champions: self.total_damage_dealt_to_champions,
+                physical_damage_dealt_to_champions: self.physical_damage_dealt_to_champions,
+                magic_damage_dealt_to_champions: self.magic_damage_dealt_to_champions,
+                true_damage_dealt_to_champions: self.true_damage_dealt_to_champions,
                 total_damage_taken: self.total_damage_taken,
                 damage_self_mitigated: self.damage_self_mitigated,
                 damage_dealt_to_objectives: self.damage_dealt_to_objectives,
@@ -617,7 +630,7 @@ mod tests {
             stream.write_all(body.as_bytes()).unwrap();
         });
         let base = format!("http://127.0.0.1:{port}");
-        let answer = history(&base, "token", "agent", "PUUID", 0, 50).await;
+        let answer = history(&base, "token", "agent", "PUUID", None, 0, 50).await;
         server.join().unwrap();
         answer
     }
@@ -891,5 +904,49 @@ mod tests {
         let failed = game(&base, "t", "u", "GZ100", 77).await;
         assert!(matches!(&failed, Err(Failure::Other(_))), "{failed:?}");
         server.join().unwrap();
+    }
+
+    /// The ability radar reads one queue at a time: the server keeps a queue apart by its tag
+    /// (254 pages on 2026-12-05 held only the queue asked for), and the whole history without one.
+    #[tokio::test]
+    async fn a_queues_page_asks_the_server_for_that_queue_by_its_tag() {
+        let (base, server) = reply_once(
+            "200 OK",
+            r#"{"games":[{"json":{"gameId":5,"queueId":2400,"participants":[
+                {"participantId":1,"puuid":"p","physicalDamageDealtToChampions":40608,
+                 "magicDamageDealtToChampions":80084,"trueDamageDealtToChampions":1958}]}}]}"#,
+        );
+        let page = history(&base, "t", "u", "p", Some(2400), 50, 50)
+            .await
+            .unwrap();
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with(
+                "GET /match-history-query/v1/products/lol/player/p/SUMMARY?startIndex=50&count=50&tag=q_2400 HTTP/1.1"
+            ),
+            "{request}"
+        );
+        let [Some(game)] = page.entries.as_slice() else {
+            panic!("one game: {:?}", page.entries);
+        };
+        let stats = &game.participants[0].stats;
+        assert_eq!(
+            (
+                stats.physical_damage_dealt_to_champions,
+                stats.magic_damage_dealt_to_champions,
+                stats.true_damage_dealt_to_champions
+            ),
+            (40608, 80084, 1958)
+        );
+
+        let (base, server) = reply_once("200 OK", r#"{"games":[]}"#);
+        history(&base, "t", "u", "p", None, 0, 20).await.unwrap();
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with(
+                "GET /match-history-query/v1/products/lol/player/p/SUMMARY?startIndex=0&count=20 HTTP/1.1"
+            ),
+            "{request}"
+        );
     }
 }

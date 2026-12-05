@@ -5,7 +5,8 @@
 use ts_rs::{Config, TS};
 
 use crate::{
-    backup, bridge, builds, export, loadout, notes, plugin, profile, rewards, settings, view,
+    ability, backup, bridge, builds, export, loadout, notes, plugin, profile, rating, rewards,
+    settings, view,
 };
 
 pub fn typescript() -> String {
@@ -232,6 +233,17 @@ pub fn typescript() -> String {
         view::PhraseSkip,
         view::PhraseTrigger,
         settings::TradeRule,
+    );
+    // The ability card (能力评价) and each game's role.
+    declare!(
+        rating::Role,
+        ability::AbilityMode,
+        ability::AbilityView,
+        ability::RoleGames,
+        ability::AbilityAxis,
+        ability::AbilityKey,
+        ability::DamageMix,
+        ability::SampleLabel,
     );
     out
 }

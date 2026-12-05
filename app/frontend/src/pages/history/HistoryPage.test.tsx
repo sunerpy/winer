@@ -572,6 +572,32 @@ describe("the History page", () => {
     await waitFor(() => expect(options()[0]).toHaveAccessibleName(new RegExp(`评分 ${score}`)));
   });
 
+  it("shows the player's ability card from 能力 in place of the list, and reads it again from 刷新战绩", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    // Each row names the role its game was played in.
+    expect(options()[0]).toHaveAccessibleName(/，(坦克|辅助|法师|刺客|射手|战士)，\d+\/\d+\/\d+，/);
+    const views = screen.getByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.ability"] }));
+    expect(
+      await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 全部：/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: zhCN["history.list"] })).toBeNull();
+    // None of the list's filters narrows the card: it reads its own games by mode.
+    expect(screen.queryByRole("group", { name: zhCN["history.filter.result"] })).toBeNull();
+    const asked = () => call.mock.calls.filter(([name]) => name === "get_ability");
+    expect(asked().at(-1)?.[1]).toEqual({ puuid: "demo-me", mode: null, role: null });
+    const before = asked().length;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    await waitFor(() => expect(asked().length).toBe(before + 1));
+    expect(asked().at(-1)?.[1]).toEqual({ puuid: "demo-me", mode: "hextech", role: null });
+    // Back to the games, the list as it was.
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.games"] }));
+    expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+  });
+
   it("still reads the newest games for a 刷新战绩 pressed while an earlier re-read was on its way", async () => {
     const demo = demoBackend();
     const games = await myGames();

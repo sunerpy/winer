@@ -7,6 +7,7 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_opener::{Opener, OpenerExt as _};
 use winer_core::{
     CoreError, Service, Settings,
+    ability::{AbilityMode, AbilityView},
     backup::{BackupChannel, BackupInfo},
     bridge::Bridge,
     builds::{Build, RunePage},
@@ -18,6 +19,7 @@ use winer_core::{
     notes::{NoteEntry, NoteTag, PlayerNote},
     plugin::PluginStatus,
     profile::{ChallengeProfile, Crest, CrestChange, IconChange, SkinChoice},
+    rating::Role,
     rewards::{ClaimReport, GrantChoice, RewardsView},
     settings::{Audience, CalloutRule, General, Language, Mode},
     view::{
@@ -127,6 +129,8 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         remove_comeback_library,
         // History.
         get_player_standing,
+        // The ability card (能力评价) on the Overview and History pages.
+        get_ability,
         // The user's notes on other players.
         get_player_note,
         set_player_note,
@@ -256,6 +260,24 @@ async fn get_player_summary<R: Runtime>(
     Ok(match service.other_region(platform_id.as_deref()).await {
         Some(platform) => service.player_summary_in(&puuid, &platform).await?,
         None => service.player_summary(&puuid).await?,
+    })
+}
+
+/// The ability card (能力评价) of a player: their newest games of `mode` (the tab of their newest
+/// game where none is named), as `role` played them (every role's for none), in the region the
+/// history is shown from.
+#[tauri::command]
+async fn get_ability<R: Runtime>(
+    app: AppHandle<R>,
+    puuid: String,
+    mode: Option<AbilityMode>,
+    role: Option<Role>,
+    platform_id: Option<String>,
+) -> Result<AbilityView> {
+    let service = service(&app);
+    Ok(match service.other_region(platform_id.as_deref()).await {
+        Some(platform) => service.ability_in(&puuid, mode, role, &platform).await?,
+        None => service.ability(&puuid, mode, role).await?,
     })
 }
 

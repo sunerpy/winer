@@ -84,8 +84,9 @@ impl Service {
             masteries.retain(|puuid, entry| shown.contains(puuid) || !entry.due(now));
             before - masteries.len()
         };
-        let history =
-            lock(&self.inner.history).sweep(now) + lock(&self.inner.regional_history).sweep(now);
+        let history = lock(&self.inner.history).sweep(now)
+            + lock(&self.inner.ability).sweep(now)
+            + lock(&self.inner.regional_history).sweep(now);
         let builds = self.inner.loadout.sweep(now);
         let augments = self
             .inner
@@ -123,8 +124,9 @@ impl Service {
             });
             before - masteries.len()
         };
-        let history =
-            lock(&self.inner.history).clear() + lock(&self.inner.regional_history).clear();
+        let history = lock(&self.inner.history).clear()
+            + lock(&self.inner.ability).clear()
+            + lock(&self.inner.regional_history).clear();
         let builds = self.inner.loadout.clear();
         let augments = self
             .inner
@@ -156,8 +158,9 @@ impl Service {
         };
         let records = lock(&self.inner.players).len();
         let players = records + lock(&self.inner.masteries).len();
-        let history =
-            lock(&self.inner.history).entries() + lock(&self.inner.regional_history).entries();
+        let history = lock(&self.inner.history).entries()
+            + lock(&self.inner.ability).entries()
+            + lock(&self.inner.regional_history).entries();
         let builds = self.inner.loadout.entries();
         let augments = self
             .inner

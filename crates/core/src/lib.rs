@@ -1,6 +1,7 @@
 //! winer's domain, independent of any window: the connection to the League client, the live
 //! views built from it, the automation acting on it, and the bridge to the in-client plugin.
 
+pub mod ability;
 pub mod analysis;
 pub mod augments;
 pub mod automation;
@@ -26,6 +27,7 @@ pub mod profile;
 pub mod rating;
 pub mod recommend;
 pub mod rewards;
+pub mod role;
 pub mod service;
 pub mod settings;
 pub mod sgp;

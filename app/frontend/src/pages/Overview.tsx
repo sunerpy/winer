@@ -18,6 +18,7 @@ import { useNow } from "../lib/useNow";
 import { useShell } from "../shell/navigation";
 import { isFailure, noticeText } from "../shell/notices";
 import { Button, Card, EmptyState, ErrorNote, Panel, Skeleton, Toggle, toast } from "../ui";
+import { AbilityCard } from "./ability/AbilityCard";
 import { ConnectionBanner, PageBody } from "./common";
 import { historyFailure } from "./history/failure";
 
@@ -175,6 +176,13 @@ function FormCard() {
       )}
     </Panel>
   );
+}
+
+/** 能力评价: the signed-in player's newest games of one mode against winer's own sample, a row of
+ *  its own under the two cards about them. Another account starts it over. */
+function AbilityPanel() {
+  const puuid = useLive((snapshot) => snapshot.me?.puuid);
+  return <AbilityCard key={puuid ?? ""} puuid={puuid} isMe className="col-span-12" />;
 }
 
 function AutomationCard() {
@@ -523,6 +531,7 @@ export function OverviewPage() {
         <div className="grid grid-cols-12 gap-3">
           <MeCard />
           <FormCard />
+          <AbilityPanel />
           <AutomationCard />
           <ActivityCard />
           <FriendsCard />

@@ -41,7 +41,8 @@ import {
   timeWord,
 } from "./filters";
 
-export type View = "games" | "champions";
+/** 对局 (the list beside the game), 英雄 (the champion table) or 能力 (the ability card). */
+export type View = "games" | "champions" | "ability";
 
 /** A pill toggle, drawn as 自动化's mode pills are. */
 function Pill({
@@ -416,114 +417,119 @@ export function Toolbar({
         flow ? "flex-wrap gap-x-4 gap-y-2" : "h-7 gap-4",
       )}
     >
-      <div className={cx("flex min-w-0 items-center gap-2", flow && "flex-wrap")}>
-        <Segmented
-          size="sm"
-          label={t("history.filter.mode")}
-          value={filters.mode}
-          onChange={(mode) => onFilters({ ...filters, mode })}
-          options={MODES.map((mode) => {
-            const n = countFor(games, filters, scope, "mode", modeTest(mode));
-            return {
-              value: mode,
-              label: modeWord(mode, t),
-              title: t("history.filter.count", { name: modeWord(mode, t), n }),
-              disabled: mode !== "all" && n === 0 && filters.mode !== mode,
-            };
-          })}
-        />
-        <div
-          role="group"
-          aria-label={t("history.filter.result")}
-          className="flex items-center gap-1"
-        >
-          {RESULTS.map((result) => {
-            const n = countFor(games, filters, scope, "result", resultTest(result));
-            return (
-              <Pill
-                key={result}
-                on={filters.result === result}
-                count={n}
-                locked={locked !== null}
-                title={locked ?? t("history.filter.count", { name: resultWord(result, t), n })}
-                onClick={() =>
-                  onFilters({ ...filters, result: filters.result === result ? null : result })
-                }
-              >
-                {resultWord(result, t)}
-              </Pill>
-            );
-          })}
-        </div>
-        <div
-          role="group"
-          aria-label={t("history.filter.award")}
-          className="flex items-center gap-1"
-        >
-          {AWARDS.map((award) => {
-            const n = countFor(games, filters, scope, "awards", awardTest(award));
-            const why = locked ?? (noAwards ? t("history.filter.noAward") : null);
-            return (
-              <Pill
-                key={award}
-                strong
-                on={filters.awards.includes(award)}
-                count={n}
-                locked={why !== null}
-                title={
-                  why ??
-                  `${t(award === "mvp" ? "history.awardMvp" : "history.awardSvp")} · ${t("common.games", { n })}`
-                }
-                onClick={() => onFilters({ ...filters, awards: toggled(filters.awards, award) })}
-              >
-                {awardWord(award)}
-              </Pill>
-            );
-          })}
-        </div>
-        <ChampionFilter
-          games={games}
-          filters={filters}
-          scope={scope}
-          locked={locked}
-          onFilters={onFilters}
-        />
-        <MoreFilters
-          games={games}
-          filters={filters}
-          scope={scope}
-          hidden={hidden}
-          locked={locked}
-          onFilters={onFilters}
-          onHideCustom={onHideCustom}
-        />
-        {chips.length > 0 && (
-          <div className="hidden items-center gap-1 @[1100px]:flex">
-            {chips.map((chip) => (
-              <span
-                key={chip.key}
-                className="inline-flex h-6 items-center gap-0.5 rounded-pill bg-accent-soft pr-1 pl-2.5 text-[11.5px] text-accent-text"
-              >
-                {chip.label}
-                <button
-                  type="button"
-                  aria-label={t("history.filter.remove", { name: chip.label })}
-                  title={t("history.filter.remove", { name: chip.label })}
-                  onClick={chip.remove}
-                  className="grid size-4 place-items-center rounded-pill hover:bg-accent/20"
+      {/* The ability card reads its own games by mode: none of the filters narrows it. */}
+      {view === "ability" ? (
+        <span />
+      ) : (
+        <div className={cx("flex min-w-0 items-center gap-2", flow && "flex-wrap")}>
+          <Segmented
+            size="sm"
+            label={t("history.filter.mode")}
+            value={filters.mode}
+            onChange={(mode) => onFilters({ ...filters, mode })}
+            options={MODES.map((mode) => {
+              const n = countFor(games, filters, scope, "mode", modeTest(mode));
+              return {
+                value: mode,
+                label: modeWord(mode, t),
+                title: t("history.filter.count", { name: modeWord(mode, t), n }),
+                disabled: mode !== "all" && n === 0 && filters.mode !== mode,
+              };
+            })}
+          />
+          <div
+            role="group"
+            aria-label={t("history.filter.result")}
+            className="flex items-center gap-1"
+          >
+            {RESULTS.map((result) => {
+              const n = countFor(games, filters, scope, "result", resultTest(result));
+              return (
+                <Pill
+                  key={result}
+                  on={filters.result === result}
+                  count={n}
+                  locked={locked !== null}
+                  title={locked ?? t("history.filter.count", { name: resultWord(result, t), n })}
+                  onClick={() =>
+                    onFilters({ ...filters, result: filters.result === result ? null : result })
+                  }
                 >
-                  <X size={12} strokeWidth={2.25} aria-hidden />
-                </button>
-              </span>
-            ))}
+                  {resultWord(result, t)}
+                </Pill>
+              );
+            })}
           </div>
-        )}
-        {narrowed(filters) && (
-          <Button size="sm" variant="link" onClick={() => onFilters(NO_FILTERS)}>
-            {t("history.filter.clear")}
-          </Button>
-        )}
-      </div>
+          <div
+            role="group"
+            aria-label={t("history.filter.award")}
+            className="flex items-center gap-1"
+          >
+            {AWARDS.map((award) => {
+              const n = countFor(games, filters, scope, "awards", awardTest(award));
+              const why = locked ?? (noAwards ? t("history.filter.noAward") : null);
+              return (
+                <Pill
+                  key={award}
+                  strong
+                  on={filters.awards.includes(award)}
+                  count={n}
+                  locked={why !== null}
+                  title={
+                    why ??
+                    `${t(award === "mvp" ? "history.awardMvp" : "history.awardSvp")} · ${t("common.games", { n })}`
+                  }
+                  onClick={() => onFilters({ ...filters, awards: toggled(filters.awards, award) })}
+                >
+                  {awardWord(award)}
+                </Pill>
+              );
+            })}
+          </div>
+          <ChampionFilter
+            games={games}
+            filters={filters}
+            scope={scope}
+            locked={locked}
+            onFilters={onFilters}
+          />
+          <MoreFilters
+            games={games}
+            filters={filters}
+            scope={scope}
+            hidden={hidden}
+            locked={locked}
+            onFilters={onFilters}
+            onHideCustom={onHideCustom}
+          />
+          {chips.length > 0 && (
+            <div className="hidden items-center gap-1 @[1100px]:flex">
+              {chips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className="inline-flex h-6 items-center gap-0.5 rounded-pill bg-accent-soft pr-1 pl-2.5 text-[11.5px] text-accent-text"
+                >
+                  {chip.label}
+                  <button
+                    type="button"
+                    aria-label={t("history.filter.remove", { name: chip.label })}
+                    title={t("history.filter.remove", { name: chip.label })}
+                    onClick={chip.remove}
+                    className="grid size-4 place-items-center rounded-pill hover:bg-accent/20"
+                  >
+                    <X size={12} strokeWidth={2.25} aria-hidden />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {narrowed(filters) && (
+            <Button size="sm" variant="link" onClick={() => onFilters(NO_FILTERS)}>
+              {t("history.filter.clear")}
+            </Button>
+          )}
+        </div>
+      )}
       <Segmented<View>
         size="sm"
         label={t("history.view")}
@@ -532,6 +538,7 @@ export function Toolbar({
         options={[
           { value: "games", label: t("history.games") },
           { value: "champions", label: t("history.champions") },
+          { value: "ability", label: t("history.ability") },
         ]}
       />
     </div>

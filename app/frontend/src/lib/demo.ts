@@ -35,6 +35,7 @@ import type {
   Presence,
   Rank,
   RecentMatch,
+  Role,
   Seat,
   Settings,
   SkinChoice,
@@ -46,6 +47,7 @@ import type {
 import type { ArgsOf, Backend, CommandName, Commands } from "./backend";
 import { typedLines } from "./callout";
 import { QUICK_LIMIT, fillPhrase, phrasesOf, seatLabel } from "./comeback";
+import { demoAbilityHandlers } from "./demoAbility";
 import {
   DEMO_AUGMENTS,
   DEMO_ITEMS,
@@ -79,6 +81,26 @@ const CHAMPIONS: [number, string, string, string][] = [
   [99, "光辉女郎", "拉克丝", "Lux"],
   [81, "探险家", "伊泽瑞尔", "Ezreal"],
 ];
+
+/** Each demo champion's first role in the client's list: the role a line plays until the core's
+ *  classifier reads the game (role::game_role). */
+const ROLE_OF = new Map<number, Role>([
+  [1, "mage"],
+  [22, "marksman"],
+  [64, "fighter"],
+  [86, "fighter"],
+  [103, "mage"],
+  [157, "fighter"],
+  [222, "marksman"],
+  [412, "support"],
+  [238, "assassin"],
+  [89, "tank"],
+  [11, "assassin"],
+  [121, "assassin"],
+  [266, "fighter"],
+  [99, "mage"],
+  [81, "marksman"],
+]);
 
 const GAME_DATA: GameData = {
   champions: CHAMPIONS.map(([id, name, shortName, alias]) => ({
@@ -184,6 +206,7 @@ function line(
     championId,
     championLevel: 12 + Math.floor(pick() * 6),
     position: null,
+    role: ROLE_OF.get(championId) ?? null,
     spells: [4, 14],
     items: [3031, 3006, 3094, 0, 0, 0, 3340],
     augments: [],
@@ -1511,6 +1534,8 @@ export function demoBackend({
     }),
     // Storage: what winer keeps, and the cleanup.
     ...demoStorageHandlers(),
+    // The ability card (能力评价).
+    ...demoAbilityHandlers(),
     ...demoRewardsHandlers(snapshot.me?.iconId ?? 29),
     get_autostart: () => false,
     set_autostart: ({ enabled }) => enabled,

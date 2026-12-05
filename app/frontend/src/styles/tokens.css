@@ -227,6 +227,15 @@
   --feat-blood-soft: color-mix(in oklab, var(--feat-blood) 14%, var(--surface));
 }
 
+/* The ability card's damage mix (伤害构成): physical in the warm tone, magic in the info blue, true
+ * damage in the text's own colour, as the client tells them apart. Aliases of checked tokens, so
+ * every theme keeps its values; the shares are always written out beside the bar. */
+:root {
+  --damage-physical: var(--feat-quadra);
+  --damage-magic: var(--info);
+  --damage-true: var(--fg);
+}
+
 /* Groups: friends in one game or party, premade parties in a game. Six colour-blind-safe hues
  * (after Okabe and Ito), each ≥ 3:1 against canvas, surface and both insets of its theme. Drawn as
  * a stripe or a dot beside the group's number, never as text. The plugin mirrors Hextech's. */
@@ -342,6 +351,9 @@
   --color-feat-legend-strong: var(--feat-legend-strong);
   --color-feat-blood: var(--feat-blood);
   --color-feat-blood-soft: var(--feat-blood-soft);
+  --color-damage-physical: var(--damage-physical);
+  --color-damage-magic: var(--damage-magic);
+  --color-damage-true: var(--damage-true);
   --color-side-blue: var(--side-blue);
   --color-side-red: var(--side-red);
   --color-group-1: var(--group-1);

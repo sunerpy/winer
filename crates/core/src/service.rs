@@ -1,6 +1,7 @@
 //! The connection to the client and everything that follows from it: one loop that finds the
 //! client, mirrors its state into a [`Snapshot`] and acts on it for the user.
 
+mod ability;
 mod caches;
 mod comeback;
 mod cross_region;
@@ -221,6 +222,9 @@ struct Inner {
     loadout: loadout::LoadoutState,
     /// History: pages, whole games and Riot ID lookups, for the signed-in account (`history`).
     history: Mutex<HistoryCache>,
+    /// The ability card's pages of one queue each (`service/ability.rs`), kept apart from the
+    /// History page's so that neither pushes the other's out.
+    ability: Mutex<HistoryCache>,
     regional_history: Mutex<cross_region::RegionalHistory>,
     /// The shard's match-history server as requests to it have found it (`HistoryServer`).
     history_server: HistoryServer,
@@ -562,6 +566,7 @@ impl Service {
                 backups: OnceLock::new(),
                 loadout: loadout::LoadoutState::new(presets, loadouts),
                 history: Mutex::new(HistoryCache::default()),
+                ability: Mutex::new(HistoryCache::default()),
                 regional_history: Mutex::new(cross_region::RegionalHistory::default()),
                 history_server: HistoryServer::new(),
                 plugin_hellos: watch::Sender::new(0),
@@ -642,7 +647,9 @@ impl Service {
                     Some(Err(error)) => Some(Err(error)),
                     Some(Ok(shard)) => Some(
                         history_page(
-                            |begin, count| shard_page(history_server, &shard, puuid, begin, count),
+                            |begin, count| {
+                                shard_page(history_server, &shard, puuid, None, begin, count)
+                            },
                             history_server,
                             begin,
                             count,
@@ -3189,6 +3196,7 @@ impl Service {
     /// players' records go, so nothing fetched for one is shown to the next.
     fn scope_account(&self, me: &str) {
         lock(&self.inner.regional_history).scope(me);
+        lock(&self.inner.ability).scope(me);
         if lock(&self.inner.history).scope(me) {
             lock(&self.inner.players).clear();
             lock(&self.inner.masteries).clear();
@@ -3234,6 +3242,7 @@ impl Service {
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
         lock(&self.inner.history).expire_newest([puuid]);
+        self.expire_abilities(&[puuid]);
         // Aged just past the window's freshness, not cleared as after a game: champ select and the
         // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
         // showing it rather than load it again, and perhaps fail, over the window's refresh.
@@ -3249,6 +3258,7 @@ impl Service {
     /// view or request that shows them; a view keeps the record it has until the new one arrives.
     fn expire_players(&self, puuids: &[impl AsRef<str>]) {
         lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref));
+        self.expire_abilities(puuids);
         let mut players = lock(&self.inner.players);
         for puuid in puuids {
             if let Some(PlayerEntry::Ready(_, at)) = players.get_mut(puuid.as_ref()) {
@@ -3665,14 +3675,16 @@ async fn server_history(
         Ok(shard) => shard,
         Err(error) => return Some(Err(error)),
     };
-    Some(shard_page(server, &shard, puuid, begin, count).await)
+    Some(shard_page(server, &shard, puuid, None, begin, count).await)
 }
 
-/// One page from `shard`'s server, once one of the server's slots is free.
+/// One page from `shard`'s server, of every queue or of `queue` alone, once one of the server's
+/// slots is free.
 async fn shard_page(
     server: &HistoryServer,
     shard: &Shard,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
 ) -> Result<sgp::Page, CoreError> {
@@ -3682,6 +3694,7 @@ async fn shard_page(
         &shard.token,
         &shard.user_agent,
         puuid,
+        queue,
         begin,
         count,
     )
@@ -3940,7 +3953,7 @@ async fn record_games(
         match shard(client).await {
             Some(Ok(shard)) => {
                 let places = 0..analysis::RECENT_GAMES as u32;
-                let fetch = |place| shard_page(server, &shard, puuid, place, 1);
+                let fetch = |place| shard_page(server, &shard, puuid, None, place, 1);
                 match record_places(read_places(fetch, places, server).await) {
                     Ok((games, ended)) if ended || !games.is_empty() => return Ok((games, ended)),
                     Ok(_) => {}

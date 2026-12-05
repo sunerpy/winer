@@ -23,6 +23,7 @@ import { useCatalog, useLive, useSettings, useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { type HistoryOrigin, useShell } from "../shell/navigation";
 import { Button, Card, EmptyState, ErrorNote, Skeleton, Spinner, toast } from "../ui";
+import { AbilityCard } from "./ability/AbilityCard";
 import { ChampionTable } from "./history/ChampionTable";
 import { historyFailure } from "./history/failure";
 import {
@@ -777,6 +778,14 @@ function HistoryView({
     </Card>
   );
 
+  // 能力评价 of the player shown, in place of the list and the game; the strip's refresh reads it
+  // again too.
+  const abilityView = (
+    <div className={cx(split && "min-h-0 flex-1 overflow-y-auto")}>
+      <AbilityCard puuid={puuid} platformId={platformId} isMe={isMe} refreshKey={refreshes} />
+    </div>
+  );
+
   return (
     <>
       <PlayerStrip
@@ -825,7 +834,9 @@ function HistoryView({
           onView={setView}
         />
       )}
-      {view === "champions" ? (
+      {view === "ability" ? (
+        abilityView
+      ) : view === "champions" ? (
         championView
       ) : split ? (
         <div

@@ -339,7 +339,9 @@ Measured on NJ100, 16.19, 2026-10-05.
   beyond none). Fifty games are about 6.5 MB and took 0.4–0.75 s; each game carries all ten
   players.
 - `tag=q_<queue>` keeps one queue; two tags, repeated or comma-joined, return nothing. Entries are
-  also tagged `normal`, `custom` or `tutorial`.
+  also tagged `normal`, `custom` or `tutorial`. Read for the role-rating sample on 2026-12-05, 254
+  pages asked with a queue's tag held that queue's games only; the ability card reads each queue of
+  a tab so (`crates/core/src/ability.rs`, `MODE_QUEUES`).
 - The newest entry can be a game left before it was recorded: `gameId` 0, no players. Custom and
   tutorial games are marked `private: true` but complete.
 - Twenty games (`count=20`) are about 2.2 MB and took 0.07–3.0 s, 0.7 s on average (41 players on

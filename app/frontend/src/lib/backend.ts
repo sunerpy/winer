@@ -3,6 +3,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
 import type {
+  AbilityMode,
+  AbilityView,
   AppInfo,
   Audience,
   AugmentDetail,
@@ -47,6 +49,7 @@ import type {
   PresetKey,
   RewardsView,
   RiotId,
+  Role,
   RunePage,
   SavedSetup,
   Settings,
@@ -168,6 +171,13 @@ export interface Commands {
   // History.
   /** What a player's form counts, and the tier, title and quip it earns on its own. */
   get_player_standing: Command<{ puuid: string; platformId?: string }, PlayerStanding>;
+  /** The ability card (能力评价): the player's newest games of `mode` (the tab of their newest game
+   *  where it is null), as `role` played them (every role's where it is null), in the region the
+   *  history is shown from. Read from the shard's server, a queue at a time. */
+  get_ability: Command<
+    { puuid: string; mode: AbilityMode | null; role: Role | null; platformId?: string },
+    AbilityView
+  >;
   // The user's notes on other players.
   get_player_note: Command<{ puuid: string }, PlayerNote | null>;
   /** Neither a tag nor text removes the note, and answers null. */

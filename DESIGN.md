@@ -64,7 +64,9 @@ only as a dot or chip beside the side's name. Groups (friends in one game or par
 take `group-1` … `group-6` in turn: colour-blind-safe hues after Okabe and Ito, set per theme and
 each ≥ 3:1 on canvas, surface and both insets, drawn as a dot or a 3px stripe and always beside the
 group's number, never as text. `best` (amber, with `best-soft`) marks a game's best
-value. The game's line-art icons (augments, runes) sit on `glyph-plate`, the game's own dark ground,
+value. The ability card's damage mix takes `damage-physical`, `damage-magic` and `damage-true`
+(aliases of `feat-quadra`, `info` and `fg`), always with the shares written beside the bar. The
+game's line-art icons (augments, runes) sit on `glyph-plate`, the game's own dark ground,
 in every theme: drawn for it, they vanish on a light surface. Rank tiers have fixed colours (`TIER_COLORS` in `@winer/shared`) used only as a dot or
 an emblem stroke next to the tier's name, never as text.
 
@@ -224,9 +226,11 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   by an upper bound of each glyph's width, and a tag cut by a font wider still ends in … so it never
   reads as a whole one; the name is cut only when it alone has no room; the Riot ID is the
   tooltip), then MVP or
-  SVP, and in modes with augments the feat marks; a second line holds the 14px augments and the
-  title, or the title and the feat marks. A title is quiet text: a 10px `warning` flame and the name
-  in 11px `fg-muted`, what earned it as the tooltip. K/D/A in 12px mono over KDA in 11px; the score
+  SVP, and in modes with augments the feat marks; a second line leads with the line's role in the
+  game (a 16px chip, 坦克 · 法师 …, in 11px `fg-muted` on `fg/10`, 本局职责 as its tooltip) and holds
+  the 14px augments and the title, or the title and the feat marks. A title is quiet text: a 10px
+  `warning` flame and the name in 11px `fg-muted`, what earned it as the tooltip. K/D/A in 12px
+  mono over KDA in 11px; the score
   in 13px mono beside its grade's 20px hexagon (the letter at 11px) (the grade and its name as the tooltip); damage
   (number, team share in 11px, a bar against the game's highest, `accent` on the player's own line
   and `fg-subtle` at 45% for the rest) · taken · healing (healing done as the client counts it, the
@@ -248,15 +252,18 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   1200px) and the selected game, each scrolling on its own; below 932px one column, where choosing a
   game swaps the list for it under a 返回列表 bar (Esc goes back), and each game is a `MatchRow`: 64px,
   edge to edge with hairlines, the 40px champion with its level inside, the result's dot and word,
-  the award chip, the queue's full name, the time with the same tooltip and up to three feat chips,
+  the award chip, the queue's full name, the time with the same tooltip, the role chip and up to
+  three feat chips,
   K/D/A over KDA · score · grade; farm and damage from 760px of the row's own width, items from
   640px. The overview's 近期对局 use the same `MatchRow` in its dense form (no spells, runes or items,
   two feat chips), edge to edge in their panel. The filter bar: the mode Segmented
   (全部 · 排位 · 匹配 · 大乱斗 · 其他), 胜利 / 失败, MVP / SVP as pill toggles, an 英雄 popover listing the
   champions played with games and win rate, and 更多 (时间, 高光, 隐藏自定义对局, kept in the settings),
-  whose conditions show as chips from 1100px; 清除筛选 when anything is narrowed; 对局 | 英雄 at the
-  right. Each pill's count is its tooltip; a pill that would leave nothing is disabled unless it is
-  on. The list's 64px head gives the range (第 1–10 场 · 共 N 场), 多选, export and 分享近期战绩 over one
+  whose conditions show as chips from 1100px; 清除筛选 when anything is narrowed; 对局 | 英雄 | 能力 at
+  the right. 能力 puts the player's ability card in place of the list and the game and hides the
+  filters, which do not narrow it; 刷新战绩 reads it again too. Each pill's count is its tooltip; a
+  pill that would leave nothing is disabled unless it is on. The list's 64px head gives the range
+  (第 1–10 场 · 共 N 场), 多选, export and 分享近期战绩 over one
   summary line for what the filters leave, readouts spaced 8px apart rather than chained with dots:
   N胜 M负 (numbers in 12px mono), the win rate, KDA, then MVP n and SVP n (labels 11px bold, MVP in
   `brand-text`, each with its rule as the tooltip); a readout that does not fit drops out whole,
@@ -266,8 +273,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   (11px mono). Line 1: the result's 6px dot (a ring for a remake) and its word in the result's
   colour, MVP or SVP as an inline chip right after it (solid `brand` or `fg/15`, 11px bold), then the
   short queue name, which truncates first and keeps at least 8px from the K/D/A at the right. Line
-  2: the time (age, then length), at most two 16px feat pips (+N beyond), and the score with its
-  grade's letter at the right, or KDA without a score. The time's tooltip gives the start to the
+  2: the time (age, then length), the role chip, at most two 16px feat pips (+N beyond), and the
+  score with its grade's letter at the right, or KDA without a score. The time's tooltip gives the
+  start to the
   minute and the full length (11-28 23:24 · 16分39秒), with the year for another year's game. The
   selected row is `accent-soft` with a 3px accent bar inset at its left and no border; it carries
   the focus ring only while the list has keyboard focus. Exactly one row is selected. The list is a
@@ -355,6 +363,28 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   no card counts or draws MVP and SVP, and an empty score is —. When WeChat or QQ runs, the footer
   offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
   front, to be pasted with Ctrl+V; winer never starts a program for it.
+- **Ability card (能力评价).** A Panel of one player's newest games of one mode against winer's own
+  sample of it: on the Overview the signed-in player's, a full-width row under 召唤师 and 近期状态; on
+  战绩 the 能力 view, the player shown. Its title says 近 N 局 · the mode. The mode tabs are a small
+  Segmented (匹配 · 单双排 · 灵活组排 · 大乱斗 · 海克斯大乱斗), opening on the tab of the player's newest
+  game; a tab reads its games when chosen. Under them the role chips, pill radios with the mode's
+  count in 11px mono (全部 and the six roles; a role without games is disabled; another tab starts
+  from 全部). The radar is an SVG of seven axes clockwise from the top, 击杀 生存 助攻 输出 防御 控制
+  金钱: rings at 25, 50, 75 and 100 in `border` (the outer `border-strong`), the sample's average as
+  a dashed `fg-subtle` polygon at 10% under the player's `accent` one at 30% with a 2px stroke and
+  dots; each label the axis' name in 12px `fg-muted` over both places in 12px mono, the player's
+  bold (`win` or `loss` five points or more from the average's, else `fg`) and `/ average` in
+  `fg-subtle`; the legend (我 or 他 · role · games, 样本平均 · mode · role) under it, and a text
+  alternative naming all seven. Beside it the per-minute table (输出, 承伤 + 减免, 控制（秒）, 助攻,
+  死亡, 金钱), the player's figure in mono with ↑ `win` or ↓ `loss` past a twentieth of the average,
+  the average in `fg-subtle`; and 伤害构成, an 8px bar of `damage-physical`, `damage-magic` and
+  `damage-true` with the shares written out and the sample's under them. By the card's width:
+  stacked below 600px, the table over the mix beside the radar from 600px, three columns 48px apart
+  from 880px. A footnote under a hairline names the sample (mode, games, players, region, when) as
+  winer's own, never the whole server's, the scale and the five-game rule; a placeholder sample says
+  so in `warning`. A tab loading shows a skeleton of the radar and the table, the last card faded
+  while another role of the same tab is read; a failure is an ErrorNote with 重试; no game of the
+  mode, fewer than five of the role and no sample for the mode each say so in an EmptyState.
 - **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
   label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
   giving the rule: the games looked at, the modes counted, the remakes and the games passed over.

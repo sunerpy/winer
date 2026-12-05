@@ -340,6 +340,7 @@ describe("tiers", () => {
     championId: 1,
     championLevel: 18,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [0, 0, 0, 0, 0, 0, 0],
     augments: [],

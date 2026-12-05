@@ -22,6 +22,7 @@ import { useLanguage, useT } from "../lib/i18n";
 import { GAME_TITLE, type GameTitle, gameTitle } from "../lib/tiers";
 import { AssetIcon, AugmentIcon, ChampionIcon } from "./icons";
 import { AwardChip, FeatPips, GradeHex, SideSwatch, TugBar } from "./marks";
+import { RoleChip } from "./roles";
 import { KdaValue } from "./stats";
 
 // Player · KDA · score · damage · taken · healing · KP · gold · CS · items. Taken, healing and gold
@@ -297,10 +298,11 @@ function PlayerRow({
   /** `value`, picked out when it is the game's best `stat`. */
   const stat = (key: keyof Standouts, value: number, shown: ReactNode = compact(value)) =>
     bests[key] === value ? <Best label={t(`history.best.${key}`)}>{shown}</Best> : shown;
-  // Where the mode has augments they fill the second row with the title, and the feats move up
-  // beside the name; elsewhere the title and the feats share it.
+  // The second row leads with the line's role in the game. Where the mode has augments they fill
+  // the rest of it with the title, and the feats move up beside the name; elsewhere the title and
+  // the feats share it.
   const augmented = player.augments.length > 0;
-  const second = augmented || title !== null || player.feats.length > 0;
+  const second = player.role !== null || augmented || title !== null || player.feats.length > 0;
   return (
     <li
       className={cx(
@@ -335,6 +337,7 @@ function PlayerRow({
           </span>
           {second && (
             <span className="flex h-4 min-w-0 items-center gap-1.5">
+              <RoleChip role={player.role} />
               {augmented && (
                 <span className="flex shrink-0 gap-0.5">
                   {player.augments.map((id) => (

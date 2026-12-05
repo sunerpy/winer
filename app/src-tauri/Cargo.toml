@@ -23,8 +23,9 @@ path = "src/main.rs"
 custom-protocol = ["tauri/custom-protocol"]
 # Real-machine QA builds only: with WINER_DEVTOOLS_PORT set, WebView2 opens its DevTools port so
 # scripts/windows/cdp.mjs can drive and photograph the window. Never in a release: an open port
-# lets any local process script the window.
-qa = []
+# lets any local process script the window. A QA build may carry the placeholder ability table,
+# which a release refuses (`winer_core::ability::PLACEHOLDER`).
+qa = ["winer-core/placeholder-table"]
 
 [build-dependencies]
 embed-resource.workspace = true

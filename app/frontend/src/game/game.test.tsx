@@ -25,6 +25,7 @@ function line(
     championId: 1,
     championLevel: 18,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [0, 0, 0, 0, 0, 0, 0],
     augments: [],
@@ -102,6 +103,48 @@ describe("MatchDetailView", () => {
     expect(within(row("bo")).queryByText(/MVP|SVP/)).toBeNull();
     expect(screen.getAllByText("60%")).toHaveLength(3);
     expect(screen.queryByText(/小龙|男爵/), "no dragons or barons on this map").toBeNull();
+  });
+
+  it("names each line's role in the game as a chip leading its second row", () => {
+    const roled: MatchDetail = {
+      ...DETAIL,
+      teams: DETAIL.teams.map((team) => ({
+        ...team,
+        players: team.players.map((player) => ({
+          ...player,
+          role: player.puuid === "ann" ? ("tank" as const) : player.puuid === "cy" ? "mage" : null,
+        })),
+      })),
+    };
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={roled} highlight="bo" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    expect(within(row("ann")).getByText("坦克")).toHaveAttribute("title", "本局职责：坦克");
+    expect(within(row("cy")).getByText("法师")).toBeInTheDocument();
+    // A champion the catalog names no role for has no chip.
+    expect(within(row("bo")).queryByTitle(/^本局职责/)).toBeNull();
+    // On a history row too, after the time.
+    cleanup();
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchRow
+          now={0}
+          game={{
+            gameId: 1,
+            queueId: 2400,
+            gameMode: "KIWI",
+            startedAt: 0,
+            duration: 1433,
+            line: { ...line("ann", 8.6, null, 45_000, 0.31), role: "support" },
+            kind: "matched",
+          }}
+        />
+      </StoreContext>,
+    );
+    expect(screen.getByText("辅助")).toHaveAttribute("title", "本局职责：辅助");
   });
 
   it("picks out the game's best values, and nothing everyone ties on", () => {

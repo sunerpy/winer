@@ -89,6 +89,7 @@ export function player(
     championId,
     championLevel: 15,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [3089, 0, 0, 0, 0, 0, 3340],
     augments: [],
