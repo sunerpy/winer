@@ -1459,6 +1459,8 @@ export const en: Record<MessageKey, string> = {
   "comeback.hotkeyTakenByMessage": "This combination sends quick message {n}. Choose another.",
   "comeback.spacing":
     "Two lines go out at least {s} s apart, quick messages, random lines and champ-select phrases alike: a press within {s} s of the last line sends nothing, so the chat is never flooded.",
+  "comeback.spacingHold":
+    "Hold to repeat is on: two lines go out at least {s} s apart (your interval), quick messages, random lines and champ-select phrases alike; in a game two lines are also at least 0.6 s apart.",
   "comeback.noLinesYet":
     "There is no random line to send yet, so these shortcuts send nothing: add lines under Random lines above, or download the online library below and turn on Use the online library.",
   "comeback.gameSection": "In-game sending",

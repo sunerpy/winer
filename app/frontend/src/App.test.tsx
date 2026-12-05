@@ -3150,9 +3150,12 @@ describe("comebacks", () => {
     expect(interval).toHaveAttribute("max", "3");
     expect(interval).toHaveAttribute("step", "0.1");
     expect(
-      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "0.5" })),
-      "the spacing sentence names the interval",
+      screen.getByText(translate("zh-CN", "comeback.spacingHold", { s: "0.5" })),
+      "the spacing sentence names the interval, and no longer says the chat is not flooded",
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("zh-CN", "comeback.spacing", { s: "0.5" })),
+    ).not.toBeInTheDocument();
 
     await user.clear(interval);
     await user.type(interval, "0.2{Enter}");

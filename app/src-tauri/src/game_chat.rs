@@ -75,6 +75,17 @@ pub(crate) const MODIFIER_KEYS: [(u16, u16, bool); 8] = [
 /// (`docs/platform-notes.md`).
 const MASK_KEY: u16 = 0xE8;
 
+/// How long typing waits before its first Enter, `since` the last Enter typed before it (`None`:
+/// none yet): two lines keep [`Pause::Message`] apart whatever sent them (two presses, two
+/// shortcuts, a hold and a press, the callout), as two messages of one press do. A quick enough
+/// spacing (`comeback.holdRepeat`) would otherwise let the next Enter land in a chat box still
+/// open, and the characters after it reach the game as key presses.
+pub(crate) fn floor_wait(since: Option<Duration>) -> Duration {
+    since.map_or(Duration::ZERO, |since| {
+        Pause::Message.duration().saturating_sub(since)
+    })
+}
+
 /// Enter's virtual key and scan code. The scan code goes along: a game reading the keyboard by
 /// scan code would otherwise see a key without one.
 const VK_RETURN: u16 = 0x0D;
@@ -384,6 +395,7 @@ mod imp {
     #![allow(unsafe_code)]
 
     use std::{
+        sync::{Mutex, PoisonError},
         thread,
         time::{Duration, Instant},
     };
@@ -453,6 +465,11 @@ mod imp {
             );
             return Typed::Nothing(CalloutSkip::NeedsAdmin);
         }
+        // After the last line's chat box has closed; then the modifiers are read as they are.
+        let wait = super::floor_wait(last_typed().map(|at| at.elapsed()));
+        if !wait.is_zero() {
+            thread::sleep(wait);
+        }
         let lift = match keys {
             HeldKeys::Wait => {
                 let held = held_keys();
@@ -496,6 +513,7 @@ mod imp {
                 };
                 info!(sent, ?reason, "typing into the game's chat stopped");
                 return if pressed {
+                    typed_now();
                     Typed::Stopped { sent, reason }
                 } else {
                     Typed::Nothing(reason)
@@ -503,7 +521,19 @@ mod imp {
             }
             sent += 1;
         }
+        typed_now();
         Typed::Sent(sent)
+    }
+
+    /// When winer last typed into the game, its last Enter or the key it stopped at.
+    static LAST_TYPED: Mutex<Option<Instant>> = Mutex::new(None);
+
+    fn last_typed() -> Option<Instant> {
+        *LAST_TYPED.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn typed_now() {
+        *LAST_TYPED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
     }
 
     /// The game's window and its process, when that window is the foreground window.
@@ -612,6 +642,20 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_lines_typed_apart_keep_the_chat_boxs_close_between_them_whatever_sent_them() {
+        // Two presses, two shortcuts, or a hold and a press: the next line's first Enter waits
+        // until the last line's chat box has closed, as two messages of one press do.
+        let close = Pause::Message.duration();
+        assert_eq!(floor_wait(None), Duration::ZERO, "nothing typed yet");
+        assert_eq!(
+            floor_wait(Some(Duration::from_millis(100))),
+            close - Duration::from_millis(100)
+        );
+        assert_eq!(floor_wait(Some(close)), Duration::ZERO);
+        assert_eq!(floor_wait(Some(Duration::from_secs(3))), Duration::ZERO);
+    }
 
     #[test]
     fn typing_waits_for_the_modifiers_alone() {

@@ -188,9 +188,14 @@ chose to send; the consequences are yours.
   of the next. While the switch is on it also replaces the 3-second spacing: single presses,
   repeats and a trade's automatic lines all keep it, and "less than … s since the last line" in
   **Activity** names it.
-- In champ select the lines go straight to its chat, with next to no delay. In a game each line is
-  typed first, then the chat box has to close (0.6 seconds at least) before the next one, so a line
-  takes about a second however short the interval.
+- In champ select the lines go straight to its chat, with next to no delay; before each next line
+  winer checks that the shortcut is still held, and sends nothing more once it is not. In a game
+  each line is typed first, then the chat box has to close (0.6 seconds at least) before the next
+  one, so a line takes about a second however short the interval; two separate presses, or another
+  shortcut, keep the same 0.6 seconds.
+- With the client running as administrator and winer not, Windows keeps winer from reading the key
+  you hold, so in champ select a hold may send one line only (not measured); restarting winer as
+  administrator lets it repeat.
 - While you hold the shortcut in a game, its `Ctrl`, `Alt`, `Shift` or `Win` stays down. winer does
   not wait for them (see [Lines in game](/en/guide/automation#lines-in-game)) but lifts them before
   its first `Enter`, and never presses them again: until you let go, the game reads the ones you

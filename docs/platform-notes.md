@@ -717,7 +717,11 @@ their sources, and what winer decided; **none of it is measured on hardware yet*
   combination's key every 50 ms and sends `Released` once that reads 0; modifiers coming up first
   send nothing. tauri-plugin-global-shortcut 2.3.2 calls winer's handler from that thread, so
   `hotkey::on_shortcut` hears the release off the main thread, up to 50 ms late. Nothing relies on
-  `WM_HOTKEY` repeating: the interval sets the pace.
+  `WM_HOTKEY` repeating: the interval sets the pace. That late release would let a short tap at a
+  short interval send a second line, so before each line after the first a champ-select hold reads
+  the combination's key itself (`Hold::confirm`, the same `GetAsyncKeyState`), and one up ends the
+  hold as let go. In a game the key is not read so: the hook takes its events from the system,
+  which then reads it up throughout.
 - `GetAsyncKeyState` returns 0 when "UI Privilege Isolation (UIPI) prevents the calling thread from
   accessing the foreground thread" (learn.microsoft.com). With an elevated client in front and winer
   not elevated, the plugin would read the key up at its first poll, and a hold would stop after its
@@ -729,7 +733,9 @@ their sources, and what winer decided; **none of it is measured on hardware yet*
   its notice says why.
 - **The 600 ms floor in a game**: between two lines of a hold winer waits at least
   `Pause::Message` (600 ms) after the last `Enter`, as between two messages of one long line, so the
-  chat box has closed before the next `Enter`. The pause was chosen, not measured, and repeats at that
+  chat box has closed before the next `Enter`. Typing itself keeps the same floor from the last line
+  it typed, whatever sent it (`game_chat::floor_wait`): two separate presses, another shortcut, or a
+  hold and a press, which an interval under 600 ms would otherwise let through. The pause was chosen, not measured, and repeats at that
   pace are not measured either, nor whether the game itself slows a player's chat down.
 - **Lifting the modifiers**: a held shortcut keeps its modifiers down, so a hold's typing does not
   wait for them (`KeysHeld`) but injects their key-ups in the batch of the first `Enter`
@@ -747,7 +753,9 @@ their sources, and what winer decided; **none of it is measured on hardware yet*
   `GetAsyncKeyState` no longer sees it, and the next press of the combination would reach the game
   as its bare key. The hook keeps which modifiers the user holds from the events it sees, and one
   that an injected key-up lifted still counts until the user's own key-up (`Matcher::injected`); a
-  hook put in again forgets them. Not measured.
+  hook put in again forgets them, and the presses it had taken too. A hold's release must not be
+  lost under other keys: the hook keeps up to three presses other keys went down over (Alt+5 held,
+  Alt+4 pressed over it, then Q), each still told when its key comes up. Not measured.
 - **What stops a hold**: the release; a line that does not go out; leaving the champ select or the
   game it began in; the switch turned off, or the shortcut's combination changed (the recorder lets
   them all go); 60 s held, so a lost release does not repeat forever. winer logs the start with the

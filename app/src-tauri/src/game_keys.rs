@@ -240,6 +240,9 @@ pub(crate) enum Verdict {
     Release(u8),
 }
 
+/// Presses outlasted at once that still tell their releases ([`Matcher`]).
+const OUTLASTED: usize = 3;
+
 /// The combinations listened for, and the key of the press taken last.
 #[derive(Debug, Default)]
 pub(crate) struct Matcher {
@@ -247,9 +250,11 @@ pub(crate) struct Matcher {
     /// The key of the press taken last and its combination's tag, until the key comes up or
     /// another key goes down.
     held: Option<(u16, u8)>,
-    /// A press another key went down over: its repeats are no longer taken, but its key coming up
-    /// is still its release, which match details' panel waits for.
-    outlasted: Option<(u16, u8)>,
+    /// Presses other keys went down over, oldest first: their repeats are no longer taken, but each
+    /// key coming up is still its press's release, which match details' panel and a line held to
+    /// repeat wait for. A few, since a hold can outlast another shortcut pressed over it and a key
+    /// over both; past [`OUTLASTED`] the oldest goes.
+    outlasted: [Option<(u16, u8)>; OUTLASTED],
     /// The modifiers' own keys the user pressed and has not let go of, as this hook saw them
     /// ([`modifier_bit`]).
     pressed: u8,
@@ -264,7 +269,7 @@ impl Matcher {
         Self {
             combos: Vec::new(),
             held: None,
-            outlasted: None,
+            outlasted: [None; OUTLASTED],
             pressed: 0,
             lifted: 0,
         }
@@ -282,10 +287,24 @@ impl Matcher {
         }
     }
 
-    /// Forgets which modifiers are held: a hook put in again saw none of them go down.
+    /// Forgets which keys are held, the presses taken among them: a hook put in again saw none of
+    /// them go down, nor one of them come up while it was out.
     pub(crate) fn forget_keys(&mut self) {
+        self.held = None;
+        self.outlasted = [None; OUTLASTED];
         self.pressed = 0;
         self.lifted = 0;
+    }
+
+    /// Keeps `press`, which another key went down over, among the outlasted: in a free place, else
+    /// in the oldest's.
+    fn outlast(&mut self, press: (u16, u8)) {
+        if let Some(free) = self.outlasted.iter_mut().find(|slot| slot.is_none()) {
+            *free = Some(press);
+        } else {
+            self.outlasted.rotate_left(1);
+            self.outlasted[OUTLASTED - 1] = Some(press);
+        }
     }
 
     /// Listens for `combos` from now on, each with its tag.
@@ -314,7 +333,7 @@ impl Matcher {
             self.lifted &= !bit;
         }
         if !down {
-            for slot in [&mut self.held, &mut self.outlasted] {
+            for slot in std::iter::once(&mut self.held).chain(self.outlasted.iter_mut()) {
                 if let Some((held, tag)) = *slot
                     && held == key
                 {
@@ -336,13 +355,12 @@ impl Matcher {
         // Another key ends the press, so a release lost on the way cannot hold the next one; the
         // press's own key down again is a new press.
         if let Some(press) = self.held.take() {
-            self.outlasted = Some(press);
+            self.outlast(press);
         }
-        if self
-            .outlasted
-            .is_some_and(|(outlasted, _)| outlasted == key)
-        {
-            self.outlasted = None;
+        for slot in &mut self.outlasted {
+            if slot.is_some_and(|(outlasted, _)| outlasted == key) {
+                *slot = None;
+            }
         }
         let mods = mods.with(self.lifted);
         match self
@@ -364,6 +382,11 @@ impl Matcher {
 /// shortcuts' state locked, so one call at a time.
 pub(crate) fn listen(wanted: Option<(Vec<(Combo, u8)>, Press)>) {
     imp::listen(wanted);
+}
+
+/// Whether virtual key `key` is down as the system reads it now; elsewhere than Windows, said to be.
+pub(crate) fn is_down(key: u16) -> bool {
+    imp::is_down(key)
 }
 
 #[cfg(windows)]
@@ -443,6 +466,11 @@ mod imp {
             warn!(%error, "the game's keyboard listener did not start");
             lock().thread = None;
         }
+    }
+
+    pub(super) fn is_down(key: u16) -> bool {
+        // SAFETY: any virtual key may be asked about; the top bit says it is down.
+        unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
     }
 
     /// The hook's thread: installs the hook, then serves it until told to quit.
@@ -544,6 +572,10 @@ mod imp {
     use super::{Combo, Press};
 
     pub(super) fn listen(_: Option<(Vec<(Combo, u8)>, Press)>) {}
+
+    pub(super) fn is_down(_: u16) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -677,6 +709,50 @@ mod tests {
             "a modifier down does not end it"
         );
         assert_eq!(matcher.key(0x35, true, ALT, || true), Verdict::Repeat(2));
+    }
+
+    #[test]
+    fn a_held_press_keeps_its_release_though_two_more_keys_go_down_over_it() {
+        let alt = Mods {
+            alt: true,
+            ..Mods::default()
+        };
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Alt+5"), 5), (combo("Alt+4"), 4)]);
+        // Alt+5 held to repeat, Alt+4 pressed over it, then Q over both.
+        assert_eq!(matcher.key(0x35, true, alt, || true), Verdict::Press(5));
+        assert_eq!(matcher.key(0x34, true, alt, || true), Verdict::Press(4));
+        assert_eq!(matcher.key(0x51, true, alt, || true), Verdict::Pass);
+        assert_eq!(
+            matcher.key(0x35, false, alt, || true),
+            Verdict::Release(5),
+            "the held line's release still comes, so its repeating stops"
+        );
+        assert_eq!(matcher.key(0x34, false, alt, || true), Verdict::Release(4));
+        assert_eq!(matcher.key(0x51, false, alt, || true), Verdict::Pass);
+    }
+
+    #[test]
+    fn a_hook_put_in_again_takes_no_key_for_a_press_it_never_saw_end() {
+        let alt = Mods {
+            alt: true,
+            ..Mods::default()
+        };
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Alt+1"), 6)]);
+        // Held as the game ended: the hook went out before the key came up.
+        assert_eq!(matcher.key(0x31, true, alt, || true), Verdict::Press(6));
+        matcher.forget_keys();
+        assert_eq!(
+            matcher.key(0x31, true, Mods::default(), || true),
+            Verdict::Pass,
+            "1 alone, the next game's item, goes to the game"
+        );
+        assert_eq!(
+            matcher.key(0x31, false, Mods::default(), || true),
+            Verdict::Pass
+        );
+        assert_eq!(matcher.key(0x31, true, alt, || true), Verdict::Press(6));
     }
 
     #[test]

@@ -194,6 +194,19 @@ impl Hold {
         Next::Wait(due.saturating_duration_since(now))
     }
 
+    /// Before a line goes out again, the key as the system reads it now (`down`), asked in champ
+    /// select only: the shortcut plugin tells a release up to its 50 ms poll late, so a short tap at
+    /// a short interval would send a second line. Up there, the hold ends as let go. In a game the
+    /// hook tells the release as it comes, and takes the key's own events from the system, which
+    /// reads the key up throughout.
+    pub(crate) fn confirm(&mut self, down: impl FnOnce() -> bool) -> Next {
+        if self.place == Place::ChampSelect && !down() {
+            self.released = true;
+            return Next::Stop(Stop::Released);
+        }
+        Next::Send
+    }
+
     /// The hold's task woke at `now`: its wait is over, or something woke it early.
     pub(crate) fn due(&mut self, now: Instant) -> Next {
         if let Some(stop) = self.over(now) {
@@ -290,6 +303,24 @@ mod tests {
     fn held(phase: Phase) -> (Hold, Instant) {
         let now = Instant::now();
         (Hold::new(5, 77, phase, now), now)
+    }
+
+    #[test]
+    fn in_champ_select_a_key_already_up_ends_the_hold_before_another_line() {
+        // The shortcut plugin polls for the release every 50 ms: a short tap at a short interval
+        // would otherwise send a second line.
+        let now = Instant::now();
+        let mut hold = Hold::new(3, 7, Phase::ChampSelect, now);
+        assert_eq!(hold.confirm(|| true), Next::Send, "still held");
+        assert_eq!(hold.confirm(|| false), Next::Stop(Stop::Released));
+        assert_eq!(
+            hold.due(now),
+            Next::Stop(Stop::Released),
+            "and stays let go"
+        );
+        // In a game the hook tells the release, and the system reads a key it takes as up.
+        let mut game = Hold::new(3, 7, Phase::InProgress, now);
+        assert_eq!(game.confirm(|| false), Next::Send);
     }
 
     #[test]

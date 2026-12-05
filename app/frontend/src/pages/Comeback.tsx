@@ -178,7 +178,9 @@ function QuickMessagesPanel() {
         </p>
       )}
       <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">
-        {t("comeback.spacing", { s: secondsText(spacingOf(rule)) })}
+        {t(rule.holdRepeat.on ? "comeback.spacingHold" : "comeback.spacing", {
+          s: secondsText(spacingOf(rule)),
+        })}
       </p>
     </Panel>
   );

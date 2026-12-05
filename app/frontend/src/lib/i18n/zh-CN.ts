@@ -1400,6 +1400,8 @@ export const zhCN = {
   "comeback.hotkeyTakenByMessage": "这个组合键已用于发送第 {n} 条快捷消息，请换一个。",
   "comeback.spacing":
     "两次发送至少隔 {s} 秒，快捷消息、随机语句和选人快捷语一起算：上一句发出后 {s} 秒内再按，这一下不发，以免刷屏被举报。",
+  "comeback.spacingHold":
+    "长按连发开着：两次发送至少隔 {s} 秒（你设的间隔），快捷消息、随机语句和选人快捷语一起算；游戏里两句之间还至少隔 0.6 秒。",
   "comeback.noLinesYet":
     "还没有可以随机发的语句，现在按这两个快捷键什么也不会发：在上面的「随机语句」里添加，或下载下面的在线语录并打开「使用在线语录」。",
   "comeback.gameSection": "游戏内发送",

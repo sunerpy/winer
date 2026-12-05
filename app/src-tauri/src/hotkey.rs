@@ -734,6 +734,12 @@ fn chat<R: Runtime>(app: &AppHandle<R>, action: Action) {
     if hotkey.sending.swap(true, Ordering::AcqRel) {
         return;
     }
+    // The key a hold asks about before each line after the first (`Hold::confirm`).
+    let key = lock(&hotkey.state).slots[action.index()]
+        .registered
+        .as_ref()
+        .and_then(game_keys::Combo::of)
+        .map(|combo| combo.key);
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
     let rule = service.settings().comeback.hold_repeat;
     let holding = if rule.on {
@@ -766,7 +772,7 @@ fn chat<R: Runtime>(app: &AppHandle<R>, action: Action) {
             drop(sending);
             return;
         };
-        let (stop, lines) = repeat(&service, action, combination.as_deref(), &holding).await;
+        let (stop, lines) = repeat(&service, action, combination.as_deref(), key, &holding).await;
         let held = holding.with(|hold| hold.since().elapsed());
         // The slot is free before the next press can come through.
         if let Some(hotkey) = app.try_state::<Hotkey>() {
@@ -792,6 +798,7 @@ async fn repeat(
     service: &Service,
     action: Action,
     combination: Option<&str>,
+    key: Option<u16>,
     holding: &hold::Holding,
 ) -> (hold::Stop, u32) {
     let (mut lines, mut first) = (0, true);
@@ -808,7 +815,12 @@ async fn repeat(
         let mut next = holding.with(|hold| hold.sent(outcome, interval, Instant::now()));
         loop {
             match next {
-                Next::Send => break,
+                Next::Send => {
+                    match holding.with(|hold| hold.confirm(|| key.is_none_or(game_keys::is_down))) {
+                        Next::Stop(stop) => return (stop, lines),
+                        _ => break,
+                    }
+                }
                 Next::Wait(wait) => {
                     holding.wait(wait).await;
                     next = holding.with(|hold| hold.due(Instant::now()));
