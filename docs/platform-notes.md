@@ -657,5 +657,6 @@ panel shows and the game stays in front and in full screen, with the experimenta
 (winer logs `match details over a game in full screen: what is in front` as the watch first looks
 and a second on, with the foreground window's `process` and `class`, `panel`, `game`, `minimized`,
 `game_rect` and `monitor`; a warning when the game left the front as it showed; and once the panel
-goes, whether the game was in front within 2 s and, kept up, what `SetForegroundWindow` answered);
-an elevated game with winer not elevated (expected: no key heard).
+goes, whether the game was in front within 2 s and, kept up, what `SetForegroundWindow` answered or
+why winer did not ask, `why` with `left_ms`, when the game last left the front); an elevated game
+with winer not elevated (expected: no key heard).

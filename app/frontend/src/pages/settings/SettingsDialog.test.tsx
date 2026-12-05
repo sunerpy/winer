@@ -84,7 +84,11 @@ describe("settings › 通用 › 对局详情", () => {
     expect(force()).toHaveAttribute("aria-checked", "false");
     expect(force(), "nothing to keep up without a shortcut").toBeDisabled();
     fireEvent.click(force());
-    expect(call).not.toHaveBeenCalledWith("set_settings", expect.anything());
+    // A click that went through would have changed the store at once; its save comes later.
+    expect(store.settings.get()?.general.detailsFullScreenForce, "the click did nothing").toBe(
+      false,
+    );
+    expect(force()).toHaveAttribute("aria-checked", "false");
 
     const row = within(dialog).getByRole("group", { name: zhCN["details.hotkey"] });
     await user.click(within(row).getByRole("button", { name: "使用 Ctrl+`" }));

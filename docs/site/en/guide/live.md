@@ -73,15 +73,18 @@ in **Settings › General**, where it can also show the panel from one press to 
   once in **Activity**. Borderless is the way then.
 - **Show over full screen too, and keep it up** (experimental, off by default, in **Settings ›
   General**): over a game in full screen the panel shows at every press and stays up when the game
-  leaves the front, until you let go of the key, or press it again in toggle mode; while it is up,
-  the shortcut hides it even with another window in front. If the game is not in front as the panel
-  goes, winer asks Windows once to bring it back; no key is pressed for it, and Windows may refuse
-  and only flash the game's taskbar button. The risks: the game may go black for a moment, leave
-  full screen or minimize, and once the panel goes the game may stay behind, so you click it to get
-  the keyboard back. winer does not touch the game's process. The panel still goes when the game
-  ends, when the screen locks or Windows shows Ctrl+Alt+Del or an administrator prompt, and when
-  the held key goes unheard for 15 seconds. This mode has not been tried in a game in full screen
-  yet.
+  leaves the front, until you let go of the key, or press it again in toggle mode. While the panel
+  is up, winer takes this combination from any window to hide it. As the panel goes, if the game
+  left the front within 2 seconds of the panel showing (it gave the front up for the panel) and
+  winer's own window does not have the focus, winer asks Windows once to bring the game back; no
+  key is pressed for it, and Windows may refuse and only flash the game's taskbar button. A game
+  that left the front later most likely did so because you switched to another window, and winer
+  leaves that window in front. The risks: the game may go black for a moment, leave full screen or
+  minimize, and once the panel goes the game may stay behind, so you click it to get the keyboard
+  back. winer does not touch the game's process. The panel still goes when the game ends, when the
+  screen locks or Windows shows Ctrl+Alt+Del or an administrator prompt; it also goes when the held
+  key goes unheard for 15 seconds, when the game has been out of the front for 15 seconds, and when
+  you turn this switch off in Settings. This mode has not been tried in a game in full screen yet.
 - A game started from WeGame runs as administrator, and winer must too to hear keys in it. With this
   shortcut set and the client running as administrator, winer asks Windows once to restart it as
   administrator; it never raises its own rights.

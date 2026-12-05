@@ -1251,7 +1251,7 @@ export const en: Record<MessageKey, string> = {
   // Match details: both teams above the game while its shortcut is held.
   "details.hotkey": "Match details shortcut",
   "details.hotkeyHint":
-    "Press it in a game to show both teams above the game: each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. It works only while the game's window is in front and leaves the combination to other programs the rest of the time. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
+    "Press it in a game to show both teams above the game: each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. It works only while the game's window is in front and leaves the combination to other programs the rest of the time; with Show over full screen too, and keep it up on, winer takes it from any window while the panel is up, to hide it. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
   "details.rightsNote":
     "A game started from WeGame runs as administrator: unless winer does too, it hears no keys in the game, and match details never shows.",
   "details.useSuggested": "Use {combo}",
@@ -1261,7 +1261,7 @@ export const en: Record<MessageKey, string> = {
   "details.hotkeyTaken": "This combination shows match details. Choose another.",
   "details.fullScreenForce": "Show over full screen too, and keep it up",
   "details.fullScreenForceHint":
-    "Shows the panel over a game in full screen too, and keeps it up when the game leaves the front. The game may go black for a moment or leave full screen, and once the panel hides you may need to click the game to get the keyboard back. winer does not touch the game's process.",
+    "Shows the panel over a game in full screen too, and keeps it up when the game leaves the front. While the panel is up, winer takes this combination from any window to hide it. The game may go black for a moment or leave full screen, and once the panel hides you may need to click the game to get the keyboard back. winer does not touch the game's process.",
   "details.notice.fullScreen":
     "Match details no longer shows over the game in full screen: the game left full screen or minimized as it showed. Set the game's window mode to borderless to use it; winer tries full screen again once restarted.",
   "details.title": "Match details",
