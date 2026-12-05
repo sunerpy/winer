@@ -296,15 +296,12 @@ impl Matcher {
         self.lifted = 0;
     }
 
-    /// Keeps `press`, which another key went down over, among the outlasted: in a free place, else
-    /// in the oldest's.
+    /// Keeps `press`, which another key went down over, as the newest of the outlasted: those after
+    /// the first free place move up into it, or, with none free, the oldest goes.
     fn outlast(&mut self, press: (u16, u8)) {
-        if let Some(free) = self.outlasted.iter_mut().find(|slot| slot.is_none()) {
-            *free = Some(press);
-        } else {
-            self.outlasted.rotate_left(1);
-            self.outlasted[OUTLASTED - 1] = Some(press);
-        }
+        let free = self.outlasted.iter().position(Option::is_none).unwrap_or(0);
+        self.outlasted[free..].rotate_left(1);
+        self.outlasted[OUTLASTED - 1] = Some(press);
     }
 
     /// Listens for `combos` from now on, each with its tag.
@@ -730,6 +727,48 @@ mod tests {
         );
         assert_eq!(matcher.key(0x34, false, alt, || true), Verdict::Release(4));
         assert_eq!(matcher.key(0x51, false, alt, || true), Verdict::Pass);
+    }
+
+    #[test]
+    fn with_more_presses_outlasted_than_kept_the_oldest_goes_and_a_held_lines_release_stays() {
+        let alt = Mods {
+            alt: true,
+            ..Mods::default()
+        };
+        let mut matcher = Matcher::new();
+        matcher.set((1..=5u8).map(|n| (combo(&format!("Alt+{n}")), n)).collect());
+        let key = |n: u8| 0x30 + u16::from(n);
+        assert_eq!(matcher.key(key(1), true, alt, || true), Verdict::Press(1));
+        assert_eq!(matcher.key(key(2), true, alt, || true), Verdict::Press(2));
+        assert_eq!(matcher.key(key(3), true, alt, || true), Verdict::Press(3));
+        assert_eq!(matcher.key(0x51, true, alt, || true), Verdict::Pass);
+        assert_eq!(
+            matcher.key(key(1), false, alt, || true),
+            Verdict::Release(1)
+        );
+        // Alt+5 held to repeat, W over it, Alt+4, then E: three outlasted are kept, 5 among them.
+        assert_eq!(matcher.key(key(5), true, alt, || true), Verdict::Press(5));
+        assert_eq!(matcher.key(0x57, true, alt, || true), Verdict::Pass);
+        assert_eq!(matcher.key(key(4), true, alt, || true), Verdict::Press(4));
+        assert_eq!(matcher.key(0x45, true, alt, || true), Verdict::Pass);
+        assert_eq!(
+            matcher.key(key(5), false, alt, || true),
+            Verdict::Release(5),
+            "the held line's release is kept"
+        );
+        assert_eq!(
+            matcher.key(key(2), false, alt, || true),
+            Verdict::Pass,
+            "the oldest went"
+        );
+        assert_eq!(
+            matcher.key(key(3), false, alt, || true),
+            Verdict::Release(3)
+        );
+        assert_eq!(
+            matcher.key(key(4), false, alt, || true),
+            Verdict::Release(4)
+        );
     }
 
     #[test]

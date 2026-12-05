@@ -13,7 +13,7 @@
 // The plan is carried out on Windows only; elsewhere it is still compiled for its tests.
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use winer_core::view::{CalloutSkip, ComebackPlace, NoticeKind};
 
@@ -84,6 +84,28 @@ pub(crate) fn floor_wait(since: Option<Duration>) -> Duration {
     since.map_or(Duration::ZERO, |since| {
         Pause::Message.duration().saturating_sub(since)
     })
+}
+
+/// When winer last typed into the game, for the next line's [`floor_wait`]: its last Enter, or the
+/// key it stopped at.
+#[derive(Debug, Default)]
+pub(crate) struct Floor {
+    last: Option<Instant>,
+}
+
+impl Floor {
+    /// How long the next line waits at `now` before its first Enter.
+    pub(crate) fn wait(&self, now: Instant) -> Duration {
+        floor_wait(self.last.map(|at| now.saturating_duration_since(at)))
+    }
+
+    /// What came of a line at `now`: one that pressed any key counts, one that typed nothing does
+    /// not.
+    pub(crate) fn record(&mut self, typed: Typed, now: Instant) {
+        if !matches!(typed, Typed::Nothing(_)) {
+            self.last = Some(now);
+        }
+    }
 }
 
 /// Enter's virtual key and scan code. The scan code goes along: a game reading the keyboard by
@@ -395,7 +417,7 @@ mod imp {
     #![allow(unsafe_code)]
 
     use std::{
-        sync::{Mutex, PoisonError},
+        sync::{Mutex, MutexGuard, PoisonError},
         thread,
         time::{Duration, Instant},
     };
@@ -466,7 +488,7 @@ mod imp {
             return Typed::Nothing(CalloutSkip::NeedsAdmin);
         }
         // After the last line's chat box has closed; then the modifiers are read as they are.
-        let wait = super::floor_wait(last_typed().map(|at| at.elapsed()));
+        let wait = floor().wait(Instant::now());
         if !wait.is_zero() {
             thread::sleep(wait);
         }
@@ -512,28 +534,26 @@ mod imp {
                     CalloutSkip::Blocked
                 };
                 info!(sent, ?reason, "typing into the game's chat stopped");
-                return if pressed {
-                    typed_now();
+                let typed = if pressed {
                     Typed::Stopped { sent, reason }
                 } else {
                     Typed::Nothing(reason)
                 };
+                floor().record(typed, Instant::now());
+                return typed;
             }
             sent += 1;
         }
-        typed_now();
-        Typed::Sent(sent)
+        let typed = Typed::Sent(sent);
+        floor().record(typed, Instant::now());
+        typed
     }
 
-    /// When winer last typed into the game, its last Enter or the key it stopped at.
-    static LAST_TYPED: Mutex<Option<Instant>> = Mutex::new(None);
+    /// When winer last typed into the game (`super::Floor`), across every press.
+    static FLOOR: Mutex<super::Floor> = Mutex::new(super::Floor { last: None });
 
-    fn last_typed() -> Option<Instant> {
-        *LAST_TYPED.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn typed_now() {
-        *LAST_TYPED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+    fn floor() -> MutexGuard<'static, super::Floor> {
+        FLOOR.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The game's window and its process, when that window is the foreground window.
@@ -642,6 +662,35 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_floor_counts_from_the_last_line_that_pressed_any_key() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let close = Pause::Message.duration();
+        let mut floor = Floor::default();
+        assert_eq!(floor.wait(at(0)), Duration::ZERO, "nothing typed yet");
+        floor.record(Typed::Sent(1), at(0));
+        assert_eq!(floor.wait(at(100)), close - Duration::from_millis(100));
+        floor.record(
+            Typed::Stopped {
+                sent: 0,
+                reason: CalloutSkip::NotInFront,
+            },
+            at(1_000),
+        );
+        assert_eq!(
+            floor.wait(at(1_200)),
+            close - Duration::from_millis(200),
+            "stopped midway"
+        );
+        floor.record(Typed::Nothing(CalloutSkip::NotInFront), at(5_000));
+        assert_eq!(
+            floor.wait(at(5_000)),
+            Duration::ZERO,
+            "a line that pressed nothing leaves the last one's time"
+        );
+    }
 
     #[test]
     fn two_lines_typed_apart_keep_the_chat_boxs_close_between_them_whatever_sent_them() {
