@@ -7,8 +7,8 @@ use std::{
 
 use crate::{
     model::{ChampionMastery, Game, Participant, RankedEntry, RankedStats, Stats, Summoner},
-    rating::{self, Contribution, Played, Roles},
-    role::game_role,
+    rating::{self, Played},
+    role::{self, Roles, game_role},
     view::{
         ChampionForm, Feat, FormScope, FormSource, GameKind, Mastery, MatchDetail, MatchSummary,
         ModeFamily, PickStats, PlayerLine, PlayerProfile, PlayerSummary, Position, Rank, Ranked,
@@ -203,8 +203,8 @@ pub fn game_kind(game: &Game, kinds: &QueueKinds) -> GameKind {
     }
 }
 
-/// What the recent form reads from the client's catalog: each queue's kind of game, and each
-/// champion's role for the game score.
+/// What the recent form reads from the client's catalog: each queue's kind of game, and what
+/// decides each line's role for the game score (`role::Roles`).
 #[derive(Clone, Copy, Debug)]
 pub struct Catalog<'a> {
     pub kinds: &'a QueueKinds,
@@ -298,41 +298,36 @@ struct Read {
 fn read(game: &Game, participant: &Participant, roles: &Roles) -> Read {
     let remake = is_remake(game, participant);
     let full = game.participants.len() > 1;
-    // Without healing: the strength's offsets and models were measured on games read without it
-    // (`fixtures/sgp/` kept none), and against them every game of a support would score high.
-    let contribution_of = |row: &Participant| Contribution {
-        healing: 0,
-        ..contribution(&row.stats, game_role(game, row, roles))
-    };
+    // As shown: the scoreboard's score, healing on teammates included, which the models were
+    // measured on.
     let score = if remake {
         None
     } else if full {
-        let lines: Vec<Contribution> = game.participants.iter().map(contribution_of).collect();
+        let lines: Vec<rating::Line> = game
+            .participants
+            .iter()
+            .map(|row| score_line(game, row, roles))
+            .collect();
         game.participants
             .iter()
             .position(|row| std::ptr::eq(row, participant))
             .and_then(|index| {
-                rating::game_scores(&lines, rating::Scoring::of(&game.game_mode))
+                rating::game_scores(&lines, &game.game_mode)
                     .get(index)
                     .copied()
             })
     } else {
         rating::lite_score(
-            &contribution_of(participant),
+            &score_line(game, participant, roles),
             &game.game_mode,
             game.game_duration,
         )
+        .map(rating::shown)
     };
     let away = game
         .participants
         .iter()
         .any(|row| !std::ptr::eq(row, participant) && row.stats.was_afk);
-    let family = ModeFamily::of(&game.game_mode);
-    let par = rating::par(
-        family,
-        position_of(participant),
-        game_role(game, participant, roles),
-    );
     let stats = &participant.stats;
     Read {
         game: RecentMatch {
@@ -349,27 +344,13 @@ fn read(game: &Game, participant: &Participant, roles: &Roles) -> Read {
             away,
         },
         played: Played {
-            score: score.map(|score| (score + par).clamp(0.0, 10.0)),
+            score,
             lite: !full,
             win: stats.win,
             away,
-            family: Some(family),
+            family: Some(ModeFamily::of(&game.game_mode)),
         },
     }
-}
-
-/// Where `participant` played on the Rift: the position the game settled on, which the shard's
-/// server sends, else the client's guess from lane and role where it names one.
-fn position_of(participant: &Participant) -> Option<Position> {
-    Position::parse(&participant.team_position).or_else(|| {
-        let role = participant.timeline.role.to_ascii_uppercase();
-        match Position::parse(&participant.timeline.lane)? {
-            Position::Bottom if role.contains("SUPPORT") => Some(Position::Utility),
-            Position::Bottom if role.contains("CARRY") => Some(Position::Bottom),
-            Position::Bottom => None,
-            position => Some(position),
-        }
-    })
 }
 
 fn form(
@@ -586,19 +567,24 @@ fn leads(participants: &[Participant]) -> Vec<(Feat, Vec<usize>)> {
         .collect()
 }
 
-fn contribution(stats: &Stats, role: Option<rating::Role>) -> Contribution {
-    Contribution {
+/// What the game score reads of `participant`'s line of `game`: its numbers, and the role and the
+/// Rift position the classifier reads from them (`role::decide`).
+pub(crate) fn score_line(game: &Game, participant: &Participant, roles: &Roles) -> rating::Line {
+    let decision = role::decide(game, participant, roles);
+    let stats = &participant.stats;
+    rating::Line {
         kills: stats.kills,
         deaths: stats.deaths,
         assists: stats.assists,
         damage: stats.total_damage_dealt_to_champions,
-        tanked: stats.total_damage_taken,
+        tanked: stats.total_damage_taken + stats.damage_self_mitigated,
         gold: stats.gold_earned,
-        minions: stats.total_minions_killed + stats.neutral_minions_killed,
+        crowd_control: stats.immobilize_and_kill_with_ally,
+        healing: stats.healing_on_teammates(),
         vision: stats.vision_score,
-        crowd_control: stats.time_ccing_others,
-        healing: stats.healing_on_teammates().unwrap_or(0),
-        role,
+        role: decision.role,
+        position: decision.position,
+        champion: participant.champion_id,
     }
 }
 
@@ -660,7 +646,7 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
         })
         .collect();
     // Where each participant's line landed, and what the score reads from it.
-    let mut placed: Vec<(usize, usize, Contribution)> = Vec::with_capacity(game.participants.len());
+    let mut placed: Vec<(usize, usize, rating::Line)> = Vec::with_capacity(game.participants.len());
     for participant in &game.participants {
         let index = match teams
             .iter()
@@ -686,13 +672,11 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
         let team = &mut teams[index];
         team.kills += participant.stats.kills;
         team.gold += participant.stats.gold_earned;
-        let line = line(game, participant, roles);
-        let role = line.role;
-        team.players.push(line);
+        team.players.push(line(game, participant, roles));
         placed.push((
             index,
             team.players.len() - 1,
-            contribution(&participant.stats, role),
+            score_line(game, participant, roles),
         ));
     }
 
@@ -713,11 +697,8 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
     if !remake {
         // Shown to a tenth, awarded as scored: of two lines shown at 7.2 the better is the MVP.
         let exact = rating::exact_scores(
-            &placed
-                .iter()
-                .map(|(_, _, contribution)| *contribution)
-                .collect::<Vec<_>>(),
-            rating::Scoring::of(&game.game_mode),
+            &placed.iter().map(|(_, _, line)| *line).collect::<Vec<_>>(),
+            &game.game_mode,
         );
         let won: Vec<bool> = placed.iter().map(|(team, _, _)| teams[*team].win).collect();
         for (((team, slot, _), exact_score), award) in
@@ -1237,10 +1218,10 @@ mod tests {
         let mut alone = game.clone();
         alone.participants.retain(|row| row.participant_id == 1);
         let form = form_of("p1", &[alone.clone()], &QueueKinds::new());
-        let stats = &alone.participants[0].stats;
+        let line = score_line(&alone, &alone.participants[0], &Roles::new());
         assert_eq!(
             form.matches[0].score,
-            rating::lite_score(&contribution(stats, None), "CLASSIC", 1800)
+            rating::lite_score(&line, "CLASSIC", 1800).map(rating::shown)
         );
         assert_eq!(form.source, Some(FormSource::Lite));
         // Arena has no average: the game counts, unscored.
@@ -1400,7 +1381,10 @@ mod tests {
             .flatten()
             .next()
             .unwrap();
-        let roles = Roles::from([(16, rating::Role::Support), (25, rating::Role::Support)]);
+        let roles = Roles::from_champions([
+            (16, vec![rating::Role::Support]),
+            (25, vec![rating::Role::Support]),
+        ]);
         (game, roles)
     }
 
@@ -1455,13 +1439,26 @@ mod tests {
                 .collect()
         };
         assert_eq!(leaders(&detail), [8]);
-        // Healing on teammates above the game's average lifts the healers' scores, and only theirs;
-        // Vladimir's own healing adds nothing.
+        // Healing on teammates is one of a support's parts, read against what her champion
+        // usually heals as one: Soraka healed 0.47 of the game's average damage to champions and
+        // Morgana 0.10, where they usually heal 0.81 and 0.23, and both score lower for it.
         let plain = match_detail(&without_healing(game.clone()), &roles);
+        let score = |detail: &MatchDetail, champion: i64| line_of(detail, champion).score;
         assert!(
-            line_of(&detail, 16).score > line_of(&plain, 16).score
-                && line_of(&detail, 25).score > line_of(&plain, 25).score
+            score(&detail, 16) < score(&plain, 16) && score(&detail, 25) < score(&plain, 25),
+            "{:?} {:?}",
+            (score(&detail, 16), score(&plain, 16)),
+            (score(&detail, 25), score(&plain, 25))
         );
+        // Three times as much would have lifted Soraka above her line without it.
+        let mut generous = game.clone();
+        for row in &mut generous.participants {
+            if row.champion_id == 16 {
+                row.stats.total_heals_on_teammates = Some(118_044);
+            }
+        }
+        assert!(score(&match_detail(&generous, &roles), 16) > score(&plain, 16));
+        // It is nobody else's part: Vladimir's own healing and Shen's shields add nothing.
         for champion in [98, 119, 8] {
             assert_eq!(
                 line_of(&detail, champion).score,
@@ -1480,8 +1477,168 @@ mod tests {
         assert_eq!(leaders(&plain), [8]);
     }
 
+    /// One game of `fixtures/rating/scoring-vectors.json` as the server sends it, and a catalog
+    /// that lists its champions as the vector does, with the live items.
+    fn vector_game(vector: &serde_json::Value, items: &[crate::model::Item]) -> (Game, Roles) {
+        use serde_json::Value;
+        let int = |input: &Value, key: &str| input.get(key).and_then(Value::as_i64).unwrap_or(0);
+        let count = |input: &Value, key: &str| {
+            input
+                .get(key)
+                .and_then(Value::as_f64)
+                .map(|value| value.round() as i64)
+        };
+        let mut champions = Vec::new();
+        let participants: Vec<Participant> = vector["players"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(index, player)| {
+                let input = &player["input"];
+                let listed: Vec<String> = player["championRoles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|role| role.as_str().unwrap().to_owned())
+                    .collect();
+                champions.push((int(input, "championId"), role::champion_roles(&listed)));
+                let slot = |index: usize| int(input, &format!("item{index}"));
+                Participant {
+                    participant_id: index as i64 + 1,
+                    team_id: int(input, "teamId"),
+                    champion_id: int(input, "championId"),
+                    team_position: input["teamPosition"].as_str().unwrap_or("").to_owned(),
+                    stats: Stats {
+                        win: int(input, "win") == 1,
+                        kills: int(input, "kills"),
+                        deaths: int(input, "deaths"),
+                        assists: int(input, "assists"),
+                        gold_earned: int(input, "goldEarned"),
+                        total_damage_dealt_to_champions: int(input, "totalDamageDealtToChampions"),
+                        magic_damage_dealt_to_champions: int(input, "magicDamageDealtToChampions"),
+                        total_damage_taken: int(input, "totalDamageTaken"),
+                        damage_self_mitigated: int(input, "damageSelfMitigated"),
+                        immobilize_and_kill_with_ally: count(
+                            input,
+                            "challenges.immobilizeAndKillWithAlly",
+                        ),
+                        total_heals_on_teammates: count(input, "totalHealsOnTeammates"),
+                        total_damage_shielded_on_teammates: count(
+                            input,
+                            "totalDamageShieldedOnTeammates",
+                        ),
+                        vision_score: int(input, "visionScore"),
+                        was_afk: int(input, "wasAfk") == 1,
+                        role_bound_item: int(input, "roleBoundItem"),
+                        item0: slot(0),
+                        item1: slot(1),
+                        item2: slot(2),
+                        item3: slot(3),
+                        item4: slot(4),
+                        item5: slot(5),
+                        item6: slot(6),
+                        ..Stats::default()
+                    },
+                    ..Participant::default()
+                }
+            })
+            .collect();
+        let game = Game {
+            game_id: 1,
+            game_mode: vector["mode"].as_str().unwrap().to_owned(),
+            game_duration: int(vector, "secs"),
+            queue_id: int(vector, "queue"),
+            participants,
+            ..Game::default()
+        };
+        let mut roles = Roles::of(&[], items);
+        roles.champions = champions.into_iter().collect();
+        (game, roles)
+    }
+
     #[test]
-    fn the_strength_reads_a_game_as_it_scored_before_healing_counted() {
+    fn every_scoring_vector_is_scored_as_the_analysis_scored_it() {
+        let vectors: serde_json::Value = fixture("rating/scoring-vectors.json");
+        let items: Vec<crate::model::Item> = fixture("live/static/items.json");
+        let (mut lines, mut worst) = (0, 0.0f64);
+        for vector in vectors["games"].as_array().unwrap() {
+            let (game, roles) = vector_game(vector, &items);
+            let mode = game.game_mode.as_str();
+            let scored: Vec<rating::Line> = game
+                .participants
+                .iter()
+                .map(|row| score_line(&game, row, &roles))
+                .collect();
+            let exact = rating::exact_scores(&scored, mode);
+            let detail = match_detail(&game, &roles);
+            let players = vector["players"].as_array().unwrap();
+            assert_eq!(players.len(), 10);
+            for (index, (participant, player)) in game.participants.iter().zip(players).enumerate()
+            {
+                let line = &scored[index];
+                let expected = &player["expected"];
+                let what = format!(
+                    "{mode} {} champion {}",
+                    game.game_duration, participant.champion_id
+                );
+                let decision = role::decide(&game, participant, &roles);
+                assert_eq!(
+                    decision.role.map(rating::Role::key),
+                    expected["role"].as_str(),
+                    "{what}"
+                );
+                assert_eq!(
+                    decision.step.key(),
+                    expected["step"].as_str().unwrap(),
+                    "{what}"
+                );
+                assert_eq!(
+                    decision.position.map_or("", Position::key),
+                    expected["position"].as_str().unwrap_or(""),
+                    "{what}"
+                );
+                worst = worst.max((exact[index] - expected["score"].as_f64().unwrap()).abs());
+                let lite = rating::lite_score(line, mode, game.game_duration).unwrap();
+                worst = worst.max((lite - expected["lite"].as_f64().unwrap()).abs());
+                assert_eq!(
+                    rating::shown(lite),
+                    expected["liteShown"].as_f64().unwrap(),
+                    "{what}"
+                );
+                // The scoreboard: shown to a tenth, graded on it, awarded as scored.
+                let shown = detail
+                    .teams
+                    .iter()
+                    .flat_map(|team| &team.players)
+                    // Swiftplay lets both sides pick a champion.
+                    .find(|row| {
+                        row.champion_id == participant.champion_id
+                            && row.win == participant.stats.win
+                    })
+                    .unwrap();
+                assert_eq!(shown.score, expected["shown"].as_f64(), "{what}");
+                assert_eq!(
+                    shown
+                        .grade
+                        .map(|grade| rating::GRADE_LETTERS[usize::from(grade)]),
+                    expected["grade"].as_str(),
+                    "{what}"
+                );
+                let award = shown.award.map(|award| match award {
+                    Award::Mvp => "MVP",
+                    Award::Svp => "SVP",
+                });
+                assert_eq!(award, expected["award"].as_str(), "{what}");
+                lines += 1;
+            }
+        }
+        assert_eq!(lines, 300);
+        assert!(worst < 1e-9, "worst difference {worst:e}");
+    }
+
+    #[test]
+    fn the_strength_reads_a_game_as_the_scoreboard_scores_it() {
         let (game, roles) = healed_game();
         let soraka = line_of(&match_detail(&game, &roles), 16).clone();
         let plain = line_of(&match_detail(&without_healing(game.clone()), &roles), 16).clone();
@@ -1492,8 +1649,8 @@ mod tests {
         let form = recent_form(&soraka.puuid, std::slice::from_ref(&game), &catalog, None);
         assert_ne!(soraka.score, plain.score);
         assert_eq!(
-            form.matches[0].score, plain.score,
-            "the strength's averages were measured without healing"
+            form.matches[0].score, soraka.score,
+            "healing on teammates included, as the models were measured"
         );
     }
 

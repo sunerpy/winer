@@ -3,7 +3,9 @@
 ## 1. Start winer and connect
 
 Sign in to the League client first, then open winer. The status bar at the bottom of the window
-shows **Connected** and the region, and the overview shows your summoner, rank and recent form.
+shows **Connected** and the region, and the overview shows your summoner, rank and recent form, and
+under them the **Abilities** card: a radar of each mode and role against winer's own sample of the
+same mode and role (Tencent shards; see [How rating works](/en/rating#the-ability-card)).
 
 The Tencent client is started with administrator rights by WeGame, and a program without them cannot
 read it. winer notices and asks to restart as administrator: choose **Yes** in the User Account

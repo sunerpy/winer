@@ -216,6 +216,18 @@ impl Position {
             _ => return None,
         })
     }
+
+    /// The word the shard's server writes in `teamPosition`, which the game score's tables key
+    /// their numbers by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Top => "TOP",
+            Self::Jungle => "JUNGLE",
+            Self::Middle => "MIDDLE",
+            Self::Bottom => "BOTTOM",
+            Self::Utility => "UTILITY",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -494,8 +506,8 @@ pub struct RecentMatch {
     pub assists: i64,
     /// Epoch milliseconds.
     pub started_at: i64,
-    /// 0–10, the game's score as the strength reads it: against the game's other players, without
-    /// the healing bonus, or against the mode's average where only this player's row is known
+    /// 0–10, the game's score as the strength reads it: the scoreboard's, against the game's other
+    /// players, or against the mode's average line where only this player's row is known
     /// (`RecentForm::source`). Absent for a remake and a mode with no average.
     pub score: Option<f64>,
     /// Someone else in the game left or idled (the shard's server says so).
@@ -641,8 +653,8 @@ pub struct PlayerLine {
     pub damage_taken: i64,
     /// Healing done, the champion's own included, as the client's scoreboard shows it.
     pub healing: i64,
-    /// Healing and shielding on teammates, which the score's healing bonus reads; absent where the
-    /// game came from the client's own documents, which do not carry it.
+    /// Healing and shielding on teammates, which a support's score counts (`rating`); absent where
+    /// the game came from the client's own documents, which do not carry it.
     pub healing_on_teammates: Option<i64>,
     pub vision: i64,
     pub largest_multi_kill: i64,
@@ -711,11 +723,11 @@ pub struct GameData {
     pub queues: Vec<QueueInfo>,
     /// The summoner spells each kind of game offers (`catalog::mode_spells`), for 设置 › 我的方案.
     pub mode_spells: Vec<ModeSpells>,
-    /// Each champion's first role, for the game score (`rating::Scoring`); the window has no use
-    /// for it.
+    /// Each champion's roles and each item's worth, which decide a line's role (`role::decide`);
+    /// the window has no use for them.
     #[serde(skip)]
     #[ts(skip)]
-    pub roles: crate::rating::Roles,
+    pub roles: crate::role::Roles,
     /// History: each queue's kind of game (`catalog::queue_kind`), for what form leaves out.
     #[serde(skip)]
     #[ts(skip)]

@@ -1,11 +1,13 @@
-// 能力评价 (DESIGN.md › Ability card): one player's newest games of one mode on seven axes, against
-// winer's own sample of the mode. The Overview shows the signed-in player's, the History page the
-// player shown there. A tab reads its mode's games when it is chosen, so each has its own loading
-// state and its own failure with 重试; a role chip narrows the games to the role played. The core
-// reads the games and works out every figure (crates/core/src/ability.rs).
+// 能力评价 (DESIGN.md › Ability card): one player's newest games of one tab on seven axes, the
+// games of one role against winer's own sample of that role in the tab. The Overview shows the
+// signed-in player's, the History page the player shown there. A tab reads its games when it is
+// chosen, so each has its own loading state and its own failure with 重试; it opens on the role
+// played most there, and a role chip draws another. The core reads the games and works out every
+// figure (crates/core/src/ability.rs).
 import {
   percent,
   type AbilityAxis,
+  type AbilityKey,
   type AbilityMode,
   type AbilityView,
   type DamageMix,
@@ -18,6 +20,7 @@ import {
   ABILITY_MODES,
   AXIS_NAME,
   MODE_NAME,
+  NEUTRAL_AXES,
   ROLE_NAME,
   ROLE_ORDER,
   TABLE_ROWS,
@@ -31,17 +34,14 @@ import { EmptyState, ErrorNote, Panel, Segmented, Skeleton, onRadioKeys } from "
 import { historyFailure } from "../history/failure";
 import { regionArgs, regionName } from "../history/regions";
 
-/** The 全部 chip's value. */
-const ALL = "all";
-type Chip = Role | typeof ALL;
-
-/** A view's place among those the card has read: the refresh it was read after, its mode and role. */
+/** A view's place among those the card has read: the refresh it was read after, its tab and the
+ *  role asked for (none: the one the core opened the tab on). */
 function keyOf(refresh: number, mode: AbilityMode | null, role: Role | null): string {
-  return `${refresh}|${mode ?? ""}|${role ?? ALL}`;
+  return `${refresh}|${mode ?? ""}|${role ?? ""}`;
 }
 
-/** The chips: 全部 and every role, each with the mode's count of it once a view has come. A role
- *  without a game cannot be chosen, unless it is the one chosen (as the history's filter pills). */
+/** The chips: every role, each with the tab's count of it once a view has come. A role without a
+ *  game cannot be chosen, unless it is the one drawn (as the history's filter pills). */
 function RoleChips({
   view,
   role,
@@ -49,24 +49,20 @@ function RoleChips({
 }: {
   view: AbilityView | undefined;
   role: Role | null;
-  onRole: (role: Role | null) => void;
+  onRole: (role: Role) => void;
 }) {
   const t = useT();
   const counts = new Map<Role, number>(
     view?.roles.map((entry) => [entry.role, entry.games] as const),
   );
-  const chips: { value: Chip; label: string; count: number | null }[] = [
-    { value: ALL, label: t("ability.allRoles"), count: view?.total ?? null },
-    ...ROLE_ORDER.map((each) => ({
-      value: each,
-      label: t(ROLE_NAME[each]),
-      count: view ? (counts.get(each) ?? 0) : null,
-    })),
-  ];
-  const current: Chip = role ?? ALL;
-  const open = (chip: (typeof chips)[number]) =>
-    chip.value === ALL || chip.value === current || (chip.count ?? 0) > 0;
-  const pick = (value: Chip) => onRole(value === ALL ? null : value);
+  const chips = ROLE_ORDER.map((each) => ({
+    value: each,
+    label: t(ROLE_NAME[each]),
+    count: view ? (counts.get(each) ?? 0) : null,
+  }));
+  const open = (chip: (typeof chips)[number]) => chip.value === role || (chip.count ?? 0) > 0;
+  // The group's tab stop: the chip drawn, else the first that can be chosen.
+  const stop = role ?? chips.find(open)?.value ?? null;
   return (
     <div
       role="radiogroup"
@@ -75,14 +71,14 @@ function RoleChips({
         onRadioKeys(
           event,
           chips.filter(open).map((chip) => chip.value),
-          current,
-          pick,
+          role,
+          onRole,
         )
       }
       className="flex flex-wrap items-center gap-1.5"
     >
       {chips.map((chip) => {
-        const selected = chip.value === current;
+        const selected = chip.value === role;
         return (
           <button
             key={chip.value}
@@ -95,9 +91,9 @@ function RoleChips({
                 ? chip.label
                 : t("ability.chip", { role: chip.label, n: chip.count })
             }
-            tabIndex={selected ? 0 : -1}
+            tabIndex={chip.value === stop ? 0 : -1}
             disabled={!open(chip)}
-            onClick={() => pick(chip.value)}
+            onClick={() => onRole(chip.value)}
             className={cx(
               "inline-flex h-6 items-center gap-1 rounded-pill px-2.5 text-[12px] whitespace-nowrap transition-colors duration-150 hairline disabled:opacity-40",
               selected
@@ -120,7 +116,7 @@ function RoleChips({
   );
 }
 
-/** A figure a minute in the reader's numbers, to `digits` decimals. */
+/** A figure in the reader's numbers, to `digits` decimals. */
 function figure(value: number, digits: number, language: string): string {
   return value.toLocaleString(language, {
     minimumFractionDigits: digits,
@@ -128,9 +124,9 @@ function figure(value: number, digits: number, language: string): string {
   });
 }
 
-/** The per-minute table: the player's figure with ↑ or ↓ where it is better or worse than the
- *  sample's, beside the sample's. */
-function PerMinute({ axes, who }: { axes: readonly AbilityAxis[]; who: string }) {
+/** The table: the player's figure, with ↑ or ↓ where it is better or worse than the sample's (not
+ *  on the two axes of how one plays), beside the sample's. */
+function Figures({ axes, who }: { axes: readonly AbilityAxis[]; who: string }) {
   const t = useT();
   const language = useLanguage();
   return (
@@ -153,14 +149,18 @@ function PerMinute({ axes, who }: { axes: readonly AbilityAxis[]; who: string })
         {TABLE_ROWS.map((row) => {
           const axis = axes.find((entry) => entry.key === row.key);
           if (!axis) return null;
-          const direction = trend(axis.perMinute, axis.averagePerMinute, row.fewerIsBetter);
+          const direction = NEUTRAL_AXES.has(row.key)
+            ? null
+            : trend(axis.figure, axis.averageFigure, row.fewerIsBetter);
+          const written = (value: number) =>
+            row.share ? percent(value) : figure(value, row.digits, language);
           return (
             <tr key={row.key}>
               <th scope="row" className="py-[3px] pr-3 text-left font-normal text-fg-muted">
                 {t(row.label)}
               </th>
               <td className="mono py-[3px] pr-2 text-right whitespace-nowrap text-fg">
-                {figure(axis.perMinute, row.digits, language)}
+                {written(axis.figure)}
                 <span className="inline-block w-3 text-center">
                   {direction === "better" && (
                     <>
@@ -181,7 +181,7 @@ function PerMinute({ axes, who }: { axes: readonly AbilityAxis[]; who: string })
                 </span>
               </td>
               <td className="mono py-[3px] text-right whitespace-nowrap text-fg-subtle">
-                {figure(axis.averagePerMinute, row.digits, language)}
+                {written(axis.averageFigure)}
               </td>
             </tr>
           );
@@ -191,14 +191,41 @@ function PerMinute({ axes, who }: { axes: readonly AbilityAxis[]; who: string })
   );
 }
 
+/** What hovering an axis' label says: the figures both places come from. */
+function hint(axis: AbilityAxis, t: Translate, language: string): string {
+  const number = (value: number, digits: number) => figure(value, digits, language);
+  const words = (key: AbilityKey, digits: number) => ({
+    axis: t(AXIS_NAME[key]),
+    value: number(axis.figure, digits),
+    average: number(axis.averageFigure, digits),
+  });
+  switch (axis.key) {
+    case "defense":
+      return t("ability.hint.defense", {
+        value: percent(axis.figure),
+        average: percent(axis.averageFigure),
+      });
+    case "control":
+      return t("ability.hint.control", words(axis.key, 2));
+    case "survival":
+      return t("ability.hint.deaths", words(axis.key, 2));
+    case "damage":
+    case "gold":
+      return t("ability.hint.perMinute", words(axis.key, 0));
+    case "kills":
+    case "assists":
+      return t("ability.hint.perMinute", words(axis.key, 2));
+  }
+}
+
 const mixWords = (mix: DamageMix) => ({
   physical: percent(mix.physical),
   magic: percent(mix.magic),
   true: percent(mix.true),
 });
 
-/** 伤害构成: the counted games' damage to champions by type as one bar, the shares written out, and
- *  the sample's own under it. */
+/** 伤害构成: the role's games' damage to champions by type as one bar, the shares written out,
+ *  and the sample's own under it. */
 function Mix({ mix, average }: { mix: DamageMix; average: DamageMix | null }) {
   const t = useT();
   const parts: [keyof DamageMix, string][] = [
@@ -222,20 +249,21 @@ function Mix({ mix, average }: { mix: DamageMix; average: DamageMix | null }) {
   );
 }
 
-/** The card's words for whose games and which sample: 我 or 他, the role or 全部, the mode. */
+/** The card's words for whose games and which sample: 我 or 他, the role, the tab. */
 function scopeWords(view: AbilityView, isMe: boolean, t: Translate) {
   const mode = t(MODE_NAME[view.mode]);
+  const role = view.role ? t(ROLE_NAME[view.role]) : "";
   return {
     who: isMe ? t("ability.me") : t("ability.them"),
     mode,
-    role: view.role ? t(ROLE_NAME[view.role]) : t("ability.allRoles"),
-    average: view.averageRole ? `${mode} · ${t(ROLE_NAME[view.averageRole])}` : mode,
+    role,
+    average: `${mode} · ${role}`,
   };
 }
 
-/** The radar with its legend, the per-minute table and the mix, then the sample's footnote. By the
- *  card's width: stacked below 600px; from 600px the table over the mix beside the radar; from
- *  880px three columns 48px apart, so a full-width card keeps its parts together without an empty
+/** The radar with its legend, the table and the mix, then the sample's footnote. By the card's
+ *  width: stacked below 600px; from 600px the table over the mix beside the radar; from 880px
+ *  three columns 48px apart, so a full-width card keeps its parts together without an empty
  *  half. */
 function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
   const t = useT();
@@ -245,6 +273,8 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
     label: t(AXIS_NAME[axis.key]),
     value: axis.value,
     average: axis.average,
+    hint: hint(axis, t, language),
+    neutral: NEUTRAL_AXES.has(axis.key),
   }));
   const values = axes
     .map((axis) =>
@@ -283,26 +313,22 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
         </div>
         {/* One column beside the radar from 600px; its two parts take a column each from 880px. */}
         <div className="flex min-w-0 flex-col items-center gap-4 @[600px]:items-start @[880px]:contents">
-          <PerMinute axes={view.axes} who={words.who} />
+          <Figures axes={view.axes} who={words.who} />
           {view.damageMix && <Mix mix={view.damageMix} average={view.averageMix} />}
         </div>
       </div>
       {sample && (
-        <div className="border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle">
-          <p>
-            {t("ability.footnote", {
-              mode: words.mode,
-              games: sample.games.toLocaleString(language),
-              players: sample.players.toLocaleString(language),
-              platform: sample.platform
-                ? t("ability.footnotePlatform", { platform: regionName(t, sample.platform) })
-                : "",
-              date: sample.date,
-              min: view.minGames,
-            })}
-          </p>
-          {sample.placeholder && <p className="text-warning">{t("ability.placeholder")}</p>}
-        </div>
+        <p className="border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle">
+          {t("ability.footnote", {
+            platform: sample.platform ? regionName(t, sample.platform) : "—",
+            date: sample.date,
+            games: sample.games.toLocaleString(language),
+            mode: words.mode,
+            players: sample.players.toLocaleString(language),
+            min: view.minGames,
+            window: view.window,
+          })}
+        </p>
       )}
     </div>
   );
@@ -326,7 +352,8 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-/** When the games came but draw no radar: none of the mode, too few of the role, no sample. */
+/** When the games came but draw no radar: none of the tab, no role to read, too few of the role,
+ *  no sample. */
 function Undrawn({ view }: { view: AbilityView }) {
   const t = useT();
   const mode = t(MODE_NAME[view.mode]);
@@ -336,12 +363,13 @@ function Undrawn({ view }: { view: AbilityView }) {
         {t("ability.noGamesHint")}
       </EmptyState>
     );
+  if (!view.role) return <EmptyState compact title={t("ability.noRole")} />;
   if (view.games < view.minGames)
     return (
       <EmptyState
         compact
         title={t("ability.tooFew", {
-          scope: view.role ? t(ROLE_NAME[view.role]) : mode,
+          scope: t(ROLE_NAME[view.role]),
           n: view.games,
           min: view.minGames,
         })}
@@ -371,10 +399,11 @@ export function AbilityCard({
   const store = useStore();
   // `null` until the core has opened the card on the tab of the player's newest game.
   const [mode, setMode] = useState<AbilityMode | null>(null);
+  // `null` for the role the core opens a tab on: the one played most there.
   const [role, setRole] = useState<Role | null>(null);
   // Every view read since the last refresh, so a tab or a chip gone back to draws at once.
   const [kept] = useState(() => new Map<string, AbilityView>());
-  // The view drawn last: kept, faded, while another role of the same mode is read.
+  // The view drawn last: kept, faded, while another role of the same tab is read.
   const [shown, setShown] = useState<AbilityView | null>(null);
   const cached = mode === null ? undefined : kept.get(keyOf(refreshKey, mode, role));
   const request = useAsync(
@@ -391,7 +420,9 @@ export function AbilityCard({
   // A late answer for another tab or chip than the one chosen now is not this one's.
   const data = request.data;
   const answered =
-    data && (mode === null || data.mode === mode) && data.role === role ? data : undefined;
+    data && (mode === null || data.mode === mode) && (role === null || data.role === role)
+      ? data
+      : undefined;
   const view = cached ?? answered;
   // The tab shown: the one chosen, else the one the core opened the card on.
   const tab = mode ?? view?.mode ?? null;
@@ -399,14 +430,18 @@ export function AbilityCard({
     if (!answered) return;
     for (const key of kept.keys()) if (!key.startsWith(`${refreshKey}|`)) kept.delete(key);
     kept.set(keyOf(refreshKey, answered.mode, answered.role), answered);
+    // What the tab opens on, for the next time it is chosen.
+    if (role === null) kept.set(keyOf(refreshKey, answered.mode, null), answered);
     if (mode === null) setMode(answered.mode);
-  }, [answered, kept, refreshKey, mode]);
+  }, [answered, kept, refreshKey, mode, role]);
   useEffect(() => {
     if (view) setShown(view);
   }, [view]);
   const faded = view === undefined && request.loading && shown?.mode === tab ? shown : undefined;
   const drawn = view ?? faded;
   const failed = view === undefined && !request.loading && request.error !== undefined;
+  // The chip drawn: the one chosen, else the one the core opened the tab on.
+  const chip = role ?? (drawn && drawn.mode === tab ? drawn.role : null);
 
   const chooseMode = (next: AbilityMode) => {
     if (next === tab) return;
@@ -433,7 +468,7 @@ export function AbilityCard({
           />
           <RoleChips
             view={drawn && drawn.mode === tab ? drawn : undefined}
-            role={role}
+            role={chip}
             onRole={setRole}
           />
         </div>

@@ -363,28 +363,33 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   no card counts or draws MVP and SVP, and an empty score is —. When WeChat or QQ runs, the footer
   offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
   front, to be pasted with Ctrl+V; winer never starts a program for it.
-- **Ability card (能力评价).** A Panel of one player's newest games of one mode against winer's own
-  sample of it: on the Overview the signed-in player's, a full-width row under 召唤师 and 近期状态; on
-  战绩 the 能力 view, the player shown. Its title says 近 N 局 · the mode. The mode tabs are a small
-  Segmented (匹配 · 单双排 · 灵活组排 · 大乱斗 · 海克斯大乱斗), opening on the tab of the player's newest
-  game; a tab reads its games when chosen. Under them the role chips, pill radios with the mode's
-  count in 11px mono (全部 and the six roles; a role without games is disabled; another tab starts
-  from 全部). The radar is an SVG of seven axes clockwise from the top, 击杀 生存 助攻 输出 防御 控制
-  金钱: rings at 25, 50, 75 and 100 in `border` (the outer `border-strong`), the sample's average as
-  a dashed `fg-subtle` polygon at 10% under the player's `accent` one at 30% with a 2px stroke and
-  dots; each label the axis' name in 12px `fg-muted` over both places in 12px mono, the player's
-  bold (`win` or `loss` five points or more from the average's, else `fg`) and `/ average` in
-  `fg-subtle`; the legend (我 or 他 · role · games, 样本平均 · mode · role) under it, and a text
-  alternative naming all seven. Beside it the per-minute table (输出, 承伤 + 减免, 控制（秒）, 助攻,
-  死亡, 金钱), the player's figure in mono with ↑ `win` or ↓ `loss` past a twentieth of the average,
-  the average in `fg-subtle`; and 伤害构成, an 8px bar of `damage-physical`, `damage-magic` and
-  `damage-true` with the shares written out and the sample's under them. By the card's width:
-  stacked below 600px, the table over the mix beside the radar from 600px, three columns 48px apart
-  from 880px. A footnote under a hairline names the sample (mode, games, players, region, when) as
-  winer's own, never the whole server's, the scale and the five-game rule; a placeholder sample says
-  so in `warning`. A tab loading shows a skeleton of the radar and the table, the last card faded
-  while another role of the same tab is read; a failure is an ErrorNote with 重试; no game of the
-  mode, fewer than five of the role and no sample for the mode each say so in an EmptyState.
+- **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
+  role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
+  full-width row under 召唤师 and 近期状态; on 战绩 the 能力 view, the player shown. Its title says 近 N
+  局 · the mode. The mode tabs are a small Segmented (匹配 · 快速模式 · 单双排 · 灵活组排 · 大乱斗 ·
+  海克斯大乱斗), opening on the tab of the player's newest game; a tab reads its games when chosen.
+  Under them the role chips, pill radios with the tab's count in 11px mono, the six roles in a
+  neutral fill (no 全部): a tab opens on the role played most there, the chips' order between
+  equals; a role without games is disabled unless it is the one drawn. The radar is an SVG of seven
+  axes clockwise from the top, 击杀 生存 助攻 输出 防御 控制时长 金钱: rings at 25, 50, 75 and 100 in
+  `border` (the outer `border-strong`), the sample's average as a dashed `fg-subtle` polygon at 10%
+  under the player's `accent` one at 30% with a 2px stroke and dots; each label the axis' name in
+  12px `fg-muted` over both places in 12px mono, the player's bold (`win` or `loss` five points or
+  more from the average's, else `fg`; always `fg` on 防御 and 控制时长, which say how one plays, not
+  how well) and `/ average` in `fg-subtle`, with a native tooltip of the figures behind them
+  (输出 812/分 · 样本平均 784; 承伤占本方 31% · 样本平均 28%); the legend (我 or 他 · role · games,
+  样本平均 · mode · role) under it, and a text alternative naming all seven. Beside it the table
+  (输出, 承伤占本方 as a percentage, 控制时长（秒）, 助攻, 死亡, 金钱 under 每分钟), the player's figure
+  in mono with ↑ `win` or ↓ `loss` past a twentieth of the average (never on 承伤占本方 and
+  控制时长), the average in `fg-subtle`; and 伤害构成, an 8px bar of `damage-physical`,
+  `damage-magic` and `damage-true` with the shares written out and the sample's under them. By the
+  card's width: stacked below 600px, the table over the mix beside the radar from 600px, three
+  columns 48px apart from 880px. A footnote under a hairline opens with 样本平均 · region · day ·
+  games, then says the sample is winer's own, never the whole server's, the scale, the drawing
+  toward the average under fifty games and the five-game rule. A tab loading shows a skeleton of
+  the radar and the table, the last card faded while another role of the same tab is read; a
+  failure is an ErrorNote with 重试; no game of the mode, no role to read, fewer than five of the
+  role and no sample for the mode each say so in an EmptyState.
 - **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
   label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
   giving the rule: the games looked at, the modes counted, the remakes and the games passed over.

@@ -355,6 +355,15 @@ Measured on NJ100, 16.19, 2026-10-05.
 - Each participant carries `teamPosition`: `TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM` or `UTILITY` on the
   Rift, empty in ARAM. `lane` and `role` are the older guess and often wrong (ARAM games read `TOP`
   and `SUPPORT`); the client's own documents have only those.
+- Each participant also carries `roleBoundItem`, the role-bound slot: the role quest, its reward
+  (1200–1222 and 1201, 1206 …; boots there are the bottom lane's reward) or the support's control
+  ward (2055). The client's own documents carry it too, under `stats`, so the role classifier reads
+  a Rift position from it where `teamPosition` is missing (`crates/core/src/role.rs`).
+- Each participant carries `challenges`, 119 figures in a Hextech ARAM game of 16.23, all but one
+  (`legendaryItemUsed`, a list) written as decimals: `"immobilizeAndKillWithAlly": 15.0`. The game
+  score reads that one, the kills teammates joined after the player immobilized the champion;
+  `sgp.rs` reads it leniently, so an odd value costs that figure and not the game. The client's own
+  documents have no `challenges`.
 - Turned into the LCU's shape (`crates/core/src/sgp.rs`), a game reads as
   `/lol-match-history/v1/games/{id}` does for the analysis (the test
   `a_page_from_the_server_describes_its_game_as_the_client_does`, on both captures of one game),
@@ -363,7 +372,8 @@ Measured on NJ100, 16.19, 2026-10-05.
   page though more than 600 whole games have been kept since). A game no kept page holds any more
   (half an hour after its page was read, or its page trimmed past the cap) is read again from the
   single-game endpoint below; the client's copy stands in only where the shard has no server or
-  the server cannot answer, and is not kept then, because it scores healers lower (below).
+  the server cannot answer, and is not kept then, because it scores supports and tanks otherwise
+  (below).
 - One game alone: `GET https://gz100-sgp.lol.qq.com:21019/match-history-query/v1/products/lol/GZ100_{gameId}/SUMMARY`,
   the platform id before the game id, with the same bearer token and user agent, answered `200`
   with the game as a single entry, `{metadata, json}` where a page holds `{games: [...]}`: all ten
@@ -384,8 +394,8 @@ Measured on NJ100, 16.19, 2026-10-05.
   163,277 `totalHeal` and nothing on teammates, Soraka 60,536 of which 39,348 on teammates, and
   Morgana shielded 7,941 and healed 658. Both copies carry the same `totalHeal`, the healing the
   client's own scoreboard shows, so the scoreboard's healing and its most-healing lead read it from
-  either; only the score's healing bonus, which reads healing and shielding on teammates, needs the
-  server's copy. (0.0.25's test build first showed healing on teammates in the column: most players
+  either; only the game score, which reads a support's healing and shielding on teammates and every
+  line's `challenges.immobilizeAndKillWithAlly`, needs the server's copy. (0.0.25's test build first showed healing on teammates in the column: most players
   read 0 against the client's figures, and the owner flagged it on 2026-11-26.)
 - Under load (GZ100, 2026-10-11, 12:50–14:15Z) the server answered `503` with
   `X-Riot-Error-Type: UPSTREAM_RESPONSE_TIMEOUT` and `Service Unavailable - Connection retries
@@ -418,6 +428,32 @@ constant ...InfoType`). The client's own match history failed the same way that 
 - The server compresses when asked (GZ100, 2026-10-07): a page of 20 games was 22,485 bytes as
   JSON and 4,067 on the wire with `Accept-Encoding: gzip` (`content-encoding: gzip`), the same
   bytes unpacked. winer's internet client asks for it; the LCU's does not.
+
+## The role-rating sample (2026-12-05)
+
+The role classifier's rules, the game score's typical ratios and per-minute averages, the recent
+strength's models and the ability card's table were all measured on one sample: 10,494 games read
+from GZ100's match-history server on 2026-12-05 with the signed-in client's token, per queue by its
+tag (Solo/Duo 420, Flex 440, Normal 430, Swiftplay 480, ARAM 450, Hextech ARAM 2400), the players
+found by spreading out from the owner's games, 16.23 mostly (some 16.13–16.22). Nothing that
+identifies a player or a game was kept: no puuids, names, account ids, game ids or times. The
+ability card calls its line 样本平均 and names the shard, the day and the games; it is never the whole
+server's.
+
+- The client's champion list that day differed from the repository's fixture
+  (`fixtures/live/static/champion-summary.json`, 16.19) in two champions: Kayle (10) read
+  `[marksman, mage]` against the fixture's `[mage, marksman]`, and Zaahen (904) `[fighter]` against
+  the fixture's `[fighter, assassin]`. The analysis and the shipped tables follow the fixture; read with
+  that day's list, 78 of the sample's lines would change role (69 of Kayle's from mage to marksman,
+  9 of Zaahen's from assassin to fighter), and their champion entries in the tables were built on
+  the fixture's roles. winer reads the connected client's list, so those two champions' lines may
+  read otherwise there.
+- Item 226668 (Hextech ARAM's ultimate Hydra, 6,000 gold) is not in the fixture's `items.json`;
+  the analysis left it out of 345 lines' builds. The live client lists and prices it, so those
+  lines' roles may differ there.
+- Item stats are read off the zh_CN client's words (`<attention>45</attention>攻击力`); another
+  language's client reads as no stat at all, which leaves the position rules and the first role. No
+  en_US `items.json` was there to check against.
 
 ## Kinds of game
 

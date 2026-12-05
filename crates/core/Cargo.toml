@@ -10,12 +10,6 @@ repository.workspace = true
 [lints]
 workspace = true
 
-[features]
-# Lets an optimised build carry the placeholder ability table (`ability::PLACEHOLDER`): the shell's
-# `qa` feature turns it on for real-machine QA builds, which never ship. A release build without it
-# refuses to compile while the placeholder is the table shipped.
-placeholder-table = []
-
 [dependencies]
 # A PNG the window exports (a share card) arrives as base64 (`export`).
 base64.workspace = true

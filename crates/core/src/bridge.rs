@@ -756,7 +756,7 @@ mod tests {
     use crate::{
         analysis,
         model::Game,
-        rating::Roles,
+        role::Roles,
         test_support::fixture,
         view::{HistorySource, MatchSummary, QueueInfo},
     };

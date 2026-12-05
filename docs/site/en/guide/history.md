@@ -77,8 +77,10 @@ no number is ever cut. Hovering over the line says what it counts.
 
 Each game in the list takes two lines. The first holds the result (in Arena, the placing), then MVP
 or SVP when the player earned one, then the mode, with the kills/deaths/assists on the right. The
-second holds how long ago the game was (its date after a week), its length and its feats, with the
-game score and the grade's letter on the right, or the KDA for a game without a score. The
+second holds how long ago the game was (its date after a week), its length, the role played in it
+(tank, mage and so on, read from the game's items; see [How rating works](/en/rating#the-role-of-a-line))
+and its feats, with the game score and the grade's letter on the right, or the KDA for a game without
+a score. The
 champion's level sits in the bottom right corner of its picture. Hover over the time for when the
 game started and its full length. With one column, each row also shows the summoner spells and
 runes (augments in Hextech ARAM and Arena), and the items, CS and damage where there is room.
@@ -91,9 +93,10 @@ runes (augments in Hextech ARAM and Arena), and the items, CS and damage where t
   score a game from the same copy of it, so its scores, grades, MVP and SVP agree everywhere: a
   game the list read from the match-history server keeps that server's copy on its scoreboard,
   asked of the server again once the copy kept in memory has expired. Only when the server cannot
-  send it then does the scoreboard fall back to the client's own record, which has no healing or
-  shields on teammates: its scores leave out the healing bonus (see
-  [How rating works](/en/rating)) and may differ from the list's.
+  send it then does the scoreboard fall back to the client's own record, which has neither the
+  healing and shields on teammates nor the kills set up by immobilizing a champion: both parts are
+  left out there (see [How rating works](/en/rating)), and a support's or a tank's score may differ
+  from the list's.
 - **Feats**: in the list, a game's feats take two places at most, as small marks (a multikill shows
   its number) that name the feat and its condition on hover; more go into "+N", which names them on
   hover. With one column the feats are written out, three at most.
@@ -145,11 +148,23 @@ When the history falls back to the client's own 20 games (see
 [Pages and reading](#pages-and-reading)), those games have no score and no MVP or SVP record, so
 **MVP** and **SVP** cannot be chosen; a selected game's scoreboard is still complete.
 
-**Games / Champions** at the right end of the filter bar switches the view. **Champions** waits for
+**Games / Champions / Abilities** at the right end of the filter bar switches the view. **Champions** waits for
 the complete available history, then sums it by champion: games, win rate, KDA, average score, MVP
 and SVP awards and the last game, the most played first, remakes left out. It counts by the mode
 and time above only, and follows **Hide custom games**; the other filters are off meanwhile. Choose
 a champion to go back to the list with that champion's games only.
+
+**Abilities** shows the player's ability card, the same as the Overview's: each of the tabs
+**Normal**, **Swiftplay**, **Solo/Duo**, **Flex**, **ARAM** and **Hextech ARAM** reads that mode's
+newest 50 games from the match-history server, and the card opens on the tab of the newest game and
+the role played most there. Each role chip shows that role's games, and a role is drawn from five.
+The seven axes are kills, survival, assists, damage, defence, CC time and gold: the solid line is
+the player, the dashed one the sample average of winer's own sample of the same mode and role, and
+hovering an axis' name shows the figures ("Damage 812/min · sample average 784"); beside the chart
+are the figures and the damage mix, and under it which shard, day and games the sample is. The
+filters above do not narrow it; **Refresh** reads it again. Only Tencent shards whose
+match-history server can be read have it. The rules are in
+[How rating works](/en/rating#the-ability-card).
 
 **Export the filtered games** offers **Export CSV** and **Export JSON**, which save every game the
 filters leave into your Downloads folder and show the file in Explorer: one game a row, the
@@ -247,9 +262,9 @@ name no side; each squad's head adds its towers, and dragons and barons when the
 
 - **Player**: the champion and both summoner spells, then the name, with its `#tag` after it where
   there is room (hover for the full name and tag), and MVP or SVP after the name. The second line
-  holds the game's roast title (with a flame; hover for what earned it) and the feat marks; in modes
-  with augments, it holds the augments and the title instead, and the feat marks move up after the
-  name. Choose another player's name to open their history.
+  holds the role played in the game, the game's roast title (with a flame; hover for what earned it)
+  and the feat marks; in modes with augments, it holds the role, the augments and the title instead,
+  and the feat marks move up after the name. Choose another player's name to open their history.
 - **KDA**: kills/deaths/assists, with the KDA under them.
 - **Score** (0–10): the hexagon on its left is the game grade (S+ to F), with the grade's name on
   hover. The MVP's score is in winer's gold, or on the amber ground when it is also the game's best,
@@ -261,8 +276,8 @@ name no side; each squad's head adds its towers, and dragons and barons when the
 - **Healing** is the player's healing done, the same figure the client shows, their own healing
   (life steal, healing abilities and the like) included. The small figure with a hand icon under it
   is the healing and shields they gave teammates; only the match-history server's data has it, so
-  from the client's own records it does not show. The score's healing bonus reads only that part:
-  what goes beyond the game's average adds to the score, more for support champions.
+  from the client's own records it does not show. The score counts it for supports only, against
+  what the champion usually gives as a support: more raises the score, less lowers it.
 - The game's most damage, most damage taken, most healing, most gold, fewest deaths and best score
   sit on an amber ground that says on hover what it is; when everyone has the same, nothing is
   picked out.

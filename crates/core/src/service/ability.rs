@@ -98,8 +98,9 @@ pub(super) async fn queue_page(
 
 impl Service {
     /// The ability card (能力评价) of `puuid` on the connected shard: their newest games of `mode`
-    /// (the tab of their newest game where none is asked for), as `role` played them (every role's
-    /// for `None`), against winer's sample of the mode. From the shard's server alone.
+    /// (the tab of their newest game where none is asked for), as `role` played them (the role they
+    /// played most there for `None`), against winer's sample of the tab. From the shard's server
+    /// alone.
     pub async fn ability(
         &self,
         puuid: &str,
@@ -196,12 +197,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_tab_of_two_queues_reads_each_by_itself_and_merges_their_newest_fifty() {
-        // Blind pick's newest games are older than Swiftplay's newest, then they interleave.
+    async fn a_tab_of_two_queues_would_read_each_by_itself_and_merge_their_newest_fifty() {
+        // Each tab reads one queue now; one of two would be read this way. Blind pick's newest
+        // games are older than Swiftplay's newest, then they interleave.
         let blind = history(430, 70, 10_000, 10);
         let swift = history(480, 30, 10_005, 30);
         let asked = Mutex::new(Vec::new());
-        let games = mode_games(AbilityMode::Normal.queues(), |queue, begin, count| {
+        let games = mode_games(&[430, 480], |queue, begin, count| {
             asked.lock().unwrap().push((queue, begin, count));
             let games = if queue == 430 { &blind } else { &swift };
             std::future::ready(Ok(page_of(games, begin, count, None)))
@@ -242,7 +244,7 @@ mod tests {
     #[tokio::test]
     async fn one_queue_failing_fails_the_tab() {
         let blind = history(430, 5, 1_000, 10);
-        let failed = mode_games(AbilityMode::Normal.queues(), |queue, begin, count| {
+        let failed = mode_games(&[430, 480], |queue, begin, count| {
             std::future::ready(if queue == 480 {
                 Err(CoreError::Unavailable("busy".into()))
             } else {

@@ -265,7 +265,7 @@ describe("MatchDetailView", () => {
     expect(within(row("cy")).getByTitle("全场治疗最多")).toHaveTextContent("163k");
     expect(within(row("bo")).getByText("61k")).toBeInTheDocument();
     expect(
-      within(row("bo")).getByTitle("为队友治疗和提供护盾 39,348，评分的治疗加分只看这一项"),
+      within(row("bo")).getByTitle("为队友治疗和提供护盾 39,348，辅助的单局评分计这一项"),
     ).toHaveTextContent("39k");
     expect(within(row("ann")).getByTitle(/为队友治疗和提供护盾 808，/)).toHaveTextContent("808");
     // The header and the score's hint say the same words, but without a number after them.
@@ -273,7 +273,7 @@ describe("MatchDetailView", () => {
     expect(within(row("cy")).queryByTitle(teammates), "nothing for teammates, no line").toBeNull();
     expect(screen.getAllByText("治疗")[0]).toHaveAttribute(
       "title",
-      "治疗量，和客户端里看到的一致，含英雄自己的回复。下方小字是为队友治疗和提供护盾的量，只有战绩服务器的数据里有；评分的治疗加分只看这部分，超出全场平均才加，辅助英雄加得更多。",
+      "治疗量，和客户端里看到的一致，含英雄自己的回复。下方小字是为队友治疗和提供护盾的量，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
     );
 
     // The client's own copy of a game has the healing but nothing on teammates.

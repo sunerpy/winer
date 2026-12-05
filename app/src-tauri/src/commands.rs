@@ -264,8 +264,8 @@ async fn get_player_summary<R: Runtime>(
 }
 
 /// The ability card (能力评价) of a player: their newest games of `mode` (the tab of their newest
-/// game where none is named), as `role` played them (every role's for none), in the region the
-/// history is shown from.
+/// game where none is named), as `role` played them (the role they played most there for none), in
+/// the region the history is shown from.
 #[tauri::command]
 async fn get_ability<R: Runtime>(
     app: AppHandle<R>,

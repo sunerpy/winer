@@ -582,7 +582,7 @@ describe("the History page", () => {
     const views = screen.getByRole("radiogroup", { name: zhCN["history.view"] });
     await user.click(within(views).getByRole("radio", { name: zhCN["history.ability"] }));
     expect(
-      await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 全部：/ }),
+      await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 法师：/ }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("listbox", { name: zhCN["history.list"] })).toBeNull();
     // None of the list's filters narrows the card: it reads its own games by mode.

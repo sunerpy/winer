@@ -2757,7 +2757,7 @@ describe("history", () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     await renderApp(backend);
-    const radar = await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 全部：/ });
+    const radar = await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 法师：/ });
     expect(call.mock.calls.find(([name]) => name === "get_ability")?.[1]).toEqual({
       puuid: "demo-me",
       mode: null,

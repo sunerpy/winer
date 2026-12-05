@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ABILITY_MODES, ROLE_ORDER, TABLE_ROWS, trend } from "./ability";
+import { ABILITY_MODES, NEUTRAL_AXES, ROLE_ORDER, TABLE_ROWS, trend } from "./ability";
 import { demoAbility } from "./demoAbility";
 
 describe("the ability card's rules", () => {
@@ -17,7 +17,7 @@ describe("the ability card's rules", () => {
   });
 
   it("lists the tabs, the chips and the table's rows in the core's order", () => {
-    expect(ABILITY_MODES).toEqual(["normal", "solo", "flex", "aram", "hextech"]);
+    expect(ABILITY_MODES).toEqual(["normal", "swiftplay", "solo", "flex", "aram", "hextech"]);
     expect(ROLE_ORDER).toEqual(["mage", "fighter", "tank", "marksman", "assassin", "support"]);
     expect(TABLE_ROWS.map((row) => row.key)).toEqual([
       "damage",
@@ -27,6 +27,9 @@ describe("the ability card's rules", () => {
       "survival",
       "gold",
     ]);
+    // How much of the team's damage one takes and how long one holds enemies go with winning
+    // neither way: they describe how one plays.
+    expect([...NEUTRAL_AXES]).toEqual(["defense", "control"]);
   });
 
   it("gives the demo a card in the core's shape for every tab", () => {
@@ -35,6 +38,11 @@ describe("the ability card's rules", () => {
       expect(view.mode).toBe(mode);
       expect(view.roles.map((entry) => entry.role)).toEqual(ROLE_ORDER);
       expect(view.total).toBe(view.roles.reduce((sum, entry) => sum + entry.games, 0));
+      // It opens on the role played most, the chips' order deciding between equals.
+      const most = Math.max(0, ...view.roles.map((entry) => entry.games));
+      const first = view.roles.find((entry) => entry.games === most && most > 0);
+      expect(view.role).toBe(first?.role ?? null);
+      expect(view.games).toBe(most);
       expect(view.axes.length === 0).toBe(view.games < view.minGames);
       for (const axis of view.axes) {
         expect(axis.value).toBeGreaterThanOrEqual(0);

@@ -250,8 +250,8 @@ export type RecentMatch = { gameId: number, queueId: number, championId: number,
  */
 startedAt: number, 
 /**
- * 0–10, the game's score as the strength reads it: against the game's other players, without
- * the healing bonus, or against the mode's average where only this player's row is known
+ * 0–10, the game's score as the strength reads it: the scoreboard's, against the game's other
+ * players, or against the mode's average line where only this player's row is known
  * (`RecentForm::source`). Absent for a remake and a mode with no average.
  */
 score: number | null, 
@@ -310,8 +310,8 @@ augments: Array<number>, keystone: number, subStyle: number, kills: number, deat
  */
 healing: number, 
 /**
- * Healing and shielding on teammates, which the score's healing bonus reads; absent where the
- * game came from the client's own documents, which do not carry it.
+ * Healing and shielding on teammates, which a support's score counts (`rating`); absent where
+ * the game came from the client's own documents, which do not carry it.
  */
 healingOnTeammates: number | null, vision: number, largestMultiKill: number, win: boolean, remake: boolean, 
 /**
@@ -1672,28 +1672,28 @@ thanks: string, };
 
 export type Role = "tank" | "support" | "mage" | "assassin" | "marksman" | "fighter";
 
-export type AbilityMode = "normal" | "solo" | "flex" | "aram" | "hextech";
+export type AbilityMode = "normal" | "swiftplay" | "solo" | "flex" | "aram" | "hextech";
 
 export type AbilityView = { mode: AbilityMode, 
 /**
- * The role chosen; `None` for 全部.
+ * The role drawn: the one asked for, else the one played most in the tab's counted games;
+ * `None` where no counted game has a role.
  */
 role: Role | null, 
 /**
- * How many of the mode's newest games the card reads ([`GAMES`]).
+ * How many of the tab's newest games the card reads ([`GAMES`]).
  */
 window: number, 
 /**
- * The fewest counted games of the role chosen that draw a radar ([`MIN_GAMES`]).
+ * The fewest counted games of the role that draw a radar ([`MIN_GAMES`]).
  */
 minGames: number, 
 /**
- * The counted games of the role chosen (of every role for 全部), among the mode's newest
- * [`GAMES`]: remakes are not counted.
+ * The counted games of the role among the tab's newest [`GAMES`].
  */
 games: number, 
 /**
- * The mode's counted games of every role: the 全部 chip's count.
+ * The tab's counted games of every role: remakes and games the player was away in are not.
  */
 total: number, 
 /**
@@ -1702,24 +1702,19 @@ total: number,
 roles: Array<RoleGames>, 
 /**
  * The axes in [`AXES`]' order; empty under [`MIN_GAMES`] counted games, and where the sample
- * has no numbers for the mode.
+ * has no numbers for the tab or the role.
  */
 axes: Array<AbilityAxis>, 
 /**
- * The counted games' damage to champions by type; absent without axes or damage.
+ * The role's counted games' damage to champions by type; absent without axes or damage.
  */
 damageMix: DamageMix | null, 
 /**
- * The sample's mix for the role whose average is drawn; absent without axes.
+ * The sample's mix for the role; absent without axes.
  */
 averageMix: DamageMix | null, 
 /**
- * Whose average the average line is: the role chosen, or the whole mode (`None`) for 全部 and
- * where the sample has no numbers for the role.
- */
-averageRole: Role | null, 
-/**
- * The sample the average line comes from; absent where the table has no entry for the mode.
+ * The sample the average line comes from; absent where the table has no entry for the tab.
  */
 sample: SampleLabel | null, };
 
@@ -1727,18 +1722,25 @@ export type RoleGames = { role: Role, games: number, };
 
 export type AbilityAxis = { key: AbilityKey, 
 /**
- * 0 to 100: the player's mean a minute as a percentile of the mode's sample, inverted for
- * survival (fewer deaths stand higher); 50 is the middle of the sample.
+ * 0 to 100: the share of the tab's sampled players (each one's fifty games of a role) whose
+ * average the player's stands above, fewer deaths standing higher; under fifty games read,
+ * the figure drawn toward the role's average first ([`shrink`]).
  */
 value: number, 
 /**
- * The average line's place on the same scale.
+ * The role's sample average on the same scale.
  */
 average: number, 
 /**
- * The player's mean a minute: deaths for survival, seconds for control.
+ * The player's figure as read, before it is drawn toward the average: a minute's (deaths for
+ * survival, seconds for control), and for defence the share of the team's damage taken and
+ * mitigated, 0 to 1.
  */
-perMinute: number, averagePerMinute: number, };
+figure: number, 
+/**
+ * The role's sample average, in the same unit.
+ */
+averageFigure: number, };
 
 export type AbilityKey = "kills" | "survival" | "assists" | "damage" | "defense" | "control" | "gold";
 
@@ -1746,18 +1748,18 @@ export type DamageMix = { physical: number, magic: number, true: number, };
 
 export type SampleLabel = { 
 /**
- * The sample's games of the mode.
+ * The sample's games of the tab's queue.
  */
-games: number, players: number, 
+games: number, 
 /**
- * The shard the sample was read on (`HN1`); empty where the table does not say.
+ * The sampled players the scale was measured on.
+ */
+players: number, 
+/**
+ * The shard the sample was read on (`GZ100`).
  */
 platform: string, 
 /**
- * When it was read (`2026-12`).
+ * The day it was read (`2026-12-05`).
  */
-date: string, 
-/**
- * The table is the stand-in shipped for tests and the demo, not a sample.
- */
-placeholder: boolean, };
+date: string, };

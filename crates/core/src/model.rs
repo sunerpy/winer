@@ -341,6 +341,14 @@ pub struct Stats {
     /// Healing and shielding on teammates. Only the shard's server sends them.
     pub total_heals_on_teammates: Option<i64>,
     pub total_damage_shielded_on_teammates: Option<i64>,
+    /// Kills of champions the player immobilized and a teammate joined in on, from the server's
+    /// `challenges`: the game score's crowd control (`rating`). Only the shard's server sends it.
+    #[serde(deserialize_with = "count")]
+    pub immobilize_and_kill_with_ally: Option<i64>,
+    /// The role-bound slot: the role quest, its reward, or what the quest keeps there (the
+    /// support's control ward), which tells the Rift position where nothing else does
+    /// (`role::position`). Both the client's own documents and the shard's server send it.
+    pub role_bound_item: i64,
     pub item0: i64,
     pub item1: i64,
     pub item2: i64,
@@ -528,6 +536,11 @@ pub struct Item {
     pub name: String,
     pub icon_path: String,
     pub price_total: i64,
+    /// The client's text, whose `<stats>` lines (`<attention>45</attention>攻击力`) the role
+    /// classifier prices (`role::item_profile`).
+    pub description: String,
+    /// `Damage`, `Boots`, `GoldPer`, `Lane`, `Consumable`, …
+    pub categories: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -640,6 +653,22 @@ pub struct ClientAugment {
 pub struct PublishedAugment {
     pub description: String,
     pub tooltip: String,
+}
+
+/// A count the server may write as a decimal (its `challenges` say `15.0`): `None` for no number,
+/// so that an odd value costs the one figure rather than the whole game.
+pub(crate) fn count<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i64>, D::Error> {
+    Ok(match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::Number(number) => number.as_i64().or_else(|| {
+            number
+                .as_f64()
+                .filter(|value| value.is_finite())
+                .map(|value| value.round() as i64)
+        }),
+        _ => None,
+    })
 }
 
 /// An id the client writes as `1004` in one file and `"1004"` in another.

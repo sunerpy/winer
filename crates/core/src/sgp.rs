@@ -359,6 +359,9 @@ struct SgpParticipant {
     total_heal: i64,
     total_heals_on_teammates: Option<i64>,
     total_damage_shielded_on_teammates: Option<i64>,
+    /// About a hundred and thirty figures, of which the score reads one (`Challenges`).
+    challenges: Option<Challenges>,
+    role_bound_item: i64,
     item0: i64,
     item1: i64,
     item2: i64,
@@ -384,6 +387,17 @@ struct SgpParticipant {
     player_augment4: i64,
     player_augment5: i64,
     player_augment6: i64,
+}
+
+/// What winer reads of a line's `challenges`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Challenges {
+    #[serde(
+        rename = "immobilizeAndKillWithAlly",
+        deserialize_with = "crate::model::count"
+    )]
+    immobilize_and_kill_with_ally: Option<i64>,
 }
 
 /// Runes nested by tree, where the LCU flattens them.
@@ -533,6 +547,10 @@ impl SgpParticipant {
                 total_heal: self.total_heal,
                 total_heals_on_teammates: self.total_heals_on_teammates,
                 total_damage_shielded_on_teammates: self.total_damage_shielded_on_teammates,
+                immobilize_and_kill_with_ally: self
+                    .challenges
+                    .and_then(|challenges| challenges.immobilize_and_kill_with_ally),
+                role_bound_item: self.role_bound_item,
                 item0: self.item0,
                 item1: self.item1,
                 item2: self.item2,
@@ -661,21 +679,29 @@ mod tests {
         // The same game as the client's own `/lol-match-history/v1/games/{id}` sends it.
         let from_client: Game = fixture("live/responses/match-history-game-sgp-twin.json");
         assert_eq!(from_server.game_id, from_client.game_id);
-        // Only the server's copy says what each player healed and shielded on teammates; set that
-        // aside and the two describe the game alike.
+        // Only the server's copy says what each player healed and shielded on teammates, and how
+        // many kills each joined after immobilizing the champion (its `challenges`, which it
+        // writes as decimals); set those aside and the two describe the game alike.
+        assert_eq!(
+            from_server
+                .participants
+                .iter()
+                .map(|row| row.stats.immobilize_and_kill_with_ally)
+                .collect::<Vec<_>>(),
+            [15, 6, 22, 17, 9, 0, 23, 26, 25, 0].map(Some)
+        );
         let mut set_aside = from_server.clone();
         for row in &mut set_aside.participants {
             assert!(row.stats.healing_on_teammates().is_some());
             row.stats.total_heals_on_teammates = None;
             row.stats.total_damage_shielded_on_teammates = None;
+            row.stats.immobilize_and_kill_with_ally = None;
         }
-        assert!(
-            from_client
-                .participants
-                .iter()
-                .all(|row| row.stats.healing_on_teammates().is_none())
-        );
-        let roles = crate::rating::Roles::new();
+        assert!(from_client.participants.iter().all(|row| {
+            row.stats.healing_on_teammates().is_none()
+                && row.stats.immobilize_and_kill_with_ally.is_none()
+        }));
+        let roles = crate::role::Roles::new();
         assert_eq!(
             analysis::match_detail(&set_aside, &roles),
             analysis::match_detail(&from_client, &roles)
@@ -693,7 +719,7 @@ mod tests {
         );
         assert_eq!(line.augments.len(), 4);
         // The whole game is there, so the summary carries what only the whole game knows.
-        let detail = analysis::match_detail(from_server, &crate::rating::Roles::new());
+        let detail = analysis::match_detail(from_server, &crate::role::Roles::new());
         let scored = detail
             .teams
             .iter()

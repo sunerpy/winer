@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     model::{ChampionSummary, ClientAugment, Item, Perk, PerkStyles, Queue, SummonerSpell},
-    rating,
+    role::Roles,
     settings::Mode,
     view::{
         AssetInfo, AugmentInfo, ChampionInfo, GameData, GameKind, ModeSpells, QueueInfo, Rarity,
@@ -56,16 +56,7 @@ pub fn build(
     queues: Vec<Queue>,
 ) -> GameData {
     let asset = |id: i64, name: String, icon: String| AssetInfo { id, name, icon };
-    let roles = champions
-        .iter()
-        .filter_map(|champion| {
-            let role = champion
-                .roles
-                .first()
-                .and_then(|role| rating::Role::parse(role))?;
-            Some((champion.id, role))
-        })
-        .collect();
+    let roles = Roles::of(&champions, &items);
     let kinds = queues
         .iter()
         .map(|queue| (queue.id, queue_kind(queue)))

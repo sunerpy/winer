@@ -1,7 +1,9 @@
 // The ability card's radar, drawn as an SVG: seven axes clockwise from the top, rings at 25, 50, 75
 // and 100, the sample's average as a dashed grey polygon under the player's in the accent. Each
-// axis' label carries both places, the player's in the result tones where it stands apart. A
-// screen reader hears the text alternative the card gives, the seven values in words.
+// axis' label carries both places, the player's in the result tones where it stands apart (never
+// on an axis that says how one plays rather than how well), and on hover the figures they were
+// placed from. A screen reader hears the text alternative the card gives, the seven values in
+// words.
 import { cx } from "../lib/cx";
 import { PLACE_GAP } from "../lib/ability";
 
@@ -11,6 +13,10 @@ export interface RadarAxis {
   value: number;
   /** 0–100. */
   average: number;
+  /** The figures behind both places, shown on hover (`输出 812/分 · 样本平均 784`). */
+  hint?: string;
+  /** An axis of how one plays, not how well: its place is never toned as better or worse. */
+  neutral?: boolean;
 }
 
 const WIDTH = 390;
@@ -100,10 +106,11 @@ export function Radar({
       {axes.map((axis, index) => {
         const [x, y] = point(index, 122);
         const anchor = Math.abs(x - CX) < 6 ? "middle" : x > CX ? "start" : "end";
-        const gap = axis.value - axis.average;
+        const gap = axis.neutral ? 0 : axis.value - axis.average;
         const tone = gap >= PLACE_GAP ? "fill-win" : gap <= -PLACE_GAP ? "fill-loss" : "fill-fg";
         return (
           <g key={axis.label}>
+            {axis.hint && <title>{axis.hint}</title>}
             <text
               x={x.toFixed(1)}
               y={(y - 3).toFixed(1)}

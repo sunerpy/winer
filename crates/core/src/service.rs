@@ -718,7 +718,7 @@ impl Service {
         };
         self.same_account(&client, &me)?;
         let data = lock(&client.data).clone();
-        let no_roles = crate::rating::Roles::new();
+        let no_roles = crate::role::Roles::new();
         Ok(analysis::match_detail(
             &game,
             data.as_deref().map_or(&no_roles, |data| &data.roles),
@@ -3538,8 +3538,9 @@ async fn fetch_history(
 /// Game `game_id` for a scoreboard no kept page holds: the shard's server's copy, as `server`
 /// answered (`None` where the shard has no server), the one its history pages carry; else the
 /// client's (`/lol-match-history/v1/games/{id}`). Only the server's says what each player healed
-/// and shielded on teammates, which the score counts (`rating::HEALING`): from the client's, a
-/// support who kept the team alive scores lower than the list said, and the award can move.
+/// and shielded on teammates and the kills they set up by immobilizing a champion, which a
+/// support's and a tank's score count (`rating`): from the client's, those lines score otherwise
+/// than the list said, and the award can move.
 async fn fetch_game(
     client: &Client,
     server: Option<Result<Game, CoreError>>,
@@ -5782,17 +5783,18 @@ mod tests {
         std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
     }
 
-    /// Each champion's first role, from the client's list: the healer's Seraphine is a support.
-    fn live_roles() -> crate::rating::Roles {
+    /// The client's champion roles (16.19) without its items: every line, too thin to read, plays
+    /// its champion's first role, so the healer's Seraphine is a support and her healing on
+    /// teammates, which only the server's copy of a game holds, counts. (Her build, every item of
+    /// it ability power, reads as a mage's.)
+    fn first_roles() -> crate::role::Roles {
         let champions: Vec<crate::model::ChampionSummary> =
             crate::test_support::fixture("live/static/champion-summary.json");
-        champions
-            .iter()
-            .filter_map(|champion| {
-                let role = crate::rating::Role::parse(champion.roles.first()?)?;
-                Some((champion.id, role))
-            })
-            .collect()
+        crate::role::Roles::from_champions(
+            champions
+                .iter()
+                .map(|champion| (champion.id, crate::role::champion_roles(&champion.roles))),
+        )
     }
 
     /// A stand-in for the client over plain HTTP (`Lcu::plain`): it answers each of `answers`'
@@ -5840,7 +5842,7 @@ mod tests {
             credentials,
             platform_id: "GZ100".into(),
             data: Arc::new(Mutex::new(Some(Arc::new(GameData {
-                roles: live_roles(),
+                roles: first_roles(),
                 ..GameData::default()
             })))),
             live: Arc::new(Mutex::new(Live {
@@ -5877,7 +5879,8 @@ mod tests {
     /// earliest kept, the newest page's, though that page and its list stayed; a scoreboard opened
     /// then came from the client's copy, which says nothing of healing on teammates. The owner,
     /// with more than 600 games on the server, saw their Seraphine SVP at 7.2 in the list and
-    /// another player SVP on the game's scoreboard and share card, the Seraphine at 6.4.
+    /// another player SVP on the game's scoreboard and share card, the Seraphine at 6.4 (scored
+    /// before the role-based score; it scores her 6.1 and 6.4 now).
     #[tokio::test]
     async fn a_scoreboard_names_the_score_and_award_its_list_did_after_a_long_history_is_read() {
         let game = healing_game();
@@ -5917,12 +5920,10 @@ mod tests {
             .expect("the game is listed")
             .line;
         let svp = Some(crate::view::Award::Svp);
-        // The healer and the side's best both show 7.2 (7.172 and 7.197): the award goes to the
-        // higher score as scored, not to the earlier line.
         assert_eq!(
             (row.score, row.grade, row.award),
-            (Some(7.2), Some(2), None),
-            "the list scores the server's copy: 7.2, an A, and the SVP is the other 7.2"
+            (Some(6.1), Some(3), None),
+            "the list scores the server's copy, her healing on teammates included: 6.1, a B"
         );
         let detail = service.match_detail(id).await.unwrap();
         assert_eq!(healer_line(&detail), (row.score, row.grade, row.award));
@@ -5933,9 +5934,13 @@ mod tests {
             .filter(|line| line.award == svp)
             .map(|line| (line.puuid.as_str(), line.score))
             .collect();
-        assert_eq!(svps.len(), 1, "one SVP");
-        assert_ne!(svps[0].0, HEALER, "not the healer, listed first");
-        assert_eq!(svps[0].1, Some(7.2), "the other 7.2");
+        // The side's two best both show 7.4 (7.354 and 7.443): the award goes to the higher score
+        // as scored, not to the earlier line.
+        assert_eq!(
+            svps,
+            [("PUUID-0005", Some(7.4))],
+            "one SVP, the later of the two 7.4s"
+        );
         assert!(
             !lock(&asked).contains(&games_path),
             "drawn from the page, not asked of the client"
@@ -5953,7 +5958,7 @@ mod tests {
         let games_path = format!("/lol-match-history/v1/games/{id}");
         let (credentials, asked) = stand_in(vec![(games_path.clone(), fixture_text(CLIENT_COPY))]);
         let client = healer_client(credentials);
-        let roles = live_roles();
+        let roles = first_roles();
         let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
             .expect("the healer's game")
             .line;
@@ -5967,6 +5972,7 @@ mod tests {
             lock(&asked).is_empty(),
             "the server answered: the client is not asked"
         );
+        // The client's copy scores her without her healing on teammates.
         let without_healing = (Some(6.4), Some(3), None);
         for server in [Some(Err(CoreError::Remote("HTTP 503".into()))), None] {
             let read = fetch_game(&client, server, id).await.unwrap();
@@ -6092,7 +6098,7 @@ mod tests {
         let games_path = format!("/lol-match-history/v1/games/{id}");
         let (credentials, asked) = stand_in(vec![(games_path, fixture_text(CLIENT_COPY))]);
         let client = healer_client(credentials);
-        let roles = live_roles();
+        let roles = first_roles();
         let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
             .expect("the healer's game")
             .line;

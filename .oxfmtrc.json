@@ -1,6 +1,7 @@
 {
   "ignorePatterns": [
     "fixtures/**",
+    "crates/core/data/**",
     "CHANGELOG.md",
     ".release-please-manifest.json",
     "release-please-config.json",
