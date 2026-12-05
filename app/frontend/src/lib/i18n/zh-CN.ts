@@ -1208,6 +1208,9 @@ export const zhCN = {
   "details.modeHold": "按住时显示",
   "details.modeToggle": "按一下显示，再按一下收起",
   "details.hotkeyTaken": "这个组合键已用于对局详情，请换一个。",
+  "details.fullScreenForce": "全屏下也弹出，不自动收起",
+  "details.fullScreenForceHint":
+    "游戏是全屏时也弹出面板，游戏离开前台也不收起。游戏可能黑一下或退出全屏，面板收起后可能要点一下游戏才能拿回键盘。winer 不碰游戏进程。",
   "details.notice.fullScreen":
     "对局详情不再在全屏游戏上弹出：弹出时游戏退出了全屏或最小化。把游戏的窗口模式改成「无边框」后就能用，重启 winer 后会再试一次全屏。",
   "details.title": "对局详情",

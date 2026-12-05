@@ -609,7 +609,8 @@ game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line i
 
 The match details panel (`details.rs`) is a second window shown above the game while its shortcut
 is held. What the locked libraries do with it, read from their sources (tauri 2.11.5, tao 0.35.3,
-wry 0.55.1, 2026-12-02); **nothing here is measured on hardware yet**:
+wry 0.55.1, 2026-12-02); **nothing here is measured on hardware yet** but the one full-screen run
+below:
 
 - `WebviewWindowBuilder::focused(false)` makes tao show the window with `SW_SHOWNOACTIVATE` at every
   `show()` (the flag is set once at creation and kept), and wry skips `MoveFocus` as the page loads.
@@ -637,6 +638,13 @@ wry 0.55.1, 2026-12-02); **nothing here is measured on hardware yet**:
   agree on, not yet seen in a game; which of 1 and 2 is borderless they disagree on, and Riot
   publishes neither. winer only tells 0 apart: over full screen it still shows the panel, and stops
   for the run once the game leaves the front within 2 s of a showing (`details.rs`).
+- **Measured over full screen** (the owner's PC, 2026-12-04, winer's log, Hextech ARAM,
+  `WindowMode` 0, fullscreen optimizations not disabled: `GameConfigStore` `FSEBehaviorMode` 0, no
+  `DISABLEDXMAXIMIZEDWINDOWEDMODE` layer): `match details shown over a game in full screen`, then
+  157 ms later `match details hidden reason="the game left the foreground"`, then `not shown over
+full screen again in this run minimized=false after_ms=150`. Which window took the front, and what
+  the game did next, was not recorded. The experimental switch that keeps the panel up instead
+  (`general.details_full_screen_force`) is not measured yet.
 - The game binds `` ` `` alone to "Target champions only" (`evtChampionOnly` in the captured
   `input-settings.json`); nothing there binds `Ctrl` + `` ` ``. The hook takes the combination, so
   the game never sees it; whether the game would have read `` ` `` with `Ctrl` held is not measured.
@@ -645,6 +653,9 @@ To measure on the QA host, with the owner's consent for a game: the panel above 
 and the game still in front (`GetForegroundWindow` before and after); a click on the panel; Alt+Tab
 and the taskbar while it shows; `WindowMode` read after choosing full screen in the game (expected
 0), then windowed and borderless (1 and 2, in some order); over a game in full screen, whether the
-panel shows and the game stays in front and in full screen (winer logs `match details over a game in
-full screen, a second on` with `in_front` and `minimized`, and a warning when the game left the front
-as it showed); an elevated game with winer not elevated (expected: no key heard).
+panel shows and the game stays in front and in full screen, with the experimental switch off and on
+(winer logs `match details over a game in full screen: what is in front` as the watch first looks
+and a second on, with the foreground window's `process` and `class`, `panel`, `game`, `minimized`,
+`game_rect` and `monitor`; a warning when the game left the front as it showed; and once the panel
+goes, whether the game was in front within 2 s and, kept up, what `SetForegroundWindow` answered);
+an elevated game with winer not elevated (expected: no key heard).

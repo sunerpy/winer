@@ -1259,6 +1259,9 @@ export const en: Record<MessageKey, string> = {
   "details.modeHold": "While held",
   "details.modeToggle": "Press to show, press again to hide",
   "details.hotkeyTaken": "This combination shows match details. Choose another.",
+  "details.fullScreenForce": "Show over full screen too, and keep it up",
+  "details.fullScreenForceHint":
+    "Shows the panel over a game in full screen too, and keeps it up when the game leaves the front. The game may go black for a moment or leave full screen, and once the panel hides you may need to click the game to get the keyboard back. winer does not touch the game's process.",
   "details.notice.fullScreen":
     "Match details no longer shows over the game in full screen: the game left full screen or minimized as it showed. Set the game's window mode to borderless to use it; winer tries full screen again once restarted.",
   "details.title": "Match details",

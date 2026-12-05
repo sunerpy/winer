@@ -4,7 +4,9 @@
 //! So while a game runs, a low-level keyboard hook (`WH_KEYBOARD_LL`, as ZuAnBot listens) watches
 //! for the same combinations. Only with the game's window in front, and only an exact combination:
 //! that press goes to winer instead of the game, as the system's shortcut would have taken it, and
-//! every other key passes untouched. Nothing about a key is kept or logged.
+//! every other key passes untouched. One exception: while match details' panel is kept up over a
+//! game in full screen (an experimental switch), its own combination is taken from any window, so
+//! the press that hides it is heard. Nothing about a key is kept or logged.
 //!
 //! Which key a combination is, and what the hook does with each key event, is decided here without
 //! touching the system and tested on every platform; `imp` installs the hook on Windows and does
@@ -204,8 +206,8 @@ fn is_modifier(key: u16) -> bool {
 pub(crate) enum Verdict {
     /// Not winer's: on to the game, untouched.
     Pass,
-    /// A combination went down with the game in front: the press of the one tagged so. The game
-    /// never sees the key.
+    /// A combination went down with the game in front, or the one heard anywhere with any window
+    /// in front: the press of the one tagged so. The window in front never sees the key.
     Press(u8),
     /// The key of the press taken last, held down, repeated: kept from the game too.
     Repeat(u8),
@@ -224,6 +226,11 @@ pub(crate) struct Matcher {
     /// A press another key went down over: its repeats are no longer taken, but its key coming up
     /// is still its release, which match details' panel waits for.
     outlasted: Option<(u16, u8)>,
+    /// The tag of a combination whose presses are taken whatever window is in front: match
+    /// details' while its panel is kept up over a game in full screen (`details`), so the toggle's
+    /// second press reaches it with the game out of the front. Repeats and releases need no such
+    /// thing: they follow the press taken, wherever.
+    anywhere: Option<u8>,
 }
 
 impl Matcher {
@@ -232,6 +239,7 @@ impl Matcher {
             combos: Vec::new(),
             held: None,
             outlasted: None,
+            anywhere: None,
         }
     }
 
@@ -240,8 +248,15 @@ impl Matcher {
         self.combos = combos;
     }
 
+    /// Takes the presses of the combination tagged `tag` whatever window is in front; `None`: only
+    /// with the game's window in front, as every other.
+    pub(crate) fn hear_anywhere(&mut self, tag: Option<u8>) {
+        self.anywhere = tag;
+    }
+
     /// `key` went down (`down`) or up, typed by the user, with `mods` held. `in_front` says whether
-    /// the game's window is the foreground window; it is asked only when a combination matches.
+    /// the game's window is the foreground window; it is asked only when a combination matches,
+    /// and never for the one heard anywhere.
     pub(crate) fn key(
         &mut self,
         key: u16,
@@ -285,7 +300,7 @@ impl Matcher {
             .iter()
             .find(|(combo, _)| combo.key == key && combo.mods == mods)
         {
-            Some(&(_, tag)) if in_front() => {
+            Some(&(_, tag)) if self.anywhere == Some(tag) || in_front() => {
                 self.held = Some((key, tag));
                 Verdict::Press(tag)
             }
@@ -299,6 +314,13 @@ impl Matcher {
 /// shortcuts' state locked, so one call at a time.
 pub(crate) fn listen(wanted: Option<(Vec<(Combo, u8)>, Press)>) {
     imp::listen(wanted);
+}
+
+/// Takes the presses of the combination tagged `tag` (as [`listen`] was given it) whatever window
+/// is in front, until called with `None`: match details' while its panel is kept up over a game in
+/// full screen. Kept through new combinations; gone with the hook.
+pub(crate) fn hear_anywhere(tag: Option<u8>) {
+    imp::hear_anywhere(tag);
 }
 
 #[cfg(windows)]
@@ -353,6 +375,7 @@ mod imp {
         let mut hook = lock();
         let Some((combos, press)) = wanted else {
             hook.matcher.set(Vec::new());
+            hook.matcher.hear_anywhere(None);
             // A thread still starting finds no `press` and installs nothing.
             hook.press = None;
             if let Some(thread) = hook.thread.take()
@@ -377,6 +400,10 @@ mod imp {
             warn!(%error, "the game's keyboard listener did not start");
             lock().thread = None;
         }
+    }
+
+    pub(super) fn hear_anywhere(tag: Option<u8>) {
+        lock().matcher.hear_anywhere(tag);
     }
 
     /// The hook's thread: installs the hook, then serves it until told to quit.
@@ -473,6 +500,8 @@ mod imp {
     use super::{Combo, Press};
 
     pub(super) fn listen(_: Option<(Vec<(Combo, u8)>, Press)>) {}
+
+    pub(super) fn hear_anywhere(_: Option<u8>) {}
 }
 
 #[cfg(test)]
@@ -666,6 +695,72 @@ mod tests {
             Verdict::Pass,
             "the new press took the old one's place: one release for both"
         );
+    }
+
+    #[test]
+    fn a_combination_heard_anywhere_is_taken_whatever_window_is_in_front_and_no_other_is() {
+        let ctrl = Mods {
+            ctrl: true,
+            ..Mods::default()
+        };
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Ctrl+Backquote"), 15), (combo("Alt+5"), 2)]);
+        // Match details toggled on with the game in front; its key comes up wherever.
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
+        assert_eq!(
+            matcher.key(0xC0, false, ctrl, || false),
+            Verdict::Release(15),
+            "a release is heard whatever window is in front"
+        );
+        assert_eq!(
+            matcher.key(0xC0, true, ctrl, || false),
+            Verdict::Pass,
+            "a press with another window in front is that window's"
+        );
+        // Its panel kept up over a game in full screen: the second press reaches it from anywhere,
+        // without asking which window is in front.
+        matcher.hear_anywhere(Some(15));
+        assert_eq!(
+            matcher.key(0xC0, true, ctrl, || panic!("not asked")),
+            Verdict::Press(15)
+        );
+        assert_eq!(
+            matcher.key(0xC0, true, ctrl, || panic!("not asked")),
+            Verdict::Repeat(15)
+        );
+        assert_eq!(
+            matcher.key(0xC0, false, ctrl, || panic!("not asked")),
+            Verdict::Release(15)
+        );
+        assert_eq!(
+            matcher.key(0x35, true, ALT, || false),
+            Verdict::Pass,
+            "another shortcut still only with the game in front"
+        );
+        assert_eq!(
+            matcher.key(0xC0, true, Mods::default(), || false),
+            Verdict::Pass,
+            "nor the key without its modifiers"
+        );
+        assert_eq!(
+            matcher.key(0x51, true, ctrl, || false),
+            Verdict::Pass,
+            "every other key goes on"
+        );
+        // New combinations, the settings saved while the panel is up, keep it.
+        matcher.set(vec![(combo("Ctrl+Backquote"), 15)]);
+        assert_eq!(matcher.key(0xC0, true, ctrl, || false), Verdict::Press(15));
+        assert_eq!(
+            matcher.key(0xC0, false, ctrl, || false),
+            Verdict::Release(15)
+        );
+        matcher.hear_anywhere(None);
+        assert_eq!(
+            matcher.key(0xC0, true, ctrl, || false),
+            Verdict::Pass,
+            "the panel down: only with the game in front again"
+        );
+        assert_eq!(matcher.key(0xC0, true, ctrl, || true), Verdict::Press(15));
     }
 
     #[test]

@@ -115,6 +115,12 @@ pub struct General {
     pub details_hotkey: Option<String>,
     /// Whether the panel shows while the shortcut is held, or from one press to the next.
     pub details_mode: DetailsMode,
+    /// Experimental, off by default: over a game in full screen, the panel shows at every press
+    /// and stays up while the shortcut is held, or until the next press, even with the game no
+    /// longer the foreground window; once it goes, winer asks Windows once to bring the game back
+    /// to the front. Off, a game in full screen that leaves the front as the panel shows takes it
+    /// down, and keeps it off full screen for the rest of the run.
+    pub details_full_screen_force: bool,
 }
 
 impl Default for General {
@@ -128,6 +134,7 @@ impl Default for General {
             auto_update: true,
             details_hotkey: None,
             details_mode: DetailsMode::Hold,
+            details_full_screen_force: false,
         }
     }
 }
@@ -2372,6 +2379,37 @@ mod tests {
         let toggle: Settings =
             serde_json::from_str(r#"{"general":{"detailsMode":"toggle"}}"#).unwrap();
         assert_eq!(toggle.general.details_mode, DetailsMode::Toggle);
+    }
+
+    #[test]
+    fn keeping_match_details_up_over_full_screen_starts_off_and_is_written_as_the_window_reads_it()
+    {
+        assert!(
+            !Settings::default().general.details_full_screen_force,
+            "experimental, off by default"
+        );
+        let old: Settings =
+            serde_json::from_str(r#"{"general":{"detailsHotkey":"Ctrl+Backquote"}}"#).unwrap();
+        assert!(
+            !old.general.details_full_screen_force,
+            "a file from before it"
+        );
+        let on: Settings =
+            serde_json::from_str(r#"{"general":{"detailsFullScreenForce":true}}"#).unwrap();
+        assert!(on.general.details_full_screen_force);
+        assert!(
+            on.clone().normalized().general.details_full_screen_force,
+            "kept as set, with or without a shortcut"
+        );
+        let written = serde_json::to_value(&on).unwrap();
+        assert_eq!(
+            written["general"]["detailsFullScreenForce"],
+            serde_json::json!(true)
+        );
+        assert_eq!(
+            serde_json::to_value(Settings::default()).unwrap()["general"]["detailsFullScreenForce"],
+            serde_json::json!(false)
+        );
     }
 
     #[test]

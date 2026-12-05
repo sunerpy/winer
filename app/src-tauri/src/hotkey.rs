@@ -333,6 +333,14 @@ fn listen_in_game<R: Runtime>(app: &AppHandle<R>, state: &State, in_game: bool) 
 /// Match details' tag in [`State::combos`]: past every other shortcut's.
 const DETAILS_TAG: u8 = Action::COUNT as u8 + 1;
 
+/// Match details' panel is kept up over a game in full screen (`up`), or no longer: while it is,
+/// the game's keyboard hook takes its shortcut's presses whatever window is in front, so the
+/// toggle's second press reaches it with the game out of the front. Every other shortcut still
+/// needs the game in front.
+pub(crate) fn details_anywhere(up: bool) {
+    game_keys::hear_anywhere(up.then_some(DETAILS_TAG));
+}
+
 /// What a key event the game's keyboard hook took is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Heard {
