@@ -575,7 +575,8 @@ describe("the History page", () => {
   it("shows the player's ability card from 能力 in place of the list, and reads it again from 刷新战绩", async () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
-    const { user } = await renderPage({ page: "history" }, backend);
+    const page = await renderPage({ page: "history" }, backend);
+    const { user } = page;
     await screen.findByText("第 1–10 场 · 共 60 场");
     // Each row names the role its game was played in.
     expect(options()[0]).toHaveAccessibleName(/，(坦克|辅助|法师|刺客|射手|战士)，\d+\/\d+\/\d+，/);
@@ -593,6 +594,10 @@ describe("the History page", () => {
     await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
     await waitFor(() => expect(asked().length).toBe(before + 1));
     expect(asked().at(-1)?.[1]).toEqual({ puuid: "demo-me", mode: "hextech", role: null });
+    // A game over reads it again too.
+    const store = page.store;
+    act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
+    await waitFor(() => expect(asked().length).toBe(before + 2));
     // Back to the games, the list as it was.
     await user.click(within(views).getByRole("radio", { name: zhCN["history.games"] }));
     expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();

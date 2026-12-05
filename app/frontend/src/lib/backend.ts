@@ -172,7 +172,7 @@ export interface Commands {
   /** What a player's form counts, and the tier, title and quip it earns on its own. */
   get_player_standing: Command<{ puuid: string; platformId?: string }, PlayerStanding>;
   /** The ability card (能力评价): the player's newest games of `mode` (the tab of their newest game
-   *  where it is null), as `role` played them (every role's where it is null), in the region the
+   *  where it is null), as `role` played them (the role played most there where it is null), in the region the
    *  history is shown from. Read from the shard's server, a queue at a time. */
   get_ability: Command<
     { puuid: string; mode: AbilityMode | null; role: Role | null; platformId?: string },

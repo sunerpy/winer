@@ -476,7 +476,7 @@ export type CheckFailure = { "kind": "timeout" } | { "kind": "connect" } | { "ki
 
 export type IpcError = { code: ErrorCode, message: string, };
 
-export type ErrorCode = "notConnected" | "notFound" | "invalid" | "busy" | "client" | "unavailable" | "full" | "stale" | "internal";
+export type ErrorCode = "notConnected" | "notFound" | "invalid" | "busy" | "client" | "unavailable" | "full" | "stale" | "unsupported" | "internal";
 
 export type FriendsView = { 
 /**
@@ -1752,7 +1752,8 @@ export type SampleLabel = {
  */
 games: number, 
 /**
- * The sampled players the scale was measured on.
+ * The sampled players whose games the sample is (the scale is over fifty-game averages put
+ * together from those games, `percentile`).
  */
 players: number, 
 /**

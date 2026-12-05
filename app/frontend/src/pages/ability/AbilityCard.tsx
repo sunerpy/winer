@@ -26,18 +26,35 @@ import {
   TABLE_ROWS,
   trend,
 } from "../../lib/ability";
+import { errorCode } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
-import { useStore } from "../../lib/store";
+import { type Catalog, useCatalog, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { EmptyState, ErrorNote, Panel, Segmented, Skeleton, onRadioKeys } from "../../ui";
 import { historyFailure } from "../history/failure";
 import { regionArgs, regionName } from "../history/regions";
 
-/** A view's place among those the card has read: the refresh it was read after, its tab and the
- *  role asked for (none: the one the core opened the tab on). */
-function keyOf(refresh: number, mode: AbilityMode | null, role: Role | null): string {
-  return `${refresh}|${mode ?? ""}|${role ?? ""}`;
+/** A view's place among those the card has read: the read it belongs to (`readOf`), its tab and
+ *  the role asked for (none: the one the core opened the tab on). */
+function keyOf(read: string, mode: AbilityMode | null, role: Role | null): string {
+  return `${read}|${mode ?? ""}|${role ?? ""}`;
+}
+
+/** Each catalog the window has had, numbered as it came. */
+const catalogs = new WeakMap<Catalog, number>();
+let catalogCount = 0;
+
+/** The read a view belongs to: the refresh it was read after and the catalog it was read with. A
+ *  client starting up may list no champions and no items at first, which tells no role; the
+ *  catalog read again after it is another read, so the card is read again. */
+function readOf(refresh: number, catalog: Catalog): string {
+  let number = catalogs.get(catalog);
+  if (number === undefined) {
+    number = ++catalogCount;
+    catalogs.set(catalog, number);
+  }
+  return `${refresh}.${number}`;
 }
 
 /** The chips: every role, each with the tab's count of it once a view has come. A role without a
@@ -282,6 +299,7 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
         axis: axis.label,
         value: Math.round(axis.value),
         average: Math.round(axis.average),
+        hint: axis.hint,
       }),
     )
     .join(t("history.rowJoin"));
@@ -397,6 +415,7 @@ export function AbilityCard({
 }) {
   const t = useT();
   const store = useStore();
+  const catalog = useCatalog();
   // `null` until the core has opened the card on the tab of the player's newest game.
   const [mode, setMode] = useState<AbilityMode | null>(null);
   // `null` for the role the core opens a tab on: the one played most there.
@@ -405,7 +424,9 @@ export function AbilityCard({
   const [kept] = useState(() => new Map<string, AbilityView>());
   // The view drawn last: kept, faded, while another role of the same tab is read.
   const [shown, setShown] = useState<AbilityView | null>(null);
-  const cached = mode === null ? undefined : kept.get(keyOf(refreshKey, mode, role));
+  // Until the catalog has come, the card waits: without it no game has a role.
+  const read = catalog ? readOf(refreshKey, catalog) : null;
+  const cached = mode === null || read === null ? undefined : kept.get(keyOf(read, mode, role));
   const request = useAsync(
     () =>
       store.backend.call("get_ability", {
@@ -414,8 +435,8 @@ export function AbilityCard({
         role,
         ...regionArgs(platformId),
       }),
-    [store, puuid, platformId, mode, role, refreshKey],
-    puuid !== undefined && cached === undefined,
+    [store, puuid, platformId, mode, role, read],
+    puuid !== undefined && read !== null && cached === undefined,
   );
   // A late answer for another tab or chip than the one chosen now is not this one's.
   const data = request.data;
@@ -427,21 +448,26 @@ export function AbilityCard({
   // The tab shown: the one chosen, else the one the core opened the card on.
   const tab = mode ?? view?.mode ?? null;
   useEffect(() => {
-    if (!answered) return;
-    for (const key of kept.keys()) if (!key.startsWith(`${refreshKey}|`)) kept.delete(key);
-    kept.set(keyOf(refreshKey, answered.mode, answered.role), answered);
+    if (!answered || read === null) return;
+    for (const key of kept.keys()) if (!key.startsWith(`${read}|`)) kept.delete(key);
+    kept.set(keyOf(read, answered.mode, answered.role), answered);
     // What the tab opens on, for the next time it is chosen.
-    if (role === null) kept.set(keyOf(refreshKey, answered.mode, null), answered);
+    if (role === null) kept.set(keyOf(read, answered.mode, null), answered);
     if (mode === null) setMode(answered.mode);
-  }, [answered, kept, refreshKey, mode, role]);
+  }, [answered, kept, read, mode, role]);
   useEffect(() => {
     if (view) setShown(view);
   }, [view]);
-  const faded = view === undefined && request.loading && shown?.mode === tab ? shown : undefined;
+  // The tab's last view: its chips and its count stay while another of its roles is read, or has
+  // failed to be.
+  const last = view ?? (shown?.mode === tab ? shown : undefined);
+  const faded = view === undefined && request.loading ? last : undefined;
   const drawn = view ?? faded;
   const failed = view === undefined && !request.loading && request.error !== undefined;
+  // The region has no server to read from: asking again will not help.
+  const unsupported = failed && errorCode(request.error) === "unsupported";
   // The chip drawn: the one chosen, else the one the core opened the tab on.
-  const chip = role ?? (drawn && drawn.mode === tab ? drawn.role : null);
+  const chip = role ?? last?.role ?? null;
 
   const chooseMode = (next: AbilityMode) => {
     if (next === tab) return;
@@ -453,7 +479,7 @@ export function AbilityCard({
     <Panel
       eyebrow={t("ability.title")}
       title={
-        drawn ? t("ability.scope", { n: drawn.total, mode: t(MODE_NAME[drawn.mode]) }) : undefined
+        last ? t("ability.scope", { n: last.total, mode: t(MODE_NAME[last.mode]) }) : undefined
       }
       className={className}
     >
@@ -466,13 +492,13 @@ export function AbilityCard({
             onChange={chooseMode}
             options={ABILITY_MODES.map((each) => ({ value: each, label: t(MODE_NAME[each]) }))}
           />
-          <RoleChips
-            view={drawn && drawn.mode === tab ? drawn : undefined}
-            role={chip}
-            onRole={setRole}
-          />
+          <RoleChips view={last} role={chip} onRole={setRole} />
         </div>
-        {failed ? (
+        {unsupported ? (
+          <EmptyState compact title={t("ability.noServer")}>
+            {t("ability.noServerHint")}
+          </EmptyState>
+        ) : failed ? (
           <ErrorNote
             {...historyFailure(request.error, t, t("ability.loadFailed"))}
             retryLabel={t("common.retry")}

@@ -546,7 +546,8 @@ pub struct DamageMix {
 pub struct SampleLabel {
     /// The sample's games of the tab's queue.
     pub games: u32,
-    /// The sampled players the scale was measured on.
+    /// The sampled players whose games the sample is (the scale is over fifty-game averages put
+    /// together from those games, `percentile`).
     pub players: u32,
     /// The shard the sample was read on (`GZ100`).
     pub platform: String,

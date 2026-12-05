@@ -94,9 +94,11 @@ runes (augments in Hextech ARAM and Arena), and the items, CS and damage where t
   game the list read from the match-history server keeps that server's copy on its scoreboard,
   asked of the server again once the copy kept in memory has expired. Only when the server cannot
   send it then does the scoreboard fall back to the client's own record, which has neither the
-  healing and shields on teammates nor the kills set up by immobilizing a champion: both parts are
-  left out there (see [How rating works](/en/rating)), and a support's or a tank's score may differ
-  from the list's.
+  healing and shields on teammates, nor the kills set up by immobilizing a champion, nor the lanes:
+  the first two are left out there (a tank's, a support's and a fighter's crowd control, a support's
+  healing; see [How rating works](/en/rating)), and the lane is read from the lane quest items,
+  which Swiftplay does not have, so there only a player with the support item plays support. Any
+  role's score, and the MVP and SVP, may then differ from the list's.
 - **Feats**: in the list, a game's feats take two places at most, as small marks (a multikill shows
   its number) that name the feat and its condition on hover; more go into "+N", which names them on
   hover. With one column the feats are written out, three at most.
@@ -158,12 +160,12 @@ a champion to go back to the list with that champion's games only.
 **Normal**, **Swiftplay**, **Solo/Duo**, **Flex**, **ARAM** and **Hextech ARAM** reads that mode's
 newest 50 games from the match-history server, and the card opens on the tab of the newest game and
 the role played most there. Each role chip shows that role's games, and a role is drawn from five.
-The seven axes are kills, survival, assists, damage, defence, CC time and gold: the solid line is
+The seven axes are kills, survival, assists, damage, defence, CC (seconds of crowd control on enemies) and gold: the solid line is
 the player, the dashed one the sample average of winer's own sample of the same mode and role, and
 hovering an axis' name shows the figures ("Damage 812/min · sample average 784"); beside the chart
 are the figures and the damage mix, and under it which shard, day and games the sample is. The
 filters above do not narrow it; **Refresh** reads it again. Only Tencent shards whose
-match-history server can be read have it. The rules are in
+match-history server can be read have it; elsewhere the card says the region has no such server. The rules are in
 [How rating works](/en/rating#the-ability-card).
 
 **Export the filtered games** offers **Export CSV** and **Export JSON**, which save every game the

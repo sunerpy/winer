@@ -371,11 +371,11 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   Under them the role chips, pill radios with the tab's count in 11px mono, the six roles in a
   neutral fill (no 全部): a tab opens on the role played most there, the chips' order between
   equals; a role without games is disabled unless it is the one drawn. The radar is an SVG of seven
-  axes clockwise from the top, 击杀 生存 助攻 输出 防御 控制时长 金钱: rings at 25, 50, 75 and 100 in
+  axes clockwise from the top, 击杀 生存 助攻 输出 防御 控制 金钱: rings at 25, 50, 75 and 100 in
   `border` (the outer `border-strong`), the sample's average as a dashed `fg-subtle` polygon at 10%
   under the player's `accent` one at 30% with a 2px stroke and dots; each label the axis' name in
   12px `fg-muted` over both places in 12px mono, the player's bold (`win` or `loss` five points or
-  more from the average's, else `fg`; always `fg` on 防御 and 控制时长, which say how one plays, not
+  more from the average's, else `fg`; always `fg` on 防御 and 控制, which say how one plays, not
   how well) and `/ average` in `fg-subtle`, with a native tooltip of the figures behind them
   (输出 812/分 · 样本平均 784; 承伤占本方 31% · 样本平均 28%); the legend (我 or 他 · role · games,
   样本平均 · mode · role) under it, and a text alternative naming all seven. Beside it the table
@@ -388,8 +388,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   games, then says the sample is winer's own, never the whole server's, the scale, the drawing
   toward the average under fifty games and the five-game rule. A tab loading shows a skeleton of
   the radar and the table, the last card faded while another role of the same tab is read; a
-  failure is an ErrorNote with 重试; no game of the mode, no role to read, fewer than five of the
-  role and no sample for the mode each say so in an EmptyState.
+  failure is an ErrorNote with 重试, the tab's chips and count staying; no counted game of the mode,
+  no role to read, fewer than five of the role, no sample for the mode and a region without a
+  match-history server (no 重试) each say so in an EmptyState. The card waits for the catalog and
+  reads again when it comes again.
 - **Player header.** One 64px strip on 战绩: the profile, both ranks, then recent form under a
   label that says what it counts (近 18 场 · 所有模式, in the ranks' 11px `fg-subtle`) with a Hint
   giving the rule: the games looked at, the modes counted, the remakes and the games passed over.

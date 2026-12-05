@@ -163,6 +163,10 @@ pub enum CoreError {
     /// spells): nothing was done, and the newer view may be asked again.
     #[error("{0}")]
     Stale(String),
+    /// Not here: the client's region has nothing winer could serve it from (no match-history
+    /// server for the ability card), so asking again will not help.
+    #[error("{0}")]
+    Unsupported(String),
 }
 
 impl From<CoreError> for IpcError {
@@ -178,6 +182,7 @@ impl From<CoreError> for IpcError {
             CoreError::Unavailable(_) => ErrorCode::Unavailable,
             CoreError::Full(_) => ErrorCode::Full,
             CoreError::Stale(_) => ErrorCode::Stale,
+            CoreError::Unsupported(_) => ErrorCode::Unsupported,
             CoreError::Io(_) => ErrorCode::Internal,
         };
         Self {
@@ -228,6 +233,9 @@ struct Inner {
     regional_history: Mutex<cross_region::RegionalHistory>,
     /// The shard's match-history server as requests to it have found it (`HistoryServer`).
     history_server: HistoryServer,
+    /// History pages being read, here and on other shards, the ability card's included: the
+    /// overview's 近期对局 and its card ask for the same newest page at once.
+    reads: Flights,
     /// Counts the plugins' hellos on the bridge: a restarted interface is back once it changes
     /// (`ux`).
     plugin_hellos: watch::Sender<u64>,
@@ -275,6 +283,30 @@ impl HistoryServer {
         if let Err(CoreError::Unavailable(_)) = answer {
             *lock(&self.busy_at) = Some(now);
         }
+    }
+}
+
+/// Reads of the same page one at a time: a second asks for the page only after the first has kept
+/// it, and then finds it kept. By key, each a page of one history (`hold`).
+#[derive(Default)]
+struct Flights(Mutex<HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>);
+
+impl Flights {
+    /// Waits for the read of `key` out, if any, and holds it until the guard goes.
+    async fn hold(&self, key: String) -> tokio::sync::OwnedMutexGuard<()> {
+        let flight = {
+            let mut flights = lock(&self.0);
+            flights.retain(|_, flight| flight.strong_count() > 0);
+            match flights.get(&key).and_then(std::sync::Weak::upgrade) {
+                Some(flight) => flight,
+                None => {
+                    let flight = Arc::new(tokio::sync::Mutex::new(()));
+                    flights.insert(key, Arc::downgrade(&flight));
+                    flight
+                }
+            }
+        };
+        flight.lock_owned().await
     }
 }
 
@@ -569,6 +601,7 @@ impl Service {
                 ability: Mutex::new(HistoryCache::default()),
                 regional_history: Mutex::new(cross_region::RegionalHistory::default()),
                 history_server: HistoryServer::new(),
+                reads: Flights::default(),
                 plugin_hellos: watch::Sender::new(0),
                 versions,
                 notes,
@@ -637,6 +670,7 @@ impl Service {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
+        let _read = self.inner.reads.hold(format!("h/{puuid}@{begin}")).await;
         let kept = lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
         let page = match kept {
             Some(page) => page,
@@ -1369,13 +1403,15 @@ impl Service {
     }
 
     /// Fetches the catalog in the background; a client still starting up may answer with empty
-    /// lists, so those are retried a few times.
+    /// lists, so those are retried a few times. Items count too: without them every line plays its
+    /// champion's first role (`role::decide`).
     fn load_game_data(&self, client: &Client) {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             for attempt in 1..=5 {
                 let data = catalog::load(&client.lcu).await;
-                let complete = !data.champions.is_empty() && !data.queues.is_empty();
+                let complete =
+                    !data.champions.is_empty() && !data.queues.is_empty() && !data.items.is_empty();
                 // 设置 › 我的方案 goes by the spells it lists after this client has gone.
                 service.keep_offered_spells(&data);
                 *lock(&client.data) = Some(Arc::new(data));
@@ -3538,9 +3574,10 @@ async fn fetch_history(
 /// Game `game_id` for a scoreboard no kept page holds: the shard's server's copy, as `server`
 /// answered (`None` where the shard has no server), the one its history pages carry; else the
 /// client's (`/lol-match-history/v1/games/{id}`). Only the server's says what each player healed
-/// and shielded on teammates and the kills they set up by immobilizing a champion, which a
-/// support's and a tank's score count (`rating`): from the client's, those lines score otherwise
-/// than the list said, and the award can move.
+/// and shielded on teammates, the kills they set up by immobilizing a champion (a tank's, a
+/// support's and a fighter's part, `rating`) and `teamPosition`, by which every line's typical
+/// ratios are looked up (`role::decide`): from the client's, any line may score otherwise than the
+/// list said, and the award can move.
 async fn fetch_game(
     client: &Client,
     server: Option<Result<Game, CoreError>>,

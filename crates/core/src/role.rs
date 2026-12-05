@@ -77,7 +77,8 @@ pub struct ItemProfile {
 
 /// The `<stats>` lines of an item's description: each line's first stat (its name with a trailing
 /// `%` for a percentage, its value in hundredths), a name seen twice added up. Only the zh_CN
-/// client's names are priced ([`GOLD_UNITS`]); another language's read as no stat at all.
+/// client's names are priced ([`GOLD_UNITS`]); another language's price nothing, so its items read
+/// as no stat at all ([`item_profile`]).
 pub fn stats_of(description: &str) -> Vec<(String, i64)> {
     let mut out: Vec<(String, i64)> = Vec::new();
     let Some(start) = description.find("<stats>") else {
@@ -172,15 +173,15 @@ pub fn item_profile(price_total: i64, description: &str, categories: &[String]) 
     let has = |word: &str| categories.iter().any(|category| category == word);
     let stats = stats_of(description);
     let mut groups = [0i64; 7];
+    let mut priced = false;
     for (name, hundredths) in &stats {
         if let Some((_, group, units)) = GOLD_UNITS.iter().find(|(known, _, _)| known == name) {
             groups[*group as usize] += hundredths * units;
+            priced = true;
         }
     }
-    if !stats.is_empty()
-        && has("Damage")
-        && groups[Group::Ad as usize] == 0
-        && groups[Group::Ap as usize] == 0
+    // Only where the description was read: another language's prices nothing, damage included.
+    if priced && has("Damage") && groups[Group::Ad as usize] == 0 && groups[Group::Ap as usize] == 0
     {
         groups[Group::Ad as usize] = SILENT_DAMAGE * UNIT;
     }
@@ -909,6 +910,15 @@ mod tests {
         );
         assert_eq!(silent.groups[Group::Ad as usize], SILENT_DAMAGE * UNIT);
         assert!(silent.read && !silent.support && !silent.boots);
+        // Another language's client: no stat is priced, so the damage is not either, and its
+        // builds are too thin to read (Black Cleaver as an en_US client describes it).
+        let english = item_profile(
+            3000,
+            "<mainText><stats><attention>40</attention> Attack Damage<br><attention>400</attention> \
+             Health<br><attention>20</attention> Ability Haste</stats></mainText>",
+            &["Damage".into(), "Health".into()],
+        );
+        assert_eq!(english.groups, [0; 7]);
         let ward = item_profile(0, "", &["Trinket".into()]);
         assert!(!ward.read);
     }

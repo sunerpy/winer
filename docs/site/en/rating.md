@@ -330,7 +330,7 @@ read this way.
 | healing        | healing and shields on teammates (`totalHealsOnTeammates` plus `totalDamageShieldedOnTeammates`)                          | the game's average damage to champions                              |
 | vision         | vision score, on Summoner's Rift only                                                                                     | the game's average                                                  |
 
-Crowd control here counts the kills that followed, not how long; the ability card's CC time axis is
+Crowd control here counts the kills that followed, not how long; the ability card's CC axis is
 another figure (see the ability card, below). A part whose game average is under 1 (vision in ARAM,
 crowd control in a game where nobody set up a kill) is left out, its weight too.
 
@@ -458,7 +458,7 @@ the same mode and role.
 
 - **Tabs**: Normal (blind pick, queue 430), Swiftplay (480), Solo/Duo (420), Flex (440), ARAM (450)
   and Hextech ARAM (2400), each reading that queue's newest 50 games from the match-history server;
-  the client's own list keeps no queue apart, so only Tencent shards have the card. It opens on the
+  the client's own list keeps no queue apart, so only Tencent shards have the card, and elsewhere it says the region has no match-history server. It opens on the
   tab of the newest game.
 - **Which games**: remakes, games the player was away in and games without a length are left out,
   and no older game takes their place.
@@ -473,11 +473,11 @@ the same mode and role.
   | survival             | deaths, the fewer the higher                                   | total over total minutes   |
   | damage               | damage to champions                                            | total over total minutes   |
   | defence              | damage taken plus mitigated, as a share of the player's team's | the games' shares averaged |
-  | CC time              | seconds of crowd control on enemies (`timeCCingOthers`)        | total over total minutes   |
+  | CC                   | seconds of crowd control on enemies (`timeCCingOthers`)        | total over total minutes   |
 
   Crowd control here is how long one held enemies, another figure than the game score's (kills that
   followed an immobilization). In the sample, kills, survival, assists, damage and gold go with
-  winning by 0.12 to 0.47, defence and CC time by about nothing: those two say how one plays, not how
+  winning by 0.12 to 0.47, defence and CC by about nothing: those two say how one plays, not how
   well, and the table marks neither better or worse. The bar under it is the damage mix: physical,
   magic and true.
 

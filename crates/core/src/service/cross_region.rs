@@ -540,6 +540,8 @@ impl Service {
     ) -> Result<HistoryPage, CoreError> {
         segment(puuid)?;
         let count = count.clamp(1, HISTORY_PAGE);
+        let flight = format!("rh/{}/{puuid}@{begin}", context.platform);
+        let _read = self.inner.reads.hold(flight).await;
         let kept = lock(&self.inner.regional_history)
             .region_for(&context.viewer, &context.platform)?
             .history
@@ -757,29 +759,38 @@ impl Service {
             }
         };
         let context = &context;
+        let newest = super::ability::newest_for(role);
         let fetch = |queue: i64, begin: u32, count: u32| async move {
             let key = super::ability::key(puuid, queue);
-            let kept = lock(&self.inner.regional_history)
-                .region_for(&context.viewer, &context.platform)?
-                .ability
-                .page(&context.viewer, &key, begin, count, Instant::now());
-            if let Some(page) = kept {
-                return Ok(page);
-            }
-            let page = super::ability::queue_page(
-                &context.server,
-                &context.shard,
-                puuid,
-                queue,
-                begin,
-                count,
+            let (viewer, cache) = (&context.viewer, &self.inner.regional_history);
+            super::ability::kept_or_read(
+                &self.inner.reads,
+                format!("ra/{}/{key}@{begin}", context.platform),
+                || {
+                    Ok(lock(cache)
+                        .region_for(viewer, &context.platform)?
+                        .ability
+                        .page_from(viewer, &key, begin, count, newest, Instant::now()))
+                },
+                || {
+                    super::ability::queue_page(
+                        &context.server,
+                        &context.shard,
+                        puuid,
+                        queue,
+                        begin,
+                        count,
+                    )
+                },
+                |page| {
+                    lock(cache)
+                        .region_for(viewer, &context.platform)?
+                        .ability
+                        .put_page(viewer, &key, begin, page.clone(), Instant::now());
+                    Ok(())
+                },
             )
-            .await?;
-            lock(&self.inner.regional_history)
-                .region_for(&context.viewer, &context.platform)?
-                .ability
-                .put_page(&context.viewer, &key, begin, page.clone(), Instant::now());
-            Ok(page)
+            .await
         };
         let games = super::ability::mode_games(mode.queues(), fetch).await?;
         self.same_account(&context.client, &context.viewer)?;

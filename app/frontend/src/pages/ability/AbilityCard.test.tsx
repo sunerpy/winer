@@ -73,9 +73,11 @@ describe("AbilityCard", () => {
     await renderCard(backendWith().backend);
     const radar = await screen.findByRole("img", { name: /^能力图/ });
     expect(radar).toHaveAccessibleName(
-      expect.stringMatching(/^能力图，海克斯大乱斗 · 法师：击杀 \d+（平均 \d+），生存 \d+/),
+      expect.stringMatching(
+        /^能力图，海克斯大乱斗 · 法师：击杀 \d+，平均 \d+（击杀 [\d.]+\/分 · 样本平均 [\d.]+），生存 \d+/,
+      ),
     );
-    for (const axis of ["击杀", "生存", "助攻", "输出", "防御", "控制时长", "金钱"])
+    for (const axis of ["击杀", "生存", "助攻", "输出", "防御", "控制", "金钱"])
       expect(radar.getAttribute("aria-label")).toContain(`${axis} `);
     expect(screen.getByRole("radio", { name: "海克斯大乱斗" })).toBeChecked();
     expect(screen.getByText("近 46 局 · 海克斯大乱斗")).toBeInTheDocument();
@@ -138,7 +140,7 @@ describe("AbilityCard", () => {
     expect(await screen.findByText("正在读取单双排的对局")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /^能力图/ })).toBeNull();
     await act(async () => solo.resolve(demoAbility("demo-me", "solo", null)));
-    expect(await screen.findByText("战绩里没有单双排对局")).toBeInTheDocument();
+    expect(await screen.findByText("没有计入的单双排对局")).toBeInTheDocument();
     // Its chips have nothing to choose.
     const chips = screen.getByRole("radiogroup", { name: "职责" });
     expect(within(chips).queryByRole("radio", { checked: true })).toBeNull();
@@ -158,6 +160,72 @@ describe("AbilityCard", () => {
     await user.click(screen.getByRole("button", { name: "重试" }));
     expect(await screen.findByRole("img", { name: /^能力图/ })).toBeInTheDocument();
     expect(tries).toBe(2);
+  });
+
+  it("keeps the tab's chips and count when another role fails to be read", async () => {
+    const { backend } = backendWith((args) =>
+      args.role === "support"
+        ? Promise.reject({ code: "unavailable", message: "the match-history server is busy" })
+        : answer(args.mode ?? "hextech", args.role),
+    );
+    const { user } = await renderCard(backend);
+    await screen.findByRole("img", { name: /^能力图/ });
+    await user.click(screen.getByRole("radio", { name: "辅助，18 局" }));
+    expect(await screen.findByText("腾讯战绩服务器繁忙，暂时读不到这些对局")).toBeInTheDocument();
+    expect(screen.getByText("近 46 局 · 海克斯大乱斗")).toBeInTheDocument();
+    // A role read before is still there to be chosen, and is drawn at once.
+    const mage = screen.getByRole("radio", { name: "法师，21 局" });
+    expect(mage).toBeEnabled();
+    await user.click(mage);
+    expect(await screen.findByText("我 · 法师 21 局")).toBeInTheDocument();
+  });
+
+  it("says a region without a match-history server has no card, with nothing to retry", async () => {
+    const { backend, asked } = backendWith(() =>
+      Promise.reject({
+        code: "unsupported",
+        message: "this region has no match-history server winer can read",
+      }),
+    );
+    await renderCard(backend);
+    expect(await screen.findByText("这个大区读不到战绩服务器")).toBeInTheDocument();
+    expect(screen.getByText("能力评价只在腾讯大区可用。")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
+  it("waits for the catalog, and reads the card again when the catalog comes again", async () => {
+    const { backend, asked } = backendWith((args) => answer(args.mode ?? "hextech", args.role));
+    const catalog = deferred<unknown>();
+    const call = backend.call.bind(backend) as (
+      command: CommandName,
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let first = true;
+    const held: Backend = {
+      ...backend,
+      call: ((command: CommandName, ...args: unknown[]) => {
+        if (command !== "get_game_data" || !first) return call(command, ...args);
+        first = false;
+        return catalog.promise;
+      }) as Backend["call"],
+    };
+    const store = new AppStore(held);
+    await store.start();
+    render(
+      <StoreContext value={store}>
+        <AbilityCard puuid="demo-me" isMe />
+      </StoreContext>,
+    );
+    await act(async () => undefined);
+    expect(asked, "no role can be read without the catalog").toHaveLength(0);
+    await act(async () => catalog.resolve(await call("get_game_data")));
+    expect(await screen.findByRole("img", { name: /^能力图/ })).toBeInTheDocument();
+    expect(asked).toHaveLength(1);
+    // A client starting up lists its catalog again: the card is read again with it.
+    await act(() => store.loadCatalog());
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked[1]).toEqual({ puuid: "demo-me", mode: "hextech", role: null });
   });
 
   it("draws no radar from fewer than five games of the role", async () => {

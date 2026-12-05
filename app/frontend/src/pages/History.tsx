@@ -223,12 +223,17 @@ function HistoryView({
       setSelection({ selected: shown[0]?.gameId ?? null, page: null });
   }, [shown, index, selection, perPage, loaded.more, loaded.stale, filling, games, filters, scope]);
 
-  // A game over is a new game on top of the history: the newest are read again.
+  // A game over is a new game on top of the history: the newest are read again, the ability
+  // card's too (`ended`).
   const phase = useLive((snapshot) => snapshot.phase);
   const lastPhase = useRef(phase);
   const { refresh } = reading;
+  const [ended, setEnded] = useState(0);
   useEffect(() => {
-    if (phase === "EndOfGame" && lastPhase.current !== "EndOfGame") refresh();
+    if (phase === "EndOfGame" && lastPhase.current !== "EndOfGame") {
+      refresh();
+      setEnded((count) => count + 1);
+    }
     lastPhase.current = phase;
   }, [phase, refresh]);
 
@@ -778,11 +783,16 @@ function HistoryView({
     </Card>
   );
 
-  // 能力评价 of the player shown, in place of the list and the game; the strip's refresh reads it
-  // again too.
+  // 能力评价 of the player shown, in place of the list and the game; the strip's refresh and a game
+  // over read it again too (each only adds to the key).
   const abilityView = (
     <div className={cx(split && "min-h-0 flex-1 overflow-y-auto")}>
-      <AbilityCard puuid={puuid} platformId={platformId} isMe={isMe} refreshKey={refreshes} />
+      <AbilityCard
+        puuid={puuid}
+        platformId={platformId}
+        isMe={isMe}
+        refreshKey={refreshes + ended}
+      />
     </div>
   );
 
@@ -820,7 +830,8 @@ function HistoryView({
           })
         }
       />
-      {!(drilled && !split && game) && (
+      {/* A game opened in one column has its own way back; the other views keep the toolbar. */}
+      {!(view === "games" && drilled && !split && game) && (
         <Toolbar
           games={games}
           filters={filters}

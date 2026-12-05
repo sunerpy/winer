@@ -1158,6 +1158,8 @@ pub enum ErrorCode {
     Full,
     /// The request named a view that has changed since: nothing was done.
     Stale,
+    /// The client's region has nothing to serve the request from: asking again will not help.
+    Unsupported,
     Internal,
 }
 

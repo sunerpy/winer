@@ -5,6 +5,7 @@
 use super::*;
 use crate::{
     ability::{self, AbilityMode, AbilityView},
+    history::Newest,
     rating::Role,
 };
 
@@ -68,6 +69,41 @@ where
     Ok(games)
 }
 
+/// How the card's pages kept serve for `role`: a role chosen is another look at the games its tab
+/// read, which stay until the player finishes a game or the user refreshes; a tab opened reads its
+/// newest games again after `NEWEST_TTL`, as the History page does.
+pub(super) fn newest_for(role: Option<Role>) -> Newest {
+    if role.is_some() {
+        Newest::UntilDue
+    } else {
+        Newest::Fresh
+    }
+}
+
+/// A page `look` finds kept, else `read` and given to `keep`; the reads of one `flight` one at a
+/// time (`Flights`), so a tab chosen again while it is read waits and finds its pages kept.
+pub(super) async fn kept_or_read<L, R, Fut, K>(
+    flights: &Flights,
+    flight: String,
+    look: L,
+    read: R,
+    keep: K,
+) -> Result<HistoryPage, CoreError>
+where
+    L: FnOnce() -> Result<Option<HistoryPage>, CoreError>,
+    R: FnOnce() -> Fut,
+    Fut: Future<Output = Result<HistoryPage, CoreError>>,
+    K: FnOnce(&HistoryPage) -> Result<(), CoreError>,
+{
+    let _read = flights.hold(flight).await;
+    if let Some(page) = look()? {
+        return Ok(page);
+    }
+    let page = read().await?;
+    keep(&page)?;
+    Ok(page)
+}
+
 /// One page of `puuid`'s games of `queue` from `shard`'s server: whole while the server copes,
 /// else a game a request (`history_page`).
 pub(super) async fn queue_page(
@@ -122,18 +158,24 @@ impl Service {
         let shard = match shard(&client).await {
             Some(Ok(shard)) => shard,
             Some(Err(error)) => return Err(error),
-            None => return Err(CoreError::Remote(NO_SERVER.into())),
+            None => return Err(CoreError::Unsupported(NO_SERVER.into())),
         };
         let (viewer, shard, server) = (me.as_str(), &shard, &self.inner.history_server);
+        let newest = newest_for(role);
         let fetch = |queue: i64, begin: u32, count: u32| async move {
             let key = key(puuid, queue);
-            let kept = lock(&self.inner.ability).page(viewer, &key, begin, count, Instant::now());
-            if let Some(page) = kept {
-                return Ok(page);
-            }
-            let page = queue_page(server, shard, puuid, queue, begin, count).await?;
-            lock(&self.inner.ability).put_page(viewer, &key, begin, page.clone(), Instant::now());
-            Ok(page)
+            let cache = &self.inner.ability;
+            kept_or_read(
+                &self.inner.reads,
+                format!("a/{key}@{begin}"),
+                || Ok(lock(cache).page_from(viewer, &key, begin, count, newest, Instant::now())),
+                || queue_page(server, shard, puuid, queue, begin, count),
+                |page| {
+                    lock(cache).put_page(viewer, &key, begin, page.clone(), Instant::now());
+                    Ok(())
+                },
+            )
+            .await
         };
         let games = mode_games(mode.queues(), fetch).await?;
         self.same_account(&client, &me)?;
@@ -255,6 +297,47 @@ mod tests {
         assert!(
             matches!(failed, Err(CoreError::Unavailable(_))),
             "{failed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_tab_read_twice_at_once_then_again_reads_each_busy_page_once() {
+        // The card's read as `Service::ability` does it, from a server busy all along.
+        let solo = history(420, 60, 9_000, 10);
+        let (cache, flights) = (Mutex::new(HistoryCache::default()), Flights::default());
+        let read = Mutex::new(Vec::new());
+        let fetch = |queue: i64, begin: u32, count: u32| {
+            let (cache, flights, read, solo) = (&cache, &flights, &read, &solo);
+            async move {
+                let key = key("PUUID-1", queue);
+                let newest = newest_for(None);
+                kept_or_read(
+                    flights,
+                    format!("a/{key}@{begin}"),
+                    || Ok(lock(cache).page_from("me", &key, begin, count, newest, Instant::now())),
+                    || async move {
+                        lock(read).push(begin);
+                        tokio::task::yield_now().await;
+                        Ok(page_of(solo, begin, count, Some(10)))
+                    },
+                    |page| {
+                        lock(cache).put_page("me", &key, begin, page.clone(), Instant::now());
+                        Ok(())
+                    },
+                )
+                .await
+            }
+        };
+        // The same tab chosen again while it is read, then once more.
+        let queues = AbilityMode::Solo.queues();
+        let (first, second) = tokio::join!(mode_games(queues, &fetch), mode_games(queues, &fetch));
+        let again = mode_games(queues, &fetch).await.unwrap();
+        assert_eq!((first.unwrap().len(), second.unwrap().len()), (50, 50));
+        assert_eq!(again.len(), 50);
+        assert_eq!(
+            read.into_inner().unwrap(),
+            [0, 10, 20, 30, 40],
+            "each busy page asked for once"
         );
     }
 
