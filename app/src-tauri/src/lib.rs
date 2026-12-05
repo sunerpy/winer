@@ -10,6 +10,7 @@ mod elevation;
 mod events;
 mod game_chat;
 mod game_keys;
+mod hold;
 mod hotkey;
 mod logging;
 mod plugin_host;
@@ -128,7 +129,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     // Callout: the shortcut that sends it, none by default.
     hotkey::apply_callout(app.handle(), service.settings().automation.callout.hotkey);
     // Quick chat: the two shortcuts that send a random line, the quick phrase's and each quick
-    // message's, none by default.
+    // message's, none by default, and whether holding one repeats it (off by default).
     let settings = service.settings();
     let messages = hotkey::message_hotkeys(&settings);
     let comeback = settings.comeback;
@@ -138,6 +139,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
         comeback.all_hotkey,
         comeback.phrase_hotkey,
         messages,
+        comeback.hold_repeat.on,
     );
     // Match details: its shortcut, heard in the game alone, none by default.
     hotkey::apply_details(app.handle(), settings.general.details_hotkey.clone());

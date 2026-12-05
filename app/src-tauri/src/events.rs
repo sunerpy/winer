@@ -193,13 +193,15 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
             hotkey::apply(app, settings.general.hotkey.clone());
             // Callout: its own shortcut.
             hotkey::apply_callout(app, settings.automation.callout.hotkey.clone());
-            // Quick chat: its two random-line shortcuts, the quick phrase's and the messages'.
+            // Quick chat: its two random-line shortcuts, the quick phrase's and the messages', and
+            // whether holding one repeats it: a hold ends once that is off.
             hotkey::apply_comebacks(
                 app,
                 settings.comeback.hotkey.clone(),
                 settings.comeback.all_hotkey.clone(),
                 settings.comeback.phrase_hotkey.clone(),
                 hotkey::message_hotkeys(settings),
+                settings.comeback.hold_repeat.on,
             );
             // Match details: its shortcut, heard in the game, and its panel during one.
             hotkey::apply_details(app, settings.general.details_hotkey.clone());

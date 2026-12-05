@@ -11,6 +11,32 @@ export const PHRASE_LIMIT = 20;
 export const QUICK_LIMIT = 10;
 export const LINE_LENGTH = 200;
 
+/** The least time between two lines in milliseconds (`comeback::SPACING`), and the bounds of hold
+ *  to repeat's own interval while it is on (`HoldRepeat::MIN_MS`, `MAX_MS`). */
+export const SPACING_MS = 3000;
+export const HOLD_MIN_MS = 100;
+export const HOLD_MAX_MS = 3000;
+
+/** The spacing in force under `rule`, in milliseconds (`comeback::spacing`): hold to repeat's
+ *  interval while it is on, three seconds otherwise. */
+export function spacingOf(rule: ComebackSettings): number {
+  return rule.holdRepeat.on ? rule.holdRepeat.intervalMs : SPACING_MS;
+}
+
+/** The interval typed in seconds, as the core keeps it: in milliseconds, to a tenth of a second
+ *  and within 0.1 to 3 seconds; `null` for anything that is no number. */
+export function holdIntervalMs(text: string): number | null {
+  const trimmed = text.trim();
+  const seconds = Number(trimmed);
+  if (trimmed === "" || !Number.isFinite(seconds)) return null;
+  return Math.min(HOLD_MAX_MS, Math.max(HOLD_MIN_MS, Math.round(seconds * 10) * 100));
+}
+
+/** `ms` in seconds as the window writes them: 0.5, 3. */
+export function secondsText(ms: number): string {
+  return String(ms / 1000);
+}
+
 /** The language's quick phrases while the user has none (`comeback::default_phrases`): the
  *  owner's own words, with the teammate's seat and champion. */
 export const DEFAULT_PHRASES: Record<Language, readonly string[]> = {

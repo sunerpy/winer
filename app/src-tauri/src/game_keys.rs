@@ -4,7 +4,10 @@
 //! So while a game runs, a low-level keyboard hook (`WH_KEYBOARD_LL`, as ZuAnBot listens) watches
 //! for the same combinations. Only with the game's window in front, and only an exact combination:
 //! that press goes to winer instead of the game, as the system's shortcut would have taken it, and
-//! every other key passes untouched. Nothing about a key is kept or logged.
+//! every other key passes untouched. Nothing about a key is logged. Kept, in memory and only while
+//! the hook runs, are the press taken last and which modifiers the user holds: holding a Quick
+//! chat shortcut to repeat lifts its modifiers before typing (`game_chat`), and the next press of
+//! a combination still counts the ones the user has not let go of.
 //!
 //! Which key a combination is, and what the hook does with each key event, is decided here without
 //! touching the system and tested on every platform; `imp` installs the hook on Windows and does
@@ -199,6 +202,29 @@ fn is_modifier(key: u16) -> bool {
     matches!(key, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5)
 }
 
+/// A bit for each modifier's own key, as the hook reports it (`KBDLLHOOKSTRUCT::vkCode` tells the
+/// sides apart): left and right Shift, Ctrl and Alt, then the two Windows keys; 0 for any other.
+fn modifier_bit(key: u16) -> u8 {
+    match key {
+        0xA0..=0xA5 => 1 << (key - 0xA0),
+        0x5B => 1 << 6,
+        0x5C => 1 << 7,
+        _ => 0,
+    }
+}
+
+impl Mods {
+    /// These, and the modifiers whose keys' bits `keys` holds ([`modifier_bit`]).
+    fn with(self, keys: u8) -> Self {
+        Self {
+            shift: self.shift || keys & 0b0000_0011 != 0,
+            ctrl: self.ctrl || keys & 0b0000_1100 != 0,
+            alt: self.alt || keys & 0b0011_0000 != 0,
+            win: self.win || keys & 0b1100_0000 != 0,
+        }
+    }
+}
+
 /// What the hook does with one key event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verdict {
@@ -224,6 +250,13 @@ pub(crate) struct Matcher {
     /// A press another key went down over: its repeats are no longer taken, but its key coming up
     /// is still its release, which match details' panel waits for.
     outlasted: Option<(u16, u8)>,
+    /// The modifiers' own keys the user pressed and has not let go of, as this hook saw them
+    /// ([`modifier_bit`]).
+    pressed: u8,
+    /// Those of them a program lifted while the user holds them: holding to repeat lifts the
+    /// modifiers before it types (`game_chat`) and never presses them again. The system reads them
+    /// up until the user lets go, so the next press of a combination counts them from here.
+    lifted: u8,
 }
 
 impl Matcher {
@@ -232,7 +265,27 @@ impl Matcher {
             combos: Vec::new(),
             held: None,
             outlasted: None,
+            pressed: 0,
+            lifted: 0,
         }
+    }
+
+    /// `key` went down (`down`) or up, injected by a program, winer's own typing among them: never
+    /// taken. A modifier the user still holds that comes up so is lifted ([`Self::lifted`]); one
+    /// that goes down so needs no lifting any more.
+    pub(crate) fn injected(&mut self, key: u16, down: bool) {
+        let bit = modifier_bit(key);
+        if down {
+            self.lifted &= !bit;
+        } else {
+            self.lifted |= bit & self.pressed;
+        }
+    }
+
+    /// Forgets which modifiers are held: a hook put in again saw none of them go down.
+    pub(crate) fn forget_keys(&mut self) {
+        self.pressed = 0;
+        self.lifted = 0;
     }
 
     /// Listens for `combos` from now on, each with its tag.
@@ -240,8 +293,9 @@ impl Matcher {
         self.combos = combos;
     }
 
-    /// `key` went down (`down`) or up, typed by the user, with `mods` held. `in_front` says whether
-    /// the game's window is the foreground window; it is asked only when a combination matches.
+    /// `key` went down (`down`) or up, typed by the user, with `mods` held as the system reads them,
+    /// and those lifted while still held besides. `in_front` says whether the game's window is the
+    /// foreground window; it is asked only when a combination matches.
     pub(crate) fn key(
         &mut self,
         key: u16,
@@ -249,6 +303,16 @@ impl Matcher {
         mods: Mods,
         in_front: impl FnOnce() -> bool,
     ) -> Verdict {
+        let bit = modifier_bit(key);
+        if bit != 0 {
+            // The user's own modifier: down, or let go of, the system reads it as it is again.
+            self.pressed = if down {
+                self.pressed | bit
+            } else {
+                self.pressed & !bit
+            };
+            self.lifted &= !bit;
+        }
         if !down {
             for slot in [&mut self.held, &mut self.outlasted] {
                 if let Some((held, tag)) = *slot
@@ -280,6 +344,7 @@ impl Matcher {
         {
             self.outlasted = None;
         }
+        let mods = mods.with(self.lifted);
         match self
             .combos
             .iter()
@@ -328,7 +393,7 @@ mod imp {
         },
     };
 
-    use super::{Combo, Matcher, Mods, Motion, Press, Verdict};
+    use super::{Combo, Matcher, Mods, Motion, Press, Verdict, is_modifier};
     use crate::game_chat;
 
     struct Hook {
@@ -369,6 +434,7 @@ mod imp {
             return;
         }
         hook.thread = Some(0);
+        hook.matcher.forget_keys();
         drop(hook);
         if let Err(error) = thread::Builder::new()
             .name("winer-game-keys".into())
@@ -423,17 +489,22 @@ mod imp {
         if code == HC_ACTION as i32 {
             // SAFETY: for HC_ACTION, `lparam` points at the event's KBDLLHOOKSTRUCT.
             let event = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
-            // winer's own typing (`game_chat`) comes through here too, injected.
-            if event.flags & LLKHF_INJECTED == 0 {
-                let down = matches!(wparam as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+            let (key, down) = (
+                event.vkCode as u16,
+                matches!(wparam as u32, WM_KEYDOWN | WM_SYSKEYDOWN),
+            );
+            // winer's own typing (`game_chat`) comes through here too, injected: never taken, but
+            // a modifier it lifts is still held.
+            if event.flags & LLKHF_INJECTED != 0 {
+                if is_modifier(key) {
+                    lock().matcher.injected(key, down);
+                }
+            } else {
                 let (verdict, press) = {
                     let mut hook = lock();
-                    let verdict = hook.matcher.key(
-                        event.vkCode as u16,
-                        down,
-                        held(),
-                        game_chat::game_in_front,
-                    );
+                    let verdict = hook
+                        .matcher
+                        .key(key, down, held(), game_chat::game_in_front);
                     (verdict, hook.press.clone())
                 };
                 let taken = match verdict {
@@ -665,6 +736,125 @@ mod tests {
             matcher.key(0xC0, false, ctrl, || true),
             Verdict::Pass,
             "the new press took the old one's place: one release for both"
+        );
+    }
+
+    #[test]
+    fn a_modifier_typing_lifted_while_the_user_holds_it_still_counts_for_the_next_press() {
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Alt+5"), 2)]);
+        assert_eq!(
+            matcher.key(0xA4, true, Mods::default(), || true),
+            Verdict::Pass,
+            "left Alt goes down, on to the game"
+        );
+        assert_eq!(matcher.key(0x35, true, ALT, || true), Verdict::Press(2));
+        // Holding to repeat lifts Alt before its first Enter: an injected key-up.
+        matcher.injected(0xA4, false);
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Repeat(2)
+        );
+        assert_eq!(
+            matcher.key(0x35, false, Mods::default(), || true),
+            Verdict::Release(2)
+        );
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Press(2),
+            "5 again with Alt still held: the system reads Alt up, the hook knows it is held"
+        );
+        assert_eq!(
+            matcher.key(0x35, false, Mods::default(), || true),
+            Verdict::Release(2)
+        );
+        assert_eq!(
+            matcher.key(0xA4, false, Mods::default(), || true),
+            Verdict::Pass,
+            "the user lets go of Alt"
+        );
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Pass,
+            "5 alone is the game's again"
+        );
+
+        // Either side of each modifier counts as it, as `RegisterHotKey` has it.
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Ctrl+Shift+X"), 1), (combo("Super+Alt+1"), 3)]);
+        for key in [0xA3, 0xA1] {
+            assert_eq!(
+                matcher.key(key, true, Mods::default(), || true),
+                Verdict::Pass
+            );
+            matcher.injected(key, false);
+        }
+        assert_eq!(
+            matcher.key(0x58, true, Mods::default(), || true),
+            Verdict::Press(1),
+            "right Ctrl and right Shift, both lifted"
+        );
+        for key in [0x5C, 0xA5] {
+            matcher.key(key, true, Mods::default(), || true);
+            matcher.injected(key, false);
+        }
+        let ctrl_shift = Mods {
+            ctrl: true,
+            shift: true,
+            ..Mods::default()
+        };
+        assert_eq!(
+            matcher.key(0x31, true, Mods::default(), || true),
+            Verdict::Pass,
+            "Ctrl and Shift are held too: another combination"
+        );
+        matcher.key(0xA3, false, ctrl_shift, || true);
+        matcher.key(0xA1, false, ctrl_shift, || true);
+        assert_eq!(
+            matcher.key(0x31, true, Mods::default(), || true),
+            Verdict::Press(3),
+            "right Windows and right Alt, lifted, once Ctrl and Shift are let go"
+        );
+    }
+
+    #[test]
+    fn only_a_modifier_the_user_still_holds_counts_after_an_injected_key_up() {
+        let mut matcher = Matcher::new();
+        matcher.set(vec![(combo("Alt+5"), 2)]);
+        matcher.injected(0xA4, false);
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Pass,
+            "nobody held Alt: a key-up of it makes no Alt"
+        );
+        assert_eq!(
+            matcher.key(0x35, false, Mods::default(), || true),
+            Verdict::Pass
+        );
+        // Lifted, then pressed again by whatever injects keys: the system reads it down itself.
+        matcher.key(0xA4, true, Mods::default(), || true);
+        matcher.injected(0xA4, false);
+        matcher.injected(0xA4, true);
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Pass,
+            "the hook adds nothing to what the system reads"
+        );
+        matcher.key(0x35, false, Mods::default(), || true);
+        // Injected events of other keys change nothing, and a new hook forgets every key.
+        matcher.injected(0xA4, false);
+        matcher.injected(0x35, false);
+        matcher.injected(0x0D, true);
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Press(2)
+        );
+        matcher.key(0x35, false, Mods::default(), || true);
+        matcher.forget_keys();
+        assert_eq!(
+            matcher.key(0x35, true, Mods::default(), || true),
+            Verdict::Pass,
+            "after the hook is put in again, only what the system reads"
         );
     }
 

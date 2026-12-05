@@ -704,6 +704,60 @@ game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line i
   a key held from before the shortcut does not repeat, since only the last key pressed does (the
   shortcut's own, whose repeats the hook takes).
 
+### Holding a Quick chat shortcut (hold to repeat)
+
+The experimental hold to repeat (`comeback.hold_repeat`, `app/src-tauri/src/hold.rs`, 2026-12-06)
+sends a held shortcut's line again until its key comes up. What the locked libraries do, read from
+their sources, and what winer decided; **none of it is measured on hardware yet**:
+
+- **The release in champ select** (global-hotkey 0.8.0, `platform_impl/windows/mod.rs`): the crate
+  registers every combination with `MOD_NOREPEAT`, so a held one posts a single `WM_HOTKEY` ("the
+  keyboard auto-repeat does not yield multiple hotkey notifications", learn.microsoft.com,
+  `RegisterHotKey`). On each `WM_HOTKEY` it starts a thread that polls `GetAsyncKeyState` of the
+  combination's key every 50 ms and sends `Released` once that reads 0; modifiers coming up first
+  send nothing. tauri-plugin-global-shortcut 2.3.2 calls winer's handler from that thread, so
+  `hotkey::on_shortcut` hears the release off the main thread, up to 50 ms late. Nothing relies on
+  `WM_HOTKEY` repeating: the interval sets the pace.
+- `GetAsyncKeyState` returns 0 when "UI Privilege Isolation (UIPI) prevents the calling thread from
+  accessing the foreground thread" (learn.microsoft.com). With an elevated client in front and winer
+  not elevated, the plugin would read the key up at its first poll, and a hold would stop after its
+  first line. Expected from the documentation, not measured.
+- **The release in a game** is the hook's `Up` for the combination's key (`game_keys::Matcher`),
+  whatever the modifiers read by then; its repeats are taken from the game and set no pace.
+- **Champ select's chat at short intervals**: whether the chat server limits or drops lines posted
+  every 0.1 s, and what the client answers then, is not measured. A refused post stops the hold, and
+  its notice says why.
+- **The 600 ms floor in a game**: between two lines of a hold winer waits at least
+  `Pause::Message` (600 ms) after the last `Enter`, as between two messages of one long line, so the
+  chat box has closed before the next `Enter`. The pause was chosen, not measured, and repeats at that
+  pace are not measured either, nor whether the game itself slows a player's chat down.
+- **Lifting the modifiers**: a held shortcut keeps its modifiers down, so a hold's typing does not
+  wait for them (`KeysHeld`) but injects their key-ups in the batch of the first `Enter`
+  (`game_chat::lifts`), each side's own key (`VK_LSHIFT` to `VK_RWIN`; right Ctrl and Alt and both
+  Windows keys as extended keys), and never presses them again. Before an Alt or Windows key-up it
+  presses and releases virtual key 0xE8, "Unassigned" in Microsoft's list: the hook took the
+  shortcut's own key from the game, so Windows saw Alt or Windows go down with no key after it, and
+  would open Start when Windows comes up so, or give the window's menu the keyboard when Alt does
+  (AutoHotkey's `#MenuMaskKey` masks a hotkey's Alt and Windows the same way, `vkE8` the usual
+  choice). Not measured: what the game does with 0xE8 and with the injected key-ups; whether the
+  user's own key-up later, for a key Windows already reads up, does anything; and whether a lone Alt
+  takes the game's menu at all (the Alt+5 measured on 2026-11-03 left one, and the line was still
+  typed).
+- While the user still holds a lifted modifier Windows reads it up, so the hook's
+  `GetAsyncKeyState` no longer sees it, and the next press of the combination would reach the game
+  as its bare key. The hook keeps which modifiers the user holds from the events it sees, and one
+  that an injected key-up lifted still counts until the user's own key-up (`Matcher::injected`); a
+  hook put in again forgets them. Not measured.
+- **What stops a hold**: the release; a line that does not go out; leaving the champ select or the
+  game it began in; the switch turned off, or the shortcut's combination changed (the recorder lets
+  them all go); 60 s held, so a lost release does not repeat forever. winer logs the start with the
+  interval, and each stop with its reason, the lines sent and how long the key was held, never a
+  line's text.
+
+To measure: in champ select, the release's delay and the chat at 0.1 s; in a game, the pace of the
+lines, a held Alt or Windows shortcut (Start stays shut, the game's chat still opens on `Enter`), and
+a second press with the modifier still held.
+
 ### A window above the game (match details)
 
 The match details panel (`details.rs`) is a second window shown above the game while its shortcut

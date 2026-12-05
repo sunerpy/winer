@@ -1,6 +1,7 @@
-import type { NoticeKind, PhraseTrigger } from "@winer/shared";
+import type { CalloutSkip, NoticeKind, PhraseTrigger } from "@winer/shared";
 import { useEffect, useRef } from "react";
 
+import { SPACING_MS, secondsText } from "../lib/comeback";
 import type { MessageKey, Translate } from "../lib/i18n";
 import { useT } from "../lib/i18n";
 import { namedStatus } from "../lib/presence";
@@ -13,6 +14,12 @@ const PHRASE_SENT: Record<PhraseTrigger, MessageKey> = {
   asked: "phrase.notice.asked",
   done: "phrase.notice.thanked",
 };
+
+/** Why a shortcut sent nothing; a too-soon skip names the spacing it fell within (`spacingMs`, the
+ *  three seconds for a notice that carries none). */
+function skipped(t: Translate, reason: CalloutSkip, spacingMs: number | null = null): string {
+  return t(`callout.skip.${reason}`, { s: secondsText(spacingMs ?? SPACING_MS) });
+}
 
 /** One line describing what the core did, in the window's language. */
 export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | null): string {
@@ -114,12 +121,9 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
     case "typedInGame":
       return t("callout.notice.typed", { n: kind.lines });
     case "typingStopped":
-      return t("callout.notice.stopped", {
-        n: kind.lines,
-        reason: t(`callout.skip.${kind.reason}`),
-      });
+      return t("callout.notice.stopped", { n: kind.lines, reason: skipped(t, kind.reason) });
     case "calloutSkipped":
-      return t("callout.notice.skipped", { reason: t(`callout.skip.${kind.reason}`) });
+      return t("callout.notice.skipped", { reason: skipped(t, kind.reason) });
     // The Quick chat page's shortcuts: each says which line, a quick message or a random one, and
     // where it went, or would have gone.
     case "comebackSent": {
@@ -137,7 +141,7 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       const values = {
         place: t(`comeback.place.${kind.place}`),
         n: kind.sent,
-        reason: t(`callout.skip.${kind.reason}`),
+        reason: skipped(t, kind.reason),
       };
       return kind.message === null
         ? t("comeback.notice.stopped", values)
@@ -146,7 +150,7 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
     case "comebackSkipped": {
       const values = {
         place: t(`comeback.place.${kind.place}`),
-        reason: t(`callout.skip.${kind.reason}`),
+        reason: skipped(t, kind.reason, kind.spacingMs),
       };
       return kind.message === null
         ? t("comeback.notice.skipped", values)
@@ -157,7 +161,9 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       return t(PHRASE_SENT[kind.trigger]);
     case "phraseSkipped":
       return t(kind.trigger === "done" ? "phrase.notice.thanksSkipped" : "phrase.notice.skipped", {
-        reason: t(`phrase.skip.${kind.reason}`),
+        reason: t(`phrase.skip.${kind.reason}`, {
+          s: secondsText(kind.spacingMs ?? SPACING_MS),
+        }),
       });
   }
 }

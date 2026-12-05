@@ -2863,7 +2863,7 @@ describe("comebacks", () => {
     const tabs = screen.getByRole("radiogroup", { name: zhCN["comeback.tabs"] });
     await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
     expect(title, "one page with two tabs").toHaveTextContent(zhCN["comeback.title"]);
-    expect(screen.getByText(zhCN["phrase.spacing"])).toBeInTheDocument();
+    expect(screen.getByText(translate("zh-CN", "phrase.spacing", { s: "3" }))).toBeInTheDocument();
     expect(entry).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(zhCN["error.title"])).toBeNull();
     expect(screen.getByText(/^Ctrl 1–7 切换页面/)).toBeInTheDocument();
@@ -2954,7 +2954,9 @@ describe("comebacks", () => {
     const { user } = await openComebacks(backend);
     expect(screen.getByText(zhCN["comeback.quickEmpty"])).toBeInTheDocument();
     expect(screen.getByText("0 / 10")).toBeInTheDocument();
-    expect(screen.getByText(zhCN["comeback.spacing"])).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+    ).toBeInTheDocument();
 
     const field = screen.getByRole("textbox", { name: zhCN["comeback.quickNew"] });
     await user.type(field, "  集合打龙  {Enter}");
@@ -3078,7 +3080,7 @@ describe("comebacks", () => {
     const call = vi.spyOn(backend, "call");
     const { user } = await openPhrases(backend);
     expect(screen.getByText(zhCN["phrase.hotkeyHint"])).toBeInTheDocument();
-    expect(screen.getByText(zhCN["phrase.spacing"])).toBeInTheDocument();
+    expect(screen.getByText(translate("zh-CN", "phrase.spacing", { s: "3" }))).toBeInTheDocument();
     const record = screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] });
     expect(record, "only the quick phrase's").toHaveLength(1);
     await user.click(record[0] as HTMLElement);
@@ -3121,6 +3123,67 @@ describe("comebacks", () => {
     await user.click(inGame);
     await saved(call, { inGame: true });
     expect(inGame).toBeChecked();
+  });
+
+  it("repeats a held shortcut only once switched on, every 0.1 to 3 seconds, and says what that risks", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const { user } = await openComebacks(backend);
+    const section = within(screen.getByRole("region", { name: zhCN["comeback.hold"] }));
+    expect(section.getByText(zhCN["loadout.experimental"])).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.holdRisk"])).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.holdGame"])).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.holdStops"])).toBeInTheDocument();
+    const hold = section.getByRole("switch", { name: zhCN["comeback.holdOn"] });
+    expect(hold, "off until asked").not.toBeChecked();
+    expect(section.queryByRole("spinbutton"), "no interval while off").toBeNull();
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+    ).toBeInTheDocument();
+
+    await user.click(hold);
+    await saved(call, { holdRepeat: { on: true, intervalMs: 500 } });
+    expect(hold).toBeChecked();
+    const interval = section.getByRole("spinbutton", { name: zhCN["comeback.holdInterval"] });
+    expect(interval).toHaveValue(0.5);
+    expect(interval).toHaveAttribute("min", "0.1");
+    expect(interval).toHaveAttribute("max", "3");
+    expect(interval).toHaveAttribute("step", "0.1");
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "0.5" })),
+      "the spacing sentence names the interval",
+    ).toBeInTheDocument();
+
+    await user.clear(interval);
+    await user.type(interval, "0.2{Enter}");
+    await saved(call, { holdRepeat: { on: true, intervalMs: 200 } });
+    await user.clear(interval);
+    await user.type(interval, "9{Enter}");
+    await saved(call, { holdRepeat: { on: true, intervalMs: 3000 } });
+    expect(interval, "three seconds at most").toHaveValue(3);
+    await user.clear(interval);
+    await user.type(interval, "0.04{Enter}");
+    await saved(call, { holdRepeat: { on: true, intervalMs: 100 } });
+    expect(interval, "a tenth of a second at least").toHaveValue(0.1);
+    call.mockClear();
+    await user.clear(interval);
+    await user.tab();
+    expect(interval, "left empty: the interval as it was").toHaveValue(0.1);
+    expect(call.mock.calls.filter(([command]) => command === "set_settings")).toEqual([]);
+
+    // The phrases' tab counts the same spacing.
+    const tabs = screen.getByRole("radiogroup", { name: zhCN["comeback.tabs"] });
+    await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
+    expect(
+      screen.getByText(translate("zh-CN", "phrase.spacing", { s: "0.1" })),
+    ).toBeInTheDocument();
+    await user.click(within(tabs).getByRole("radio", { name: zhCN["comeback.title"] }));
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.holdOn"] }));
+    await saved(call, { holdRepeat: { on: false, intervalMs: 100 } });
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+      "off again: three seconds, the interval kept for next time",
+    ).toBeInTheDocument();
   });
 
   it("says a game started from WeGame needs winer as administrator, where in-game typing is switched on", async () => {

@@ -11,6 +11,8 @@ import {
   LINE_LENGTH,
   PHRASE_LIMIT,
   fillPhrase,
+  secondsText,
+  spacingOf,
   thanksOf,
 } from "../lib/comeback";
 import { useT } from "../lib/i18n";
@@ -121,12 +123,14 @@ function TradePanel() {
   const language = settings.general.language;
   const trade = settings.comeback.trade;
   const sample = SAMPLE[language];
+  // Hold to repeat's interval while it is on, three seconds otherwise.
+  const spacing = secondsText(spacingOf(settings.comeback));
   const saveTrade = (change: Partial<typeof trade>) =>
     save((rule) => ({ ...rule, trade: { ...rule.trade, ...change } }));
   return (
     <Panel eyebrow={t("phrase.trade")} className="col-span-12">
       <PhraseHotkeyRow />
-      <Row label={t("phrase.tradeAsk")} help={t("phrase.tradeAskHint")}>
+      <Row label={t("phrase.tradeAsk")} help={t("phrase.tradeAskHint", { s: spacing })}>
         <Toggle
           checked={trade.onAsk}
           onChange={(onAsk) => saveTrade({ onAsk })}
@@ -174,7 +178,9 @@ function TradePanel() {
           })}
         </p>
       </div>
-      <p className="pt-1 text-[11.5px] leading-4 text-fg-subtle">{t("phrase.spacing")}</p>
+      <p className="pt-1 text-[11.5px] leading-4 text-fg-subtle">
+        {t("phrase.spacing", { s: spacing })}
+      </p>
     </Panel>
   );
 }

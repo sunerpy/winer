@@ -75,16 +75,34 @@ describe("notices", () => {
     expect(
       en({ kind: "comebackStopped", place: "all", sent: 2, reason: "keysHeld", message: null }),
     ).toBe("The random line stopped part of the way: a key stayed held down (2 sent to everyone)");
-    expect(zh({ kind: "comebackSkipped", place: "all", reason: "tooSoon", message: null })).toBe(
-      "随机语句没有发到全体：离上一句还不到 3 秒",
-    );
     expect(
-      zh({ kind: "comebackSkipped", place: "champSelect", reason: "noLines", message: null }),
+      zh({
+        kind: "comebackSkipped",
+        place: "all",
+        reason: "tooSoon",
+        message: null,
+        spacingMs: 3000,
+      }),
+    ).toBe("随机语句没有发到全体：离上一句还不到 3 秒");
+    expect(
+      zh({
+        kind: "comebackSkipped",
+        place: "champSelect",
+        reason: "noLines",
+        message: null,
+        spacingMs: null,
+      }),
     ).toBe(
       "随机语句没有发到选人聊天：没有可以发的语句：在「快捷喊话」页添加，或下载并打开在线语录",
     );
     expect(
-      en({ kind: "comebackSkipped", place: "team", reason: "needsAdmin", message: null }),
+      en({
+        kind: "comebackSkipped",
+        place: "team",
+        reason: "needsAdmin",
+        message: null,
+        spacingMs: null,
+      }),
     ).toBe(
       "Random line not sent to the team: the game runs as administrator and winer does not, so the system would drop its keys; restart winer as administrator and try again",
     );
@@ -103,14 +121,24 @@ describe("notices", () => {
     ).toBe(
       "第 2 条快捷消息输入到一半停下了：系统拒绝了模拟按键，winer 的运行权限可能低于游戏（已发到全体 1 条）",
     );
-    expect(zh({ kind: "comebackSkipped", place: "team", reason: "inGameOff", message: 4 })).toBe(
-      "第 4 条快捷消息没有发到队伍：游戏内发送未开启",
-    );
     expect(
-      en({ kind: "comebackSkipped", place: "champSelect", reason: "tooSoon", message: 4 }),
-    ).toBe(
-      "Quick message 4 not sent to the champ-select chat: less than 3 seconds since the last line",
-    );
+      zh({
+        kind: "comebackSkipped",
+        place: "team",
+        reason: "inGameOff",
+        message: 4,
+        spacingMs: null,
+      }),
+    ).toBe("第 4 条快捷消息没有发到队伍：游戏内发送未开启");
+    expect(
+      en({
+        kind: "comebackSkipped",
+        place: "champSelect",
+        reason: "tooSoon",
+        message: 4,
+        spacingMs: 3000,
+      }),
+    ).toBe("Quick message 4 not sent to the champ-select chat: less than 3 s since the last line");
     expect(isFailure({ kind: "comebackSent", place: "team", messages: 1, message: null })).toBe(
       false,
     );
@@ -118,8 +146,42 @@ describe("notices", () => {
       isFailure({ kind: "comebackStopped", place: "team", sent: 1, reason: "blocked", message: 1 }),
     ).toBe(true);
     expect(
-      isFailure({ kind: "comebackSkipped", place: "all", reason: "inGameOff", message: null }),
+      isFailure({
+        kind: "comebackSkipped",
+        place: "all",
+        reason: "inGameOff",
+        message: null,
+        spacingMs: null,
+      }),
     ).toBe(true);
+  });
+
+  it("names the interval of hold to repeat when a line came too soon", () => {
+    expect(
+      zh({
+        kind: "comebackSkipped",
+        place: "team",
+        reason: "tooSoon",
+        message: null,
+        spacingMs: 500,
+      }),
+    ).toBe("随机语句没有发到队伍：离上一句还不到 0.5 秒");
+    expect(
+      en({ kind: "comebackSkipped", place: "all", reason: "tooSoon", message: 2, spacingMs: 100 }),
+    ).toBe("Quick message 2 not sent to everyone: less than 0.1 s since the last line");
+    expect(
+      zh({ kind: "phraseSkipped", reason: "tooSoon", trigger: "shortcut", spacingMs: 1500 }),
+    ).toBe("快捷语没有发送：离上一句还不到 1.5 秒");
+    expect(
+      zh({
+        kind: "comebackSkipped",
+        place: "all",
+        reason: "tooSoon",
+        message: null,
+        spacingMs: null,
+      }),
+      "a notice without it: the three seconds",
+    ).toBe("随机语句没有发到全体：离上一句还不到 3 秒");
   });
 
   it("says when the quick phrase went to the teammate asked to trade, and why not", () => {
@@ -127,16 +189,19 @@ describe("notices", () => {
     expect(en({ kind: "phraseSent", trigger: "shortcut" })).toBe(
       "Sent the phrase to the champ-select chat",
     );
-    expect(zh({ kind: "phraseSkipped", reason: "noTrade", trigger: "shortcut" })).toBe(
-      "快捷语没有发送：还没有向队友发起交换，先在客户端里对那位队友点「交换」",
-    );
+    expect(
+      zh({ kind: "phraseSkipped", reason: "noTrade", trigger: "shortcut", spacingMs: null }),
+    ).toBe("快捷语没有发送：还没有向队友发起交换，先在客户端里对那位队友点「交换」");
     for (const reason of ["notChampSelect", "noTrade", "tooSoon"] as const) {
-      expect(en({ kind: "phraseSkipped", reason, trigger: "shortcut" }), reason).not.toContain(
-        "phrase.skip",
-      );
+      expect(
+        en({ kind: "phraseSkipped", reason, trigger: "shortcut", spacingMs: null }),
+        reason,
+      ).not.toContain("phrase.skip");
     }
     expect(isFailure({ kind: "phraseSent", trigger: "shortcut" })).toBe(false);
-    expect(isFailure({ kind: "phraseSkipped", reason: "tooSoon", trigger: "shortcut" })).toBe(true);
+    expect(
+      isFailure({ kind: "phraseSkipped", reason: "tooSoon", trigger: "shortcut", spacingMs: 3000 }),
+    ).toBe(true);
   });
 
   it("says what a trade's switches sent: the phrase on asking, the thank-you once swapped", () => {
@@ -148,14 +213,16 @@ describe("notices", () => {
     expect(en({ kind: "phraseSent", trigger: "done" })).toBe(
       "Thanked the teammate you traded with",
     );
-    expect(zh({ kind: "phraseSkipped", reason: "tooSoon", trigger: "done" })).toBe(
+    expect(zh({ kind: "phraseSkipped", reason: "tooSoon", trigger: "done", spacingMs: 3000 })).toBe(
       "感谢没有发送：离上一句还不到 3 秒",
     );
-    expect(en({ kind: "phraseSkipped", reason: "tooSoon", trigger: "asked" })).toBe(
-      "Phrase not sent: less than 3 seconds since the last line",
-    );
+    expect(
+      en({ kind: "phraseSkipped", reason: "tooSoon", trigger: "asked", spacingMs: 3000 }),
+    ).toBe("Phrase not sent: less than 3 s since the last line");
     expect(isFailure({ kind: "phraseSent", trigger: "done" })).toBe(false);
-    expect(isFailure({ kind: "phraseSkipped", reason: "tooSoon", trigger: "done" })).toBe(true);
+    expect(
+      isFailure({ kind: "phraseSkipped", reason: "tooSoon", trigger: "done", spacingMs: 3000 }),
+    ).toBe(true);
   });
 
   it("says what the automatic claim did", () => {

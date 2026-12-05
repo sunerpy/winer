@@ -1408,7 +1408,7 @@ export const en: Record<MessageKey, string> = {
     "the game runs as administrator and winer does not, so the system would drop its keys; restart winer as administrator and try again",
   "callout.skip.noLines":
     "there is nothing to send: add some on the Quick chat page, or download the online library and turn it on",
-  "callout.skip.tooSoon": "less than 3 seconds since the last line",
+  "callout.skip.tooSoon": "less than {s} s since the last line",
   // Typing into the game: a game started from WeGame runs as administrator, and Windows drops the
   // keys of a program that does not.
   "elevation.gameNote":
@@ -1458,7 +1458,7 @@ export const en: Record<MessageKey, string> = {
   "comeback.hotkeyTakenByAll": "This combination sends a random line to everyone. Choose another.",
   "comeback.hotkeyTakenByMessage": "This combination sends quick message {n}. Choose another.",
   "comeback.spacing":
-    "Two lines go out at least 3 seconds apart, quick messages, random lines and champ-select phrases alike: a press within 3 seconds of the last line sends nothing, so the chat is never flooded.",
+    "Two lines go out at least {s} s apart, quick messages, random lines and champ-select phrases alike: a press within {s} s of the last line sends nothing, so the chat is never flooded.",
   "comeback.noLinesYet":
     "There is no random line to send yet, so these shortcuts send nothing: add lines under Random lines above, or download the online library below and turn on Use the online library.",
   "comeback.gameSection": "In-game sending",
@@ -1467,6 +1467,22 @@ export const en: Record<MessageKey, string> = {
     "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages and random lines alike. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
   "comeback.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service, and abusive chat gets reported. Either can get the account muted or banned; you use it at your own risk. Off by default.",
+  // Hold to repeat (长按连发), experimental: a shortcut held down sends its line again until let go.
+  "comeback.hold": "Hold to repeat",
+  "comeback.holdAbout":
+    "One press still sends one line. Switched on, holding down the shortcut of a quick message, a random line or the phrase sends its line again at the interval below until you let go; a random line is picked afresh each time, never the same twice in a row. The interval also replaces the 3-second spacing.",
+  "comeback.holdGame":
+    "In champ select the lines go straight to the champ-select chat. In a game each line is typed first, then the chat box has to close (0.6 s at least), so a line takes about a second however short the interval. While you hold the shortcut, its Ctrl, Alt, Shift or Win stays down: winer does not wait for them but lifts them before it types; once it stops, let go of them before you press other keys.",
+  "comeback.holdStops":
+    "It stops when you let go of the shortcut; when a line does not go out (not in champ select or a game, the game's window not in front, missing rights, nothing to send, the client refusing it); when champ select or the game ends; when you turn this off or change that shortcut; and after 60 seconds held.",
+  "comeback.holdRisk":
+    "Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own risk. Off by default.",
+  "comeback.holdOn": "Repeat while held",
+  "comeback.holdOnHint":
+    "For the shortcuts of quick messages, random lines and the phrase; the callout's never repeats.",
+  "comeback.holdInterval": "Interval",
+  "comeback.holdIntervalHint": "From the end of one line to the start of the next, 0.1 to 3 s.",
+  "comeback.holdSeconds": "s",
   "comeback.library": "Online library",
   "comeback.libraryAbout":
     "The 祖安语录 trash-talk collection of the open project github.com/cndiandian/zuanbot.com (Apache-2.0), in two sets: 口吐芬芳 (mild) and 火力全开 (strong). winer does not ship it; it is downloaded only after you click Download and confirm.",
@@ -1549,7 +1565,7 @@ export const en: Record<MessageKey, string> = {
     "This combination sends the phrase to the teammate you asked to trade. Choose another.",
   "phrase.tradeAsk": "Send when you ask to trade",
   "phrase.tradeAskHint":
-    "In champ select, when you click Trade on a teammate in the client, the first phrase goes to the champ-select chat, their place and champion filled in. Once per teammate per champ select; within 3 seconds of the last line, it waits out the rest. Off by default.",
+    "In champ select, when you click Trade on a teammate in the client, the first phrase goes to the champ-select chat, their place and champion filled in. Once per teammate per champ select; within {s} s of the last line, it waits out the rest. Off by default.",
   "phrase.tradeDone": "Thank them once the trade goes through",
   "phrase.tradeDoneHint":
     "Once a trade you asked for has gone through and the champions are swapped, the thank-you below goes to the champ-select chat; {champion} is the champion you got. Once per teammate per champ select. Off by default.",
@@ -1557,7 +1573,7 @@ export const en: Record<MessageKey, string> = {
   "phrase.thanksReset": "Reset the thank-you",
   "phrase.thanksPreview": "Once the trade goes through: {text}",
   "phrase.spacing":
-    "Lines in the champ-select chat go out at least 3 seconds apart, quick chat and phrases alike: a press within 3 seconds sends nothing, an automatic message waits out the rest.",
+    "Lines in the champ-select chat go out at least {s} s apart, quick chat and phrases alike: a press within {s} s sends nothing, an automatic message waits out the rest.",
   // The quick phrase's shortcut and the trade's messages, which act while the window may be hidden.
   "phrase.notice.sent": "Sent the phrase to the champ-select chat",
   "phrase.notice.asked": "Sent the phrase to the teammate you asked to trade",
@@ -1566,7 +1582,7 @@ export const en: Record<MessageKey, string> = {
   "phrase.notice.thanksSkipped": "Thank-you not sent: {reason}",
   "phrase.skip.notChampSelect": "it goes out in champ select only",
   "phrase.skip.noTrade": "no trade asked yet: click Trade on that teammate in the client first",
-  "phrase.skip.tooSoon": "less than 3 seconds since the last line",
+  "phrase.skip.tooSoon": "less than {s} s since the last line",
   // Share this game / Share recent games (pages/history/share): the dialog.
   "share.open": "Share",
   "share.gameTitle": "Share this game",

@@ -396,7 +396,7 @@ noPage: boolean,
  * Halves the player changed themselves for the champion, or put up from a panel, and
  * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -1593,7 +1593,13 @@ trade: TradeRule,
  * The Quick chat page's own messages (快捷消息), each sent whole by its own shortcut: at most
  * [`Self::QUICK_LIMIT`], none blank, of [`Self::LINE_LENGTH`] characters. winer ships none.
  */
-messages: Array<QuickMessage>, };
+messages: Array<QuickMessage>, 
+/**
+ * Experimental, off by default (长按连发): a shortcut of the page held down sends its line
+ * again and again until it is let go, and the interval set there spaces every line instead
+ * of `comeback::SPACING`.
+ */
+holdRepeat: HoldRepeat, };
 
 export type QuickMessage = { 
 /**
@@ -1669,6 +1675,18 @@ onDone: boolean,
  * the language's own (`comeback::default_thanks`).
  */
 thanks: string, };
+
+export type HoldRepeat = { 
+/**
+ * Off by default: a chat flooded by one player gets them reported.
+ */
+on: boolean, 
+/**
+ * The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
+ * [`Self::MAX_MS`]. In a game each line also takes its own typing, and the chat box at least
+ * `game_chat::Pause::Message` to close before the next (the shell's `hold`).
+ */
+intervalMs: number, };
 
 export type Role = "tank" | "support" | "mage" | "assassin" | "marksman" | "fighter";
 

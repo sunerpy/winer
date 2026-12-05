@@ -1,8 +1,9 @@
 // The Quick chat page (快捷喊话, the Comebacks page up to 0.0.24): the user's quick messages, each
 // sent whole by a shortcut of its own (快捷消息); the user's random lines, which the page's two
 // shortcuts send one at a time at random; typing them into the game; and the library a user may
-// download (在线语录), opted into twice: a confirmation before the download and a switch after it.
-// Champ select's quick phrases have their own page (Phrases.tsx).
+// download (在线语录), opted into twice: a confirmation before the download and a switch after it;
+// and the experimental hold to repeat (长按连发). Champ select's quick phrases have their own tab
+// (Phrases.tsx).
 import type { ComebackLibrary, ComebackSettings, LibraryLevel } from "@winer/shared";
 import {
   Download,
@@ -13,14 +14,24 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "../lib/backend";
-import { LINE_LENGTH, LINE_LIMIT, QUICK_LIMIT } from "../lib/comeback";
+import {
+  HOLD_MAX_MS,
+  HOLD_MIN_MS,
+  LINE_LENGTH,
+  LINE_LIMIT,
+  QUICK_LIMIT,
+  holdIntervalMs,
+  secondsText,
+  spacingOf,
+} from "../lib/comeback";
 import { useT } from "../lib/i18n";
 import { useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import {
+  Badge,
   Button,
   CommitInput,
   Dialog,
@@ -63,7 +74,8 @@ const TARGETS: readonly Target[] = ["team", "all"];
 function QuickMessagesPanel() {
   const t = useT();
   const save = useSave();
-  const messages = useSettings().comeback.messages;
+  const rule = useSettings().comeback;
+  const messages = rule.messages;
   const [draft, setDraft] = useState("");
   const full = messages.length >= QUICK_LIMIT;
   const change = (index: number, patch: Partial<ComebackSettings["messages"][number]>) =>
@@ -165,7 +177,9 @@ function QuickMessagesPanel() {
           {t("comeback.quickFull", { n: QUICK_LIMIT })}
         </p>
       )}
-      <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">{t("comeback.spacing")}</p>
+      <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">
+        {t("comeback.spacing", { s: secondsText(spacingOf(rule)) })}
+      </p>
     </Panel>
   );
 }
@@ -248,6 +262,98 @@ function GamePanel() {
         />
       </Row>
       <GameRightsNote />
+    </Panel>
+  );
+}
+
+/** The interval in seconds: saved when the field is left or Enter is pressed, to a tenth and within
+ *  0.1 to 3 seconds (`holdIntervalMs`); anything that is no number puts the saved one back. */
+function IntervalField({
+  ms,
+  label,
+  onCommit,
+}: {
+  ms: number;
+  label: string;
+  onCommit: (ms: number) => void;
+}) {
+  const t = useT();
+  const [draft, setDraft] = useState(secondsText(ms));
+  const editing = useRef(false);
+  // A saved value comes back as the core keeps it: shown unless the user is typing.
+  useEffect(() => {
+    if (!editing.current) setDraft(secondsText(ms));
+  }, [ms]);
+  const commit = () => {
+    editing.current = false;
+    const next = holdIntervalMs(draft);
+    setDraft(secondsText(next ?? ms));
+    if (next !== null && next !== ms) onCommit(next);
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Input
+        type="number"
+        inputMode="decimal"
+        min={HOLD_MIN_MS / 1000}
+        max={HOLD_MAX_MS / 1000}
+        step={0.1}
+        aria-label={label}
+        value={draft}
+        onFocus={() => {
+          editing.current = true;
+        }}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+        className="w-20"
+      />
+      <span className="text-[12.5px] text-fg-muted">{t("comeback.holdSeconds")}</span>
+    </span>
+  );
+}
+
+/** 长按连发, experimental and off by default: holding a shortcut of this page down sends its line
+ *  again at the interval set here until it is let go. What it does, what a game adds, what stops it
+ *  and what it risks; the switch, and the interval while it is on. */
+function HoldRepeatPanel() {
+  const t = useT();
+  const save = useSave();
+  const hold = useSettings().comeback.holdRepeat;
+  const title = useId();
+  const change = (patch: Partial<ComebackSettings["holdRepeat"]>) =>
+    save((rule) => ({ ...rule, holdRepeat: { ...rule.holdRepeat, ...patch } }));
+  return (
+    <Panel
+      role="region"
+      aria-labelledby={title}
+      eyebrow={<span id={title}>{t("comeback.hold")}</span>}
+      right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
+      className="col-span-12"
+    >
+      <div className="flex max-w-[760px] flex-col gap-1.5 pb-2 text-[12px] leading-5 text-fg-muted">
+        <p>{t("comeback.holdAbout")}</p>
+        <p>{t("comeback.holdGame")}</p>
+        <p>{t("comeback.holdStops")}</p>
+        <p className="flex items-start gap-1.5 text-warning">
+          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
+          {t("comeback.holdRisk")}
+        </p>
+      </div>
+      <Row label={t("comeback.holdOn")} help={t("comeback.holdOnHint")}>
+        <Toggle checked={hold.on} onChange={(on) => change({ on })} label={t("comeback.holdOn")} />
+      </Row>
+      {hold.on && (
+        <Row label={t("comeback.holdInterval")} help={t("comeback.holdIntervalHint")}>
+          <IntervalField
+            ms={hold.intervalMs}
+            label={t("comeback.holdInterval")}
+            onCommit={(intervalMs) => change({ intervalMs })}
+          />
+        </Row>
+      )}
     </Panel>
   );
 }
@@ -482,6 +588,7 @@ export function ComebackPage({ tab }: { tab?: ComebackTab }) {
           <LinesPanel />
           <ShortcutsPanel />
           <GamePanel />
+          <HoldRepeatPanel />
           <LibraryPanel />
         </>
       ) : (

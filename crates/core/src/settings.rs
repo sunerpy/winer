@@ -673,6 +673,41 @@ pub struct ComebackSettings {
     /// The Quick chat page's own messages (快捷消息), each sent whole by its own shortcut: at most
     /// [`Self::QUICK_LIMIT`], none blank, of [`Self::LINE_LENGTH`] characters. winer ships none.
     pub messages: Vec<QuickMessage>,
+    /// Experimental, off by default (长按连发): a shortcut of the page held down sends its line
+    /// again and again until it is let go, and the interval set there spaces every line instead
+    /// of `comeback::SPACING`.
+    pub hold_repeat: HoldRepeat,
+}
+
+/// The Quick chat page's experimental hold to repeat (长按连发), the owner's request of 2026-12-06.
+/// One press still sends one line. Held down, a shortcut of the page (a quick message's, a random
+/// line's or the quick phrase's) sends its line again [`Self::interval_ms`] after the last one went
+/// out, until it is let go (the shell's `hold`); a press-to-start, press-to-stop toggle was turned
+/// down. While it is on, the same interval spaces every line those shortcuts and a trade send
+/// (`comeback::spacing`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HoldRepeat {
+    /// Off by default: a chat flooded by one player gets them reported.
+    pub on: bool,
+    /// The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
+    /// [`Self::MAX_MS`]. In a game each line also takes its own typing, and the chat box at least
+    /// `game_chat::Pause::Message` to close before the next (the shell's `hold`).
+    pub interval_ms: u32,
+}
+
+impl HoldRepeat {
+    pub const MIN_MS: u32 = 100;
+    pub const MAX_MS: u32 = 3000;
+}
+
+impl Default for HoldRepeat {
+    fn default() -> Self {
+        Self {
+            on: false,
+            interval_ms: 500,
+        }
+    }
 }
 
 /// One of the Quick chat page's messages (快捷消息): in champ select its shortcut posts it in its
@@ -1326,6 +1361,10 @@ impl Settings {
         )
         .pop()
         .unwrap_or_default();
+        let hold = &mut comeback.hold_repeat;
+        hold.interval_ms = hold
+            .interval_ms
+            .clamp(HoldRepeat::MIN_MS, HoldRepeat::MAX_MS);
         self
     }
 
@@ -2475,6 +2514,69 @@ mod tests {
             partial.comeback.messages,
             vec![message("集合", None, false)],
             "a message without a shortcut or a target goes to the team"
+        );
+    }
+
+    #[test]
+    fn holding_a_shortcut_to_repeat_starts_off_at_half_a_second_and_is_kept_within_its_bounds() {
+        let rule = Settings::default().comeback.hold_repeat;
+        assert_eq!(
+            rule,
+            HoldRepeat {
+                on: false,
+                interval_ms: 500
+            },
+            "experimental, off by default"
+        );
+        let old: Settings = serde_json::from_str(r#"{"comeback":{"lines":["hi"]}}"#).unwrap();
+        assert_eq!(
+            old.normalized().comeback.hold_repeat,
+            rule,
+            "a file from before it"
+        );
+        let partial: Settings =
+            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true}}}"#).unwrap();
+        assert_eq!(
+            partial.comeback.hold_repeat,
+            HoldRepeat {
+                on: true,
+                interval_ms: 500
+            }
+        );
+        let with = |interval_ms: u32| {
+            let mut settings = Settings::default();
+            settings.comeback.hold_repeat = HoldRepeat {
+                on: true,
+                interval_ms,
+            };
+            settings.normalized().comeback.hold_repeat.interval_ms
+        };
+        assert_eq!(with(0), HoldRepeat::MIN_MS, "a tenth of a second at least");
+        assert_eq!(with(50), 100);
+        assert_eq!(with(100), 100);
+        assert_eq!(with(1234), 1234);
+        assert_eq!(with(3000), 3000);
+        assert_eq!(with(60_000), HoldRepeat::MAX_MS, "three seconds at most");
+        let read: Settings =
+            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":5}}}"#)
+                .unwrap();
+        let store_dir = tempfile::tempdir().unwrap();
+        let path = store_dir.path().join("settings.json");
+        fs::write(&path, serde_json::to_vec(&read).unwrap()).unwrap();
+        assert_eq!(
+            SettingsStore::open(&path)
+                .get()
+                .comeback
+                .hold_repeat
+                .interval_ms,
+            100,
+            "clamped when read from disk"
+        );
+        let written = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            written["comeback"]["holdRepeat"],
+            serde_json::json!({ "on": false, "intervalMs": 500 }),
+            "written as the window reads it"
         );
     }
 

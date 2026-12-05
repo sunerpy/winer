@@ -243,6 +243,9 @@ by line, and a line too long for one message goes out as several.
   stayed held down, so let go of them after pressing the shortcut. Other keys held from before
   the shortcut (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or
   keyboard software keeps down) are not waited for and do not repeat into the line.
+  With [Hold to repeat](/en/guide/live#hold-to-repeat) on, the Quick chat page's shortcuts wait for
+  none of them: holding the shortcut keeps them down, so winer lifts them before its first `Enter`
+  and never presses them again. The callout's shortcut still waits.
 - Close the chat box before pressing the shortcut: with it open, the first `Enter` sends whatever it
   already holds.
 - Typing takes a few seconds, and keys you press meanwhile end up in the line being typed.

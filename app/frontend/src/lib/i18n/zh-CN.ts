@@ -1349,7 +1349,7 @@ export const zhCN = {
   "callout.skip.needsAdmin":
     "游戏以管理员身份运行而 winer 不是，模拟的按键会被系统丢弃；以管理员身份重启 winer 后再试",
   "callout.skip.noLines": "没有可以发的语句：在「快捷喊话」页添加，或下载并打开在线语录",
-  "callout.skip.tooSoon": "离上一句还不到 3 秒",
+  "callout.skip.tooSoon": "离上一句还不到 {s} 秒",
   // Typing into the game: a game started from WeGame runs as administrator, and Windows drops the
   // keys of a program that does not.
   "elevation.gameNote":
@@ -1399,7 +1399,7 @@ export const zhCN = {
   "comeback.hotkeyTakenByAll": "这个组合键已用于随机发一句到全体，请换一个。",
   "comeback.hotkeyTakenByMessage": "这个组合键已用于发送第 {n} 条快捷消息，请换一个。",
   "comeback.spacing":
-    "两次发送至少隔 3 秒，快捷消息、随机语句和选人快捷语一起算：上一句发出后 3 秒内再按，这一下不发，以免刷屏被举报。",
+    "两次发送至少隔 {s} 秒，快捷消息、随机语句和选人快捷语一起算：上一句发出后 {s} 秒内再按，这一下不发，以免刷屏被举报。",
   "comeback.noLinesYet":
     "还没有可以随机发的语句，现在按这两个快捷键什么也不会发：在上面的「随机语句」里添加，或下载下面的在线语录并打开「使用在线语录」。",
   "comeback.gameSection": "游戏内发送",
@@ -1408,6 +1408,20 @@ export const zhCN = {
     "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息和随机语句都是这样。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "comeback.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款；辱骂性的聊天会被举报。两者都可能让账号被禁言或封禁，使用风险由你自行承担。默认关闭。",
+  // 长按连发 (hold to repeat), experimental: a shortcut held down sends its line again until let go.
+  "comeback.hold": "长按连发",
+  "comeback.holdAbout":
+    "按一下仍然只发一句。打开后，按住快捷消息、随机语句或选人快捷语的快捷键不放，每隔下面设的时间再发一句，松开就停；随机语句每次另挑一句，不会连着两次同一句。这个间隔同时代替 3 秒的发送间隔。",
+  "comeback.holdGame":
+    "英雄选择中直接发到选人聊天。游戏里每一句都要先打完字，再等聊天框关上（至少 0.6 秒），所以一句大约要一秒，间隔设得再短也快不过它。按住快捷键时 Ctrl、Alt、Shift、Win 一直按着，winer 不再等它们松开，而是先替你抬起再打字；连发停下后，先把它们松开再按别的键。",
+  "comeback.holdStops":
+    "松开快捷键、有一句没发出去（不在英雄选择或游戏中、游戏窗口不在前台、权限不够、没有可发的语句、客户端没收下）、离开英雄选择或游戏、关掉这个开关或改了这个快捷键，或者按住满 60 秒，都会停下。",
+  "comeback.holdRisk": "刷屏很容易被举报，可能被禁言或封号，风险自负。默认关闭。",
+  "comeback.holdOn": "按住快捷键连发",
+  "comeback.holdOnHint": "快捷消息、随机语句和选人快捷语的快捷键都适用；战力喊话的快捷键不连发。",
+  "comeback.holdInterval": "间隔",
+  "comeback.holdIntervalHint": "从上一句发出到下一句开始，0.1 到 3 秒。",
+  "comeback.holdSeconds": "秒",
   "comeback.library": "在线语录",
   "comeback.libraryAbout":
     "开源项目 github.com/cndiandian/zuanbot.com 收集的祖安语录（Apache-2.0 许可），分「口吐芬芳」和「火力全开」两档。winer 不自带它，只在你点“下载”并确认后才从网上下载。",
@@ -1487,7 +1501,7 @@ export const zhCN = {
   "phrase.hotkeyTaken": "这个组合键已用于把快捷语发给交换的队友，请换一个。",
   "phrase.tradeAsk": "发起交换时自动发送",
   "phrase.tradeAskHint":
-    "英雄选择中，你在客户端里对队友点「交换」时，自动把第一句快捷语发到选人聊天，楼层和英雄填成那位队友的。每局对同一位队友只发一次；离上一句不到 3 秒时，等满 3 秒再发。默认关闭。",
+    "英雄选择中，你在客户端里对队友点「交换」时，自动把第一句快捷语发到选人聊天，楼层和英雄填成那位队友的。每局对同一位队友只发一次；离上一句不到 {s} 秒时，等满 {s} 秒再发。默认关闭。",
   "phrase.tradeDone": "交换成功后道谢",
   "phrase.tradeDoneHint":
     "你发起的交换成功、英雄互换之后，自动把下面这句感谢发到选人聊天，{champion} 是你换到的英雄。每局对同一位队友只谢一次。默认关闭。",
@@ -1495,7 +1509,7 @@ export const zhCN = {
   "phrase.thanksReset": "恢复默认感谢语",
   "phrase.thanksPreview": "交换成功后会发：{text}",
   "phrase.spacing":
-    "选人聊天里两句至少隔 3 秒，快捷喊话和快捷语一起算：3 秒内按下的这一下不发，自动发的等满 3 秒再发。",
+    "选人聊天里两句至少隔 {s} 秒，快捷喊话和快捷语一起算：{s} 秒内按下的这一下不发，自动发的等满 {s} 秒再发。",
   // The quick phrase's shortcut and the trade's messages, which act while the window may be hidden.
   "phrase.notice.sent": "已把快捷语发到选人聊天",
   "phrase.notice.asked": "已把快捷语发给交换的队友",
@@ -1504,7 +1518,7 @@ export const zhCN = {
   "phrase.notice.thanksSkipped": "感谢没有发送：{reason}",
   "phrase.skip.notChampSelect": "只能在英雄选择中发送",
   "phrase.skip.noTrade": "还没有向队友发起交换，先在客户端里对那位队友点「交换」",
-  "phrase.skip.tooSoon": "离上一句还不到 3 秒",
+  "phrase.skip.tooSoon": "离上一句还不到 {s} 秒",
   // 分享这一局 / 分享近期战绩 (pages/history/share): the dialog.
   "share.open": "分享",
   "share.gameTitle": "分享这一局",

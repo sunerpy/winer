@@ -1117,6 +1117,7 @@ const DEFAULT_SETTINGS: Settings = {
     library: { enabled: false, level: "mild" },
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
+    holdRepeat: { on: false, intervalMs: 500 },
   },
 };
 

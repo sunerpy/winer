@@ -70,8 +70,8 @@ struct TradeMessage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spaced {
     Sent,
-    /// Within `comeback::SPACING` of the last line that went out: nothing was posted, and this
-    /// much of the spacing is left.
+    /// Within the spacing (`comeback::spacing`) of the last line that went out: nothing was
+    /// posted, and this much of the spacing is left.
     TooSoon(Duration),
 }
 
@@ -253,7 +253,7 @@ impl Service {
     }
 
     /// `line` reached the chat, whole or in part, just now: the next press does not repeat it, nor
-    /// follow within `comeback::SPACING`.
+    /// follow within the spacing ([`Self::comeback_spacing`]).
     pub fn comeback_went_out(&self, line: &str) {
         let mut memory = lock(&self.inner.comeback.memory);
         memory.last = Some(line.to_owned());
@@ -307,7 +307,7 @@ impl Service {
     }
 
     /// A quick message reached the game's chat, whole or in part, just now: nothing follows within
-    /// `comeback::SPACING`. It is no random line, so the one not to repeat stays as it was.
+    /// the spacing. It is no random line, so the one not to repeat stays as it was.
     pub fn message_went_out(&self) {
         lock(&self.inner.comeback.memory).sent_at = Some(Instant::now());
     }
@@ -346,7 +346,20 @@ impl Service {
             .ok()
             .and_then(|client| lock(&client.live).champ_select.clone());
         let memory = lock(&self.inner.comeback.memory).clone();
-        comeback::phrase_press(phase, session.as_ref(), &memory, Instant::now())
+        comeback::phrase_press(
+            phase,
+            session.as_ref(),
+            &memory,
+            Instant::now(),
+            self.comeback_spacing(),
+        )
+    }
+
+    /// The least time between two lines of the Quick chat page's shortcuts and a trade's messages
+    /// now (`comeback::spacing`): 3 s, or the hold to repeat's interval while it is on. A too-soon
+    /// skip names it.
+    pub fn comeback_spacing(&self) -> Duration {
+        comeback::spacing(&self.settings().comeback)
     }
 
     /// Posts the first quick phrase for the teammate in cell `cell_id` of champ select `game_id`,
@@ -414,10 +427,12 @@ impl Service {
         Ok(Spaced::Sent)
     }
 
-    /// How much of `comeback::SPACING` is left at `now` since the last line that went out.
+    /// How much of the spacing ([`Self::comeback_spacing`]) is left at `now` since the last line
+    /// that went out.
     fn spacing_left(&self, now: Instant) -> Option<Duration> {
+        let spacing = self.comeback_spacing();
         let sent_at = lock(&self.inner.comeback.memory).sent_at?;
-        comeback::SPACING
+        spacing
             .checked_sub(now.saturating_duration_since(sent_at))
             .filter(|left| !left.is_zero())
     }
@@ -1190,6 +1205,40 @@ mod tests {
         );
         assert_eq!(lock(&service.inner.comeback.memory).sent_at, before);
         assert_eq!(chat.bodies(), ["first", "menu"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn holding_to_repeat_spaces_champ_selects_posts_at_its_own_interval() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = in_champ_select(&dir, 7);
+        assert_eq!(service.comeback_spacing(), comeback::SPACING, "off");
+        let mut settings = service.settings();
+        settings.comeback.hold_repeat = crate::settings::HoldRepeat {
+            on: true,
+            interval_ms: 500,
+        };
+        service.set_settings(settings).unwrap();
+        seat_champ_select(&service, 7);
+        let half = Duration::from_millis(500);
+        assert_eq!(service.comeback_spacing(), half);
+        let chat = HeldChat::new(7);
+        chat.gate.add_permits(3);
+        let post = |text: &'static str| service.post_spaced(&*chat, 7, text, Spacing::Kept(None));
+        assert_eq!(post("first").await.unwrap(), Spaced::Sent);
+        tokio::time::advance(Duration::from_millis(200)).await;
+        assert!(
+            matches!(post("early").await.unwrap(), Spaced::TooSoon(left) if left <= half - Duration::from_millis(200) && !left.is_zero()),
+            "within half a second of the last one"
+        );
+        tokio::time::advance(Duration::from_millis(300)).await;
+        assert_eq!(
+            post("second").await.unwrap(),
+            Spaced::Sent,
+            "half a second after the first went out"
+        );
+        assert_eq!(chat.bodies(), ["first", "second"]);
+        let posts = lock(&chat.posts).clone();
+        assert_eq!(posts[1].1 - posts[0].1, half);
     }
 
     #[tokio::test(start_paused = true)]

@@ -940,11 +940,14 @@ pub enum NoticeKind {
         reason: CalloutSkip,
         message: Option<u8>,
     },
-    /// A shortcut of the page sent nothing, for `reason`.
+    /// A shortcut of the page sent nothing, for `reason`. A too-soon skip names the spacing it fell
+    /// within (`spacing_ms`: 3 s, or the hold to repeat's interval while it is on); any other has
+    /// none.
     ComebackSkipped {
         place: ComebackPlace,
         reason: CalloutSkip,
         message: Option<u8>,
+        spacing_ms: Option<u32>,
     },
     // A quick phrase sent without the board's menu: by its shortcut (`comeback::phrase_press`), or
     // by a trade the user asked for (`comeback::trade_events`).
@@ -953,10 +956,12 @@ pub enum NoticeKind {
     PhraseSent {
         trigger: PhraseTrigger,
     },
-    /// A quick phrase or a thank-you sent nothing, for `reason`.
+    /// A quick phrase or a thank-you sent nothing, for `reason`; a too-soon skip names the spacing,
+    /// as for the Quick chat page's.
     PhraseSkipped {
         reason: PhraseSkip,
         trigger: PhraseTrigger,
+        spacing_ms: Option<u32>,
     },
 }
 
@@ -981,7 +986,7 @@ pub enum PhraseSkip {
     /// No teammate has been asked to trade (交换) yet, or they have answered: the phrase names the
     /// one asked.
     NoTrade,
-    /// Less than `comeback::SPACING` after the last comeback or quick phrase that went out.
+    /// Within the spacing (`comeback::spacing`) of the last comeback or quick phrase that went out.
     TooSoon,
 }
 
@@ -1021,7 +1026,7 @@ pub enum CalloutSkip {
     /// The Quick chat page has no line to send: no random line of the user's and no library in use,
     /// or no quick message for that shortcut.
     NoLines,
-    /// Less than `comeback::SPACING` after the last comeback that went out.
+    /// Within the spacing (`comeback::spacing`) of the last comeback that went out.
     TooSoon,
 }
 
