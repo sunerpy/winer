@@ -336,6 +336,7 @@ impl Service {
             platform: platform.clone(),
             shard: Shard {
                 base: sgp::base(&platform).expect("validated region"),
+                platform: platform.clone(),
                 token: entitlements.access_token,
                 user_agent: sgp::user_agent(&version.unwrap_or_default()),
             },

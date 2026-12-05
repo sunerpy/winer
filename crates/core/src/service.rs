@@ -676,8 +676,11 @@ impl Service {
         })
     }
 
-    /// One game's scoreboard. A game that came with a page of the shard's server is drawn from that
-    /// page; any other is asked of the client once (`history`).
+    /// One game's scoreboard, scored from the copy of the game its history page was, so that it
+    /// names the score, grade and award the list did. A game a kept page of the shard's server
+    /// holds is drawn from that page (`history`); any other is read once, from that server where
+    /// the shard has one, and from the client where it has none or the server cannot answer
+    /// (`fetch_game`).
     pub async fn match_detail(&self, game_id: i64) -> Result<MatchDetail, CoreError> {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
@@ -686,12 +689,14 @@ impl Service {
         let game = match kept {
             Some(game) => game,
             None => {
-                let game: Arc<Game> = Arc::new(
-                    client
-                        .lcu
-                        .get(&format!("/lol-match-history/v1/games/{game_id}"))
-                        .await?,
-                );
+                let server = match shard(&client).await {
+                    None => None,
+                    Some(Err(error)) => Some(Err(error)),
+                    Some(Ok(shard)) => {
+                        Some(shard_game(&self.inner.history_server, &shard, game_id).await)
+                    }
+                };
+                let game = Arc::new(fetch_game(&client, server, game_id).await?);
                 lock(&self.inner.history).put_game(&me, game.clone(), Instant::now());
                 game
             }
@@ -3512,6 +3517,29 @@ async fn fetch_history(
     Ok((page, !tencent))
 }
 
+/// Game `game_id` for a scoreboard no kept page holds: the shard's server's copy, as `server`
+/// answered (`None` where the shard has no server), the one its history pages carry; else the
+/// client's (`/lol-match-history/v1/games/{id}`). Only the server's says what each player healed
+/// and shielded on teammates, which the score counts (`rating::HEALING`): from the client's, a
+/// support who kept the team alive scores lower than the list said, and the award can move.
+async fn fetch_game(
+    client: &Client,
+    server: Option<Result<Game, CoreError>>,
+    game_id: i64,
+) -> Result<Game, CoreError> {
+    match server {
+        Some(Ok(game)) => return Ok(game),
+        Some(Err(error)) => {
+            warn!(%error, "no scoreboard from the match-history server, asking the client");
+        }
+        None => {}
+    }
+    Ok(client
+        .lcu
+        .get(&format!("/lol-match-history/v1/games/{game_id}"))
+        .await?)
+}
+
 /// `count` games of a player's history from the `begin`-th, from the shard's server (`fetch`, given
 /// where to begin and how many), and whether more may follow: one page while the server copes,
 /// else the games one a request ([`read_places`]), [`SINGLE_PAGE`] places at most, as far as they
@@ -3658,9 +3686,29 @@ async fn shard_page(
     })
 }
 
+/// Game `game_id` from `shard`'s server, once one of the server's slots is free.
+async fn shard_game(
+    server: &HistoryServer,
+    shard: &Shard,
+    game_id: i64,
+) -> Result<Game, CoreError> {
+    let _slot = server.slots.acquire().await;
+    sgp::game(
+        shard.base,
+        &shard.token,
+        &shard.user_agent,
+        &shard.platform,
+        game_id,
+    )
+    .await
+    .map_err(CoreError::Remote)
+}
+
 /// The shard's match-history server, with what a request to it needs. The token stays in memory.
 struct Shard {
     base: &'static str,
+    /// The shard's platform id, `GZ100`: a game's id on its server begins with it.
+    platform: String,
     token: String,
     user_agent: String,
 }
@@ -3690,6 +3738,7 @@ async fn shard(client: &Client) -> Option<Result<Shard, CoreError>> {
     }
     Some(Ok(Shard {
         base,
+        platform,
         token: entitlements.access_token,
         user_agent: sgp::user_agent(&version.unwrap_or_default()),
     }))
@@ -5663,6 +5712,253 @@ mod tests {
                 .and_then(|entry| entry.fresh(NEWEST_TTL))
                 .is_some(),
             "nobody else is read again"
+        );
+    }
+
+    // Scoreboards: which copy of a game they are scored from.
+
+    /// A Hextech ARAM game the owner reported on 2026-12-05, names and ids replaced: as the shard's
+    /// server sent it with a page (`sgp-match-history-healing.json`). The owner's Seraphine,
+    /// [`HEALER`], lost it and healed and shielded teammates for 10,385, which only that copy says;
+    /// the client's copy of the same game is [`CLIENT_COPY`].
+    fn healing_game() -> Game {
+        crate::test_support::fixture::<sgp::History>(
+            "live/responses/sgp-match-history-healing.json",
+        )
+        .into_page()
+        .entries
+        .into_iter()
+        .flatten()
+        .next()
+        .expect("the server's game")
+    }
+
+    const HEALER: &str = "PUUID-0002";
+    const CLIENT_COPY: &str = "live/responses/match-history-game-healing-twin.json";
+
+    /// A fixture's text, as a stand-in for the client sends it.
+    fn fixture_text(relative: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures")
+            .join(relative);
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    }
+
+    /// Each champion's first role, from the client's list: the healer's Seraphine is a support.
+    fn live_roles() -> crate::rating::Roles {
+        let champions: Vec<crate::model::ChampionSummary> =
+            crate::test_support::fixture("live/static/champion-summary.json");
+        champions
+            .iter()
+            .filter_map(|champion| {
+                let role = crate::rating::Role::parse(champion.roles.first()?)?;
+                Some((champion.id, role))
+            })
+            .collect()
+    }
+
+    /// A stand-in for the client over plain HTTP (`Lcu::plain`): it answers each of `answers`'
+    /// paths with its body and anything else with 404, and keeps the paths it was asked for.
+    fn stand_in(answers: Vec<(String, String)>) -> (Credentials, Arc<Mutex<Vec<String>>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let (status, body) = answers.iter().find(|(at, _)| at == path).map_or(
+                    ("404 Not Found", r#"{"message":"not here"}"#),
+                    |(_, body)| ("200 OK", body.as_str()),
+                );
+                lock(&seen).push(path.to_owned());
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (credentials, asked)
+    }
+
+    /// A connection to `credentials`' stand-in on GZ100, signed in as [`HEALER`], with the
+    /// client's champion roles.
+    fn healer_client(credentials: Credentials) -> Client {
+        Client {
+            lcu: Lcu::plain(&credentials).unwrap(),
+            credentials,
+            platform_id: "GZ100".into(),
+            data: Arc::new(Mutex::new(Some(Arc::new(GameData {
+                roles: live_roles(),
+                ..GameData::default()
+            })))),
+            live: Arc::new(Mutex::new(Live {
+                me: HEALER.into(),
+                ..Live::default()
+            })),
+        }
+    }
+
+    /// A service connected through `client`.
+    fn connected(dir: &tempfile::TempDir, client: Client) -> Service {
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client);
+        service
+    }
+
+    /// The healer's line on `detail`: score, grade and award.
+    fn healer_line(detail: &MatchDetail) -> (Option<f64>, Option<u8>, Option<crate::view::Award>) {
+        let line = detail
+            .teams
+            .iter()
+            .flat_map(|team| &team.players)
+            .find(|line| line.puuid == HEALER)
+            .expect("the healer's line");
+        (line.score, line.grade, line.award)
+    }
+
+    /// The History page reads a history through in the background, fifty games a request, and
+    /// keeps each page and its games. Past `history::GAMES` games the whole games let go of the
+    /// earliest kept, the newest page's, though that page and its list stayed; a scoreboard opened
+    /// then came from the client's copy, which says nothing of healing on teammates. The owner,
+    /// with more than 600 games on the server, saw their Seraphine SVP at 7.2 in the list and
+    /// another player SVP on the game's scoreboard and share card, the Seraphine at 6.4.
+    #[tokio::test]
+    async fn a_scoreboard_names_the_score_and_award_its_list_did_after_a_long_history_is_read() {
+        let game = healing_game();
+        let id = game.game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path.clone(), fixture_text(CLIENT_COPY))]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, healer_client(credentials));
+        service.scope_account(HEALER);
+        // The healer's history as the server pages it, each page kept as `match_history` keeps
+        // it: the game ninth on the newest page, then thirteen pages more.
+        let now = Instant::now();
+        let other = |id: i64| {
+            Some(Arc::new(Game {
+                game_id: id,
+                ..Game::default()
+            }))
+        };
+        let mut newest: Vec<_> = (1..50).map(other).collect();
+        newest.insert(8, Some(Arc::new(game)));
+        let pages = std::iter::once(newest)
+            .chain((1..14).map(|page| (page * 50..page * 50 + 50).map(other).collect()));
+        for (index, entries) in pages.enumerate() {
+            let page = HistoryPage {
+                entries,
+                more: true,
+                source: HistorySource::Server,
+            };
+            lock(&service.inner.history).put_page(HEALER, HEALER, index as u32 * 50, page, now);
+        }
+
+        let listed = service.match_history(HEALER, 0, 50).await.unwrap();
+        let row = &listed
+            .games
+            .iter()
+            .find(|summary| summary.game_id == id)
+            .expect("the game is listed")
+            .line;
+        let svp = Some(crate::view::Award::Svp);
+        assert_eq!(
+            (row.score, row.grade, row.award),
+            (Some(7.2), Some(2), svp),
+            "the list scores the server's copy: 7.2, an A, the SVP on a tie, the earlier line"
+        );
+        let detail = service.match_detail(id).await.unwrap();
+        assert_eq!(healer_line(&detail), (row.score, row.grade, row.award));
+        let svps: Vec<&str> = detail
+            .teams
+            .iter()
+            .flat_map(|team| &team.players)
+            .filter(|line| line.award == svp)
+            .map(|line| line.puuid.as_str())
+            .collect();
+        assert_eq!(svps, [HEALER], "one SVP, the list's");
+        assert!(
+            !lock(&asked).contains(&games_path),
+            "drawn from the page, not asked of the client"
+        );
+    }
+
+    /// Half an hour after a page was read it goes, and its games with it, while the History page
+    /// may still show its list: the scoreboard is then asked of the shard's server, whose copy the
+    /// list was scored from. Only where it cannot answer, or the shard has none, is it the
+    /// client's, which scores the healer without the healing on teammates.
+    #[tokio::test]
+    async fn a_scoreboard_no_page_holds_is_asked_of_the_server_before_the_client() {
+        let game = healing_game();
+        let id = game.game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path.clone(), fixture_text(CLIENT_COPY))]);
+        let client = healer_client(credentials);
+        let roles = live_roles();
+        let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
+            .expect("the healer's game")
+            .line;
+        let listed = (listed.score, listed.grade, listed.award);
+
+        let read = fetch_game(&client, Some(Ok(game.clone())), id)
+            .await
+            .unwrap();
+        assert_eq!(healer_line(&analysis::match_detail(&read, &roles)), listed);
+        assert!(
+            lock(&asked).is_empty(),
+            "the server answered: the client is not asked"
+        );
+        let without_healing = (Some(6.4), Some(3), None);
+        for server in [Some(Err(CoreError::Remote("HTTP 503".into()))), None] {
+            let read = fetch_game(&client, server, id).await.unwrap();
+            assert_eq!(
+                healer_line(&analysis::match_detail(&read, &roles)),
+                without_healing
+            );
+        }
+        assert_eq!(*lock(&asked), [games_path.clone(), games_path.clone()]);
+
+        // The service, once the page went: the server first (this stand-in gives no token for it,
+        // as a client signing in may not), then the client.
+        lock(&asked).clear();
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client);
+        service.scope_account(HEALER);
+        let now = Instant::now();
+        let page = HistoryPage {
+            entries: vec![Some(Arc::new(game))],
+            more: false,
+            source: HistorySource::Server,
+        };
+        lock(&service.inner.history).put_page(HEALER, HEALER, 0, page, now);
+        lock(&service.inner.history).sweep(now + crate::history::OLDER_TTL);
+        let detail = service.match_detail(id).await.unwrap();
+        assert_eq!(healer_line(&detail), without_healing);
+        let asked = lock(&asked).clone();
+        let at = |wanted: &str| asked.iter().position(|path| path == wanted);
+        assert!(
+            matches!(
+                (at("/entitlements/v1/token"), at(&games_path)),
+                (Some(token), Some(game)) if token < game
+            ),
+            "the server's token is asked for first, then the client's copy: {asked:?}"
         );
     }
 }

@@ -185,10 +185,23 @@ impl HistoryCache {
         self.trim(puuid);
     }
 
-    /// A finished game, whole, as a page of the server's or the client's own copy brought it.
+    /// A finished game, whole, as a page of the server's or the client's own copy brought it. A game
+    /// a kept page of the server's holds is found there too, though more than [`GAMES`] games have
+    /// been kept since: reading a long history through keeps the newest games first, so they are
+    /// the first to go, while the newest page stays and its list is still shown. Its scoreboard is
+    /// to be scored from the copy the list was.
     pub fn game(&mut self, viewer: &str, game_id: i64) -> Option<Arc<Game>> {
         self.scope(viewer);
-        self.games.get(&game_id).map(|(game, _)| game.clone())
+        if let Some((game, _)) = self.games.get(&game_id) {
+            return Some(game.clone());
+        }
+        self.players
+            .values()
+            .flat_map(|player| &player.pages)
+            .filter(|kept| kept.page.source == HistorySource::Server)
+            .flat_map(|kept| kept.page.entries.iter().flatten())
+            .find(|game| game.game_id == game_id)
+            .cloned()
     }
 
     pub fn put_game(&mut self, viewer: &str, game: Arc<Game>, now: Instant) {
@@ -690,6 +703,39 @@ mod tests {
         assert!(
             cache.game(ME, 3).is_none(),
             "a list row carries one player, not the game"
+        );
+    }
+
+    /// The History page reads a history through in the background, fifty games a request. Past
+    /// [`GAMES`] the whole games let go of the earliest kept, the newest page's, while that page
+    /// stays: its games are still found there for their scoreboards, until the page goes.
+    #[test]
+    fn the_newest_pages_games_stay_scoreboards_after_a_long_history_is_read_through() {
+        let start = Instant::now();
+        let mut cache = HistoryCache::default();
+        let mut long = Server::new(1000);
+        for chunk in 0..14 {
+            ask(&mut cache, &mut long, (ME, "long"), (chunk * 50, 50), start);
+        }
+        assert!(
+            !cache.games.contains_key(&1000),
+            "the newest game went first"
+        );
+        assert!(
+            cache.page(ME, "long", 0, 50, start).is_some(),
+            "its page stays"
+        );
+        for id in [1000, 992, 951] {
+            assert_eq!(cache.game(ME, id).map(|game| game.game_id), Some(id));
+        }
+        assert!(
+            cache.game(ME, 950).is_none(),
+            "the second page went past the cap, and nothing holds its games"
+        );
+        cache.sweep(start + OLDER_TTL);
+        assert!(
+            cache.game(ME, 1000).is_none(),
+            "nor the newest page's once it went"
         );
     }
 
