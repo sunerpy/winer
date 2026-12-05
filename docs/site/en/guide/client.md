@@ -50,20 +50,27 @@ has already asked for those rights to connect to it, so the activation asks noth
 
 - **Teammate panel in champ select**: a line of coloured pills under each teammate's name in champ
   select: tier, recent win rate ("Last 48 60%") and KDA. Once a teammate picks or hovers a champion,
-  the last two give way to that champion's: "This champ 8 63%" (their games and win rate with it in
-  the recent games) and their mastery level ("Mastery 32"). A high win rate is green, a low one red,
-  and the champion's rate over fewer than 5 games is not coloured. Your note, the party number and,
-  on your own line, the side you are on come after the first two pills. The line has little room:
-  what does not fit is cut with "…", and the tier and the first figure always show. Point at the
-  line and the teammate's card shows beside it at once: name, tier, title, your note, side and
-  party, rank and ranked record, form score, four figures (recent win rate, KDA, the champion's win
-  rate with its wins and losses, mastery level with its points and when they last played it), and
-  the tier's quip; it goes when the pointer leaves, and has everything the line cut. Teammates whose
-  names ranked champ select
-  hides get the line and the card too. Where the client's team list cannot be found, a compact
-  panel shows the same, and pointing at a teammate in it shows the card as well. A click on the
-  line, or on a teammate in the panel, shows their history: see **Recent games inside the client**
-  below.
+  the last two give way to that champion's: their games and win rate with it in the recent games
+  ("This champ 8 63%") and their mastery level ("Mastery 32"). Under 5 games with the champion the
+  pill gives the count alone ("This champ 1"), not a win rate: one game is 100% or 0%, which says
+  nothing. A high win rate is green, a low one red. Your note, the party number and, on your own
+  line, the side you are on come after the first two pills. The line has little room: what does
+  not fit is cut with "…", and the tier and the first figure always show. Point at the line and the
+  teammate's card shows beside it at once: name, tier, title, your note, side and party, rank and
+  ranked record, form score, four figures, and the tier's quip; it goes when the pointer leaves,
+  and has everything the line cut. Teammates whose names ranked champ select hides get the line
+  and the card too. Where the client's team list cannot be found, a compact panel shows the same,
+  and pointing at a teammate in it shows the card as well. A click on the line, or on a teammate in
+  the panel, shows their history: see **Recent games inside the client** below. The card's four
+  figures are:
+  - **Last N win rate**: its label says how many games it counts ("Last 44 win rate"), and under
+    it are the mode and the streak ("ARAM · 2W streak").
+  - **KDA**: the average over those games.
+  - **This champion**: only the games with the champion among those, not every game the player has
+    had with it. From 5 games on it shows the win rate, with the scope and the wins and losses under
+    it ("Last 44 ARAM: 8 games · 5W 3L"); under 5 it shows the count ("1 game", over "Last 44
+    ARAM: only 1 · 0W 1L"); with none, "Last 44 ARAM: none".
+  - **Mastery**: level, points and when they last played the champion.
 - **Instant bench swaps in the client**: in ARAM, a click on a bench champion in the client swaps it
   in without the client's cooldown.
 - **Friends' games in the friends list**: in the client's friends list on the right, a friend in a

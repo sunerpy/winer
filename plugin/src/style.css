@@ -933,6 +933,17 @@
   text-overflow: ellipsis;
 }
 
+/* The champion tile's sub (team.ts, `pickTile`): the window, then the games in a span of their own.
+ * At 11px `近44场大乱斗里只玩了1场 · 0胜1负` takes about 170px, the tile's text about 118px: it breaks only
+ * at the `wbr` between the two, so the games go whole onto the second line. */
+.winer-card-sub--wrap {
+  white-space: normal;
+}
+
+.winer-card-sub--wrap > span {
+  white-space: nowrap;
+}
+
 .winer-card-quip,
 .winer-card-line {
   padding: 4px 12px 0;

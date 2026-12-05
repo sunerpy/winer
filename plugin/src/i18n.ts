@@ -27,18 +27,26 @@ const STRINGS = {
   pickNone: ["本英雄 近{n}场未用", "This champ: none in {n}"],
   masteryLevel: ["熟练 {level}级", "Mastery {level}"],
   masteryZero: ["熟练 0", "Mastery 0"],
-  // The kind of game a recent form is read within, after its count: `近 20 场峡谷`.
+  // The kind of game a recent form is read within, after its count: `近20场大乱斗里`.
   familyRift: ["峡谷", " Rift"],
   familyAram: ["大乱斗", " ARAM"],
   familyArena: ["斗魂竞技场", " Arena"],
+  // On their own, for the kinds the plugin cannot name: a rotating mode, every kind together.
+  familyOther: ["本模式", "This mode"],
+  familyAll: ["所有模式", "All modes"],
   // The player's card beside their line: what the line has no room for.
   cardScore: ["战力 {score}", "Form {score}"],
-  cardRecent: ["近期胜率", "Recent win rate"],
-  cardRecentSub: ["近 {n} 场{mode}", "Last {n}{mode}"],
+  cardRecent: ["近{n}场胜率", "Last {n} win rate"],
   cardKdaSub: ["近 {n} 场平均", "Over the last {n}"],
   cardPick: ["本英雄", "This champion"],
-  cardPickSub: ["{games} 场 {wins} 胜 {losses} 负", "{games} games: {wins}W {losses}L"],
-  cardPickNone: ["近 {n} 场未用", "None in the last {n}"],
+  // The champion's tile: its count under five games; under the figure, the window the games were
+  // counted within, then the games, each starting with the space that goes between the two, if any.
+  cardPickGame: ["{games}场", "{games} game"],
+  cardPickGames: ["{games}场", "{games} games"],
+  cardPickWithin: ["近{n}场{mode}里", "Last {n}{mode}:"],
+  cardPickFew: ["只玩了{games}场 · {wins}胜{losses}负", " only {games} · {wins}W {losses}L"],
+  cardPickSome: [" {games} 场 · {wins}胜{losses}负", " {games} games · {wins}W {losses}L"],
+  cardPickNone: ["没玩过", " none"],
   cardMastery: ["熟练度", "Mastery"],
   cardMasteryLevel: ["{level}级", "Level {level}"],
   masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],

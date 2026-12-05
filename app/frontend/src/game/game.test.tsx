@@ -847,9 +847,9 @@ describe("the team board's picks, mastery and ranked records", () => {
     );
     const pick = mine.getByText("其中安妮 2 场").parentElement;
     expect(pick).toHaveAttribute("title", "近期战绩的 3 场里用安妮打了 2 场：2 胜 0 负");
-    const rate = within(pick as HTMLElement).getByText("100%");
-    expect(rate, "two games say little: not coloured").toHaveClass("text-fg");
-    expect(rate).not.toHaveClass("text-win");
+    expect(pick, "two games say little: their count, without a rate").toHaveTextContent(
+      /^其中安妮 2 场$/,
+    );
     expect(mine.getByText("熟练度 24级 26.5万")).toHaveAttribute(
       "title",
       "24 级，265,400 点，2 天前用过",

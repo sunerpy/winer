@@ -79,26 +79,21 @@ export function bestRank(ranked: Ranked): { rank: Rank | null; queue: "solo" | "
 export function WinRate({
   wins,
   games,
-  plain = false,
   className,
 }: {
   wins: number;
   games: number;
-  /** Too few games to call the rate good or bad: shown in the text's own colour. */
-  plain?: boolean;
   className?: string;
 }) {
   const ratio = winRate(wins, games);
   const tone =
     ratio === null
       ? "text-fg-subtle"
-      : plain
-        ? "text-fg"
-        : ratio >= 0.55
-          ? "text-win"
-          : ratio <= 0.45
-            ? "text-loss"
-            : "text-fg";
+      : ratio >= 0.55
+        ? "text-win"
+        : ratio <= 0.45
+          ? "text-loss"
+          : "text-fg";
   return <span className={cx("mono font-medium", tone, className)}>{percent(ratio)}</span>;
 }
 
@@ -285,8 +280,9 @@ export function RankedRecordValue({ record }: { record: RankedRecord }) {
   );
 }
 
-/** The champion on a seat as its player has played it: their games and win rate with it within
- *  the recent form's window, and their mastery of it. Nothing where neither is known. */
+/** The champion on a seat as its player has played it: their games with it within the recent
+ *  form's window, with the win rate from five games on, and their mastery of it. Nothing where
+ *  neither is known. */
 export function PickSummary({ pick }: { pick: PickStats }) {
   const t = useT();
   const language = useLanguage();
@@ -305,7 +301,8 @@ export function PickSummary({ pick }: { pick: PickStats }) {
             title={t("live.pickHint", { n, champion, games, wins, losses: games - wins })}
           >
             <span className="mono">{t("live.pick", { champion, n, games })}</span>
-            <WinRate wins={wins} games={games} plain={games < TELLING_GAMES} />
+            {/* Under five games the count alone: one game reads 100% or 0%. */}
+            {games >= TELLING_GAMES && <WinRate wins={wins} games={games} />}
           </span>
         ) : (
           <span className="mono" title={t("live.pickHintNone", { n, champion })}>

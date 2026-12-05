@@ -18,8 +18,8 @@ export function formatKda(value: number): string {
   return value >= 10 ? value.toFixed(0) : value.toFixed(1);
 }
 
-/** Fewer games with a champion than this say little: their win rate is shown, but not coloured
- *  as good or bad (one game won reads 100%). */
+/** Fewer games with a champion than this say little: their count is shown, not a win rate (one
+ *  game reads 100% or 0%). */
 export const TELLING_GAMES = 5;
 
 /** Wins over games, or `null` when there is nothing to divide. */

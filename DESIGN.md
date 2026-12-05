@@ -375,8 +375,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   pills, 14px high and 10.5px bold, at most 220px: the tier filled in its tone (best `#e3bd66` on
   navy, good green, middle slate, weak amber, worst `#b8372f`, every pair ≥ 5:1), then the recent
   win rate and KDA, or once a champion is on the seat its games and win rate (`本英雄 8场 63%`) and
-  the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half,
-  neutral under 5 games. Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
+  the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half.
+  Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game reads 100% or 0%.
+  Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
   `熟练 32级` fit (215px). The note, side and party chips go between the first figure and the
   second: a full line loses its end to an ellipsis, never the tier or the first figure, and the
   card shows everything. Pointing at the line shows the player's card at once (no system tooltip
@@ -384,7 +385,11 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   room, never taking the pointer. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
   form score in `fg-muted`; then up to four tiles on `inset` (label, a mono figure 18px, what it is
-  of): recent win rate, KDA, the champion's win rate, mastery; the quip and the note's text in
+  of): the window's win rate, the label giving the count and the line under it the mode and the
+  streak (`近44场胜率`, `大乱斗 · 2 连胜`); KDA; the champion's, which counts that window only and
+  says so under it: the win rate from 5 games on (`63%`, `近44场大乱斗里 8 场 · 5胜3负`), else the
+  count (`1场`, `近44场大乱斗里只玩了1场 · 0胜1负`) or `—` (`近44场大乱斗里没玩过`), the line breaking
+  only between the window and the games; mastery. Then the quip and the note's text in
   `fg-muted`; 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
   show the same card.
 - **History in the client.** A click on a lobby member (their line or picture) or a champ-select

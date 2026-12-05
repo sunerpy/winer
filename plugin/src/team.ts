@@ -107,10 +107,8 @@ function pill(tone: PillTone, ...children: (Node | string)[]): HTMLElement {
   return h("span", { class: `winer-pill winer-pill--${tone}` }, ...children);
 }
 
-/** A win rate's pill tone: green and red away from half, as `rateClass`; a rate over a game or two
- *  (`few`) is shown, not coloured. */
-function rateTone(ratio: number | null, few = false): PillTone {
-  if (few) return "neutral";
+/** A win rate's pill tone: green and red away from half, as `rateClass`. */
+function rateTone(ratio: number | null): PillTone {
   const tone = rateClass(ratio);
   return tone === "winer-win" ? "win" : tone === "winer-loss" ? "loss" : "neutral";
 }
@@ -126,15 +124,15 @@ function tierPill(rating: SeatRating | null): HTMLElement | null {
   );
 }
 
-/** `本英雄 8场 63%`, or `本英雄 近48场未用`; nothing where the player has none of the kind of game. */
+/** `本英雄 8场 63%`; under five games the count alone, `本英雄 1场`, as one game reads 100% or 0%;
+ *  `本英雄 近48场未用`; nothing where the player has none of the kind of game. */
 function pickPill(pick: PickStats, language: Language): HTMLElement | null {
   if (pick.window === 0) return null;
   if (pick.games === 0) return pill("neutral", textWith(language, "pickNone", { n: pick.window }));
+  const games = textWith(language, "pickGames", { games: pick.games });
+  if (pick.games < TELLING_GAMES) return pill("neutral", games);
   const ratio = winRate(pick.wins, pick.games);
-  return pill(
-    rateTone(ratio, pick.games < TELLING_GAMES),
-    `${textWith(language, "pickGames", { games: pick.games })} ${percent(ratio)}`,
-  );
+  return pill(rateTone(ratio), `${games} ${percent(ratio)}`);
 }
 
 /** `熟练 32级`; `熟练 0` where the player has never earned a point with the champion. */
@@ -146,8 +144,11 @@ function masteryPill(pick: PickStats, language: Language): HTMLElement | null {
     : pill("neutral", text(language, "masteryZero"));
 }
 
-/** The words a recent form is read within, after its count: `近 20 场峡谷`. */
-function familyWord(family: PlayerSummary["recent"]["family"], language: Language): string {
+type Family = PlayerSummary["recent"]["family"];
+
+/** The kind of game a recent form is read within, after its count: `近20场大乱斗里`; nothing for a
+ *  rotating mode, which the plugin cannot name, nor for a form over every kind. */
+function familyWord(family: Family, language: Language): string {
   return family === "rift"
     ? text(language, "familyRift")
     : family === "aram"
@@ -157,14 +158,58 @@ function familyWord(family: PlayerSummary["recent"]["family"], language: Languag
         : "";
 }
 
+/** The kind on its own, as the recent tile's sub starts: `大乱斗`, else `本模式` for a rotating
+ *  mode and `所有模式` for a form over every kind. */
+function familyName(family: Family, language: Language): string {
+  if (family === "other") return text(language, "familyOther");
+  if (family === null) return text(language, "familyAll");
+  return familyWord(family, language).trim();
+}
+
 /** One of the card's figures: what it is, the figure, and what it is of. */
-function tile(label: string, figure: string, sub: string, tone = ""): HTMLElement {
+function tile(label: string, figure: string, sub: string | HTMLElement, tone = ""): HTMLElement {
   return h(
     "div",
     { class: "winer-card-tile" },
     h("span", { class: "winer-card-label" }, label),
     h("span", { class: tone ? `winer-card-figure ${tone}` : "winer-card-figure" }, figure),
-    h("span", { class: "winer-card-sub" }, sub),
+    typeof sub === "string" ? h("span", { class: "winer-card-sub" }, sub) : sub,
+  );
+}
+
+/** The champion's tile: from five games on the win rate (`63%`, coloured), under five the count
+ *  (`1场`), as one game reads 100% or 0%, and `—` for none; under it the window the games were
+ *  counted within (`近44场大乱斗里`), then the games (`只玩了1场 · 0胜1负`). Where the two are wider
+ *  than the tile, as they are in Chinese with a mode, the games go whole onto a second line
+ *  (`style.css`) rather than break inside their figures or lose them to an ellipsis. */
+function pickTile(pick: PickStats, family: Family, language: Language): HTMLElement {
+  const label = text(language, "cardPick");
+  const within = textWith(language, "cardPickWithin", {
+    n: pick.window,
+    mode: familyWord(family, language),
+  });
+  const sub = (games: string) =>
+    h(
+      "span",
+      { class: "winer-card-sub winer-card-sub--wrap" },
+      within,
+      h("wbr"),
+      h("span", {}, games),
+    );
+  const counts = { games: pick.games, wins: pick.wins, losses: pick.games - pick.wins };
+  if (pick.games === 0) return tile(label, "—", sub(text(language, "cardPickNone")));
+  if (pick.games < TELLING_GAMES)
+    return tile(
+      label,
+      textWith(language, pick.games === 1 ? "cardPickGame" : "cardPickGames", counts),
+      sub(textWith(language, "cardPickFew", counts)),
+    );
+  const ratio = winRate(pick.wins, pick.games);
+  return tile(
+    label,
+    percent(ratio),
+    sub(textWith(language, "cardPickSome", counts)),
+    rateClass(ratio),
   );
 }
 
@@ -192,8 +237,9 @@ function rankPart(
 
 /** A player's card beside their line (`card.ts`): who they are, their tier and title, the chips
  *  their line has (note, side, party), the rank and form score; then the figures as tiles, the
- *  recent win rate and KDA, and once they have a champion their games and mastery with it; the
- *  tier's quip, the note's text, and what a click does. `null` for a seat without stats. */
+ *  win rate over the window (`近44场胜率`, the mode and the streak under it) and KDA, and once they
+ *  have a champion their games and mastery with it; the tier's quip, the note's text, and what a
+ *  click does. `null` for a seat without stats. */
 export function seatCard(
   seat: Seat,
   language: Language,
@@ -213,15 +259,13 @@ export function seatCard(
   const tiles: HTMLElement[] = [];
   if (form.games > 0) {
     const ratio = winRate(form.wins, form.games);
-    const span = textWith(language, "cardRecentSub", {
-      n: form.games,
-      mode: familyWord(form.family, language),
-    });
     tiles.push(
       tile(
-        text(language, "cardRecent"),
+        textWith(language, "cardRecent", { n: form.games }),
         percent(ratio),
-        [span, streakLabel(form.streak, language)].filter(Boolean).join(" · "),
+        [familyName(form.family, language), streakLabel(form.streak, language)]
+          .filter(Boolean)
+          .join(" · "),
         rateClass(ratio),
       ),
       tile(
@@ -232,28 +276,7 @@ export function seatCard(
     );
   }
   const pick = seat.pick;
-  if (pick && pick.window > 0) {
-    const ratio = winRate(pick.wins, pick.games);
-    tiles.push(
-      pick.games > 0
-        ? tile(
-            text(language, "cardPick"),
-            percent(ratio),
-            textWith(language, "cardPickSub", {
-              games: pick.games,
-              wins: pick.wins,
-              losses: pick.games - pick.wins,
-            }),
-            // A rate over a game or two is shown, not coloured.
-            pick.games < TELLING_GAMES ? "" : rateClass(ratio),
-          )
-        : tile(
-            text(language, "cardPick"),
-            "—",
-            textWith(language, "cardPickNone", { n: pick.window }),
-          ),
-    );
-  }
+  if (pick && pick.window > 0) tiles.push(pickTile(pick, form.family, language));
   const mastery = pick?.mastery;
   if (mastery)
     tiles.push(

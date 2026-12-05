@@ -327,15 +327,16 @@ describe("team", () => {
     expect(card?.querySelector(".winer-card-meta")?.textContent).toBe(
       "单双排 钻石 II · 19 场，胜率 53% · 战力 6.8",
     );
+    // A form over every kind of game says so where a mode would go.
     expect(tiles(card)).toEqual([
-      ["近期胜率", "60%", "近 20 场 · 3 连胜"],
+      ["近20场胜率", "60%", "所有模式 · 3 连胜"],
       ["KDA", "6.0", "近 20 场平均"],
-      ["本英雄", "63%", "8 场 5 胜 3 负"],
+      ["本英雄", "63%", "近20场里 8 场 · 5胜3负"],
       ["熟练度", "24级", "41.2万 · 3 天前"],
     ]);
     expect(card?.querySelector(".winer-card-foot")?.textContent).toBe("点击查看完整战绩");
     expect(tiles(seatCard(unplayed, "zh-CN", null, now)).slice(2)).toEqual([
-      ["本英雄", "—", "近 20 场未用"],
+      ["本英雄", "—", "近20场里没玩过"],
       ["熟练度", "0", "这个号还没用这个英雄得过熟练度"],
     ]);
     expect(
@@ -346,11 +347,11 @@ describe("team", () => {
       ...picked,
       stats: aram ? { ...aram, recent: { ...aram.recent, family: "aram" } } : picked.stats,
     };
-    expect(tiles(seatCard(inAram, "zh-CN", null, now))[0]?.[2]).toBe("近 20 场大乱斗 · 3 连胜");
+    expect(tiles(seatCard(inAram, "zh-CN", null, now))[0]?.[2]).toBe("大乱斗 · 3 连胜");
     expect(tiles(seatCard(inAram, "en", null, now))[0]).toEqual([
-      "Recent win rate",
+      "Last 20 win rate",
       "60%",
-      "Last 20 ARAM · 3W streak",
+      "ARAM · 3W streak",
     ]);
     expect(lines[0]?.querySelector(".winer-pill--win")?.textContent, "eight games: coloured").toBe(
       "本英雄 8场 63%",
@@ -358,19 +359,21 @@ describe("team", () => {
     expect(lines[0]?.querySelector(".winer-pill--gold")?.textContent).toBe("熟练 24级");
     const once: Seat = { ...picked, pick: { ...picked.pick!, games: 1, wins: 1 } };
     decorateRows(document, view([once]), "zh-CN");
-    const pill = [...document.querySelectorAll(".winer-inline .winer-pill")].find(
-      (span) => span.textContent === "本英雄 1场 100%",
+    const pill = [...document.querySelectorAll(".winer-inline .winer-pill")].find((span) =>
+      span.textContent?.startsWith("本英雄"),
     );
-    expect(
-      pill?.classList.contains("winer-pill--neutral"),
-      "one game won: shown, not coloured",
-    ).toBe(true);
-    expect(tiles(seatCard(once, "zh-CN", null, now))[2]?.[1]).toBe("100%");
+    expect(pill?.textContent, "one game won: its count, not 100%").toBe("本英雄 1场");
+    expect(pill?.classList.contains("winer-pill--neutral")).toBe(true);
+    expect(tiles(seatCard(once, "zh-CN", null, now))[2]).toEqual([
+      "本英雄",
+      "1场",
+      "近20场里只玩了1场 · 1胜0负",
+    ]);
     expect(
       seatCard(once, "zh-CN", null, now)
         ?.querySelectorAll(".winer-card-tile")[2]
         ?.querySelector(".winer-win"),
-      "nor in the card",
+      "nor a rate in the card",
     ).toBeNull();
     // A Flex game shows the Flex rank, unranked included, with a champion or without one: in the
     // card, the line has no room for it.
@@ -401,6 +404,102 @@ describe("team", () => {
     expect(lineKey(picked, "zh-CN"), "mastery read later rewrites it").not.toBe(
       lineKey({ ...picked, pick: { ...picked.pick!, mastery: null } }, "zh-CN"),
     );
+  });
+
+  it("says what the champion's games were counted within, and counts them under five", () => {
+    // The owner's card in an ARAM champ select (2026-12-05): one Ezreal game among the 44 counted,
+    // lost, read 本英雄 0%, while their Ezreal record over every game is 16 wins and 12 losses.
+    document.body.replaceChildren(partyRows(1));
+    const now = Date.now();
+    const form = summary(23, 44, 2);
+    const me: Seat = {
+      ...seat({ state: "ready", ...form, recent: { ...form.recent, family: "aram" } }, 81),
+      isSelf: true,
+      pick: {
+        championId: 81,
+        games: 1,
+        wins: 0,
+        window: 44,
+        mastery: { level: 9, points: 61_300, lastPlayed: 0 },
+      },
+    };
+    decorateRows(document, view([me]), "zh-CN");
+    const pills = [...document.querySelectorAll(".winer-inline .winer-pill")];
+    expect(pills.map((pill) => pill.textContent)).toEqual(["本英雄 1场", "熟练 9级"]);
+    expect(pills[0]?.classList.contains("winer-pill--neutral"), "a count has no tone").toBe(true);
+    const card = seatCard(me, "zh-CN", null, now);
+    expect(tiles(card)).toEqual([
+      ["近44场胜率", "52%", "大乱斗 · 2 连胜"],
+      ["KDA", "6.0", "近 44 场平均"],
+      ["本英雄", "1场", "近44场大乱斗里只玩了1场 · 0胜1负"],
+      ["熟练度", "9级", "6.1万"],
+    ]);
+    const pickTile = card?.querySelectorAll(".winer-card-tile")[2];
+    expect(pickTile?.querySelector(".winer-card-figure")?.className, "a count: no tone").toBe(
+      "winer-card-figure",
+    );
+    // Longer than a tile: the scope keeps the first line, and the games go whole onto the next.
+    const sub = pickTile?.querySelector(".winer-card-sub");
+    expect(sub?.classList.contains("winer-card-sub--wrap")).toBe(true);
+    expect(sub?.querySelector("wbr")).not.toBeNull();
+    expect(sub?.querySelector("span")?.textContent).toBe("只玩了1场 · 0胜1负");
+    expect(tiles(seatCard(me, "en", null, now))).toEqual([
+      ["Last 44 win rate", "52%", "ARAM · 2W streak"],
+      ["KDA", "6.0", "Over the last 44"],
+      ["This champion", "1 game", "Last 44 ARAM: only 1 · 0W 1L"],
+      ["Mastery", "Level 9", "61.3k"],
+    ]);
+
+    // From five games on, the rate, coloured as before; with none, the same scope.
+    const often: Seat = { ...me, pick: { ...me.pick!, games: 8, wins: 5 } };
+    expect(tiles(seatCard(often, "zh-CN", null, now))[2]).toEqual([
+      "本英雄",
+      "63%",
+      "近44场大乱斗里 8 场 · 5胜3负",
+    ]);
+    expect(
+      seatCard(often, "zh-CN", null, now)
+        ?.querySelectorAll(".winer-card-tile")[2]
+        ?.querySelector(".winer-card-figure.winer-win"),
+    ).not.toBeNull();
+    expect(tiles(seatCard(often, "en", null, now))[2]).toEqual([
+      "This champion",
+      "63%",
+      "Last 44 ARAM: 8 games · 5W 3L",
+    ]);
+    const twice: Seat = { ...me, pick: { ...me.pick!, games: 2, wins: 1 } };
+    expect(tiles(seatCard(twice, "en", null, now))[2]?.[1]).toBe("2 games");
+    const never: Seat = { ...me, pick: { ...me.pick!, games: 0, wins: 0 } };
+    expect(tiles(seatCard(never, "zh-CN", null, now))[2]).toEqual([
+      "本英雄",
+      "—",
+      "近44场大乱斗里没玩过",
+    ]);
+    expect(tiles(seatCard(never, "en", null, now))[2]?.[2]).toBe("Last 44 ARAM: none");
+
+    // A rotating mode, which the plugin cannot name.
+    const urf: Seat = {
+      ...me,
+      stats: { state: "ready", ...form, recent: { ...form.recent, family: "other" } },
+    };
+    expect(tiles(seatCard(urf, "zh-CN", null, now)).map((tile) => tile[2])).toEqual([
+      "本模式 · 2 连胜",
+      "近 44 场平均",
+      "近44场里只玩了1场 · 0胜1负",
+      "6.1万",
+    ]);
+    expect(tiles(seatCard(urf, "en", null, now))[0]?.[2]).toBe("This mode · 2W streak");
+
+    // No games of the kind: no figures of them, and the card says so, as before.
+    const none = summary(0, 0, 0);
+    const fresh: Seat = {
+      ...me,
+      stats: { state: "ready", ...none, recent: { ...none.recent, family: "aram" } },
+      pick: { ...me.pick!, games: 0, wins: 0, window: 0 },
+    };
+    const freshCard = seatCard(fresh, "zh-CN", null, now);
+    expect(tiles(freshCard)).toEqual([["熟练度", "9级", "6.1万"]]);
+    expect(freshCard?.querySelector(".winer-card-line")?.textContent).toBe("近期没有对局");
   });
 
   it("names hidden players in the panel", () => {

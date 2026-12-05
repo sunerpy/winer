@@ -10,7 +10,8 @@ One row per player:
   the champion on the seat: how many of the recent games the player played it in and their win
   rate with it ("Ahri in 12 67%"), and their mastery level and points with it; hover for the wins
   and losses and when they last played it. Mastery 0 means the account has never earned mastery
-  with the champion; the champion's win rate over fewer than 5 games is not coloured. Under the tier is its
+  with the champion; under 5 games with the champion the line gives the count alone ("Ahri in 1"),
+  not a win rate. Under the tier is its
   quip. Teammates whose names ranked champ select hides get the same: recent form, their
   champion's games and win rate, and their mastery; where winer can tell who they are, it shows
   their name, which the client itself hides. A seat whose player cannot be told shows as "Hidden
