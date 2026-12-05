@@ -1677,7 +1677,7 @@ export const zhCN = {
   "ability.hint.control": "控制时长 {value} 秒/分 · 样本平均 {average}",
   "ability.hint.defense": "承伤占本方 {value} · 样本平均 {average}",
   "ability.footnote":
-    "样本平均 · {platform} · {date} · {games} 局：winer 自己抽样的{mode}对局，不是全服数据。刻度是百分位：这些对局按职责拼成 50 局一组的平均，六个职责各占六分之一，看你高过其中多少，50 在中间（对局来自 {players} 名抽样玩家）；不满 {window} 局时，每项先向职责的样本平均收拢，局数越少收得越多；每个职责满 {min} 局才画。",
+    "样本平均 · {platform} · {date} · {games} 局：winer 自己抽样的{mode}对局，不是全服数据。刻度是百分位：这些对局按职责拼成 50 局一组的平均，六个职责各占六分之一，看这位玩家高过其中多少，50 在中间（对局来自 {players} 名抽样玩家）；不满 {window} 局时，每项先向职责的样本平均收拢，局数越少收得越多；每个职责满 {min} 局才画。",
   "ability.loading": "正在读取{mode}的对局",
   "ability.loadFailed": "能力评价没有读到",
   "ability.noGames": "没有计入的{mode}对局",

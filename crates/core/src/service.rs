@@ -286,8 +286,9 @@ impl HistoryServer {
     }
 }
 
-/// Reads of the same page one at a time: a second asks for the page only after the first has kept
-/// it, and then finds it kept. By key, each a page of one history (`hold`).
+/// Reads of the same page one at a time: a second that finds nothing kept waits for the first, then
+/// looks again, and reads only what the first did not keep. By key, each a page of one history
+/// (`hold`); a reader looks before it waits, so a page kept is never waited for.
 #[derive(Default)]
 struct Flights(Mutex<HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>);
 
@@ -670,11 +671,24 @@ impl Service {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        let _read = self.inner.reads.hold(format!("h/{puuid}@{begin}")).await;
-        let kept = lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
+        let look = || lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
+        // A page kept is taken at once; else one read of it at a time (`Flights`), the next one
+        // finding what that kept.
+        let mut _read = None;
+        let mut kept = look();
+        if kept.is_none() {
+            _read = Some(
+                self.inner
+                    .reads
+                    .hold(format!("h/{puuid}@{begin}+{count}"))
+                    .await,
+            );
+            kept = look();
+        }
         let page = match kept {
             Some(page) => page,
             None => {
+                let started = Instant::now();
                 let history_server = &self.inner.history_server;
                 let server = match shard(&client).await {
                     None => None,
@@ -693,11 +707,12 @@ impl Service {
                 };
                 let (page, keep) = fetch_history(&client, server, puuid, &me, begin, count).await?;
                 if keep {
-                    lock(&self.inner.history).put_page(
+                    lock(&self.inner.history).put_read(
                         &me,
                         puuid,
                         begin,
                         page.clone(),
+                        started,
                         Instant::now(),
                     );
                 }
@@ -3277,7 +3292,7 @@ impl Service {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        lock(&self.inner.history).expire_newest([puuid]);
+        lock(&self.inner.history).expire_newest([puuid], Instant::now());
         self.expire_abilities(&[puuid]);
         // Aged just past the window's freshness, not cleared as after a game: champ select and the
         // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
@@ -3293,7 +3308,7 @@ impl Service {
     /// `puuids`' newest pages and records on the connected shard are asked for again by the next
     /// view or request that shows them; a view keeps the record it has until the new one arrives.
     fn expire_players(&self, puuids: &[impl AsRef<str>]) {
-        lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref));
+        lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref), Instant::now());
         self.expire_abilities(puuids);
         let mut players = lock(&self.inner.players);
         for puuid in puuids {

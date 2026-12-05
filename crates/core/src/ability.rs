@@ -14,8 +14,9 @@
 //!   team's damage taken and mitigated, averaged over the games;
 //! - where fewer than fifty games were read, each figure drawn toward the role's sample average as
 //!   far as so few games say ([`shrink`]), then placed on the tab's scale ([`percentile`]): the
-//!   share of the sample's players whose fifty-game average on that axis it stands above, the six
-//!   roles counted alike;
+//!   share of the tab's reference players whose fifty-game average on that axis it stands above,
+//!   each such average put together from the sample's games of a role with the spread measured
+//!   between players, the six roles counted alike;
 //! - the average line: the role's sample average, placed on the same scale in the table already.
 //!
 //! The sample is a table shipped inside winer, `data/ability-table.json`, read once ([`table`]):
@@ -516,9 +517,10 @@ pub struct RoleGames {
 #[serde(rename_all = "camelCase")]
 pub struct AbilityAxis {
     pub key: AbilityKey,
-    /// 0 to 100: the share of the tab's sampled players (each one's fifty games of a role) whose
-    /// average the player's stands above, fewer deaths standing higher; under fifty games read,
-    /// the figure drawn toward the role's average first ([`shrink`]).
+    /// 0 to 100: the share of the tab's reference players (fifty-game averages put together from
+    /// the sample's games of a role, the six roles a sixth each) whose average the player's stands
+    /// above, fewer deaths standing higher; under fifty games read, the figure drawn toward the
+    /// role's average first ([`shrink`]).
     pub value: f64,
     /// The role's sample average on the same scale.
     pub average: f64,
@@ -593,8 +595,9 @@ pub struct TabTable {
     pub sample: SampleTable,
     /// By axis: how many games it takes before a player's own say as much as the role's average.
     pub shrink: HashMap<String, f64>,
-    /// By axis: the value at each percentile, 0 to 100, of the sampled players' fifty-game
-    /// averages, the six roles counted alike. Survival's are deaths.
+    /// By axis: the value at each percentile, 0 to 100, of the reference players' fifty-game
+    /// averages (put together from the sample's games of each role), the six roles counted alike.
+    /// Survival's are deaths.
     pub grid: HashMap<String, Vec<f64>>,
     /// By role.
     pub roles: HashMap<String, RoleTable>,

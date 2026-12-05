@@ -228,6 +228,32 @@ describe("AbilityCard", () => {
     expect(asked[1]).toEqual({ puuid: "demo-me", mode: "hextech", role: null });
   });
 
+  it("keeps no answer read before the catalog came again as one read after it", async () => {
+    const answers: { resolve: (view: AbilityView) => void }[] = [];
+    const { backend, asked } = backendWith(() => {
+      const answer = deferred<AbilityView>();
+      answers.push(answer);
+      return answer.promise;
+    });
+    const store = new AppStore(backend);
+    await store.start();
+    render(
+      <StoreContext value={store}>
+        <AbilityCard puuid="demo-me" isMe />
+      </StoreContext>,
+    );
+    await waitFor(() => expect(asked).toHaveLength(1));
+    // The first answer lands as the catalog comes again: the card is read again with it…
+    await act(async () => {
+      answers[0]!.resolve(demoAbility("demo-me", "hextech", null));
+      await store.loadCatalog();
+    });
+    await waitFor(() => expect(asked).toHaveLength(2));
+    // …and draws that answer, not the first.
+    await act(async () => answers[1]!.resolve(demoAbility("demo-me", "hextech", "support")));
+    expect(await screen.findByText("我 · 辅助 18 局")).toBeInTheDocument();
+  });
+
   it("draws no radar from fewer than five games of the role", async () => {
     const { user } = await renderCard(backendWith().backend);
     await screen.findByRole("img", { name: /^能力图/ });

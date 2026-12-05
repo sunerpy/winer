@@ -1722,9 +1722,10 @@ export type RoleGames = { role: Role, games: number, };
 
 export type AbilityAxis = { key: AbilityKey, 
 /**
- * 0 to 100: the share of the tab's sampled players (each one's fifty games of a role) whose
- * average the player's stands above, fewer deaths standing higher; under fifty games read,
- * the figure drawn toward the role's average first ([`shrink`]).
+ * 0 to 100: the share of the tab's reference players (fifty-game averages put together from
+ * the sample's games of a role, the six roles a sixth each) whose average the player's stands
+ * above, fewer deaths standing higher; under fifty games read, the figure drawn toward the
+ * role's average first ([`shrink`]).
  */
 value: number, 
 /**

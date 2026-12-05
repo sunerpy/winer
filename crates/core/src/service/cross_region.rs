@@ -92,11 +92,12 @@ impl RegionalHistory {
     /// the next request for them; the older pages stay. A shard never read has nothing to refresh.
     fn refresh(&mut self, platform: &str, puuid: &str) {
         if let Some(region) = self.regions.get_mut(platform) {
-            region.history.expire_newest([puuid]);
+            let now = Instant::now();
+            region.history.expire_newest([puuid], now);
             let keys: Vec<String> = super::ability::keys(puuid).collect();
             region
                 .ability
-                .expire_newest(keys.iter().map(String::as_str));
+                .expire_newest(keys.iter().map(String::as_str), now);
             region.records.remove(puuid);
         }
     }
@@ -540,16 +541,25 @@ impl Service {
     ) -> Result<HistoryPage, CoreError> {
         segment(puuid)?;
         let count = count.clamp(1, HISTORY_PAGE);
-        let flight = format!("rh/{}/{puuid}@{begin}", context.platform);
-        let _read = self.inner.reads.hold(flight).await;
-        let kept = lock(&self.inner.regional_history)
-            .region_for(&context.viewer, &context.platform)?
-            .history
-            .page(&context.viewer, puuid, begin, count, Instant::now());
+        let look = || -> Result<Option<HistoryPage>, CoreError> {
+            Ok(lock(&self.inner.regional_history)
+                .region_for(&context.viewer, &context.platform)?
+                .history
+                .page(&context.viewer, puuid, begin, count, Instant::now()))
+        };
+        // As `Service::match_history`: a page kept at once, else one read of it at a time.
+        let mut _read = None;
+        let mut kept = look()?;
+        if kept.is_none() {
+            let flight = format!("rh/{}/{puuid}@{begin}+{count}", context.platform);
+            _read = Some(self.inner.reads.hold(flight).await);
+            kept = look()?;
+        }
         if let Some(page) = kept {
             self.same_account(&context.client, &context.viewer)?;
             return Ok(page);
         }
+        let started = Instant::now();
         // Deliberately no LCU fallback: a local page belongs to a different shard.
         let (page, more) = history_page(
             |begin, count| shard_page(&context.server, &context.shard, puuid, None, begin, count),
@@ -569,9 +579,14 @@ impl Service {
         for game in page.entries.iter().flatten() {
             region.remember_names(game);
         }
-        region
-            .history
-            .put_page(&context.viewer, puuid, begin, page.clone(), Instant::now());
+        region.history.put_read(
+            &context.viewer,
+            puuid,
+            begin,
+            page.clone(),
+            started,
+            Instant::now(),
+        );
         Ok(page)
     }
 
@@ -782,11 +797,11 @@ impl Service {
                         count,
                     )
                 },
-                |page| {
+                |page, started| {
                     lock(cache)
                         .region_for(viewer, &context.platform)?
                         .ability
-                        .put_page(viewer, &key, begin, page.clone(), Instant::now());
+                        .put_read(viewer, &key, begin, page.clone(), started, Instant::now());
                     Ok(())
                 },
             )

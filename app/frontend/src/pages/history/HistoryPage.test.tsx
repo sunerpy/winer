@@ -129,19 +129,30 @@ const begins = (call: { mock: { calls: unknown[][] } }) =>
     .filter(([name]) => name === "get_match_history")
     .map(([, args]) => (args as { begin: number }).begin);
 
-/** A page body `width` px wide: below 932px the page is one column. */
-function contentWidth(width: number) {
+/** A page body `width` px wide: below 932px the page is one column. Returns a way to make the body
+ *  another width, as a window being resized does. */
+function contentWidth(width: number): (next: number) => void {
+  const observed: { target: Element; observer: ResizeObserver; report: ResizeObserverCallback }[] =
+    [];
+  const report = (entry: (typeof observed)[number], at: number) =>
+    entry.report(
+      [
+        {
+          target: entry.target,
+          contentRect: { width: at, height: 600 },
+        } as unknown as ResizeObserverEntry,
+      ],
+      entry.observer,
+    );
   class Observer {
     readonly #report: ResizeObserverCallback;
     constructor(report: ResizeObserverCallback) {
       this.#report = report;
     }
     observe(target: Element) {
-      const entry = {
-        target,
-        contentRect: { width, height: 600 },
-      } as unknown as ResizeObserverEntry;
-      this.#report([entry], this as unknown as ResizeObserver);
+      const entry = { target, observer: this as unknown as ResizeObserver, report: this.#report };
+      observed.push(entry);
+      report(entry, width);
     }
     unobserve() {}
     disconnect() {}
@@ -150,6 +161,9 @@ function contentWidth(width: number) {
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
+  return (next) => {
+    for (const entry of observed) report(entry, next);
+  };
 }
 
 const list = () => screen.getByRole("listbox", { name: zhCN["history.list"] });
@@ -601,6 +615,24 @@ describe("the History page", () => {
     // Back to the games, the list as it was.
     await user.click(within(views).getByRole("radio", { name: zhCN["history.games"] }));
     expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+  });
+
+  it("keeps the toolbar on 能力 when a game opened wide is left in one column", async () => {
+    const resize = contentWidth(1232);
+    const games = await myGames();
+    const { user } = await renderPage({ page: "history", gameId: games[2]!.gameId });
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const views = () => screen.queryByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(views()!).getByRole("radio", { name: zhCN["history.ability"] }));
+    await screen.findByRole("img", { name: /^能力图/ });
+    act(() => resize(728));
+    expect(views(), "the views can still be switched").not.toBeNull();
+    // Back to the games in one column: the game opened has its own way back.
+    await user.click(within(views()!).getByRole("radio", { name: zhCN["history.games"] }));
+    expect(
+      await screen.findByRole("button", { name: zhCN["history.backToList"] }),
+    ).toBeInTheDocument();
+    expect(views()).toBeNull();
   });
 
   it("still reads the newest games for a 刷新战绩 pressed while an earlier re-read was on its way", async () => {

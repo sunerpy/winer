@@ -429,20 +429,26 @@ export function AbilityCard({
   const cached = mode === null || read === null ? undefined : kept.get(keyOf(read, mode, role));
   const request = useAsync(
     () =>
-      store.backend.call("get_ability", {
-        puuid: puuid ?? "",
-        mode,
-        role,
-        ...regionArgs(platformId),
-      }),
+      store.backend
+        .call("get_ability", {
+          puuid: puuid ?? "",
+          mode,
+          role,
+          ...regionArgs(platformId),
+        })
+        .then((view) => ({ read, view })),
     [store, puuid, platformId, mode, role, read],
     puuid !== undefined && read !== null && cached === undefined,
   );
-  // A late answer for another tab or chip than the one chosen now is not this one's.
+  // A late answer for another read, tab or chip than the one now is not this one's: one read
+  // before the catalog came again is not kept as one read after.
   const data = request.data;
   const answered =
-    data && (mode === null || data.mode === mode) && (role === null || data.role === role)
-      ? data
+    data &&
+    data.read === read &&
+    (mode === null || data.view.mode === mode) &&
+    (role === null || data.view.role === role)
+      ? data.view
       : undefined;
   const view = cached ?? answered;
   // The tab shown: the one chosen, else the one the core opened the card on.
