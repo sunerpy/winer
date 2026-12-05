@@ -84,7 +84,8 @@ game started and its full length. With one column, each row also shows the summo
 runes (augments in Hextech ARAM and Arena), and the items, CS and damage where there is room.
 
 - **MVP / SVP**: the MVP is the best score on the winning side, marked in the gold of winer's logo
-  whatever the theme and accent; the SVP is the best on the losing side, in grey. In the list it
+  whatever the theme and accent; the SVP is the best on the losing side, in grey. Scores show one
+  decimal: of two players shown at the same score, the award goes to the one who scored higher. In the list it
   follows the result; for the selected game it sits on top of the grade crest in **This game**, and
   after the name on the scoreboard. The list, **This game**, the scoreboard and the share cards
   score a game from the same copy of it, so its scores, grades, MVP and SVP agree everywhere: a

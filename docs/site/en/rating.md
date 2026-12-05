@@ -308,7 +308,7 @@ whose game average is below 1 is left out (vision in ARAM, for example).
 
 WeGame does not publish how it scores. winer's weights were fitted on games WeGame scored, so that
 winer's MVP and SVP are WeGame's as often as possible: in 126 Summoner's Rift games (ranked and
-normal) the MVP matches in 85% and the SVP in 83%; in 139 Hextech ARAM games, 80% and 73%. With the
+normal) the MVP matches in 86% and the SVP in 83%; in 139 Hextech ARAM games, 79% and 74%. With the
 earlier single set of weights for every mode these were 68% / 58% and 68% / 56%. WeGame is said to
 compare a player with others on the same champion, which one game cannot show; most of the rest is
 there.
@@ -372,7 +372,8 @@ the line was worth), goes into
 6.0: 1.25 averages score 8.0, 1.5 score 9.2, 0.75 score 3.6, half of one 1.7; the most is 10.
 
 - **MVP**: the best score on the winning side; **SVP**: the best on the losing side. It needs one
-  winning and one losing side; a tie goes to the earlier line. The MVP is marked in the gold of
+  winning and one losing side. It is decided on the scores as scored, so of two players shown at the
+  same tenth the one who scored higher gets it; an exact tie goes to the earlier line. The MVP is marked in the gold of
   winer's logo and the SVP in grey: after the result in the history list, on top of the grade crest
   in **This game**, and after the name on the scoreboard.
 - **Game grade**:

@@ -5879,21 +5879,25 @@ mod tests {
             .expect("the game is listed")
             .line;
         let svp = Some(crate::view::Award::Svp);
+        // The healer and the side's best both show 7.2 (7.172 and 7.197): the award goes to the
+        // higher score as scored, not to the earlier line.
         assert_eq!(
             (row.score, row.grade, row.award),
-            (Some(7.2), Some(2), svp),
-            "the list scores the server's copy: 7.2, an A, the SVP on a tie, the earlier line"
+            (Some(7.2), Some(2), None),
+            "the list scores the server's copy: 7.2, an A, and the SVP is the other 7.2"
         );
         let detail = service.match_detail(id).await.unwrap();
         assert_eq!(healer_line(&detail), (row.score, row.grade, row.award));
-        let svps: Vec<&str> = detail
+        let svps: Vec<(&str, Option<f64>)> = detail
             .teams
             .iter()
             .flat_map(|team| &team.players)
             .filter(|line| line.award == svp)
-            .map(|line| line.puuid.as_str())
+            .map(|line| (line.puuid.as_str(), line.score))
             .collect();
-        assert_eq!(svps, [HEALER], "one SVP, the list's");
+        assert_eq!(svps.len(), 1, "one SVP");
+        assert_ne!(svps[0].0, HEALER, "not the healer, listed first");
+        assert_eq!(svps[0].1, Some(7.2), "the other 7.2");
         assert!(
             !lock(&asked).contains(&games_path),
             "drawn from the page, not asked of the client"

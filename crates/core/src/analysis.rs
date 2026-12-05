@@ -709,7 +709,8 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
         .first()
         .is_some_and(|participant| is_remake(game, participant));
     if !remake {
-        let scores = rating::game_scores(
+        // Shown to a tenth, awarded as scored: of two lines shown at 7.2 the better is the MVP.
+        let exact = rating::exact_scores(
             &placed
                 .iter()
                 .map(|(_, _, contribution)| *contribution)
@@ -717,14 +718,13 @@ pub fn match_detail(game: &Game, roles: &Roles) -> MatchDetail {
             rating::Scoring::of(&game.game_mode),
         );
         let won: Vec<bool> = placed.iter().map(|(team, _, _)| teams[*team].win).collect();
-        for (((team, slot, _), score), award) in placed
-            .iter()
-            .zip(&scores)
-            .zip(rating::awards(&scores, &won))
+        for (((team, slot, _), exact_score), award) in
+            placed.iter().zip(&exact).zip(rating::awards(&exact, &won))
         {
+            let score = rating::shown(*exact_score);
             let line = &mut teams[*team].players[*slot];
-            line.score = Some(*score);
-            line.grade = Some(rating::grade(*score, &rating::GAME_GRADES));
+            line.score = Some(score);
+            line.grade = Some(rating::grade(score, &rating::GAME_GRADES));
             line.award = award;
         }
         if game.participants.len() > 1 {

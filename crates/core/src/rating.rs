@@ -227,6 +227,11 @@ fn round1(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
+/// A game's score as shown: to a tenth, as [`game_scores`] gives it.
+pub fn shown(score: f64) -> f64 {
+    round1(score)
+}
+
 /// Each player's score in one game, in the order given, under `scoring`.
 ///
 /// Every part is the player's value over the game's per-player average, capped at [`CAP`]; the
@@ -234,8 +239,18 @@ fn round1(value: f64) -> f64 {
 /// weights is how many "average players" the line was worth, and the logistic
 /// `10 / (1 + e^(−k·(x − c)))` maps that onto 0–10: one average at 6.0, 1.25 at 8.0, 1.5 at 9.2,
 /// 0.75 at 3.6 and half of one at 1.7. No line can score past 10. Healing and shielding on
-/// teammates above the game's average adds to the weighted parts ([`HEALING`]).
+/// teammates above the game's average adds to the weighted parts ([`HEALING`]). Rounded to a tenth,
+/// as shown; [`exact_scores`] gives them as scored.
 pub fn game_scores(players: &[Contribution], scoring: &Scoring) -> Vec<f64> {
+    exact_scores(players, scoring)
+        .into_iter()
+        .map(round1)
+        .collect()
+}
+
+/// [`game_scores`] before rounding: what [`awards`] is decided on, so two lines shown at the same
+/// tenth go to the better of them rather than to the earlier.
+pub fn exact_scores(players: &[Contribution], scoring: &Scoring) -> Vec<f64> {
     if players.is_empty() {
         return Vec::new();
     }
@@ -250,7 +265,7 @@ pub fn game_scores(players: &[Contribution], scoring: &Scoring) -> Vec<f64> {
     }
     players
         .iter()
-        .map(|player| round1(line_score(player, &average, scoring)))
+        .map(|player| line_score(player, &average, scoring))
         .collect()
 }
 
@@ -333,7 +348,8 @@ pub fn lite_score(player: &Contribution, game_mode: &str, seconds: i64) -> Optio
 }
 
 /// The best score of the winning side is the MVP and the best of the losing side the SVP. Needs
-/// exactly one winning and one losing side; a draw of scores goes to the earlier line.
+/// exactly one winning and one losing side; a draw of scores goes to the earlier line. Give it the
+/// scores as scored ([`exact_scores`]): rounded, two lines shown at the same tenth would draw.
 pub fn awards(scores: &[f64], won: &[bool]) -> Vec<Option<Award>> {
     let best = |side: bool| {
         (0..scores.len())
@@ -1207,7 +1223,8 @@ mod tests {
                 })
                 .collect();
             let won: Vec<bool> = game.iter().map(|row| row[0] == 1).collect();
-            let scores = game_scores(&players, scoring);
+            // As the scoreboard awards them: on the scores as scored.
+            let scores = exact_scores(&players, scoring);
             for (row, award) in game.iter().zip(awards(&scores, &won)) {
                 match award {
                     Some(Award::Mvp) => mvp += i32::from(row[10] == 1),
