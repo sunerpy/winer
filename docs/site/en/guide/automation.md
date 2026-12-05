@@ -237,8 +237,12 @@ by line, and a line too long for one message goes out as several.
 - It types only while the game's window is already in front; winer never brings the game there.
   The moment the game's window leaves the foreground, typing stops, and a half-typed line stays in
   the game's chat box unsent.
-- It waits for every key to come up first: `Enter` with `Shift` held opens the chat to everyone,
-  and a key held down repeats into the line.
+- It waits up to 1.5 s for `Ctrl`, `Alt`, `Shift` and `Win` to come up first: `Enter` with
+  `Shift` held opens the chat to everyone, and `Ctrl`, `Alt` and `Win` turn letters and `Enter`
+  into shortcuts. If one is still down after 1.5 s, nothing is typed and **Activity** says a key
+  stayed held down, so let go of them after pressing the shortcut. Other keys held from before
+  the shortcut (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or
+  keyboard software keeps down) are not waited for and do not repeat into the line.
 - Close the chat box before pressing the shortcut: with it open, the first `Enter` sends whatever it
   already holds.
 - Typing takes a few seconds, and keys you press meanwhile end up in the line being typed.

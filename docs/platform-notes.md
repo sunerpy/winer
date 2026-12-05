@@ -694,6 +694,15 @@ pressed in the game`, then `typing into the game's chat messages=1 all=false ele
 game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line in the team chat.
   So an elevated winer's synthesized keys do reach a WeGame game, and nothing dropped them. Still
   not measured: `/all ` on Tencent's servers, and the callout typed in a game.
+- **A key held by something else stopped every line** (the owner's PC, test build 9d35b2c,
+  2026-12-05): Ctrl+1, a quick message to all, logged `a shortcut pressed in the game` each time,
+  then `a key was still down after the wait; nothing typed keys=["0x11", "0x85", "0xa2"]` 1.5 s
+  later (Ctrl and left Ctrl, held between presses), and once `keys=["0x85"]` alone; six minutes
+  later in the next game, 0x85 again. 0x85 is F22, which no keyboard has: some mouse's or
+  keyboard's software kept it down all along (which one was not found). Typing waited for every
+  key from Backspace up; since then it waits only for the modifiers (`game_chat::changes_typing`):
+  a key held from before the shortcut does not repeat, since only the last key pressed does (the
+  shortcut's own, whose repeats the hook takes).
 
 ### A window above the game (match details)
 

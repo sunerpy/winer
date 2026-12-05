@@ -30,6 +30,16 @@ pub(crate) const MESSAGE_LIMIT: usize = 80;
 /// like the rest of the message.
 pub(crate) const ALL_CHAT: &str = "/all ";
 
+/// Whether typing waits for virtual key `key` to come up before it starts: the modifiers alone.
+/// Shift with the first Enter opens the chat to everyone; Ctrl, Alt and Windows make shortcuts of
+/// letters and of Enter (Alt+Enter leaves full screen). Any other key down was pressed before the
+/// shortcut, and only the last key pressed repeats, the shortcut's own, whose repeats the hook
+/// takes from the game (`game_keys`): Space held for the camera, Tab for the scoreboard, or F22,
+/// which some software kept down on the owner's PC (2026-12-05), stops no line.
+fn changes_typing(key: i32) -> bool {
+    matches!(key, 0x10..=0x12 | 0x5B | 0x5C | 0xA0..=0xA5)
+}
+
 /// Enter's virtual key and scan code. The scan code goes along: a game reading the keyboard by
 /// scan code would otherwise see a key without one.
 const VK_RETURN: u16 = 0x0D;
@@ -411,16 +421,16 @@ mod imp {
         }
     }
 
-    /// The keys of the keyboard still down after waiting [`RELEASE_WAIT`] at most for every one to
-    /// come up, by virtual key; none once they have. Shift still held with the first Enter would
-    /// open the chat to everyone, not the team, and the shortcut's own key held down would repeat
-    /// into the line.
+    /// The modifiers (`changes_typing`) still down after waiting [`RELEASE_WAIT`] at most for every
+    /// one to come up, by virtual key; none once they have. Shift still held with the first Enter
+    /// would open the chat to everyone, not the team.
     fn held_keys() -> Vec<i32> {
         let deadline = Instant::now() + RELEASE_WAIT;
         loop {
-            // Every virtual key from Backspace up; below it are the mouse buttons.
+            // The modifiers, all from Backspace up; below it are the mouse buttons.
             // SAFETY: any virtual key may be asked about; the top bit says it is down.
             let held: Vec<i32> = (0x08..=0xFE)
+                .filter(|&key| super::changes_typing(key))
                 .filter(|&key| unsafe { GetAsyncKeyState(key) } < 0)
                 .collect();
             if held.is_empty() || Instant::now() >= deadline {
@@ -472,6 +482,23 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typing_waits_for_the_modifiers_alone() {
+        // Shift with the first Enter opens the chat to everyone; Ctrl, Alt and Windows make
+        // shortcuts of letters and of Enter (Alt+Enter leaves full screen). A key held down from
+        // before the shortcut does not repeat: only the last key pressed does, the shortcut's own,
+        // whose repeats the hook takes from the game. So Space held for the camera, Tab for the
+        // scoreboard, or F22 that some software held down on the owner's PC (2026-12-05) does
+        // not stop a line.
+        let waited: Vec<i32> = (0..=0xFF).filter(|&key| changes_typing(key)).collect();
+        assert_eq!(
+            waited,
+            [
+                0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5
+            ]
+        );
+    }
 
     #[test]
     fn a_message_is_enter_the_characters_a_pause_apart_and_enter() {
