@@ -635,9 +635,11 @@ below:
   "Windows Integrity Mechanism Design"). Only an elevated winer has been measured in a game (above).
 - The game's `General.WindowMode` (`/lol-game-settings/v1/game-settings`, also `game.cfg`): the
   owner's PC reads 0 (2026-12-01). That 0 is full screen is what the tools that write the setting
-  agree on, not yet seen in a game; which of 1 and 2 is borderless they disagree on, and Riot
-  publishes neither. winer only tells 0 apart: over full screen it still shows the panel, and stops
-  for the run once the game leaves the front within 2 s of a showing (`details.rs`).
+  agree on, and what the two games below that read 0 did (the owner's PC, 2026-12-04 and
+  2026-12-05): each left the front as the panel showed, the second leaving full screen too. Which
+  of 1 and 2 is borderless those tools disagree on, and Riot publishes neither. winer only tells 0
+  apart: over full screen it still shows the panel, and stops for the run once the game leaves the
+  front within 2 s of a showing (`details.rs`).
 - **Measured over full screen** (the owner's PC, 2026-12-04, winer's log, Hextech ARAM,
   `WindowMode` 0, fullscreen optimizations not disabled: `GameConfigStore` `FSEBehaviorMode` 0, no
   `DISABLEDXMAXIMIZEDWINDOWEDMODE` layer): `match details shown over a game in full screen`, then

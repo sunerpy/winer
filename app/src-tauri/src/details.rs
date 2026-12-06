@@ -382,7 +382,8 @@ fn is_up<R: Runtime>(app: &AppHandle<R>, showing: u64) -> bool {
 /// over whatever comes in front, nor can the toggle's second press that never came. Held, it also
 /// comes down once its key has gone unheard for [`HELD_LIMIT`]. Over a game in full screen, it logs
 /// what is in front as it first looks, and a game that left the front within [`FULL_SCREEN_GRACE`]
-/// keeps the panel off full screen from then on. Ends with the showing: hidden, or shown again.
+/// keeps the panel off full screen from then on, even when a tap's release took the panel down
+/// before that first look. Ends with the showing: hidden, or shown again.
 fn watch<R: Runtime>(app: AppHandle<R>, watched: Watched) {
     let current = move |app: &AppHandle<R>| is_up(app, watched.showing);
     let unheard = move |app: &AppHandle<R>| {
@@ -412,26 +413,52 @@ fn watch<R: Runtime>(app: AppHandle<R>, watched: Watched) {
                 let minimized = imp::is_minimized(watched.game);
                 let handle = app.clone();
                 let _ = app.run_on_main_thread(move || {
-                    if !current(&handle) {
-                        return;
-                    }
-                    info!(reason, "match details hidden");
-                    hide(&handle);
-                    if failed {
-                        warn!(
-                            minimized,
-                            after_ms = since.as_millis() as u64,
-                            "the game in full screen left the front as match details showed: \
-                             not shown over full screen again in this run"
-                        );
-                        fail_full_screen(&handle);
-                    }
+                    end_watch(&handle, watched.showing, reason, failed, minimized, since);
                 });
                 return;
             }
         });
     if let Err(error) = spawned {
         warn!(%error, "the match details panel is not watched");
+    }
+}
+
+/// Whether a watch that found a game in full screen out of the front soon enough to have left it
+/// for the panel (`failed`) keeps the panel off full screen, by the game's window mode as the main
+/// thread reads it (`mode`). The panel may be up or already down: a tap's release takes it down
+/// before the watch first looks. Not once the game is over or the shortcut is cleared, which take
+/// the mode away (`close`).
+fn records_failure(failed: bool, mode: Option<WindowMode>) -> bool {
+    failed && mode == Some(WindowMode::FullScreen)
+}
+
+/// Ends the watch over the showing numbered `showing`, the game having left the front or the key
+/// gone unheard (`reason`): takes the panel down if it is still up from that showing, and keeps it
+/// off full screen as [`records_failure`] says (the game `minimized` or not, `since` the showing).
+/// Main thread.
+fn end_watch<R: Runtime>(
+    app: &AppHandle<R>,
+    showing: u64,
+    reason: &str,
+    failed: bool,
+    minimized: bool,
+    since: Duration,
+) {
+    if is_up(app, showing) {
+        info!(reason, "match details hidden");
+        hide(app);
+    }
+    let mode = app
+        .try_state::<Details>()
+        .and_then(|details| details.lock().mode);
+    if records_failure(failed, mode) {
+        warn!(
+            minimized,
+            after_ms = since.as_millis() as u64,
+            "the game in full screen left the front as match details showed: \
+             not shown over full screen again in this run"
+        );
+        fail_full_screen(app);
     }
 }
 
@@ -816,7 +843,90 @@ mod imp {
 
 #[cfg(test)]
 mod tests {
+    use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
+    use winer_core::view::{Event, Notice};
+
     use super::*;
+
+    /// A mock app with the core's service and the panel's state, as the shell manages them.
+    fn app() -> (tauri::App<MockRuntime>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let app = mock_builder()
+            .build(mock_context(noop_assets()))
+            .expect("a mock app builds");
+        app.manage(Service::new(
+            dir.path().join("settings.json"),
+            tauri::async_runtime::handle().inner().clone(),
+        ));
+        app.manage(Details::default());
+        (app, dir)
+    }
+
+    /// How many full-screen notices `events` holds.
+    fn told(events: &mut tokio::sync::broadcast::Receiver<Event>) -> usize {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|event| {
+                matches!(
+                    event,
+                    Event::Notice(Notice {
+                        kind: NoticeKind::DetailsFullScreen,
+                        ..
+                    })
+                )
+            })
+            .count()
+    }
+
+    #[test]
+    fn a_game_in_full_screen_that_left_the_front_counts_though_a_tap_took_the_panel_down_first() {
+        let (app, _dir) = app();
+        let app = app.handle();
+        let details = app.state::<Details>().inner();
+        let mut events = app.state::<Service>().subscribe();
+        let left = "the game left the foreground";
+        // The panel up over a game in full screen, as a new showing: its number.
+        let shown_over_full_screen = || {
+            let mut state = details.lock();
+            *state = State {
+                mode: Some(WindowMode::FullScreen),
+                shown: true,
+                showing: state.showing + 1,
+                ..State::default()
+            };
+            state.showing
+        };
+
+        // A tap: the key's release took the panel down before the watch first looked; the watch
+        // then found the game out of the front.
+        let showing = shown_over_full_screen();
+        hide(app);
+        end_watch(app, showing, left, true, false, WATCH);
+        assert!(
+            details.lock().full_screen_failed,
+            "a tap is over before the watch first looks"
+        );
+        assert_eq!(told(&mut events), 1, "and the activity feed says so");
+
+        // Held: the panel still up as the watch finds the game out of the front.
+        let showing = shown_over_full_screen();
+        end_watch(app, showing, left, true, false, WATCH);
+        let state = details.lock();
+        assert!(!state.shown, "taken down");
+        assert!(state.full_screen_failed);
+        drop(state);
+        assert_eq!(told(&mut events), 1);
+
+        // The game over, or the shortcut cleared, before what the watch found reached the main
+        // thread.
+        let showing = shown_over_full_screen();
+        close(app);
+        end_watch(app, showing, left, true, false, WATCH);
+        assert!(
+            !details.lock().full_screen_failed,
+            "no game left to keep the panel off"
+        );
+        assert_eq!(told(&mut events), 0);
+    }
 
     #[test]
     fn held_it_shows_until_let_go_and_toggled_one_press_shows_and_the_next_hides() {
@@ -855,6 +965,23 @@ mod tests {
         assert!(
             !left_for_the_panel(false, Duration::from_millis(300)),
             "a game in a window may leave for anything"
+        );
+    }
+
+    #[test]
+    fn a_full_screen_game_that_left_the_front_for_the_panel_counts_while_the_game_is_on() {
+        let full_screen = Some(WindowMode::FullScreen);
+        assert!(
+            records_failure(true, full_screen),
+            "the panel still up, or already taken down by its key"
+        );
+        assert!(
+            !records_failure(true, None),
+            "the game over, or the shortcut cleared"
+        );
+        assert!(
+            !records_failure(false, full_screen),
+            "the game still in front, or out of it too late to have left for the panel"
         );
     }
 
