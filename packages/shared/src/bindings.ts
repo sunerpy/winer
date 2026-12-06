@@ -624,15 +624,7 @@ detailsHotkey: string | null,
 /**
  * Whether the panel shows while the shortcut is held, or from one press to the next.
  */
-detailsMode: DetailsMode, 
-/**
- * Experimental, off by default: over a game in full screen, the panel shows at every press
- * and stays up while the shortcut is held, or until the next press, even with the game no
- * longer the foreground window; once it goes, winer asks Windows once to bring the game back
- * to the front. Off, a game in full screen that leaves the front as the panel shows takes it
- * down, and keeps it off full screen for the rest of the run.
- */
-detailsFullScreenForce: boolean, };
+detailsMode: DetailsMode, };
 
 export type DetailsMode = "hold" | "toggle";
 

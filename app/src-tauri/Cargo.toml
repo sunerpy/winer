@@ -68,9 +68,6 @@ windows-sys = { workspace = true, features = [
   "Win32_System_Registry",
   # The chat apps of winer's own session only (`chat_apps.rs`).
   "Win32_System_RemoteDesktop",
-  # Match details kept up over a game in full screen goes when the secure desktop or the lock
-  # screen comes up (`details.rs`): the input desktop.
-  "Win32_System_StationsAndDesktops",
   "Win32_System_Threading",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",

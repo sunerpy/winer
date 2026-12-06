@@ -1003,7 +1003,6 @@ const DEFAULT_SETTINGS: Settings = {
     autoUpdate: true,
     detailsHotkey: null,
     detailsMode: "hold",
-    detailsFullScreenForce: false,
   },
   automation: {
     accept: { enabled: true, delayMs: 1500 },

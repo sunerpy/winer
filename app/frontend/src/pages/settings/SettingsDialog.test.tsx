@@ -64,50 +64,6 @@ describe("settings › 通用 › 对局详情", () => {
     );
   });
 
-  it("offers to keep the panel up over full screen as an experiment, disabled without a shortcut", async () => {
-    const user = userEvent.setup();
-    const { call, store, dialog } = await openGeneral();
-    const label = within(dialog).getByText(zhCN["details.fullScreenForce"]);
-    expect(
-      within(label).getByText(zhCN["loadout.experimental"]),
-      "marked experimental",
-    ).toBeVisible();
-    expect(within(dialog).getByText(zhCN["details.fullScreenForceHint"])).toBeVisible();
-    const force = () =>
-      within(dialog).getByRole("switch", { name: zhCN["details.fullScreenForce"] });
-    const saved = (on: boolean) =>
-      expect(call).toHaveBeenCalledWith("set_settings", {
-        settings: expect.objectContaining({
-          general: expect.objectContaining({ detailsFullScreenForce: on }),
-        }),
-      });
-    expect(force()).toHaveAttribute("aria-checked", "false");
-    expect(force(), "nothing to keep up without a shortcut").toBeDisabled();
-    fireEvent.click(force());
-    // A click that went through would have changed the store at once; its save comes later.
-    expect(store.settings.get()?.general.detailsFullScreenForce, "the click did nothing").toBe(
-      false,
-    );
-    expect(force()).toHaveAttribute("aria-checked", "false");
-
-    const row = within(dialog).getByRole("group", { name: zhCN["details.hotkey"] });
-    await user.click(within(row).getByRole("button", { name: "使用 Ctrl+`" }));
-    await waitFor(() => expect(force()).toBeEnabled());
-    await user.click(force());
-    await waitFor(() => saved(true));
-    await waitFor(() => expect(force()).toHaveAttribute("aria-checked", "true"));
-    const general = store.settings.get()?.general;
-    expect(general?.detailsHotkey, "the shortcut stays").toBe("Ctrl+Backquote");
-    expect(general?.detailsMode, "and the mode").toBe("hold");
-
-    await user.click(force());
-    await waitFor(() => expect(store.settings.get()?.general.detailsFullScreenForce).toBe(false));
-    expect(force()).toHaveAttribute("aria-checked", "false");
-
-    await user.click(within(row).getByRole("button", { name: zhCN["social.hotkeyClear"] }));
-    await waitFor(() => expect(force(), "the shortcut cleared").toBeDisabled());
-  });
-
   it("offers no one-click combination another shortcut holds", async () => {
     const user = userEvent.setup();
     const { store, dialog } = await openGeneral();

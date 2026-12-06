@@ -38,7 +38,6 @@ const SETTINGS = {
     autoUpdate: true,
     detailsHotkey: null,
     detailsMode: "hold",
-    detailsFullScreenForce: false,
   },
   automation: {
     accept: { enabled: false, delayMs: 1500 },

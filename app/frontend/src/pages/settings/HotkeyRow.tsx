@@ -14,7 +14,7 @@ import { errorMessage } from "../../lib/backend";
 import { DETAILS_HOTKEY, keycaps, record } from "../../lib/hotkey";
 import { type Translate, useT } from "../../lib/i18n";
 import { useHotkeyStatus, useSettings, useStore } from "../../lib/store";
-import { Badge, Button, IconButton, Kbd, Lamp, Row, Segmented, Toggle, toast } from "../../ui";
+import { Button, IconButton, Kbd, Lamp, Row, Segmented, toast } from "../../ui";
 import { GameRightsNote } from "../common";
 
 export function Keycaps({ combo }: { combo: string }) {
@@ -421,15 +421,14 @@ export function DetailsHotkeyRows() {
   const t = useT();
   const store = useStore();
   const settings = useSettings();
-  const { detailsHotkey, detailsMode, detailsFullScreenForce } = settings.general;
-  const setGeneral = (change: Partial<Settings["general"]>) =>
+  const { detailsHotkey, detailsMode } = settings.general;
+  const setMode = (mode: DetailsMode) =>
     void store
       .updateSettings((value) => ({
         ...value,
-        general: { ...value.general, ...change },
+        general: { ...value.general, detailsMode: mode },
       }))
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
-  const setMode = (mode: DetailsMode) => setGeneral({ detailsMode: mode });
   return (
     <>
       <ShortcutRow
@@ -447,40 +446,24 @@ export function DetailsHotkeyRows() {
         }
       />
       {detailsHotkey && (
-        <Row label={t("details.mode")}>
-          <Segmented
-            size="sm"
-            label={t("details.mode")}
-            value={detailsMode}
-            onChange={setMode}
-            options={[
-              { value: "hold", label: t("details.modeHold") },
-              { value: "toggle", label: t("details.modeToggle") },
-            ]}
-          />
-        </Row>
+        <>
+          <Row label={t("details.mode")}>
+            <Segmented
+              size="sm"
+              label={t("details.mode")}
+              value={detailsMode}
+              onChange={setMode}
+              options={[
+                { value: "hold", label: t("details.modeHold") },
+                { value: "toggle", label: t("details.modeToggle") },
+              ]}
+            />
+          </Row>
+          {/* A game started from WeGame runs as administrator: its keys reach winer only if winer
+              does too. */}
+          <GameRightsNote message="details.rightsNote" />
+        </>
       )}
-      {/* Experimental: over a game in full screen the panel does not back off. Without a shortcut
-          there is no panel, so nothing to switch. */}
-      <Row
-        label={
-          <span className="inline-flex items-center gap-2">
-            {t("details.fullScreenForce")}
-            <Badge tone="warning">{t("loadout.experimental")}</Badge>
-          </span>
-        }
-        help={t("details.fullScreenForceHint")}
-      >
-        <Toggle
-          checked={detailsFullScreenForce}
-          disabled={!detailsHotkey}
-          onChange={(on) => setGeneral({ detailsFullScreenForce: on })}
-          label={t("details.fullScreenForce")}
-        />
-      </Row>
-      {/* A game started from WeGame runs as administrator: its keys reach winer only if winer does
-          too. */}
-      {detailsHotkey && <GameRightsNote message="details.rightsNote" />}
     </>
   );
 }

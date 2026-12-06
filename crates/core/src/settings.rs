@@ -115,12 +115,6 @@ pub struct General {
     pub details_hotkey: Option<String>,
     /// Whether the panel shows while the shortcut is held, or from one press to the next.
     pub details_mode: DetailsMode,
-    /// Experimental, off by default: over a game in full screen, the panel shows at every press
-    /// and stays up while the shortcut is held, or until the next press, even with the game no
-    /// longer the foreground window; once it goes, winer asks Windows once to bring the game back
-    /// to the front. Off, a game in full screen that leaves the front as the panel shows takes it
-    /// down, and keeps it off full screen for the rest of the run.
-    pub details_full_screen_force: bool,
 }
 
 impl Default for General {
@@ -134,7 +128,6 @@ impl Default for General {
             auto_update: true,
             details_hotkey: None,
             details_mode: DetailsMode::Hold,
-            details_full_screen_force: false,
         }
     }
 }
@@ -2382,33 +2375,41 @@ mod tests {
     }
 
     #[test]
-    fn keeping_match_details_up_over_full_screen_starts_off_and_is_written_as_the_window_reads_it()
-    {
+    fn a_file_with_the_test_builds_full_screen_switch_loads_and_is_written_back_without_it() {
+        // Test builds had `detailsFullScreenForce`, an experimental switch removed before any
+        // release: a file one of them saved opens with everything else it holds, and the next
+        // save leaves the switch out.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let file = serde_json::json!({
+            "general": {
+                "detailsHotkey": "Ctrl+Backquote",
+                "detailsMode": "toggle",
+                "detailsFullScreenForce": true,
+            },
+        });
+        fs::write(&path, file.to_string()).unwrap();
+        let store = SettingsStore::open(&path);
         assert!(
-            !Settings::default().general.details_full_screen_force,
-            "experimental, off by default"
+            !path.with_extension("json.invalid").exists(),
+            "not moved aside as invalid"
         );
-        let old: Settings =
-            serde_json::from_str(r#"{"general":{"detailsHotkey":"Ctrl+Backquote"}}"#).unwrap();
+        let general = store.get().general;
+        assert_eq!(general.details_hotkey.as_deref(), Some("Ctrl+Backquote"));
+        assert_eq!(general.details_mode, DetailsMode::Toggle);
+
+        store.set(store.get()).unwrap();
+        let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["general"]["detailsHotkey"], "Ctrl+Backquote");
+        assert_eq!(written["general"]["detailsMode"], "toggle");
         assert!(
-            !old.general.details_full_screen_force,
-            "a file from before it"
+            written["general"].get("detailsFullScreenForce").is_none(),
+            "written back without it"
         );
-        let on: Settings =
-            serde_json::from_str(r#"{"general":{"detailsFullScreenForce":true}}"#).unwrap();
-        assert!(on.general.details_full_screen_force);
-        assert!(
-            on.clone().normalized().general.details_full_screen_force,
-            "kept as set, with or without a shortcut"
-        );
-        let written = serde_json::to_value(&on).unwrap();
         assert_eq!(
-            written["general"]["detailsFullScreenForce"],
-            serde_json::json!(true)
-        );
-        assert_eq!(
-            serde_json::to_value(Settings::default()).unwrap()["general"]["detailsFullScreenForce"],
-            serde_json::json!(false)
+            SettingsStore::open(&path).get(),
+            store.get(),
+            "and read back the same"
         );
     }
 
