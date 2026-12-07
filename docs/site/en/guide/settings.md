@@ -200,8 +200,8 @@ Turning it on first shows what it risks, and it comes on once you confirm:
 > that).
 
 - **Log in to WeGame** shows a window of winer's own on WeGame's 战绩 page: scan its code with QQ or
-  WeChat on your phone. With the feature on, that window already has the page loaded, hidden, logged
-  in or not. Once winer has confirmed the login works, the window hides; it stays in the background
+  WeChat on your phone. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
+  winer does not connect to WeGame again until you press **Log in to WeGame**. Once winer has confirmed the login works, the window hides; it stays in the background
   so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
 - **Log out** stops the lookups and deletes all of that window's browser data
   (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the settings say so, and

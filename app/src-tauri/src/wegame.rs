@@ -2,7 +2,8 @@
 //! default; the requests are the core's, `winer_core::wegame`). The user logs in on WeGame's own 战绩
 //! page in a window of winer's (`wegame`), with QQ's or WeChat's code; winer never sees a password,
 //! and never reads a login another program keeps. The page stays loaded, hidden, while the feature
-//! is on, so that its own scripts keep the login fresh, and each of the core's requests reads the
+//! is on and until a logout (登录 WeGame opens it again), so that its own scripts keep the login
+//! fresh, and each of the core's requests reads the
 //! window's cookies for WeGame's API as it goes ([`WebviewSession`]): nothing of them is written
 //! anywhere by winer, nor logged.
 //!
@@ -334,9 +335,13 @@ impl Wegame {
         end_login(&self.root)
     }
 
-    /// The folder the next window opens ([`session_dir`]): a new one once a login has ended.
+    /// The folder the next window opens ([`session_dir`]): a new one once a login has ended, unless
+    /// the folder `current` names is gone already, which holds nothing then; a `current` that could
+    /// not be removed could not be replaced either.
     fn folder(&self, now_ms: i64) -> io::Result<PathBuf> {
-        let dir = session_dir(&self.root, now_ms, !self.fresh.load(Ordering::Acquire))?;
+        let emptied = current(&self.root).is_some_and(|name| !self.root.join(name).exists());
+        let follow = !self.fresh.load(Ordering::Acquire) || emptied;
+        let dir = session_dir(&self.root, now_ms, follow)?;
         self.fresh.store(false, Ordering::Release);
         Ok(dir)
     }
@@ -551,6 +556,8 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
     let mut last: Option<Checked> = None;
     loop {
         tokio::time::sleep(POLL).await;
+        // Taken before the window and its cookies: a logout from here on voids what they show.
+        let era = wegame.era().await;
         let Some(window) = app.get_webview_window(LABEL) else {
             return;
         };
@@ -575,7 +582,6 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
             info!("WeGame login checks spent: the window stays until 登录 WeGame again");
             return;
         }
-        let era = wegame.era().await;
         let check = service.wegame_confirm().await;
         let step = next(check, service.wegame_status());
         // No request went: looked at again next time, the client perhaps connected by then.
@@ -974,6 +980,34 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn a_login_whose_folder_went_though_current_stays_can_still_log_in_again() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join(ROOT);
+        let wegame = Wegame::new(root.clone());
+        let used = wegame.folder(10).unwrap();
+        fs::remove_dir_all(&used).unwrap();
+        // `current` cannot go nor be replaced (its folder read-only), the login's folder is gone.
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o555)).unwrap();
+        if fs::write(root.join("probe"), b"").is_ok() {
+            eprintln!("run as root: nothing holds a folder");
+            return;
+        }
+        assert!(!wegame.end(), "current stays");
+        let next = wegame.folder(20);
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            next.unwrap(),
+            used,
+            "the empty place current names, as no new folder can be named"
+        );
+    }
+
+    // Unix only: `hold` stands for a program holding `current` by making its folder read-only;
+    // on Windows it holds a file, which keeps neither `current` nor the folder from going.
+    #[test]
+    #[cfg(unix)]
     fn a_login_whose_current_stays_is_not_reported_gone_nor_opened_again_now_or_later() {
         // A login ended while `current` could not be removed (another program holds it; here, its
         // folder read-only). Returns the login's folder, and what lets go of `current`.
