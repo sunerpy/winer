@@ -1303,7 +1303,7 @@ export const zhCN = {
   "callout.gameSection": "游戏中喊话",
   "callout.inGame": "游戏内发送",
   "callout.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "callout.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款，使用风险由你自行承担。默认关闭。",
   "callout.watch": "提防的敌人",
@@ -1343,7 +1343,6 @@ export const zhCN = {
   "callout.skip.nothingToSay": "没有可以说的玩家",
   "callout.skip.inGameOff": "游戏内发送未开启",
   "callout.skip.notInFront": "游戏窗口不在前台",
-  "callout.skip.keysHeld": "有按键一直没有松开",
   "callout.skip.blocked": "系统拒绝了模拟按键，winer 的运行权限可能低于游戏",
   "callout.skip.unsupported": "游戏内发送只支持 Windows",
   "callout.skip.needsAdmin":
@@ -1400,30 +1399,28 @@ export const zhCN = {
   "comeback.hotkeyTakenByMessage": "这个组合键已用于发送第 {n} 条快捷消息，请换一个。",
   "comeback.spacing":
     "两次发送至少隔 {s} 秒，快捷消息、随机语句和选人快捷语一起算：上一句发出后 {s} 秒内再按，这一下不发，以免刷屏被举报。",
-  "comeback.spacingHold":
-    "长按连发开着：两次发送至少隔 {s} 秒（你设的间隔），快捷消息、随机语句和选人快捷语一起算；游戏里两句之间还至少隔 0.6 秒。",
+  "comeback.spacingCustom":
+    "自定义发送间隔开着：两次发送至少隔 {s} 秒（你设的间隔），快捷消息、随机语句和选人快捷语一起算；游戏里两句之间还至少隔 0.6 秒。",
   "comeback.noLinesYet":
     "还没有可以随机发的语句，现在按这两个快捷键什么也不会发：在上面的「随机语句」里添加，或下载下面的在线语录并打开「使用在线语录」。",
   "comeback.gameSection": "游戏内发送",
   "comeback.inGame": "在游戏里输入",
   "comeback.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息和随机语句都是这样。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息和随机语句都是这样。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "comeback.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款；辱骂性的聊天会被举报。两者都可能让账号被禁言或封禁，使用风险由你自行承担。默认关闭。",
-  // 长按连发 (hold to repeat), experimental: a shortcut held down sends its line again until let go.
-  "comeback.hold": "长按连发",
-  "comeback.holdAbout":
-    "按一下仍然只发一句。打开后，按住快捷消息、随机语句或选人快捷语的快捷键不放，每隔下面设的时间再发一句，松开就停；随机语句每次另挑一句，不会连着两次同一句。这个间隔同时代替 3 秒的发送间隔。",
-  "comeback.holdGame":
-    "英雄选择中直接发到选人聊天。游戏里每一句都要先打完字，再等聊天框关上（至少 0.6 秒），所以一句大约要一秒，间隔设得再短也快不过它。按住快捷键时 Ctrl、Alt、Shift、Win 一直按着，winer 不再等它们松开，而是先替你抬起再打字；连发停下后，先把它们松开再按别的键。",
-  "comeback.holdStops":
-    "松开快捷键、有一句没发出去（不在英雄选择或游戏中、游戏窗口不在前台、权限不够、没有可发的语句、客户端没收下）、离开英雄选择或游戏、关掉这个开关或改了这个快捷键，或者按住满 60 秒，都会停下。",
-  "comeback.holdRisk": "刷屏很容易被举报，可能被禁言或封号，风险自负。默认关闭。",
-  "comeback.holdOn": "按住快捷键连发",
-  "comeback.holdOnHint": "快捷消息、随机语句和选人快捷语的快捷键都适用；战力喊话的快捷键不连发。",
-  "comeback.holdInterval": "间隔",
-  "comeback.holdIntervalHint": "从上一句发出到下一句开始，0.1 到 3 秒。",
-  "comeback.holdSeconds": "秒",
+  // 自定义发送间隔 (custom spacing), experimental: the user's own spacing, shorter than 3 seconds.
+  "comeback.customSpacing": "自定义发送间隔",
+  "comeback.customSpacingAbout":
+    "按一下快捷键只发一句。打开后，两次发送之间的间隔不再是 3 秒，而是下面设的时间（0.1 到 3 秒），快捷消息、随机语句和选人快捷语一起算：上一句发出后不到这个间隔再按，这一下不发。",
+  "comeback.customSpacingGame":
+    "游戏里两句之间无论如何至少隔 0.6 秒：上一句的聊天框关上之后，下一句才开始输入。",
+  "comeback.customSpacingRisk": "刷屏很容易被举报，可能被禁言或封号，风险自负。默认关闭。",
+  "comeback.customSpacingOn": "使用自定义间隔",
+  "comeback.customSpacingOnHint": "关闭时两次发送至少隔 3 秒。",
+  "comeback.customSpacingInterval": "间隔",
+  "comeback.customSpacingIntervalHint": "从上一句发出到下一句开始，0.1 到 3 秒。",
+  "comeback.customSpacingSeconds": "秒",
   "comeback.library": "在线语录",
   "comeback.libraryAbout":
     "开源项目 github.com/cndiandian/zuanbot.com 收集的祖安语录（Apache-2.0 许可），分「口吐芬芳」和「火力全开」两档。winer 不自带它，只在你点“下载”并确认后才从网上下载。",

@@ -5,9 +5,9 @@
 //! for the same combinations. Only with the game's window in front, and only an exact combination:
 //! that press goes to winer instead of the game, as the system's shortcut would have taken it, and
 //! every other key passes untouched. Nothing about a key is logged. Kept, in memory and only while
-//! the hook runs, are the press taken last and which modifiers the user holds: holding a Quick
-//! chat shortcut to repeat lifts its modifiers before typing (`game_chat`), and the next press of
-//! a combination still counts the ones the user has not let go of.
+//! the hook runs, are the press taken last and which modifiers the user holds: typing into the game
+//! lifts the modifiers held before it types (`game_chat`), and the next press of a combination still
+//! counts the ones the user has not let go of.
 //!
 //! Which key a combination is, and what the hook does with each key event, is decided here without
 //! touching the system and tested on every platform; `imp` installs the hook on Windows and does
@@ -251,16 +251,17 @@ pub(crate) struct Matcher {
     /// another key goes down.
     held: Option<(u16, u8)>,
     /// Presses other keys went down over, oldest first: their repeats are no longer taken, but each
-    /// key coming up is still its press's release, which match details' panel and a line held to
-    /// repeat wait for. A few, since a hold can outlast another shortcut pressed over it and a key
-    /// over both; past [`OUTLASTED`] the oldest goes.
+    /// key coming up is still its press's release, which match details' panel waits for. A few,
+    /// since its key can stay held while another shortcut is pressed over it and a key over both;
+    /// past [`OUTLASTED`] the oldest goes.
     outlasted: [Option<(u16, u8)>; OUTLASTED],
     /// The modifiers' own keys the user pressed and has not let go of, as this hook saw them
     /// ([`modifier_bit`]).
     pressed: u8,
-    /// Those of them a program lifted while the user holds them: holding to repeat lifts the
+    /// Those of them a program lifted while the user holds them: typing into the game lifts the
     /// modifiers before it types (`game_chat`) and never presses them again. The system reads them
-    /// up until the user lets go, so the next press of a combination counts them from here.
+    /// up until the user lets go, so the next press of a combination counts them from here: the
+    /// owner's Ctrl+1 pressed again with Ctrl still held is still Ctrl+1.
     lifted: u8,
 }
 
@@ -381,11 +382,6 @@ pub(crate) fn listen(wanted: Option<(Vec<(Combo, u8)>, Press)>) {
     imp::listen(wanted);
 }
 
-/// Whether virtual key `key` is down as the system reads it now; elsewhere than Windows, said to be.
-pub(crate) fn is_down(key: u16) -> bool {
-    imp::is_down(key)
-}
-
 #[cfg(windows)]
 mod imp {
     #![allow(unsafe_code)]
@@ -463,11 +459,6 @@ mod imp {
             warn!(%error, "the game's keyboard listener did not start");
             lock().thread = None;
         }
-    }
-
-    pub(super) fn is_down(key: u16) -> bool {
-        // SAFETY: any virtual key may be asked about; the top bit says it is down.
-        unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
     }
 
     /// The hook's thread: installs the hook, then serves it until told to quit.
@@ -569,10 +560,6 @@ mod imp {
     use super::{Combo, Press};
 
     pub(super) fn listen(_: Option<(Vec<(Combo, u8)>, Press)>) {}
-
-    pub(super) fn is_down(_: u16) -> bool {
-        true
-    }
 }
 
 #[cfg(test)]
@@ -716,21 +703,22 @@ mod tests {
         };
         let mut matcher = Matcher::new();
         matcher.set(vec![(combo("Alt+5"), 5), (combo("Alt+4"), 4)]);
-        // Alt+5 held to repeat, Alt+4 pressed over it, then Q over both.
+        // Alt+5 held down, as match details' shortcut is while its panel is up, Alt+4 pressed
+        // over it, then Q over both.
         assert_eq!(matcher.key(0x35, true, alt, || true), Verdict::Press(5));
         assert_eq!(matcher.key(0x34, true, alt, || true), Verdict::Press(4));
         assert_eq!(matcher.key(0x51, true, alt, || true), Verdict::Pass);
         assert_eq!(
             matcher.key(0x35, false, alt, || true),
             Verdict::Release(5),
-            "the held line's release still comes, so its repeating stops"
+            "the held press's release still comes, so its panel goes"
         );
         assert_eq!(matcher.key(0x34, false, alt, || true), Verdict::Release(4));
         assert_eq!(matcher.key(0x51, false, alt, || true), Verdict::Pass);
     }
 
     #[test]
-    fn with_more_presses_outlasted_than_kept_the_oldest_goes_and_a_held_lines_release_stays() {
+    fn with_more_presses_outlasted_than_kept_the_oldest_goes_and_a_held_presss_release_stays() {
         let alt = Mods {
             alt: true,
             ..Mods::default()
@@ -746,7 +734,7 @@ mod tests {
             matcher.key(key(1), false, alt, || true),
             Verdict::Release(1)
         );
-        // Alt+5 held to repeat, W over it, Alt+4, then E: three outlasted are kept, 5 among them.
+        // Alt+5 held, W over it, Alt+4, then E: three outlasted are kept, 5 among them.
         assert_eq!(matcher.key(key(5), true, alt, || true), Verdict::Press(5));
         assert_eq!(matcher.key(0x57, true, alt, || true), Verdict::Pass);
         assert_eq!(matcher.key(key(4), true, alt, || true), Verdict::Press(4));
@@ -754,7 +742,7 @@ mod tests {
         assert_eq!(
             matcher.key(key(5), false, alt, || true),
             Verdict::Release(5),
-            "the held line's release is kept"
+            "the held press's release is kept"
         );
         assert_eq!(
             matcher.key(key(2), false, alt, || true),
@@ -864,7 +852,7 @@ mod tests {
             "left Alt goes down, on to the game"
         );
         assert_eq!(matcher.key(0x35, true, ALT, || true), Verdict::Press(2));
-        // Holding to repeat lifts Alt before its first Enter: an injected key-up.
+        // Typing lifts Alt before its first Enter: an injected key-up.
         matcher.injected(0xA4, false);
         assert_eq!(
             matcher.key(0x35, true, Mods::default(), || true),

@@ -700,71 +700,66 @@ game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line i
   later (Ctrl and left Ctrl, held between presses), and once `keys=["0x85"]` alone; six minutes
   later in the next game, 0x85 again. 0x85 is F22, which no keyboard has: some mouse's or
   keyboard's software kept it down all along (which one was not found). Typing waited for every
-  key from Backspace up; since then it waits only for the modifiers (`game_chat::changes_typing`):
-  a key held from before the shortcut does not repeat, since only the last key pressed does (the
-  shortcut's own, whose repeats the hook takes).
+  key from Backspace up; from then on it waited only for the modifiers, since a key held from
+  before the shortcut does not repeat (only the last key pressed does: the shortcut's own, whose
+  repeats the hook takes), and from 2026-12-07 it waits for none of them (below).
 
-### Holding a Quick chat shortcut (hold to repeat)
+### Typing a line at once (2026-12-07)
 
-The experimental hold to repeat (`comeback.hold_repeat`, `app/src-tauri/src/hold.rs`, 2026-12-06)
-sends a held shortcut's line again until its key comes up. What the locked libraries do, read from
-their sources, and what winer decided; **none of it is measured on hardware yet**:
+The owner's decision of 2026-12-07: one press sends one line, typed as soon as the shortcut is
+pressed. What typing does since (`game_chat`), and what of it is measured:
 
-- **The release in champ select** (global-hotkey 0.8.0, `platform_impl/windows/mod.rs`): the crate
-  registers every combination with `MOD_NOREPEAT`, so a held one posts a single `WM_HOTKEY` ("the
-  keyboard auto-repeat does not yield multiple hotkey notifications", learn.microsoft.com,
-  `RegisterHotKey`). On each `WM_HOTKEY` it starts a thread that polls `GetAsyncKeyState` of the
-  combination's key every 50 ms and sends `Released` once that reads 0; modifiers coming up first
-  send nothing. tauri-plugin-global-shortcut 2.3.2 calls winer's handler from that thread, so
-  `hotkey::on_shortcut` hears the release off the main thread, up to 50 ms late. Nothing relies on
-  `WM_HOTKEY` repeating: the interval sets the pace. That late release would let a short tap at a
-  short interval send a second line, so before each line after the first a champ-select hold reads
-  the combination's key itself (`Hold::confirm`, the same `GetAsyncKeyState`), and one up ends the
-  hold as let go. In a game the key is not read so: the hook takes its events from the system,
-  which then reads it up throughout.
-- `GetAsyncKeyState` returns 0 when "UI Privilege Isolation (UIPI) prevents the calling thread from
-  accessing the foreground thread" (learn.microsoft.com). With an elevated client in front and winer
-  not elevated, the plugin would read the key up at its first poll, and a hold would stop after its
-  first line. Expected from the documentation, not measured.
-- **The release in a game** is the hook's `Up` for the combination's key (`game_keys::Matcher`),
-  whatever the modifiers read by then; its repeats are taken from the game and set no pace.
-- **Champ select's chat at short intervals**: whether the chat server limits or drops lines posted
-  every 0.1 s, and what the client answers then, is not measured. A refused post stops the hold, and
-  its notice says why.
-- **The 600 ms floor in a game**: between two lines of a hold winer waits at least
-  `Pause::Message` (600 ms) after the last `Enter`, as between two messages of one long line, so the
-  chat box has closed before the next `Enter`. Typing itself keeps the same floor from the last line
-  it typed, whatever sent it (`game_chat::floor_wait`): two separate presses, another shortcut, or a
-  hold and a press, which an interval under 600 ms would otherwise let through. The pause was chosen, not measured, and repeats at that
-  pace are not measured either, nor whether the game itself slows a player's chat down.
-- **Lifting the modifiers**: a held shortcut keeps its modifiers down, so a hold's typing does not
-  wait for them (`KeysHeld`) but injects their key-ups in the batch of the first `Enter`
-  (`game_chat::lifts`), each side's own key (`VK_LSHIFT` to `VK_RWIN`; right Ctrl and Alt and both
-  Windows keys as extended keys), and never presses them again. Before an Alt or Windows key-up it
-  presses and releases virtual key 0xE8, "Unassigned" in Microsoft's list: the hook took the
-  shortcut's own key from the game, so Windows saw Alt or Windows go down with no key after it, and
-  would open Start when Windows comes up so, or give the window's menu the keyboard when Alt does
-  (AutoHotkey's `#MenuMaskKey` masks a hotkey's Alt and Windows the same way, `vkE8` the usual
-  choice). Not measured: what the game does with 0xE8 and with the injected key-ups; whether the
-  user's own key-up later, for a key Windows already reads up, does anything; and whether a lone Alt
-  takes the game's menu at all (the Alt+5 measured on 2026-11-03 left one, and the line was still
-  typed).
+- **Lifting rather than waiting.** Every typing, a quick message's, a random line's or the
+  callout's, reads the modifiers' own keys (`VK_LSHIFT` to `VK_RWIN`) and injects the key-up of each
+  one down in the batch of the first `Enter` (`game_chat::lifts`; right Ctrl and Alt and both
+  Windows keys as extended keys), and never presses them again. The owner's Ctrl+1 above is why: Ctrl
+  held between presses, so every press waited 1.5 s and typed nothing. `SendInput` "does not reset
+  the keyboard's current state. Any keys that are already pressed when the function is called might
+  interfere with the events that this function generates. To avoid this problem, check the
+  keyboard's state with the GetAsyncKeyState function and correct as necessary"
+  (learn.microsoft.com, `SendInput`). Before an Alt or Windows key-up it presses and releases
+  virtual key 0xE8, "Unassigned" in Microsoft's list: the hook took the shortcut's own key from the
+  game, so Windows saw Alt or Windows go down with no key after it, and would open Start when
+  Windows comes up so, or give the window's menu the keyboard when Alt does (AutoHotkey's
+  `#MenuMaskKey` masks a hotkey's Alt and Windows the same way, `vkE8` the usual choice). The log's
+  `typing into the game's chat` names the keys lifted (`lifted=["0xa2"]`).
 - While the user still holds a lifted modifier Windows reads it up, so the hook's
-  `GetAsyncKeyState` no longer sees it, and the next press of the combination would reach the game
-  as its bare key. The hook keeps which modifiers the user holds from the events it sees, and one
-  that an injected key-up lifted still counts until the user's own key-up (`Matcher::injected`); a
-  hook put in again forgets them, and the presses it had taken too. A hold's release must not be
-  lost under other keys: the hook keeps up to three presses other keys went down over (Alt+5 held,
-  Alt+4 pressed over it, then Q), each still told when its key comes up. Not measured.
-- **What stops a hold**: the release; a line that does not go out; leaving the champ select or the
-  game it began in; the switch turned off, or the shortcut's combination changed (the recorder lets
-  them all go); 60 s held, so a lost release does not repeat forever. winer logs the start with the
-  interval, and each stop with its reason, the lines sent and how long the key was held, never a
-  line's text.
-
-To measure: in champ select, the release's delay and the chat at 0.1 s; in a game, the pace of the
-lines, a held Alt or Windows shortcut (Start stays shut, the game's chat still opens on `Enter`), and
-a second press with the modifier still held.
+  `GetAsyncKeyState` no longer sees it. The hook keeps which modifiers the user holds from the
+  events it sees, and one an injected key-up lifted still counts until the user's own key-up
+  (`Matcher::injected`): Ctrl+1 pressed again with Ctrl still held is still Ctrl+1. A hook put in
+  again forgets them, and the presses it had taken too. It keeps up to three presses other keys
+  went down over, each still told when its key comes up (match details' release).
+- **The text as one batch.** Each message's characters go out in one `SendInput` call, between
+  `Pause::Open` (150 ms after the `Enter` that opens the chat) and `Pause::Send` (80 ms before the
+  `Enter` that sends); the typing measured on 2026-11-03 waited 8 ms between two characters
+  (`Pause::Char`, gone). `SendInput`'s events "are not interspersed with other keyboard or mouse
+  input events inserted either by the user (with the keyboard or mouse) or by ... other calls to
+  SendInput" (learn.microsoft.com), so a key of the user's can still land in either pause, not
+  between two characters. `Pause::Open`, `Pause::Send` and `Pause::Message` stay as measured.
+- **The 600 ms floor.** Typing starts no sooner than `Pause::Message` (600 ms) after the last line
+  it typed, whatever sent it (`game_chat::Floor`): two shortcuts, the callout and a line, or a
+  custom spacing under 0.6 s never put an `Enter` into a chat box still open. A line that typed
+  nothing does not count. The pause is the measured typing's, not a measured minimum.
+- **The custom spacing** (`comeback.spacing`, 自定义发送间隔, experimental, off): 0.1 to 3 s instead
+  of `comeback::SPACING` (3 s) between two lines of the Quick chat page and a trade's; a press within
+  it sends nothing, and its notice names the spacing in force (`spacingMs`). The test build of
+  2026-12-06 saved the same switch as `comeback.holdRepeat`, which is still read.
+- **Not measured**: lifting on every press (Ctrl+1 with Ctrl held between presses; a quick tap
+  whose own key-ups come after winer's; a held Alt or Windows shortcut, where Start should stay
+  shut and the game's chat still open on `Enter`; what the game makes of 0xE8, of the injected
+  key-ups, of the user's own key-up later for a key Windows already reads up, and of a modifier the
+  user still holds: Ctrl+Q right after a line may reach it as Q); the text as one batch (that the
+  chat box takes up to 80 UTF-16 units arriving at once, and that 80 ms is enough for them before
+  the last `Enter`); champ select's chat at a custom spacing of 0.1 s (whether the server limits or
+  drops lines sent that close).
+- **Hold to repeat** (长按连发, the test build of 2026-12-06, never measured) was dropped on
+  2026-12-07: a held shortcut sent its line again at the interval until let go. What it read from
+  the locked libraries' sources: global-hotkey 0.8.0 registers every combination with
+  `MOD_NOREPEAT`, so a held one posts a single `WM_HOTKEY`, and reports `Released` from a thread
+  that polls the key's `GetAsyncKeyState` every 50 ms, which reads 0 when "UI Privilege Isolation
+  (UIPI) prevents the calling thread from accessing the foreground thread" (learn.microsoft.com).
+  winer ignores that release again: a chat shortcut's repeats and release do nothing, and match
+  details' release comes from the hook.
 
 ### A window above the game (match details)
 

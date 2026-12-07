@@ -1,9 +1,9 @@
 // The Quick chat page (快捷喊话, the Comebacks page up to 0.0.24): the user's quick messages, each
 // sent whole by a shortcut of its own (快捷消息); the user's random lines, which the page's two
-// shortcuts send one at a time at random; typing them into the game; and the library a user may
-// download (在线语录), opted into twice: a confirmation before the download and a switch after it;
-// and the experimental hold to repeat (长按连发). Champ select's quick phrases have their own tab
-// (Phrases.tsx).
+// shortcuts send one at a time at random; typing them into the game; the experimental custom
+// spacing (自定义发送间隔); and the library a user may download (在线语录), opted into twice: a
+// confirmation before the download and a switch after it. Champ select's quick phrases have their
+// own tab (Phrases.tsx).
 import type { ComebackLibrary, ComebackSettings, LibraryLevel } from "@winer/shared";
 import {
   Download,
@@ -18,12 +18,12 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "../lib/backend";
 import {
-  HOLD_MAX_MS,
-  HOLD_MIN_MS,
   LINE_LENGTH,
   LINE_LIMIT,
   QUICK_LIMIT,
-  holdIntervalMs,
+  SPACING_MAX_MS,
+  SPACING_MIN_MS,
+  intervalMs,
   secondsText,
   spacingOf,
 } from "../lib/comeback";
@@ -178,7 +178,7 @@ function QuickMessagesPanel() {
         </p>
       )}
       <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">
-        {t(rule.holdRepeat.on ? "comeback.spacingHold" : "comeback.spacing", {
+        {t(rule.spacing.on ? "comeback.spacingCustom" : "comeback.spacing", {
           s: secondsText(spacingOf(rule)),
         })}
       </p>
@@ -269,7 +269,7 @@ function GamePanel() {
 }
 
 /** The interval in seconds: saved when the field is left or Enter is pressed, to a tenth and within
- *  0.1 to 3 seconds (`holdIntervalMs`); anything that is no number puts the saved one back. */
+ *  0.1 to 3 seconds (`intervalMs`); anything that is no number puts the saved one back. */
 function IntervalField({
   ms,
   label,
@@ -288,7 +288,7 @@ function IntervalField({
   }, [ms]);
   const commit = () => {
     editing.current = false;
-    const next = holdIntervalMs(draft);
+    const next = intervalMs(draft);
     setDraft(secondsText(next ?? ms));
     if (next !== null && next !== ms) onCommit(next);
   };
@@ -297,8 +297,8 @@ function IntervalField({
       <Input
         type="number"
         inputMode="decimal"
-        min={HOLD_MIN_MS / 1000}
-        max={HOLD_MAX_MS / 1000}
+        min={SPACING_MIN_MS / 1000}
+        max={SPACING_MAX_MS / 1000}
         step={0.1}
         aria-label={label}
         value={draft}
@@ -312,46 +312,53 @@ function IntervalField({
         }}
         className="w-20"
       />
-      <span className="text-[12.5px] text-fg-muted">{t("comeback.holdSeconds")}</span>
+      <span className="text-[12.5px] text-fg-muted">{t("comeback.customSpacingSeconds")}</span>
     </span>
   );
 }
 
-/** 长按连发, experimental and off by default: holding a shortcut of this page down sends its line
- *  again at the interval set here until it is let go. What it does, what a game adds, what stops it
- *  and what it risks; the switch, and the interval while it is on. */
-function HoldRepeatPanel() {
+/** 自定义发送间隔, experimental and off by default: the user's own spacing between two lines, 0.1 to
+ *  3 seconds instead of three. What it does (one press still sends one line, and a press within the
+ *  interval sends nothing), the 0.6 seconds a game keeps anyway, and what it risks; the switch, and
+ *  the interval while it is on. */
+function SpacingPanel() {
   const t = useT();
   const save = useSave();
-  const hold = useSettings().comeback.holdRepeat;
+  const spacing = useSettings().comeback.spacing;
   const title = useId();
-  const change = (patch: Partial<ComebackSettings["holdRepeat"]>) =>
-    save((rule) => ({ ...rule, holdRepeat: { ...rule.holdRepeat, ...patch } }));
+  const change = (patch: Partial<ComebackSettings["spacing"]>) =>
+    save((rule) => ({ ...rule, spacing: { ...rule.spacing, ...patch } }));
   return (
     <Panel
       role="region"
       aria-labelledby={title}
-      eyebrow={<span id={title}>{t("comeback.hold")}</span>}
+      eyebrow={<span id={title}>{t("comeback.customSpacing")}</span>}
       right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
       className="col-span-12"
     >
       <div className="flex max-w-[760px] flex-col gap-1.5 pb-2 text-[12px] leading-5 text-fg-muted">
-        <p>{t("comeback.holdAbout")}</p>
-        <p>{t("comeback.holdGame")}</p>
-        <p>{t("comeback.holdStops")}</p>
+        <p>{t("comeback.customSpacingAbout")}</p>
+        <p>{t("comeback.customSpacingGame")}</p>
         <p className="flex items-start gap-1.5 text-warning">
           <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
-          {t("comeback.holdRisk")}
+          {t("comeback.customSpacingRisk")}
         </p>
       </div>
-      <Row label={t("comeback.holdOn")} help={t("comeback.holdOnHint")}>
-        <Toggle checked={hold.on} onChange={(on) => change({ on })} label={t("comeback.holdOn")} />
+      <Row label={t("comeback.customSpacingOn")} help={t("comeback.customSpacingOnHint")}>
+        <Toggle
+          checked={spacing.on}
+          onChange={(on) => change({ on })}
+          label={t("comeback.customSpacingOn")}
+        />
       </Row>
-      {hold.on && (
-        <Row label={t("comeback.holdInterval")} help={t("comeback.holdIntervalHint")}>
+      {spacing.on && (
+        <Row
+          label={t("comeback.customSpacingInterval")}
+          help={t("comeback.customSpacingIntervalHint")}
+        >
           <IntervalField
-            ms={hold.intervalMs}
-            label={t("comeback.holdInterval")}
+            ms={spacing.intervalMs}
+            label={t("comeback.customSpacingInterval")}
             onCommit={(intervalMs) => change({ intervalMs })}
           />
         </Row>
@@ -590,7 +597,7 @@ export function ComebackPage({ tab }: { tab?: ComebackTab }) {
           <LinesPanel />
           <ShortcutsPanel />
           <GamePanel />
-          <HoldRepeatPanel />
+          <SpacingPanel />
           <LibraryPanel />
         </>
       ) : (

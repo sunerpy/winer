@@ -16,25 +16,25 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     callout,
     model::{ChampSelectSession, TRADE_SENT},
-    settings::{ComebackSettings, HoldRepeat, Language, LibraryLevel, QuickMessage},
+    settings::{ComebackSettings, CustomSpacing, Language, LibraryLevel, QuickMessage},
     sqlite::{self, Value},
     view::{CalloutSkip, ComebackLibrary, ComebackLibraryLines, ComebackPlace, Phase, PhraseSkip},
 };
 
 /// The least time between two comebacks that go out: presses one after another flood the chat,
-/// and a flood is what gets an account reported. The experimental hold to repeat sets its own
+/// and a flood is what gets an account reported. The experimental custom spacing sets its own
 /// ([`spacing`]).
 pub const SPACING: Duration = Duration::from_secs(3);
 
-/// The least time between two lines that go out under `rule`, from the last one's end: the hold to
-/// repeat's interval while it is on (`settings::HoldRepeat`, kept within its bounds here too), or
-/// [`SPACING`]. Every line the Quick chat page's shortcuts and a trade send counts against it.
+/// The least time between two lines that go out under `rule`, from the last one's end: the custom
+/// spacing's interval while it is on (`settings::CustomSpacing`, kept within its bounds here too),
+/// or [`SPACING`]. Every line the Quick chat page's shortcuts and a trade send counts against it.
 pub fn spacing(rule: &ComebackSettings) -> Duration {
-    let hold = rule.hold_repeat;
-    if hold.on {
-        let interval = hold
+    let custom = rule.spacing;
+    if custom.on {
+        let interval = custom
             .interval_ms
-            .clamp(HoldRepeat::MIN_MS, HoldRepeat::MAX_MS);
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
         Duration::from_millis(u64::from(interval))
     } else {
         SPACING
@@ -1025,7 +1025,7 @@ mod tests {
             ),
             PhrasePress::Send { .. }
         ));
-        // Holding to repeat at half a second: the phrase goes again once that much has passed.
+        // A custom spacing of half a second: the phrase goes again once that much has passed.
         let half = Duration::from_millis(500);
         assert_eq!(
             phrase_press(
@@ -1251,24 +1251,23 @@ mod tests {
     }
 
     #[test]
-    fn holding_to_repeat_spaces_every_line_at_its_own_interval_instead_of_three_seconds() {
-        use crate::settings::HoldRepeat;
+    fn a_custom_spacing_spaces_every_line_at_its_interval_instead_of_three_seconds() {
         let mut on = rule(&["a", "b"], true);
         assert_eq!(spacing(&on), SPACING, "off: three seconds");
-        on.hold_repeat = HoldRepeat {
+        on.spacing = CustomSpacing {
             on: true,
             interval_ms: 500,
         };
         assert_eq!(spacing(&on), Duration::from_millis(500));
         let mut off = on.clone();
-        off.hold_repeat.on = false;
+        off.spacing.on = false;
         assert_eq!(
             spacing(&off),
             SPACING,
             "its interval kept, unused while off"
         );
         let mut unchecked = on.clone();
-        unchecked.hold_repeat.interval_ms = 1;
+        unchecked.spacing.interval_ms = 1;
         assert_eq!(
             spacing(&unchecked),
             Duration::from_millis(100),

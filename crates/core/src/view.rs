@@ -941,7 +941,7 @@ pub enum NoticeKind {
         message: Option<u8>,
     },
     /// A shortcut of the page sent nothing, for `reason`. A too-soon skip names the spacing it fell
-    /// within (`spacing_ms`: 3 s, or the hold to repeat's interval while it is on); any other has
+    /// within (`spacing_ms`: 3 s, or the custom spacing's interval while it is on); any other has
     /// none.
     ComebackSkipped {
         place: ComebackPlace,
@@ -1012,9 +1012,6 @@ pub enum CalloutSkip {
     InGameOff,
     /// The game's window was not the foreground window; winer never brings it there itself.
     NotInFront,
-    /// A key, the shortcut's own most likely, was still held after the wait: typing would have
-    /// pressed it along.
-    KeysHeld,
     /// The system refused the key presses; a game that runs with more rights than winer is one
     /// reason it does.
     Blocked,

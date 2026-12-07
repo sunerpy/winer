@@ -1355,7 +1355,7 @@ export const en: Record<MessageKey, string> = {
   "callout.gameSection": "In-game callout",
   "callout.inGame": "In-game sending",
   "callout.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
+    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
   "callout.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service; you use it at your own risk. Off by default.",
   "callout.watch": "Enemy to watch",
@@ -1400,7 +1400,6 @@ export const en: Record<MessageKey, string> = {
   "callout.skip.nothingToSay": "nobody to talk about",
   "callout.skip.inGameOff": "in-game sending is off",
   "callout.skip.notInFront": "the game's window is not in front",
-  "callout.skip.keysHeld": "a key stayed held down",
   "callout.skip.blocked":
     "the system refused the key presses; winer may run with fewer rights than the game",
   "callout.skip.unsupported": "in-game sending works on Windows only",
@@ -1459,32 +1458,30 @@ export const en: Record<MessageKey, string> = {
   "comeback.hotkeyTakenByMessage": "This combination sends quick message {n}. Choose another.",
   "comeback.spacing":
     "Two lines go out at least {s} s apart, quick messages, random lines and champ-select phrases alike: a press within {s} s of the last line sends nothing, so the chat is never flooded.",
-  "comeback.spacingHold":
-    "Hold to repeat is on: two lines go out at least {s} s apart (your interval), quick messages, random lines and champ-select phrases alike; in a game two lines are also at least 0.6 s apart.",
+  "comeback.spacingCustom":
+    "Custom spacing is on: two lines go out at least {s} s apart (your interval), quick messages, random lines and champ-select phrases alike; in a game two lines are also at least 0.6 s apart.",
   "comeback.noLinesYet":
     "There is no random line to send yet, so these shortcuts send nothing: add lines under Random lines above, or download the online library below and turn on Use the online library.",
   "comeback.gameSection": "In-game sending",
   "comeback.inGame": "Type in the game",
   "comeback.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages and random lines alike. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
+    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages and random lines alike. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
   "comeback.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service, and abusive chat gets reported. Either can get the account muted or banned; you use it at your own risk. Off by default.",
-  // Hold to repeat (长按连发), experimental: a shortcut held down sends its line again until let go.
-  "comeback.hold": "Hold to repeat",
-  "comeback.holdAbout":
-    "One press still sends one line. Switched on, holding down the shortcut of a quick message, a random line or the phrase sends its line again at the interval below until you let go; a random line is picked afresh each time, never the same twice in a row. The interval also replaces the 3-second spacing.",
-  "comeback.holdGame":
-    "In champ select the lines go straight to the champ-select chat. In a game each line is typed first, then the chat box has to close (0.6 s at least), so a line takes about a second however short the interval. While you hold the shortcut, its Ctrl, Alt, Shift or Win stays down: winer does not wait for them but lifts them before it types; once it stops, let go of them before you press other keys.",
-  "comeback.holdStops":
-    "It stops when you let go of the shortcut; when a line does not go out (not in champ select or a game, the game's window not in front, missing rights, nothing to send, the client refusing it); when champ select or the game ends; when you turn this off or change that shortcut; and after 60 seconds held.",
-  "comeback.holdRisk":
+  // Custom spacing (自定义发送间隔), experimental: the user's own spacing, shorter than 3 seconds.
+  "comeback.customSpacing": "Custom spacing",
+  "comeback.customSpacingAbout":
+    "One press of a shortcut sends one line. Switched on, two lines go out at least the interval below apart (0.1 to 3 s) instead of 3 seconds, quick messages, random lines and champ-select phrases alike: a press within that interval of the last line sends nothing.",
+  "comeback.customSpacingGame":
+    "In a game two lines are at least 0.6 s apart anyway: the next line is typed only once the last one's chat box has closed.",
+  "comeback.customSpacingRisk":
     "Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own risk. Off by default.",
-  "comeback.holdOn": "Repeat while held",
-  "comeback.holdOnHint":
-    "For the shortcuts of quick messages, random lines and the phrase; the callout's never repeats.",
-  "comeback.holdInterval": "Interval",
-  "comeback.holdIntervalHint": "From the end of one line to the start of the next, 0.1 to 3 s.",
-  "comeback.holdSeconds": "s",
+  "comeback.customSpacingOn": "Use a custom spacing",
+  "comeback.customSpacingOnHint": "Off, two lines go out at least 3 seconds apart.",
+  "comeback.customSpacingInterval": "Interval",
+  "comeback.customSpacingIntervalHint":
+    "From the end of one line to the start of the next, 0.1 to 3 s.",
+  "comeback.customSpacingSeconds": "s",
   "comeback.library": "Online library",
   "comeback.libraryAbout":
     "The 祖安语录 trash-talk collection of the open project github.com/cndiandian/zuanbot.com (Apache-2.0), in two sets: 口吐芬芳 (mild) and 火力全开 (strong). winer does not ship it; it is downloaded only after you click Download and confirm.",

@@ -673,35 +673,35 @@ pub struct ComebackSettings {
     /// The Quick chat page's own messages (快捷消息), each sent whole by its own shortcut: at most
     /// [`Self::QUICK_LIMIT`], none blank, of [`Self::LINE_LENGTH`] characters. winer ships none.
     pub messages: Vec<QuickMessage>,
-    /// Experimental, off by default (长按连发): a shortcut of the page held down sends its line
-    /// again and again until it is let go, and the interval set there spaces every line instead
-    /// of `comeback::SPACING`.
-    pub hold_repeat: HoldRepeat,
+    /// Experimental, off by default (自定义发送间隔): the interval set there spaces every line
+    /// instead of `comeback::SPACING`. The test build of 2026-12-06 saved the same switch as
+    /// `holdRepeat` (长按连发, since dropped), so that name is read too.
+    #[serde(alias = "holdRepeat")]
+    pub spacing: CustomSpacing,
 }
 
-/// The Quick chat page's experimental hold to repeat (长按连发), the owner's request of 2026-12-06.
-/// One press still sends one line. Held down, a shortcut of the page (a quick message's, a random
-/// line's or the quick phrase's) sends its line again [`Self::interval_ms`] after the last one went
-/// out, until it is let go (the shell's `hold`); a press-to-start, press-to-stop toggle was turned
-/// down. While it is on, the same interval spaces every line those shortcuts and a trade send
-/// (`comeback::spacing`).
+/// The Quick chat page's experimental custom spacing (自定义发送间隔), the owner's request of
+/// 2026-12-06: while it is on, [`Self::interval_ms`] replaces `comeback::SPACING` between every two
+/// lines the page's shortcuts and a trade send (`comeback::spacing`). One press still sends one
+/// line, and a press within the spacing of the last line sends nothing; holding a shortcut down to
+/// repeat its line was tried and dropped on 2026-12-07.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
-pub struct HoldRepeat {
+pub struct CustomSpacing {
     /// Off by default: a chat flooded by one player gets them reported.
     pub on: bool,
     /// The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
-    /// [`Self::MAX_MS`]. In a game each line also takes its own typing, and the chat box at least
-    /// `game_chat::Pause::Message` to close before the next (the shell's `hold`).
+    /// [`Self::MAX_MS`]. In a game two lines are also at least `game_chat::Pause::Message` apart
+    /// (the shell's `game_chat::Floor`), whatever this says.
     pub interval_ms: u32,
 }
 
-impl HoldRepeat {
+impl CustomSpacing {
     pub const MIN_MS: u32 = 100;
     pub const MAX_MS: u32 = 3000;
 }
 
-impl Default for HoldRepeat {
+impl Default for CustomSpacing {
     fn default() -> Self {
         Self {
             on: false,
@@ -1361,10 +1361,10 @@ impl Settings {
         )
         .pop()
         .unwrap_or_default();
-        let hold = &mut comeback.hold_repeat;
-        hold.interval_ms = hold
+        let spacing = &mut comeback.spacing;
+        spacing.interval_ms = spacing
             .interval_ms
-            .clamp(HoldRepeat::MIN_MS, HoldRepeat::MAX_MS);
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
         self
     }
 
@@ -2518,11 +2518,11 @@ mod tests {
     }
 
     #[test]
-    fn holding_a_shortcut_to_repeat_starts_off_at_half_a_second_and_is_kept_within_its_bounds() {
-        let rule = Settings::default().comeback.hold_repeat;
+    fn the_custom_spacing_starts_off_at_half_a_second_and_is_kept_within_its_bounds() {
+        let rule = Settings::default().comeback.spacing;
         assert_eq!(
             rule,
-            HoldRepeat {
+            CustomSpacing {
                 on: false,
                 interval_ms: 500
             },
@@ -2530,53 +2530,84 @@ mod tests {
         );
         let old: Settings = serde_json::from_str(r#"{"comeback":{"lines":["hi"]}}"#).unwrap();
         assert_eq!(
-            old.normalized().comeback.hold_repeat,
+            old.normalized().comeback.spacing,
             rule,
             "a file from before it"
         );
         let partial: Settings =
-            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true}}}"#).unwrap();
+            serde_json::from_str(r#"{"comeback":{"spacing":{"on":true}}}"#).unwrap();
         assert_eq!(
-            partial.comeback.hold_repeat,
-            HoldRepeat {
+            partial.comeback.spacing,
+            CustomSpacing {
                 on: true,
                 interval_ms: 500
             }
         );
         let with = |interval_ms: u32| {
             let mut settings = Settings::default();
-            settings.comeback.hold_repeat = HoldRepeat {
+            settings.comeback.spacing = CustomSpacing {
                 on: true,
                 interval_ms,
             };
-            settings.normalized().comeback.hold_repeat.interval_ms
+            settings.normalized().comeback.spacing.interval_ms
         };
-        assert_eq!(with(0), HoldRepeat::MIN_MS, "a tenth of a second at least");
+        assert_eq!(
+            with(0),
+            CustomSpacing::MIN_MS,
+            "a tenth of a second at least"
+        );
         assert_eq!(with(50), 100);
         assert_eq!(with(100), 100);
         assert_eq!(with(1234), 1234);
         assert_eq!(with(3000), 3000);
-        assert_eq!(with(60_000), HoldRepeat::MAX_MS, "three seconds at most");
-        let read: Settings =
-            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":5}}}"#)
-                .unwrap();
+        assert_eq!(with(60_000), CustomSpacing::MAX_MS, "three seconds at most");
+        // Read from disk under the test build's name, and clamped there too.
         let store_dir = tempfile::tempdir().unwrap();
         let path = store_dir.path().join("settings.json");
-        fs::write(&path, serde_json::to_vec(&read).unwrap()).unwrap();
+        fs::write(
+            &path,
+            r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":5}}}"#,
+        )
+        .unwrap();
         assert_eq!(
-            SettingsStore::open(&path)
-                .get()
-                .comeback
-                .hold_repeat
-                .interval_ms,
-            100,
+            SettingsStore::open(&path).get().comeback.spacing,
+            CustomSpacing {
+                on: true,
+                interval_ms: 100
+            },
             "clamped when read from disk"
         );
-        let written = serde_json::to_value(Settings::default()).unwrap();
+    }
+
+    #[test]
+    fn the_custom_spacing_is_saved_as_spacing_and_takes_the_hold_to_repeat_builds_value() {
+        let comeback =
+            |settings: &Settings| serde_json::to_value(settings).unwrap()["comeback"].clone();
         assert_eq!(
-            written["comeback"]["holdRepeat"],
+            comeback(&Settings::default())["spacing"],
             serde_json::json!({ "on": false, "intervalMs": 500 }),
-            "written as the window reads it"
+            "experimental, off by default: three seconds"
+        );
+        // The test build of 2026-12-06 (长按连发) saved the same switch as `holdRepeat`.
+        let test_build: Settings =
+            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":200}}}"#)
+                .unwrap();
+        let written = comeback(&test_build.normalized());
+        assert_eq!(
+            written["spacing"],
+            serde_json::json!({ "on": true, "intervalMs": 200 }),
+            "its value kept"
+        );
+        assert!(
+            written.get("holdRepeat").is_none(),
+            "written under the new name alone"
+        );
+        let read: Settings =
+            serde_json::from_str(r#"{"comeback":{"spacing":{"on":true,"intervalMs":5}}}"#).unwrap();
+        assert_eq!(
+            comeback(&read.normalized())["spacing"]["intervalMs"],
+            100,
+            "a tenth of a second at least"
         );
     }
 

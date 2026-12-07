@@ -3125,32 +3125,38 @@ describe("comebacks", () => {
     expect(inGame).toBeChecked();
   });
 
-  it("repeats a held shortcut only once switched on, every 0.1 to 3 seconds, and says what that risks", async () => {
+  it("spaces the lines by the user's interval only once switched on, 0.1 to 3 seconds, and says what that risks", async () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     const { user } = await openComebacks(backend);
-    const section = within(screen.getByRole("region", { name: zhCN["comeback.hold"] }));
+    const section = within(screen.getByRole("region", { name: zhCN["comeback.customSpacing"] }));
     expect(section.getByText(zhCN["loadout.experimental"])).toBeInTheDocument();
-    expect(section.getByText(zhCN["comeback.holdRisk"])).toBeInTheDocument();
-    expect(section.getByText(zhCN["comeback.holdGame"])).toBeInTheDocument();
-    expect(section.getByText(zhCN["comeback.holdStops"])).toBeInTheDocument();
-    const hold = section.getByRole("switch", { name: zhCN["comeback.holdOn"] });
-    expect(hold, "off until asked").not.toBeChecked();
+    expect(
+      section.getByText(zhCN["comeback.customSpacingAbout"]),
+      "one press, one line; a press within the interval sends nothing",
+    ).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.customSpacingGame"])).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.customSpacingRisk"])).toBeInTheDocument();
+    const custom = section.getByRole("switch", { name: zhCN["comeback.customSpacingOn"] });
+    expect(custom, "off until asked").not.toBeChecked();
     expect(section.queryByRole("spinbutton"), "no interval while off").toBeNull();
     expect(
       screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/长按|按住/), "nothing is sent by holding a shortcut").toBeNull();
 
-    await user.click(hold);
-    await saved(call, { holdRepeat: { on: true, intervalMs: 500 } });
-    expect(hold).toBeChecked();
-    const interval = section.getByRole("spinbutton", { name: zhCN["comeback.holdInterval"] });
+    await user.click(custom);
+    await saved(call, { spacing: { on: true, intervalMs: 500 } });
+    expect(custom).toBeChecked();
+    const interval = section.getByRole("spinbutton", {
+      name: zhCN["comeback.customSpacingInterval"],
+    });
     expect(interval).toHaveValue(0.5);
     expect(interval).toHaveAttribute("min", "0.1");
     expect(interval).toHaveAttribute("max", "3");
     expect(interval).toHaveAttribute("step", "0.1");
     expect(
-      screen.getByText(translate("zh-CN", "comeback.spacingHold", { s: "0.5" })),
+      screen.getByText(translate("zh-CN", "comeback.spacingCustom", { s: "0.5" })),
       "the spacing sentence names the interval, and no longer says the chat is not flooded",
     ).toBeInTheDocument();
     expect(
@@ -3159,14 +3165,14 @@ describe("comebacks", () => {
 
     await user.clear(interval);
     await user.type(interval, "0.2{Enter}");
-    await saved(call, { holdRepeat: { on: true, intervalMs: 200 } });
+    await saved(call, { spacing: { on: true, intervalMs: 200 } });
     await user.clear(interval);
     await user.type(interval, "9{Enter}");
-    await saved(call, { holdRepeat: { on: true, intervalMs: 3000 } });
+    await saved(call, { spacing: { on: true, intervalMs: 3000 } });
     expect(interval, "three seconds at most").toHaveValue(3);
     await user.clear(interval);
     await user.type(interval, "0.04{Enter}");
-    await saved(call, { holdRepeat: { on: true, intervalMs: 100 } });
+    await saved(call, { spacing: { on: true, intervalMs: 100 } });
     expect(interval, "a tenth of a second at least").toHaveValue(0.1);
     call.mockClear();
     await user.clear(interval);
@@ -3181,8 +3187,8 @@ describe("comebacks", () => {
       screen.getByText(translate("zh-CN", "phrase.spacing", { s: "0.1" })),
     ).toBeInTheDocument();
     await user.click(within(tabs).getByRole("radio", { name: zhCN["comeback.title"] }));
-    await user.click(screen.getByRole("switch", { name: zhCN["comeback.holdOn"] }));
-    await saved(call, { holdRepeat: { on: false, intervalMs: 100 } });
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.customSpacingOn"] }));
+    await saved(call, { spacing: { on: false, intervalMs: 100 } });
     expect(
       screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
       "off again: three seconds, the interval kept for next time",

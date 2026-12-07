@@ -36,7 +36,6 @@ describe("notices", () => {
       "nothingToSay",
       "inGameOff",
       "notInFront",
-      "keysHeld",
       "blocked",
       "unsupported",
       "needsAdmin",
@@ -73,8 +72,10 @@ describe("notices", () => {
       zh({ kind: "comebackStopped", place: "team", sent: 1, reason: "notInFront", message: null }),
     ).toBe("随机语句输入到一半停下了：游戏窗口不在前台（已发到队伍 1 条）");
     expect(
-      en({ kind: "comebackStopped", place: "all", sent: 2, reason: "keysHeld", message: null }),
-    ).toBe("The random line stopped part of the way: a key stayed held down (2 sent to everyone)");
+      en({ kind: "comebackStopped", place: "all", sent: 2, reason: "notInFront", message: null }),
+    ).toBe(
+      "The random line stopped part of the way: the game's window is not in front (2 sent to everyone)",
+    );
     expect(
       zh({
         kind: "comebackSkipped",
@@ -156,7 +157,7 @@ describe("notices", () => {
     ).toBe(true);
   });
 
-  it("names the interval of hold to repeat when a line came too soon", () => {
+  it("names the custom spacing's interval when a line came too soon", () => {
     expect(
       zh({
         kind: "comebackSkipped",

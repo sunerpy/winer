@@ -233,7 +233,7 @@ pub fn typescript() -> String {
         view::PhraseSkip,
         view::PhraseTrigger,
         settings::TradeRule,
-        settings::HoldRepeat,
+        settings::CustomSpacing,
     );
     // The ability card (能力评价) and each game's role.
     declare!(

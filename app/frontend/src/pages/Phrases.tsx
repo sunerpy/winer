@@ -123,7 +123,7 @@ function TradePanel() {
   const language = settings.general.language;
   const trade = settings.comeback.trade;
   const sample = SAMPLE[language];
-  // Hold to repeat's interval while it is on, three seconds otherwise.
+  // The custom spacing's interval while it is on, three seconds otherwise.
   const spacing = secondsText(spacingOf(settings.comeback));
   const saveTrade = (change: Partial<typeof trade>) =>
     save((rule) => ({ ...rule, trade: { ...rule.trade, ...change } }));

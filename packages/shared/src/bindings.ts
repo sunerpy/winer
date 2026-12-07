@@ -1481,7 +1481,7 @@ active: boolean,
  */
 error: string | null, };
 
-export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "keysHeld" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon";
+export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon";
 
 export type GameTeams = "enemies" | "allies" | "both";
 
@@ -1595,11 +1595,11 @@ trade: TradeRule,
  */
 messages: Array<QuickMessage>, 
 /**
- * Experimental, off by default (长按连发): a shortcut of the page held down sends its line
- * again and again until it is let go, and the interval set there spaces every line instead
- * of `comeback::SPACING`.
+ * Experimental, off by default (自定义发送间隔): the interval set there spaces every line
+ * instead of `comeback::SPACING`. The test build of 2026-12-06 saved the same switch as
+ * `holdRepeat` (长按连发, since dropped), so that name is read too.
  */
-holdRepeat: HoldRepeat, };
+spacing: CustomSpacing, };
 
 export type QuickMessage = { 
 /**
@@ -1676,15 +1676,15 @@ onDone: boolean,
  */
 thanks: string, };
 
-export type HoldRepeat = { 
+export type CustomSpacing = { 
 /**
  * Off by default: a chat flooded by one player gets them reported.
  */
 on: boolean, 
 /**
  * The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
- * [`Self::MAX_MS`]. In a game each line also takes its own typing, and the chat box at least
- * `game_chat::Pause::Message` to close before the next (the shell's `hold`).
+ * [`Self::MAX_MS`]. In a game two lines are also at least `game_chat::Pause::Message` apart
+ * (the shell's `game_chat::Floor`), whatever this says.
  */
 intervalMs: number, };
 

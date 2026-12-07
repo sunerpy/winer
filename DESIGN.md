@@ -162,11 +162,11 @@ lines and the team's line as inputs, and what one press would type as their prev
 反击发到全体; none of the five shortcuts takes another's combination, and one recorder listens at a time),
 under a `warning` line while there is no line to send and the library is off;
 游戏内发送, the 在游戏里输入 switch with its `warning` risk line and, while winer is not elevated, the
-rights note with 以管理员身份重启 (shared with 自动化's 游戏内发送); 长按连发, experimental (a `warning`
-Badge 实验性 in its header), which says what holding a shortcut does, what a game adds and what stops
-it, then its `warning` risk line, the 按住快捷键连发 switch (off) and, while it is on, 间隔 as a number
-field in seconds (0.1 to 3, step 0.1, saved on blur or Enter) whose value the spacing line under
-快捷消息 then names; and 在线语录, which says whose library it is, its licence and its risk, then 下载, which opens a Dialog whose
+rights note with 以管理员身份重启 (shared with 自动化's 游戏内发送); 自定义发送间隔, experimental (a
+`warning` Badge 实验性 in its header), which says that one press sends one line and a press within the
+interval sends nothing, that a game keeps 0.6 s between two lines anyway, then its `warning` risk
+line, the 使用自定义间隔 switch (off) and, while it is on, 间隔 as a number field in seconds (0.1 to 3,
+step 0.1, saved on blur or Enter) whose value the spacing line under 快捷消息 then names; and 在线语录, which says whose library it is, its licence and its risk, then 下载, which opens a Dialog whose
 only download button is 我已了解，下载 (the initial focus is 取消). Downloaded, it shows the counts, the
 date and 已修改 once edited, 查看和编辑 and 移除 (which asks first, focus on 取消, once the library is
 edited), the 使用在线语录 switch (disabled until there is a library) and the level as a Segmented
@@ -181,7 +181,7 @@ first marked 交换时发送 (an `info` Badge: the one a trade sends), the place
 sample teammate; and 交换英雄, what goes out around a trade: its own shortcut row (发给交换的队友), the
 two switches (发起交换时自动发送, 交换成功后道谢, both off), the 感谢语 template as a CommitInput with its
 own 恢复默认 and a preview line, and a subtle line saying the champ-select chat's spacing (3 seconds, or
-长按连发's interval while it is on) counts comebacks and phrases alike. On the Live page's champ-select board, each teammate but the user ends their
+自定义发送间隔's interval while it is on) counts comebacks and phrases alike. On the Live page's champ-select board, each teammate but the user ends their
 row with a phrase IconButton whose Popover lists the phrases filled in for that seat and links to this
 page.
 

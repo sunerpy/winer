@@ -164,49 +164,33 @@ can also be downloaded, as described below.
   winer's window is hidden, and what a press did is noted in **Activity** on the overview: sent
   whole, sent in part, or not sent and why; a quick message is named by its number. In a game, a
   line too long for one message goes out as several.
+- One press of a shortcut sends one line; holding it down sends nothing more.
 - Two sends are at least 3 seconds apart, quick messages, random lines and champ-select phrases
   alike, so that a burst of them does not flood the chat and get you reported; with
-  [Hold to repeat](#hold-to-repeat) on, the interval you set instead.
-- **In-game sending**: its **Type in the game** is off by default. With it on, a press in a game makes winer type on the
-  keyboard's behalf, by the same rules as [Lines in game](/en/guide/automation#lines-in-game). While
-  winer does not run as administrator, this says that a game started from WeGame drops its keys and
-  offers **Restart as administrator**.
+  [Custom spacing](#custom-spacing) on, the interval you set instead.
+- **In-game sending**: its **Type in the game** is off by default. With it on, a press in a game
+  makes winer type on the keyboard's behalf at once: the `Ctrl`, `Alt`, `Shift` or `Win` still held
+  is lifted for you rather than waited for, and each message's text goes in in one go, by the same
+  rules as [Lines in game](/en/guide/automation#lines-in-game). While winer does not run as
+  administrator, this says that a game started from WeGame drops its keys and offers **Restart as
+  administrator**.
 
 Abusing other players in a game can get you reported, muted or banned. winer only sends what you
 chose to send; the consequences are yours.
 
-### Hold to repeat
+### Custom spacing
 
-**Quick chat › Hold to repeat** is experimental and off by default. With **Repeat while held** on:
+**Quick chat › Custom spacing** is experimental and off by default; off, two sends are at least 3
+seconds apart. With **Use a custom spacing** on:
 
-- One press still sends one line. Holding down the shortcut of a quick message, a random line or
-  [the phrase](#champ-select-phrases) sends its line again every **Interval** after the last one
-  went out, until you let go. A quick message and the phrase send the same line each time; a random
-  line is picked afresh each time, never the same twice in a row. The callout's shortcut never
-  repeats.
-- **Interval** is 0.1 to 3 seconds, 0.5 by default, counted from the end of one line to the start
-  of the next. While the switch is on it also replaces the 3-second spacing: single presses,
-  repeats and a trade's automatic lines all keep it, and "less than … s since the last line" in
-  **Activity** names it.
-- In champ select the lines go straight to its chat, with next to no delay; before each next line
-  winer checks that the shortcut is still held, and sends nothing more once it is not. In a game
-  each line is typed first, then the chat box has to close (0.6 seconds at least) before the next
-  one, so a line takes about a second however short the interval; two separate presses, or another
-  shortcut, keep the same 0.6 seconds.
-- With the client running as administrator and winer not, Windows keeps winer from reading the key
-  you hold, so in champ select a hold may send one line only (not measured); restarting winer as
-  administrator lets it repeat.
-- While you hold the shortcut in a game, its `Ctrl`, `Alt`, `Shift` or `Win` stays down. winer does
-  not wait for them (see [Lines in game](/en/guide/automation#lines-in-game)) but lifts them before
-  its first `Enter`, and never presses them again: until you let go, the game reads the ones you
-  still hold as up. So once it stops, let go of them before you press other keys; pressing the same
-  shortcut again works as usual.
-- It stops at the first of these: you let go of the shortcut; a line does not go out (not in champ
-  select or a game, the game's window not in front, missing rights, nothing to send, the client
-  refusing it), and **Activity** says why; champ select or the game ends; you turn the switch off or
-  change that shortcut; or it has been held for 60 seconds.
-- The first line is noted in **Activity** as a single press is; the ones after it are not, one by
-  one, but a line that did not go out is noted with its reason.
+- One press of a shortcut still sends one line.
+- Two sends are at least the **Interval** apart instead, 0.1 to 3 seconds, 0.5 by default, counted
+  from the end of one line to the start of the next. Quick messages, random lines, champ-select
+  phrases and a trade's automatic lines all keep it: a press within that interval of the last line
+  sends nothing, and "less than … s since the last line" in **Activity** names it.
+- In a game two lines are at least 0.6 seconds apart anyway: the next line is typed only once the
+  last one's chat box has closed. With a shorter interval, the line pressed waits until then.
+- Whether champ select's chat limits or drops lines sent that close together is not measured.
 
 Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own
 risk.
@@ -257,7 +241,7 @@ teammate, so a menu left open into the next game sends nothing to the wrong play
 default. In champ select, click Trade in the client on the teammate whose champion you want, then
 press it: winer posts the first phrase to champ select's chat with that teammate's seat and champion
 filled in, without its window open. With no trade asked, one already answered, or less than 3
-seconds since the last line (the interval you set, with [Hold to repeat](#hold-to-repeat) on), it
+seconds since the last line (the interval you set, with [Custom spacing](#custom-spacing) on), it
 sends nothing, and **Activity** on the overview says why. It cannot
 share a combination with the shortcuts that bring up winer, send the callout or send quick chat.
 
@@ -272,7 +256,7 @@ Two switches in the same panel send a line around a trade by themselves, both of
 
 Each goes to a teammate once per champ select: asking again after a cancel does not post the phrase
 a second time, though that trade is still thanked once it goes through. Lines in champ select's chat go out at
-least 3 seconds apart (the interval you set, with [Hold to repeat](#hold-to-repeat) on), quick chat and phrases alike: within 3 seconds of the last line a press sends
+least 3 seconds apart (the interval you set, with [Custom spacing](#custom-spacing) on), quick chat and phrases alike: within 3 seconds of the last line a press sends
 nothing, and an automatic one waits out the rest rather than being dropped, and **Activity** lists each one
 sent. Only your own click on Trade sets them off: a trade a teammate asks of you, and pick-order or
 position swaps, send nothing.

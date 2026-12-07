@@ -356,7 +356,7 @@ impl Service {
     }
 
     /// The least time between two lines of the Quick chat page's shortcuts and a trade's messages
-    /// now (`comeback::spacing`): 3 s, or the hold to repeat's interval while it is on. A too-soon
+    /// now (`comeback::spacing`): 3 s, or the custom spacing's interval while it is on. A too-soon
     /// skip names it.
     pub fn comeback_spacing(&self) -> Duration {
         comeback::spacing(&self.settings().comeback)
@@ -1208,12 +1208,12 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn holding_to_repeat_spaces_champ_selects_posts_at_its_own_interval() {
+    async fn a_custom_spacing_spaces_champ_selects_posts_at_its_interval() {
         let dir = tempfile::tempdir().unwrap();
         let service = in_champ_select(&dir, 7);
         assert_eq!(service.comeback_spacing(), comeback::SPACING, "off");
         let mut settings = service.settings();
-        settings.comeback.hold_repeat = crate::settings::HoldRepeat {
+        settings.comeback.spacing = crate::settings::CustomSpacing {
             on: true,
             interval_ms: 500,
         };

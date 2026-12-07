@@ -6,7 +6,7 @@ import {
   DEFAULT_THANKS,
   fill,
   fillPhrase,
-  holdIntervalMs,
+  intervalMs,
   phrasesOf,
   seatLabel,
   secondsText,
@@ -25,7 +25,7 @@ describe("the Phrases page's quick phrases", () => {
     library: { enabled: false, level: "mild" },
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
-    holdRepeat: { on: false, intervalMs: 500 },
+    spacing: { on: false, intervalMs: 500 },
   };
 
   it("offers the language's own phrase while the user has none, as the core numbers them", () => {
@@ -72,7 +72,7 @@ describe("the Phrases page's quick phrases", () => {
   });
 });
 
-describe("hold to repeat (长按连发)", () => {
+describe("the custom spacing (自定义发送间隔)", () => {
   const rule: ComebackSettings = {
     lines: [],
     hotkey: null,
@@ -83,25 +83,25 @@ describe("hold to repeat (长按连发)", () => {
     library: { enabled: false, level: "mild" },
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
-    holdRepeat: { on: false, intervalMs: 500 },
+    spacing: { on: false, intervalMs: 500 },
   };
 
   it("spaces the lines at its interval while on and three seconds otherwise, as the core does", () => {
     expect(spacingOf(rule)).toBe(3000);
-    expect(spacingOf({ ...rule, holdRepeat: { on: true, intervalMs: 500 } })).toBe(500);
-    expect(spacingOf({ ...rule, holdRepeat: { on: true, intervalMs: 3000 } })).toBe(3000);
+    expect(spacingOf({ ...rule, spacing: { on: true, intervalMs: 500 } })).toBe(500);
+    expect(spacingOf({ ...rule, spacing: { on: true, intervalMs: 3000 } })).toBe(3000);
   });
 
   it("reads the interval typed in seconds, to a tenth and within 0.1 to 3 seconds", () => {
-    expect(holdIntervalMs("0.5")).toBe(500);
-    expect(holdIntervalMs(" 1.24 ")).toBe(1200);
-    expect(holdIntervalMs("1.26")).toBe(1300);
-    expect(holdIntervalMs("0.05"), "a tenth at least").toBe(100);
-    expect(holdIntervalMs("0")).toBe(100);
-    expect(holdIntervalMs("-2")).toBe(100);
-    expect(holdIntervalMs("9"), "three seconds at most").toBe(3000);
-    expect(holdIntervalMs(""), "nothing typed: no interval").toBeNull();
-    expect(holdIntervalMs("abc")).toBeNull();
+    expect(intervalMs("0.5")).toBe(500);
+    expect(intervalMs(" 1.24 ")).toBe(1200);
+    expect(intervalMs("1.26")).toBe(1300);
+    expect(intervalMs("0.05"), "a tenth at least").toBe(100);
+    expect(intervalMs("0")).toBe(100);
+    expect(intervalMs("-2")).toBe(100);
+    expect(intervalMs("9"), "three seconds at most").toBe(3000);
+    expect(intervalMs(""), "nothing typed: no interval").toBeNull();
+    expect(intervalMs("abc")).toBeNull();
   });
 
   it("writes an interval in seconds as the window shows it", () => {

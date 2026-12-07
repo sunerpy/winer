@@ -11,25 +11,25 @@ export const PHRASE_LIMIT = 20;
 export const QUICK_LIMIT = 10;
 export const LINE_LENGTH = 200;
 
-/** The least time between two lines in milliseconds (`comeback::SPACING`), and the bounds of hold
- *  to repeat's own interval while it is on (`HoldRepeat::MIN_MS`, `MAX_MS`). */
+/** The least time between two lines in milliseconds (`comeback::SPACING`), and the bounds of the
+ *  custom spacing's interval while it is on (`CustomSpacing::MIN_MS`, `MAX_MS`). */
 export const SPACING_MS = 3000;
-export const HOLD_MIN_MS = 100;
-export const HOLD_MAX_MS = 3000;
+export const SPACING_MIN_MS = 100;
+export const SPACING_MAX_MS = 3000;
 
-/** The spacing in force under `rule`, in milliseconds (`comeback::spacing`): hold to repeat's
+/** The spacing in force under `rule`, in milliseconds (`comeback::spacing`): the custom spacing's
  *  interval while it is on, three seconds otherwise. */
 export function spacingOf(rule: ComebackSettings): number {
-  return rule.holdRepeat.on ? rule.holdRepeat.intervalMs : SPACING_MS;
+  return rule.spacing.on ? rule.spacing.intervalMs : SPACING_MS;
 }
 
 /** The interval typed in seconds, as the core keeps it: in milliseconds, to a tenth of a second
  *  and within 0.1 to 3 seconds; `null` for anything that is no number. */
-export function holdIntervalMs(text: string): number | null {
+export function intervalMs(text: string): number | null {
   const trimmed = text.trim();
   const seconds = Number(trimmed);
   if (trimmed === "" || !Number.isFinite(seconds)) return null;
-  return Math.min(HOLD_MAX_MS, Math.max(HOLD_MIN_MS, Math.round(seconds * 10) * 100));
+  return Math.min(SPACING_MAX_MS, Math.max(SPACING_MIN_MS, Math.round(seconds * 10) * 100));
 }
 
 /** `ms` in seconds as the window writes them: 0.5, 3. */

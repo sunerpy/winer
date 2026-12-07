@@ -235,20 +235,22 @@ by line, and a line too long for one message goes out as several.
   Every other key goes to the game untouched, and winer keeps no record of it. The hook goes as the
   game ends.
 - It types only while the game's window is already in front; winer never brings the game there.
-  The moment the game's window leaves the foreground, typing stops, and a half-typed line stays in
+  The moment the game's window leaves the foreground, typing stops, and what was typed stays in
   the game's chat box unsent.
-- It waits up to 1.5 s for `Ctrl`, `Alt`, `Shift` and `Win` to come up first: `Enter` with
-  `Shift` held opens the chat to everyone, and `Ctrl`, `Alt` and `Win` turn letters and `Enter`
-  into shortcuts. If one is still down after 1.5 s, nothing is typed and **Activity** says a key
-  stayed held down, so let go of them after pressing the shortcut. Other keys held from before
-  the shortcut (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or
-  keyboard software keeps down) are not waited for and do not repeat into the line.
-  With [Hold to repeat](/en/guide/live#hold-to-repeat) on, the Quick chat page's shortcuts wait for
-  none of them: holding the shortcut keeps them down, so winer lifts them before its first `Enter`
-  and never presses them again. The callout's shortcut still waits.
+- It starts typing as you press the shortcut, without waiting for `Ctrl`, `Alt`, `Shift` and `Win`
+  to come up: whichever of them is still held, winer lifts before its first `Enter` and never
+  presses again. `Enter` with `Shift` held opens the chat to everyone, and `Ctrl`, `Alt` and `Win`
+  turn letters and `Enter` into shortcuts, so they come up first. Holding `Ctrl` while pressing a
+  shortcut such as `Ctrl` + `1` again and again sends every time. Until you let go, Windows reads
+  the ones you still hold as up: to level up with `Ctrl` + `Q` after a line, release `Ctrl` and
+  press it again first, or the game may get a bare `Q`. Other keys held from before the shortcut
+  (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or keyboard
+  software keeps down) are not lifted and do not repeat into the line.
 - Close the chat box before pressing the shortcut: with it open, the first `Enter` sends whatever it
   already holds.
-- Typing takes a few seconds, and keys you press meanwhile end up in the line being typed.
+- Each message's text goes in in one go: from opening the chat to sending takes about a quarter of
+  a second, and a line too long for one message waits for the chat box to close (0.6 s) between
+  its messages. Keys you press meanwhile may still end up in the message being typed.
 - When the game runs as administrator, winer has to as well to type into it: Windows does not let a
   program send key presses to a window with more rights than its own, and says nothing, the keys
   are simply lost. A client started from WeGame runs as administrator, and so does the game it
