@@ -114,6 +114,9 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
         tauri::async_runtime::handle().inner().clone(),
     );
     service.set_backup_dir(local.join(storage::BACKUPS));
+    // Before any WeGame window: the folders of logins that ended while WebView2 still held them
+    // go, and with the experimental WeGame source off, its login too.
+    wegame::at_start(&local, service.settings().experimental.wegame);
     // The experimental WeGame source reads its login from winer's own window (`wegame.rs`).
     service.set_wegame_session(std::sync::Arc::new(wegame::WebviewSession::new(
         app.handle().clone(),

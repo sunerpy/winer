@@ -199,9 +199,10 @@ Turning it on first shows what it risks, and it comes on once you confirm:
 > turn this off (when its files are in use, at winer's next start, and it is not used again before
 > that).
 
-- **Log in to WeGame** opens a window of winer's own on WeGame's 战绩 page: scan its code with QQ or
-  WeChat on your phone. Once winer has confirmed the login works, the window hides; it stays in the
-  background so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
+- **Log in to WeGame** shows a window of winer's own on WeGame's 战绩 page: scan its code with QQ or
+  WeChat on your phone. With the feature on, that window already has the page loaded, hidden, logged
+  in or not. Once winer has confirmed the login works, the window hides; it stays in the background
+  so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
 - **Log out** stops the lookups and deletes all of that window's browser data
   (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the settings say so, and
   the old data goes at winer's next start, never used before then. Turning the feature off logs out.
@@ -210,7 +211,9 @@ Turning it on first shows what it risks, and it comes on once you confirm:
   - **Not logged in**: not yet, or logged out.
   - **Logged in**: lookups go on.
   - **Login expired**: WeGame says the login is no longer valid; **Log in again** to scan the code
-    again.
+    again. The old login's cookie stays in the window, and only a search for your own Riot ID tells
+    the new login from it, so winer can confirm it only with the client running; until then the
+    window stays up.
   - **WeGame wants a check: paused until a time**: WeGame asked for a human check, which winer does
     not do; nothing goes to WeGame for 30 minutes, then it resumes by itself.
   - **WeGame's API changed: off for this run**: WeGame refused the form of the requests; nothing more
@@ -221,9 +224,10 @@ Turning it on first shows what it risks, and it comes on once you confirm:
   in the status here.
 - How much it asks: only the players of the current champ select (your team) and game; three requests
   a player at most (the full name#tag first, the name when that finds nobody, then the champions),
-  30 a game, 2 at a time and 0.6 seconds apart. A WeGame account found is kept in memory for a day,
-  its champions for half an hour; nothing is written to disk, nor goes into a callout, a share card
-  or an export.
+  30 a game, 2 at a time and 0.6 seconds apart. Each time you log in, up to 5 more searches confirm
+  the login: again only as the window's cookies change, or 30 seconds after a network error. A
+  WeGame account found is kept in memory for a day, its champions for half an hour; nothing is
+  written to disk, nor goes into a callout, a share card or an export.
 
 ### About
 

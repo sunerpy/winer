@@ -100,8 +100,6 @@ impl Storage {
                 "update installers removed"
             );
         }
-        // The WeGame window's folders of logins that ended while WebView2 still held them.
-        wegame::at_start(&self.local);
     }
 
     pub(crate) fn report(&self, service: &Service) -> StorageReport {

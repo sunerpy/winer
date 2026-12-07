@@ -13,9 +13,12 @@
 //! to WeGame's, QQ's and their CDNs' pages, and opens no other window.
 //!
 //! Each login gets a folder of its own (`wegame\session-<ms>`, named by the file `wegame\current`):
-//! the window only ever opens the one `current` names, or a new one. Logging out (or turning the
-//! feature off) stops the requests, takes the window away, removes `current` and then the folders;
-//! a folder WebView2 still holds stays where it is, is never loaded again, and goes at a later start.
+//! the window only ever opens the one `current` names, or a new one, and always a new one after a
+//! logout in the same run. Logging out (or turning the feature off, or starting with it off) stops
+//! the requests, takes the window away, removes `current` and then every folder; a folder WebView2
+//! still holds stays where it is, is never loaded again, and goes at a later start. A `current`
+//! that cannot be removed counts as the login's data not gone, and the folder it names, if that
+//! stays too, is marked as ended so that `current` is not followed to it again.
 
 use std::{
     collections::hash_map::DefaultHasher,
@@ -27,7 +30,7 @@ use std::{
     pin::Pin,
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -52,10 +55,17 @@ pub(crate) const ROOT: &str = "wegame";
 /// The file naming the folder in use.
 const CURRENT: &str = "current";
 const SESSION: &str = "session-";
+/// In a login's folder: the login ended while `current`, naming it, could not be removed, so
+/// `current` is not followed to it again, in this run or a later one.
+const ENDED: &str = "ended";
 /// How often the window's cookies are looked at while the user logs in.
 const POLL: Duration = Duration::from_secs(2);
-/// A login not confirmed is checked again when its cookies change, or after this.
+/// A login whose check got no answer (a network error, say) is checked again after this, unless
+/// its cookies change first.
 const RECHECK: Duration = Duration::from_secs(30);
+/// The checks each 登录 WeGame makes at most, each one search WeGame answers. The page's own
+/// cookies changing as it loads can cost one or two before the code is scanned.
+const CHECKS: u32 = 5;
 /// A folder in use is tried again this often, this long, as the window's WebView goes.
 const REMOVE_RETRY: Duration = Duration::from_millis(500);
 const REMOVE_FOR: Duration = Duration::from_secs(10);
@@ -120,10 +130,49 @@ pub(crate) fn logged_in(cookies: &[(String, String)]) -> bool {
         .any(|(name, value)| name == "tgp_id" && !value.is_empty() && value != "0")
 }
 
-/// Whether a login whose cookies hash to `hash` is to be checked at `now`, the last check having
-/// been of `last` at the instant beside it.
-pub(crate) fn check_due(last: Option<(u64, Instant)>, hash: u64, now: Instant) -> bool {
-    last.is_none_or(|(checked, at)| checked != hash || now.saturating_duration_since(at) >= RECHECK)
+/// The last check of the login in the window: its cookies' hash, when, and whether WeGame's answer
+/// never came (rather than saying the login is not valid).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Checked {
+    pub(crate) hash: u64,
+    pub(crate) at: Instant,
+    pub(crate) failed: bool,
+}
+
+/// Whether a login whose cookies hash to `hash` is to be checked at `now`, after `last`: as its
+/// cookies change, or a while after a check that got no answer; the cookies WeGame said were not
+/// valid are not asked about again.
+pub(crate) fn check_due(last: Option<Checked>, hash: u64, now: Instant) -> bool {
+    last.is_none_or(|last| {
+        last.hash != hash || (last.failed && now.saturating_duration_since(last.at) >= RECHECK)
+    })
+}
+
+/// What the login window's watch does after a check that found `check`, the status being
+/// `status`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Next {
+    /// The login works: the window hides, logged in.
+    LoggedIn,
+    /// WeGame's API changed: the window hides; the core's status says why.
+    Stop,
+    /// Checked, not valid (yet): watched on.
+    Again,
+    /// Not checked, no client naming the user: watched on, and looked at again next time, no
+    /// request having gone.
+    Wait,
+}
+
+pub(crate) fn next(check: WegameCheck, status: Option<WegameStatus>) -> Next {
+    match check {
+        WegameCheck::Confirmed => Next::LoggedIn,
+        // An expired login's cookie stays (`tgp_id` with it) as the window comes up: only a search
+        // tells a new login from it, and that needs the client to name the user.
+        WegameCheck::Unchecked if status == Some(WegameStatus::Expired) => Next::Wait,
+        WegameCheck::Unchecked => Next::LoggedIn,
+        WegameCheck::Incompatible => Next::Stop,
+        WegameCheck::Expired | WegameCheck::Failed => Next::Again,
+    }
 }
 
 /// A session folder's time, from its name.
@@ -134,11 +183,11 @@ fn stamp(name: &str) -> Option<i64> {
         .flatten()
 }
 
-/// The folder `current` under `root` names, if it names one of winer's.
+/// The folder `current` under `root` names, if it names one of winer's whose login has not ended.
 fn current(root: &Path) -> Option<String> {
     let name = fs::read_to_string(root.join(CURRENT)).ok()?;
     let name = name.trim();
-    stamp(name).map(|_| name.to_owned())
+    (stamp(name).is_some() && !root.join(name).join(ENDED).exists()).then(|| name.to_owned())
 }
 
 /// The session folders under `root`, by name.
@@ -153,11 +202,11 @@ fn sessions(root: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The folder the window is to open, under `root`: the one `current` names, or else a new one,
-/// named past every one there (so one that could not be removed is never opened again), which
-/// `current` then names.
-pub(crate) fn session_dir(root: &Path, now_ms: i64) -> io::Result<PathBuf> {
-    if let Some(name) = current(root) {
+/// The folder the window is to open, under `root`: the one `current` names (unless its login has
+/// ended) when `follow`, or else a new one, named past every one there (so one that could not be
+/// removed is never opened again), which `current` then names.
+pub(crate) fn session_dir(root: &Path, now_ms: i64, follow: bool) -> io::Result<PathBuf> {
+    if follow && let Some(name) = current(root) {
         return Ok(root.join(name));
     }
     fs::create_dir_all(root)?;
@@ -183,10 +232,32 @@ pub(crate) fn forget(root: &Path) -> io::Result<()> {
 /// Removes every session folder under `root` that `current` does not name. Returns how many went
 /// and how many could not (still in use).
 pub(crate) fn remove_old(root: &Path) -> (u32, u32) {
-    let kept = current(root);
+    remove_sessions(root, current(root).as_deref())
+}
+
+/// One try at ending the login under `root` (logging out's ③ and ④): `current` goes first, so that
+/// no folder there is opened again, then every session folder, the one `current` names too (its
+/// window is gone). Returns whether all of it went: `current` still there (another program holds
+/// it, say) is not, and its folder, if that stays as well, is marked so that `current` is not
+/// followed to it again.
+pub(crate) fn end_login(root: &Path) -> bool {
+    let forgot = forget(root).is_ok();
+    let (_, left) = remove_sessions(root, None);
+    if !forgot
+        && let Some(name) = current(root)
+        && root.join(&name).is_dir()
+    {
+        let _ = fs::write(root.join(name).join(ENDED), b"");
+    }
+    forgot && left == 0
+}
+
+/// Removes every session folder under `root` but `kept`. Returns how many went and how many could
+/// not (still in use).
+fn remove_sessions(root: &Path, kept: Option<&str>) -> (u32, u32) {
     let (mut went, mut left) = (0, 0);
     for name in sessions(root) {
-        if kept.as_deref() == Some(name.as_str()) {
+        if kept == Some(name.as_str()) {
             continue;
         }
         let dir = root.join(&name);
@@ -210,9 +281,15 @@ pub(crate) struct Wegame {
     root: PathBuf,
     last: Mutex<Option<bool>>,
     watching: AtomicBool,
+    /// The checks the login window's watch may still make: [`CHECKS`] from each 登录 WeGame.
+    checks: AtomicU32,
+    /// A login ended in this run: the next window opens a new folder, whatever `current` may still
+    /// name, until it has named one.
+    fresh: AtomicBool,
     /// Making the window and taking it away go one at a time: a window made while a logout is
-    /// under way could otherwise open the folder it is about to forget.
-    lifecycle: tokio::sync::Mutex<()>,
+    /// under way could otherwise open the folder it is about to forget. It counts the logins ended,
+    /// so that a status found for one that has ended since is let go ([`Self::settle`]).
+    lifecycle: tokio::sync::Mutex<u64>,
 }
 
 impl Wegame {
@@ -222,8 +299,65 @@ impl Wegame {
             root,
             last: Mutex::new(None),
             watching: AtomicBool::new(false),
-            lifecycle: tokio::sync::Mutex::new(()),
+            checks: AtomicU32::new(0),
+            fresh: AtomicBool::new(false),
+            lifecycle: tokio::sync::Mutex::new(0),
         }
+    }
+
+    /// The logins ended so far, as a status for the window's login begins to be found.
+    async fn era(&self) -> u64 {
+        *self.lifecycle.lock().await
+    }
+
+    /// A login ends: held while it does, and every status found for it before is let go.
+    async fn ending(&self) -> tokio::sync::MutexGuard<'_, u64> {
+        let mut ended = self.lifecycle.lock().await;
+        *ended += 1;
+        ended
+    }
+
+    /// Runs `set`, a status found for the login of `era`, unless a login has ended since. Returns
+    /// whether it ran.
+    async fn settle(&self, era: u64, set: impl FnOnce()) -> bool {
+        let ended = self.lifecycle.lock().await;
+        let current = *ended == era;
+        if current {
+            set();
+        }
+        current
+    }
+
+    /// One try at ending the login ([`end_login`]); the next window then opens a new folder.
+    fn end(&self) -> bool {
+        self.fresh.store(true, Ordering::Release);
+        end_login(&self.root)
+    }
+
+    /// The folder the next window opens ([`session_dir`]): a new one once a login has ended.
+    fn folder(&self, now_ms: i64) -> io::Result<PathBuf> {
+        let dir = session_dir(&self.root, now_ms, !self.fresh.load(Ordering::Acquire))?;
+        self.fresh.store(false, Ordering::Release);
+        Ok(dir)
+    }
+
+    /// 登录 WeGame: the watch may make [`CHECKS`] checks again.
+    fn allow_checks(&self) {
+        self.checks.store(CHECKS, Ordering::Release);
+    }
+
+    /// Whether the watch has a check left.
+    fn has_check(&self) -> bool {
+        self.checks.load(Ordering::Acquire) > 0
+    }
+
+    /// Takes one of the watch's checks, unless they are spent.
+    fn take_check(&self) -> bool {
+        self.checks
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
     }
 }
 
@@ -304,33 +438,40 @@ pub(crate) fn follow<R: Runtime>(app: &AppHandle<R>, on: bool) {
 }
 
 /// Makes the window, hidden, and takes the login its folder holds (the last run's) as logged in,
-/// for the first request to confirm; none, or no window, is logged out.
+/// for the first request to confirm; none, or no window, is logged out. A logout meanwhile has
+/// the last word.
 async fn open<R: Runtime>(app: &AppHandle<R>) {
-    let Some(service) = service(app) else {
+    let (Some(service), Some(wegame)) = (service(app), app.try_state::<Wegame>()) else {
         return;
     };
-    let status = match ensure_window(app).await {
-        Ok(())
-            if read_cookies(app)
+    match ensure_window(app).await {
+        Ok(era) => {
+            let status = if read_cookies(app)
                 .await
-                .is_some_and(|cookies| logged_in(&cookies)) =>
-        {
-            WegameStatus::LoggedIn
+                .is_some_and(|cookies| logged_in(&cookies))
+            {
+                WegameStatus::LoggedIn
+            } else {
+                WegameStatus::LoggedOut
+            };
+            let set = wegame
+                .settle(era, || service.set_wegame_status(status))
+                .await;
+            info!(?status, set, "WeGame source on");
         }
-        Ok(()) => WegameStatus::LoggedOut,
         Err(error) => {
             warn!(%error, "the WeGame window was not made");
-            WegameStatus::LoggedOut
+            service.set_wegame_status(WegameStatus::LoggedOut);
         }
-    };
-    info!(?status, "WeGame source on");
-    service.set_wegame_status(status);
+    }
 }
 
-/// The window, made hidden on the main thread unless it is there.
-async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+/// The window, made hidden on the main thread unless it is there. Returns the logins ended so far
+/// as it was, for [`Wegame::settle`].
+async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<u64, String> {
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
-    let _one = wegame.lifecycle.lock().await;
+    let ended = wegame.lifecycle.lock().await;
+    let era = *ended;
     let (made, answer) = tokio::sync::oneshot::channel();
     let handle = app.clone();
     app.run_on_main_thread(move || {
@@ -342,13 +483,16 @@ async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         let _ = made.send(result);
     })
     .map_err(|error| error.to_string())?;
-    answer.await.map_err(|error| error.to_string())?
+    answer
+        .await
+        .map_err(|error| error.to_string())?
+        .map(|()| era)
 }
 
 /// Makes the window, hidden, on WeGame's 战绩 page, in the folder of the current login. Main thread.
 fn create<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
-    let dir = session_dir(&wegame.root, now_ms()).map_err(|error| error.to_string())?;
+    let dir = wegame.folder(now_ms()).map_err(|error| error.to_string())?;
     let url = Url::parse(LOGIN_PAGE).map_err(|error| error.to_string())?;
     let english =
         service(app).is_some_and(|service| service.settings().general.language == Language::En);
@@ -374,8 +518,8 @@ fn create<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
 }
 
 /// 登录 WeGame: the window, made as the feature does unless it is there, comes up for the user to
-/// log in, and its cookies are watched until a login there is confirmed (the window then hides)
-/// or the user closes it.
+/// log in, and its cookies are watched until a login there is confirmed (the window then hides),
+/// the user closes it, or its [`CHECKS`] checks are spent.
 pub(crate) async fn log_in<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     ensure_window(app).await?;
     let window = app.get_webview_window(LABEL).ok_or("no WeGame window")?;
@@ -383,6 +527,7 @@ pub(crate) async fn log_in<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
     window.show().map_err(|error| error.to_string())?;
     let _ = window.set_focus();
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
+    wegame.allow_checks();
     if !wegame.watching.swap(true, Ordering::AcqRel) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -396,12 +541,14 @@ pub(crate) async fn log_in<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
 }
 
 /// Watches the window's cookies while it is up: a login there is checked with one search for the
-/// user (the core's `wegame_confirm`), again only when its cookies change or a while on.
+/// user (the core's `wegame_confirm`), again as its cookies change, or a while after a check that
+/// got no answer; [`CHECKS`] at most for each 登录 WeGame. An expired login is not taken for a new
+/// one without a search.
 async fn watch<R: Runtime>(app: &AppHandle<R>) {
-    let Some(service) = service(app) else {
+    let (Some(service), Some(wegame)) = (service(app), app.try_state::<Wegame>()) else {
         return;
     };
-    let mut last: Option<(u64, Instant)> = None;
+    let mut last: Option<Checked> = None;
     loop {
         tokio::time::sleep(POLL).await;
         let Some(window) = app.get_webview_window(LABEL) else {
@@ -424,33 +571,55 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
         if !check_due(last, hash, now) {
             continue;
         }
-        last = Some((hash, now));
+        if !wegame.has_check() {
+            info!("WeGame login checks spent: the window stays until 登录 WeGame again");
+            return;
+        }
+        let era = wegame.era().await;
         let check = service.wegame_confirm().await;
+        let step = next(check, service.wegame_status());
+        // No request went: looked at again next time, the client perhaps connected by then.
+        if step == Next::Wait {
+            continue;
+        }
+        wegame.take_check();
         info!(?check, "WeGame login checked");
-        match check {
-            WegameCheck::Confirmed | WegameCheck::Unchecked => {
+        last = Some(Checked {
+            hash,
+            at: now,
+            failed: check == WegameCheck::Failed,
+        });
+        match step {
+            Next::LoggedIn => {
+                let set = wegame
+                    .settle(era, || {
+                        let _ = window.hide();
+                        service.set_wegame_status(WegameStatus::LoggedIn);
+                    })
+                    .await;
+                // Not after a logout while the check was out: the logout has the last word.
+                if set {
+                    return;
+                }
+            }
+            Next::Stop => {
                 let _ = window.hide();
-                service.set_wegame_status(WegameStatus::LoggedIn);
                 return;
             }
-            WegameCheck::Incompatible => {
-                let _ = window.hide();
-                return;
-            }
-            WegameCheck::Expired | WegameCheck::Failed => {}
+            Next::Again | Next::Wait => {}
         }
     }
 }
 
-/// 退出登录, and the feature going off: ① the requests stop, ② the window goes, ③ `current` goes,
-/// so that no folder is opened again, ④ the folders go, tried every half second for ten while the
-/// window's WebView lets go of its files; ⑤ what is still held then stays for a later start.
-/// Returns whether the login's data is gone.
+/// 退出登录, and the feature going off: ① the requests stop, and whatever was being found for the
+/// login is let go, ② the window goes, ③ `current` goes, so that no folder is opened again, ④ the
+/// folders go, tried every half second for ten while the window's WebView lets go of its files;
+/// ⑤ what is still held then stays for a later start. Returns whether the login's data is gone.
 pub(crate) async fn log_out<R: Runtime>(app: &AppHandle<R>) -> bool {
     let Some(wegame) = app.try_state::<Wegame>() else {
         return false;
     };
-    let _one = wegame.lifecycle.lock().await;
+    let _ended = wegame.ending().await;
     if let Some(service) = service(app) {
         service.wegame_stop();
     }
@@ -467,21 +636,16 @@ pub(crate) async fn log_out<R: Runtime>(app: &AppHandle<R>) -> bool {
     if queued.is_ok() {
         let _ = answer.await;
     }
-    let root = wegame.root.clone();
-    if let Err(error) = forget(&root) {
-        warn!(%error, "WeGame's current login was not forgotten");
-    }
     let until = Instant::now() + REMOVE_FOR;
     loop {
-        let (went, left) = remove_old(&root);
-        if left == 0 {
-            info!(folders = went, "WeGame login data removed");
+        if wegame.end() {
+            info!("WeGame login data removed");
             return true;
         }
         if Instant::now() >= until {
             warn!(
-                left,
-                path = %root.display(),
+                path = %wegame.root.display(),
+                current = wegame.root.join(CURRENT).exists(),
                 "WeGame login data still in use: it goes at a later start, and is not opened again"
             );
             return false;
@@ -490,11 +654,31 @@ pub(crate) async fn log_out<R: Runtime>(app: &AppHandle<R>) -> bool {
     }
 }
 
-/// As winer starts, before any WeGame window: the folders of logins left behind go.
-pub(crate) fn at_start(local: &Path) {
-    let (went, left) = remove_old(&local.join(ROOT));
-    if went + left > 0 {
-        info!(went, left, "old WeGame login data removed");
+/// As winer starts, before any WeGame window, the feature being `on`: the folders of logins left
+/// behind go; with it off (a settings file that could not be read, say, or a version that knew
+/// nothing of it), the login `current` names goes too.
+pub(crate) fn at_start(local: &Path, on: bool) {
+    let root = local.join(ROOT);
+    if on {
+        // A `current` naming no login that goes on (one that ended as it stayed) goes with it.
+        if current(&root).is_none()
+            && let Err(error) = forget(&root)
+        {
+            warn!(%error, "WeGame's ended login was not forgotten");
+        }
+        let (went, left) = remove_old(&root);
+        if went + left > 0 {
+            info!(went, left, "old WeGame login data removed");
+        }
+    } else if root.join(CURRENT).exists() || !sessions(&root).is_empty() {
+        if end_login(&root) {
+            info!("WeGame login data removed, the feature being off");
+        } else {
+            warn!(
+                path = %root.display(),
+                "WeGame login data still in use: it goes at a later start, and is not opened again"
+            );
+        }
     }
 }
 
@@ -514,7 +698,7 @@ mod tests {
         assert_eq!(
             transition(None, false),
             Action::Nothing,
-            "off as winer starts"
+            "off as winer starts: `at_start` has ended any login left already"
         );
     }
 
@@ -568,12 +752,75 @@ mod tests {
     }
 
     #[test]
-    fn a_login_not_confirmed_is_checked_again_when_its_cookies_change_or_later() {
+    fn a_login_not_valid_is_checked_again_only_as_its_cookies_change() {
         let now = Instant::now();
         assert!(check_due(None, 1, now));
-        assert!(!check_due(Some((1, now)), 1, now + POLL));
-        assert!(check_due(Some((1, now)), 2, now + POLL), "new cookies");
-        assert!(check_due(Some((1, now)), 1, now + RECHECK));
+        let expired = Checked {
+            hash: 1,
+            at: now,
+            failed: false,
+        };
+        assert!(!check_due(Some(expired), 1, now + POLL));
+        assert!(
+            !check_due(Some(expired), 1, now + RECHECK * 100),
+            "the same cookies WeGame said were not valid, an hour on"
+        );
+        assert!(check_due(Some(expired), 2, now + POLL), "new cookies");
+        // No answer came: tried again a while on.
+        let failed = Checked {
+            failed: true,
+            ..expired
+        };
+        assert!(!check_due(Some(failed), 1, now + POLL));
+        assert!(check_due(Some(failed), 1, now + RECHECK));
+    }
+
+    #[test]
+    fn each_log_in_allows_a_few_checks_and_no_more() {
+        let wegame = Wegame::new(PathBuf::from("unused"));
+        assert!(
+            !wegame.has_check() && !wegame.take_check(),
+            "none before 登录 WeGame"
+        );
+        wegame.allow_checks();
+        for _ in 0..CHECKS {
+            assert!(wegame.has_check());
+            assert!(wegame.take_check());
+        }
+        assert!(!wegame.has_check() && !wegame.take_check(), "spent");
+        wegame.allow_checks();
+        assert!(wegame.take_check(), "登录 WeGame again");
+    }
+
+    #[test]
+    fn a_login_expired_is_not_taken_for_logged_in_without_a_check() {
+        use WegameCheck::{Confirmed, Expired as Refused, Failed, Incompatible, Unchecked};
+        let expired = Some(WegameStatus::Expired);
+        // The expired login's cookie stays as the window comes up: only a search tells a new one.
+        assert_eq!(next(Unchecked, expired), Next::Wait);
+        assert_eq!(next(Confirmed, expired), Next::LoggedIn);
+        for status in [None, Some(WegameStatus::LoggedOut)] {
+            assert_eq!(next(Unchecked, status), Next::LoggedIn, "{status:?}");
+        }
+        assert_eq!(next(Refused, expired), Next::Again);
+        assert_eq!(next(Failed, expired), Next::Again);
+        assert_eq!(next(Incompatible, expired), Next::Stop);
+    }
+
+    #[test]
+    fn a_status_found_for_a_login_that_ended_meanwhile_is_let_go() {
+        let wegame = Wegame::new(PathBuf::from("unused"));
+        tauri::async_runtime::block_on(async {
+            let era = wegame.era().await;
+            // A logout while the check was out.
+            drop(wegame.ending().await);
+            let mut set = 0;
+            assert!(!wegame.settle(era, || set += 1).await);
+            assert_eq!(set, 0, "the logout's status stands");
+            let era = wegame.era().await;
+            assert!(wegame.settle(era, || set += 1).await);
+            assert_eq!(set, 1);
+        });
     }
 
     fn put(path: &Path) {
@@ -585,20 +832,23 @@ mod tests {
     fn the_window_opens_the_folder_current_names_or_a_new_one_it_then_names() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join(ROOT);
-        let first = session_dir(&root, 1000).unwrap();
+        let first = session_dir(&root, 1000, true).unwrap();
         assert_eq!(first, root.join("session-1000"));
         assert_eq!(
             fs::read_to_string(root.join(CURRENT)).unwrap(),
             "session-1000"
         );
         assert_eq!(
-            session_dir(&root, 5000).unwrap(),
+            session_dir(&root, 5000, true).unwrap(),
             first,
             "the same login next time"
         );
         // `current` naming anything but one of its folders is not followed.
         fs::write(root.join(CURRENT), "..\\..\\Default").unwrap();
-        assert_eq!(session_dir(&root, 6000).unwrap(), root.join("session-6000"));
+        assert_eq!(
+            session_dir(&root, 6000, true).unwrap(),
+            root.join("session-6000")
+        );
     }
 
     #[test]
@@ -607,26 +857,45 @@ mod tests {
         let root = dir.path().join(ROOT);
         // A login's folder that could not be removed, `current` gone.
         put(&root.join("session-9000").join("EBWebView/Default/Cookies"));
-        let next = session_dir(&root, 1000).unwrap();
+        let next = session_dir(&root, 1000, true).unwrap();
         assert_ne!(next, root.join("session-9000"));
         assert_eq!(next, root.join("session-9001"));
     }
 
     #[test]
-    fn logging_out_removes_current_first_then_every_folder() {
+    fn ending_a_login_removes_current_and_every_folder() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join(ROOT);
         let old = root.join("session-1");
         put(&old.join("EBWebView/Default/Cookies"));
-        let used = session_dir(&root, 2).unwrap();
+        let used = session_dir(&root, 2, true).unwrap();
         put(&used.join("EBWebView/Default/Cookies"));
-        forget(&root).unwrap();
+        assert!(end_login(&root));
         assert!(!root.join(CURRENT).exists());
-        assert!(used.exists(), "the folders go after");
-        assert_eq!(remove_old(&root), (2, 0));
         assert!(!used.exists() && !old.exists());
         assert!(root.exists());
-        forget(&root).unwrap();
+        assert!(end_login(&root), "nothing left to end");
+        assert!(end_login(&dir.path().join("missing")));
+    }
+
+    #[test]
+    fn a_start_with_the_feature_off_ends_the_login_left_and_with_it_on_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join(ROOT);
+        put(&root.join("session-1/EBWebView/x"));
+        let used = session_dir(&root, 2, true).unwrap();
+        put(&used.join("EBWebView/Default/Cookies"));
+        at_start(dir.path(), true);
+        assert!(
+            used.join("EBWebView/Default/Cookies").exists(),
+            "the login kept"
+        );
+        assert!(!root.join("session-1").exists());
+        // Off as winer starts, the settings having been lost, say.
+        at_start(dir.path(), false);
+        assert!(!root.join(CURRENT).exists());
+        assert!(!used.exists(), "its cookies are not left behind");
+        at_start(&dir.path().join("missing"), false);
     }
 
     #[test]
@@ -635,7 +904,7 @@ mod tests {
         let root = dir.path().join(ROOT);
         put(&root.join("session-1/EBWebView/x"));
         put(&root.join("session-2/EBWebView/x"));
-        let used = session_dir(&root, 3).unwrap();
+        let used = session_dir(&root, 3, true).unwrap();
         put(&used.join("EBWebView/x"));
         // Not winer's: left alone.
         put(&root.join("notes/readme.txt"));
@@ -683,16 +952,16 @@ mod tests {
     fn a_folder_in_use_stays_but_the_next_login_gets_another() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join(ROOT);
-        let used = session_dir(&root, 10).unwrap();
+        let used = session_dir(&root, 10, true).unwrap();
         fs::create_dir_all(&used).unwrap();
         let Some(release) = hold(&used) else {
             eprintln!("run as root: nothing holds a folder");
             return;
         };
-        forget(&root).unwrap();
-        assert_eq!(remove_old(&root), (0, 1));
+        assert!(!end_login(&root), "not reported gone");
+        assert!(!root.join(CURRENT).exists());
         assert!(used.exists());
-        let next = session_dir(&root, 10).unwrap();
+        let next = session_dir(&root, 10, true).unwrap();
         assert_ne!(next, used, "never the one left behind");
         release();
         // A later start: the old one goes, the new one stays.
@@ -702,5 +971,46 @@ mod tests {
             fs::read_to_string(root.join(CURRENT)).unwrap(),
             "session-11"
         );
+    }
+
+    #[test]
+    fn a_login_whose_current_stays_is_not_reported_gone_nor_opened_again_now_or_later() {
+        // A login ended while `current` could not be removed (another program holds it; here, its
+        // folder read-only). Returns the login's folder, and what lets go of `current`.
+        fn ended(wegame: &Wegame, root: &Path) -> Option<PathBuf> {
+            let used = wegame.folder(10).unwrap();
+            put(&used.join("EBWebView/Default/Cookies"));
+            let release = hold(root)?;
+            assert!(!wegame.end(), "not reported gone");
+            assert!(root.join(CURRENT).exists());
+            assert!(
+                !matches!(wegame.folder(20), Ok(ref dir) if *dir == used),
+                "not the next window's"
+            );
+            release();
+            Some(used)
+        }
+        let dir = tempfile::tempdir().unwrap();
+
+        // On in this run: the next window, once one can be made, opens a new folder.
+        let root = dir.path().join("this-run").join(ROOT);
+        let wegame = Wegame::new(root.clone());
+        let Some(used) = ended(&wegame, &root) else {
+            eprintln!("run as root: nothing holds a folder");
+            return;
+        };
+        let next = wegame.folder(20).unwrap();
+        assert_ne!(next, used);
+        assert_eq!(wegame.folder(30).unwrap(), next, "and keeps to it");
+
+        // At a later start, `current` still naming the old folder: it goes, and is not opened.
+        let local = dir.path().join("later");
+        let root = local.join(ROOT);
+        let Some(used) = ended(&Wegame::new(root.clone()), &root) else {
+            return;
+        };
+        at_start(&local, true);
+        assert!(!used.exists());
+        assert_ne!(Wegame::new(root.clone()).folder(40).unwrap(), used);
     }
 }

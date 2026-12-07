@@ -12,7 +12,12 @@ places it connects to:
 | OP.GG                              | the champion, mode and lane                                                                                                                                 | the build panel's statistics from the world, at `lol-api-champion.op.gg`                                                                               |
 | GitHub                             | a plain web request                                                                                                                                         | checking for and downloading updates (with **Check for updates automatically** off in **Settings › About**, only when you click **Check for updates**) |
 | jsDelivr and GitHub                | a plain web request                                                                                                                                         | only when you press download in **Quick chat › Online library**: the open 祖安语录 library, from jsDelivr's mirrors first, then GitHub                 |
-| `www.wegame.com.cn`                | the cookie of the WeGame session you log in to in winer; the Riot IDs of the players in your games (search) and their WeGame account ids and areas (lookup) | the experimental WeGame career figures, only once turned on and logged in; 30 requests a game at most (**Settings › Experimental**)                    |
+| WeGame's 战绩 page                 | what a browser sends as it opens the page, with its cookies once logged in                                                                                  | the experimental WeGame career figures: once on, logged in or not, kept open in a hidden window so that the page keeps you logged in                   |
+| `www.wegame.com.cn`'s lookups      | the cookie of the WeGame session you log in to in winer; the Riot IDs of the players in your games (search) and their WeGame account ids and areas (lookup) | the experimental WeGame career figures, once logged in: 30 requests a game at most, and up to 5 to confirm each login (**Settings › Experimental**)    |
+
+WeGame's 战绩 page (`www.wegame.com.cn/helper/lol/v2/index.html`) runs WeGame's own scripts in winer's
+hidden window and, as in a browser, connects to WeGame and the QQ login and CDN addresses it loads.
+winer itself asks `www.wegame.com.cn`'s lookups only once you are logged in.
 
 The build panel reads the statistics of the champion on the Live game page only (yours, in champ
 select and in the game); while item sets are written by themselves, Apply my setup automatically is

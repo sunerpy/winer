@@ -723,7 +723,8 @@ export const zhCN = {
   "wegame.statusHint.starting": "正在打开 WeGame 登录窗口（隐藏）",
   "wegame.statusHint.loggedOut": "点「登录 WeGame」打开 WeGame 官方页面，用手机 QQ 或微信扫码",
   "wegame.statusHint.loggedIn": "登录窗口隐藏在后台，让 WeGame 页面自己保持登录",
-  "wegame.statusHint.expired": "WeGame 说登录已过期，请重新扫码",
+  "wegame.statusHint.expired":
+    "WeGame 说登录已过期，请重新扫码；要连着客户端，winer 才能确认新的登录",
   "wegame.statusHint.paused": "这段时间不会向 WeGame 发请求，到时自动恢复",
   "wegame.statusHint.incompatible": "请更新 winer；重启 winer 后会再试一次",
   "wegame.login": "登录 WeGame",

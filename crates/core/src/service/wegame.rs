@@ -57,6 +57,11 @@ impl Service {
         }
     }
 
+    /// The WeGame login's status as the snapshot shows it; `None` while the feature is off.
+    pub fn wegame_status(&self) -> Option<WegameStatus> {
+        self.inner.wegame.status()
+    }
+
     /// The feature went off, or the user is logging out: nothing more is asked, an answer still out
     /// is dropped, and the snapshot shows no status until the shell names one again.
     pub fn wegame_stop(&self) {
@@ -66,7 +71,8 @@ impl Service {
     }
 
     /// Whether the login just made in the window works: one search for the signed-in player, apart
-    /// from any game's requests. Without a client to name the player, the cookie alone stands.
+    /// from any game's requests. Without a client to name the player, nothing is asked
+    /// ([`WegameCheck::Unchecked`]): the shell takes the cookie alone, unless the login had expired.
     pub async fn wegame_confirm(&self) -> WegameCheck {
         let me = lock(&self.inner.state)
             .me

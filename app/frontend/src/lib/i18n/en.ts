@@ -754,7 +754,8 @@ export const en: Record<MessageKey, string> = {
     "Log in to WeGame opens WeGame's own page; scan its code with QQ or WeChat on your phone",
   "wegame.statusHint.loggedIn":
     "The login window stays hidden, so WeGame's page keeps you logged in",
-  "wegame.statusHint.expired": "WeGame says the login expired: scan the code again",
+  "wegame.statusHint.expired":
+    "WeGame says the login expired: scan the code again, with the client running, so that winer can confirm the new login",
   "wegame.statusHint.paused": "Nothing goes to WeGame until then; it resumes by itself",
   "wegame.statusHint.incompatible": "Update winer; it tries again after a restart",
   "wegame.login": "Log in to WeGame",
