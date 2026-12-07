@@ -41,6 +41,7 @@ describe("notices", () => {
       "needsAdmin",
       "noLines",
       "tooSoon",
+      "busy",
     ];
     for (const reason of reasons) {
       const text = zh({ kind: "calloutSkipped", reason });
@@ -52,6 +53,7 @@ describe("notices", () => {
     expect(zh({ kind: "calloutSkipped", reason: "needsAdmin" })).toBe(
       "喊话没有发送：游戏以管理员身份运行而 winer 不是，模拟的按键会被系统丢弃；以管理员身份重启 winer 后再试",
     );
+    expect(zh({ kind: "calloutSkipped", reason: "busy" })).toBe("喊话没有发送：上一句还没发完");
   });
 
   it("says which line went where, where it stopped with how much was sent, and why not", () => {
@@ -185,6 +187,36 @@ describe("notices", () => {
     ).toBe("随机语句没有发到全体：离上一句还不到 3 秒");
   });
 
+  it("says a press came while the last line was still going out", () => {
+    expect(
+      zh({ kind: "comebackSkipped", place: "all", reason: "busy", message: 1, spacingMs: null }),
+    ).toBe("第 1 条快捷消息没有发到全体：上一句还没发完");
+    expect(
+      en({
+        kind: "comebackSkipped",
+        place: "team",
+        reason: "busy",
+        message: null,
+        spacingMs: null,
+      }),
+    ).toBe("Random line not sent to the team: the last line is still going out");
+    expect(
+      zh({ kind: "phraseSkipped", reason: "busy", trigger: "shortcut", spacingMs: null }),
+    ).toBe("快捷语没有发送：上一句还没发完");
+    expect(
+      en({ kind: "phraseSkipped", reason: "busy", trigger: "shortcut", spacingMs: null }),
+    ).toBe("Phrase not sent: the last line is still going out");
+    expect(
+      isFailure({
+        kind: "comebackSkipped",
+        place: "all",
+        reason: "busy",
+        message: 1,
+        spacingMs: null,
+      }),
+    ).toBe(true);
+  });
+
   it("says when the quick phrase went to the teammate asked to trade, and why not", () => {
     expect(zh({ kind: "phraseSent", trigger: "shortcut" })).toBe("已把快捷语发到选人聊天");
     expect(en({ kind: "phraseSent", trigger: "shortcut" })).toBe(
@@ -193,7 +225,7 @@ describe("notices", () => {
     expect(
       zh({ kind: "phraseSkipped", reason: "noTrade", trigger: "shortcut", spacingMs: null }),
     ).toBe("快捷语没有发送：还没有向队友发起交换，先在客户端里对那位队友点「交换」");
-    for (const reason of ["notChampSelect", "noTrade", "tooSoon"] as const) {
+    for (const reason of ["notChampSelect", "noTrade", "tooSoon", "busy"] as const) {
       expect(
         en({ kind: "phraseSkipped", reason, trigger: "shortcut", spacingMs: null }),
         reason,

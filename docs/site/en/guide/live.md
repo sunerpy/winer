@@ -164,7 +164,10 @@ can also be downloaded, as described below.
   winer's window is hidden, and what a press did is noted in **Activity** on the overview: sent
   whole, sent in part, or not sent and why; a quick message is named by its number. In a game, a
   line too long for one message goes out as several.
-- One press of a shortcut sends one line; holding it down sends nothing more.
+- One press of a shortcut sends one line; holding it down sends nothing more. A press while the
+  last line is still going out (still posted to champ select, still typed in a game, or waiting
+  for the last line's chat box to close) sends nothing and is not queued, and **Activity** says
+  "the last line is still going out".
 - Two sends are at least 3 seconds apart, quick messages, random lines and champ-select phrases
   alike, so that a burst of them does not flood the chat and get you reported; with
   [Custom spacing](#custom-spacing) on, the interval you set instead.
@@ -189,7 +192,9 @@ seconds apart. With **Use a custom spacing** on:
   phrases and a trade's automatic lines all keep it: a press within that interval of the last line
   sends nothing, and "less than … s since the last line" in **Activity** names it.
 - In a game two lines are at least 0.6 seconds apart anyway: the next line is typed only once the
-  last one's chat box has closed. With a shorter interval, the line pressed waits until then.
+  last one's chat box has closed. With a shorter interval, the line pressed waits until then; a
+  press while it waits or is typed sends nothing, and **Activity** says "the last line is still
+  going out".
 - Whether champ select's chat limits or drops lines sent that close together is not measured.
 
 Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own
@@ -240,8 +245,8 @@ teammate, so a menu left open into the next game sends nothing to the wrong play
 **Send to the teammate you asked to trade**, in the **Champion trades** panel, is the phrases' shortcut, none by
 default. In champ select, click Trade in the client on the teammate whose champion you want, then
 press it: winer posts the first phrase to champ select's chat with that teammate's seat and champion
-filled in, without its window open. With no trade asked, one already answered, or less than 3
-seconds since the last line (the interval you set, with [Custom spacing](#custom-spacing) on), it
+filled in, without its window open. With no trade asked, one already answered, the last line still
+going out, or less than 3 seconds since the last line (the interval you set, with [Custom spacing](#custom-spacing) on), it
 sends nothing, and **Activity** on the overview says why. It cannot
 share a combination with the shortcuts that bring up winer, send the callout or send quick chat.
 

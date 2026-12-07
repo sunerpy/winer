@@ -1481,7 +1481,7 @@ active: boolean,
  */
 error: string | null, };
 
-export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon";
+export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon" | "busy";
 
 export type GameTeams = "enemies" | "allies" | "both";
 
@@ -1656,7 +1656,7 @@ strong: Array<string>, };
 
 export type ComebackLibrarySaved = { status: ComebackLibrary, lines: ComebackLibraryLines, };
 
-export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon";
+export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon" | "busy";
 
 export type PhraseTrigger = "shortcut" | "asked" | "done";
 

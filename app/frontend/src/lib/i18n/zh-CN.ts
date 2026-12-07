@@ -1349,6 +1349,7 @@ export const zhCN = {
     "游戏以管理员身份运行而 winer 不是，模拟的按键会被系统丢弃；以管理员身份重启 winer 后再试",
   "callout.skip.noLines": "没有可以发的语句：在「快捷喊话」页添加，或下载并打开在线语录",
   "callout.skip.tooSoon": "离上一句还不到 {s} 秒",
+  "callout.skip.busy": "上一句还没发完",
   // Typing into the game: a game started from WeGame runs as administrator, and Windows drops the
   // keys of a program that does not.
   "elevation.gameNote":
@@ -1414,7 +1415,7 @@ export const zhCN = {
   "comeback.customSpacingAbout":
     "按一下快捷键只发一句。打开后，两次发送之间的间隔不再是 3 秒，而是下面设的时间（0.1 到 3 秒），快捷消息、随机语句和选人快捷语一起算：上一句发出后不到这个间隔再按，这一下不发。",
   "comeback.customSpacingGame":
-    "游戏里两句之间无论如何至少隔 0.6 秒：上一句的聊天框关上之后，下一句才开始输入。",
+    "游戏里两句之间无论如何至少隔 0.6 秒：上一句的聊天框关上之后，下一句才开始输入。上一句还没发完（还在等待或输入）时再按，这一下不发。",
   "comeback.customSpacingRisk": "刷屏很容易被举报，可能被禁言或封号，风险自负。默认关闭。",
   "comeback.customSpacingOn": "使用自定义间隔",
   "comeback.customSpacingOnHint": "关闭时两次发送至少隔 3 秒。",
@@ -1518,6 +1519,7 @@ export const zhCN = {
   "phrase.skip.notChampSelect": "只能在英雄选择中发送",
   "phrase.skip.noTrade": "还没有向队友发起交换，先在客户端里对那位队友点「交换」",
   "phrase.skip.tooSoon": "离上一句还不到 {s} 秒",
+  "phrase.skip.busy": "上一句还没发完",
   // 分享这一局 / 分享近期战绩 (pages/history/share): the dialog.
   "share.open": "分享",
   "share.gameTitle": "分享这一局",

@@ -28,7 +28,7 @@ use tracing::{info, warn};
 use winer_core::{
     Service,
     callout::Press,
-    comeback::{ComebackPress, PhrasePress},
+    comeback::{self, ComebackPress, PhrasePress},
     service::Spaced,
     settings::Audience,
     view::{
@@ -53,7 +53,8 @@ pub(crate) struct Hotkey {
     /// for none: the handler tells the shortcuts apart by them, without the lock.
     ids: [AtomicU32; Action::COUNT],
     /// A press of the callout's, a Quick chat line's or the quick phrase's shortcut is being
-    /// carried out; another press of any of them meanwhile does nothing.
+    /// carried out, until its line has gone out; another press of any of them meanwhile sends
+    /// nothing, and the activity feed says so (`CalloutSkip::Busy`, `PhraseSkip::Busy`).
     sending: AtomicBool,
 }
 
@@ -624,13 +625,16 @@ fn action_of(ids: &[u32; Action::COUNT], shortcut: &Shortcut) -> Option<Action> 
 /// champ select's lines go to its chat over the client's API, as 发送到队伍 sends them; the game's
 /// are typed into the game's chat here, off the main thread. What came of it goes to the activity
 /// feed, since the window may be hidden behind the game. One press at a time, of this shortcut or
-/// a comeback's: another one while something is going out does nothing.
+/// a comeback's: another one while something is going out sends nothing, and says so.
 fn call_out<R: Runtime>(app: &AppHandle<R>) {
     let (Some(service), Some(hotkey)) = (app.try_state::<Service>(), app.try_state::<Hotkey>())
     else {
         return;
     };
     if hotkey.sending.swap(true, Ordering::AcqRel) {
+        service.report(NoticeKind::CalloutSkipped {
+            reason: CalloutSkip::Busy,
+        });
         return;
     }
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
@@ -672,6 +676,7 @@ fn come_back<R: Runtime>(app: &AppHandle<R>, all: bool) {
         return;
     };
     if hotkey.sending.swap(true, Ordering::AcqRel) {
+        service.report(busy(comeback::place(service.phase(), all), None));
         return;
     }
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
@@ -758,6 +763,11 @@ fn send_message<R: Runtime>(app: &AppHandle<R>, index: u8) {
         return;
     };
     if hotkey.sending.swap(true, Ordering::AcqRel) {
+        // Which message, and where it would have gone; one removed meanwhile is told of no more.
+        let (number, press) = service.message_press(&shortcut);
+        if number.is_some() {
+            service.report(busy(place_of(&press), number));
+        }
         return;
     }
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
@@ -816,6 +826,11 @@ fn send_phrase<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     if hotkey.sending.swap(true, Ordering::AcqRel) {
+        service.report(NoticeKind::PhraseSkipped {
+            reason: PhraseSkip::Busy,
+            trigger: PhraseTrigger::Shortcut,
+            spacing_ms: None,
+        });
         return;
     }
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
@@ -855,6 +870,27 @@ fn send_phrase<R: Runtime>(app: &AppHandle<R>) {
 /// interval while it is on (`Service::comeback_spacing`); none for any other skip.
 fn too_soon_ms(too_soon: bool, spacing: Duration) -> Option<u32> {
     too_soon.then(|| u32::try_from(spacing.as_millis()).unwrap_or(u32::MAX))
+}
+
+/// The activity feed's entry for a press of a Quick chat line's shortcut that came while the last
+/// line was still going out ([`Hotkey::sending`]): nothing went to `place`, where quick message
+/// `message` (counted from 1) or, for `None`, a random line would have gone.
+fn busy(place: ComebackPlace, message: Option<u8>) -> NoticeKind {
+    NoticeKind::ComebackSkipped {
+        place,
+        reason: CalloutSkip::Busy,
+        message,
+        spacing_ms: None,
+    }
+}
+
+/// Where `press` goes, or would have gone.
+fn place_of(press: &ComebackPress) -> ComebackPlace {
+    match *press {
+        ComebackPress::ChampSelect { .. } => ComebackPlace::ChampSelect,
+        ComebackPress::Game { all, .. } => comeback::place(Phase::InProgress, all),
+        ComebackPress::Skip { place, .. } => place,
+    }
 }
 
 /// A press of the callout's, a Quick chat line's or the quick phrase's shortcut under way: dropped
@@ -1050,6 +1086,119 @@ mod tests {
             heard(DETAILS_TAG, Up),
             Heard::Details,
             "match details' release still takes its panel down"
+        );
+    }
+
+    /// A mock app with the core's service and the shortcuts' state, as the shell manages them.
+    fn app() -> (tauri::App<tauri::test::MockRuntime>, tempfile::TempDir) {
+        use tauri::test::{mock_builder, mock_context, noop_assets};
+        let dir = tempfile::tempdir().unwrap();
+        let app = mock_builder()
+            .build(mock_context(noop_assets()))
+            .expect("a mock app builds");
+        app.manage(Service::new(
+            dir.path().join("settings.json"),
+            tauri::async_runtime::handle().inner().clone(),
+        ));
+        app.manage(Hotkey::default());
+        (app, dir)
+    }
+
+    /// The activity feed's entries `events` holds by now.
+    fn notices(
+        events: &mut tokio::sync::broadcast::Receiver<winer_core::view::Event>,
+    ) -> Vec<NoticeKind> {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                winer_core::view::Event::Notice(notice) => Some(notice.kind),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_press_while_the_last_line_is_still_going_out_sends_nothing_and_says_so() {
+        // The custom spacing at 0.1 s, Ctrl+1 pressed every 0.4 s in a game: a press that comes
+        // while the last line still waits for its chat box to close, or is still typed, is not
+        // carried out. The activity feed says so, under the shortcut's own name and place.
+        let (app, _dir) = app();
+        let app = app.handle();
+        let service = app.state::<Service>();
+        let mut settings = service.settings();
+        settings.comeback.messages = vec![winer_core::settings::QuickMessage {
+            text: "集合".into(),
+            hotkey: Some("Ctrl+1".into()),
+            all: true,
+        }];
+        service.set_settings(settings).unwrap();
+        let hotkey = app.state::<Hotkey>();
+        lock(&hotkey.state).slot(Action::Message(0)).wanted = Some("Ctrl+1".into());
+        let mut events = service.subscribe();
+        // Another press is going out.
+        hotkey.sending.store(true, Ordering::Release);
+        call_out(app);
+        come_back(app, false);
+        come_back(app, true);
+        send_message(app, 0);
+        send_phrase(app);
+        let skipped = |place, message| NoticeKind::ComebackSkipped {
+            place,
+            reason: CalloutSkip::Busy,
+            message,
+            spacing_ms: None,
+        };
+        assert_eq!(
+            notices(&mut events),
+            [
+                NoticeKind::CalloutSkipped {
+                    reason: CalloutSkip::Busy
+                },
+                skipped(ComebackPlace::Team, None),
+                skipped(ComebackPlace::All, None),
+                skipped(ComebackPlace::All, Some(1)),
+                NoticeKind::PhraseSkipped {
+                    reason: PhraseSkip::Busy,
+                    trigger: PhraseTrigger::Shortcut,
+                    spacing_ms: None,
+                },
+            ]
+        );
+        assert!(
+            hotkey.sending.load(Ordering::Acquire),
+            "the press going out still holds the turn"
+        );
+    }
+
+    #[test]
+    fn a_busy_press_is_told_under_the_place_its_line_would_have_gone_to() {
+        let line = || "集合".to_owned();
+        assert_eq!(
+            place_of(&ComebackPress::ChampSelect {
+                line: line(),
+                game_id: 7
+            }),
+            ComebackPlace::ChampSelect
+        );
+        assert_eq!(
+            place_of(&ComebackPress::Game {
+                line: line(),
+                all: true
+            }),
+            ComebackPlace::All
+        );
+        assert_eq!(
+            place_of(&ComebackPress::Game {
+                line: line(),
+                all: false
+            }),
+            ComebackPlace::Team
+        );
+        assert_eq!(
+            place_of(&ComebackPress::Skip {
+                place: ComebackPlace::All,
+                reason: CalloutSkip::TooSoon
+            }),
+            ComebackPlace::All
         );
     }
 

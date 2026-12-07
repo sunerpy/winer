@@ -710,19 +710,23 @@ The owner's decision of 2026-12-07: one press sends one line, typed as soon as t
 pressed. What typing does since (`game_chat`), and what of it is measured:
 
 - **Lifting rather than waiting.** Every typing, a quick message's, a random line's or the
-  callout's, reads the modifiers' own keys (`VK_LSHIFT` to `VK_RWIN`) and injects the key-up of each
-  one down in the batch of the first `Enter` (`game_chat::lifts`; right Ctrl and Alt and both
-  Windows keys as extended keys), and never presses them again. The owner's Ctrl+1 above is why: Ctrl
-  held between presses, so every press waited 1.5 s and typed nothing. `SendInput` "does not reset
-  the keyboard's current state. Any keys that are already pressed when the function is called might
-  interfere with the events that this function generates. To avoid this problem, check the
-  keyboard's state with the GetAsyncKeyState function and correct as necessary"
-  (learn.microsoft.com, `SendInput`). Before an Alt or Windows key-up it presses and releases
-  virtual key 0xE8, "Unassigned" in Microsoft's list: the hook took the shortcut's own key from the
-  game, so Windows saw Alt or Windows go down with no key after it, and would open Start when
-  Windows comes up so, or give the window's menu the keyboard when Alt does (AutoHotkey's
-  `#MenuMaskKey` masks a hotkey's Alt and Windows the same way, `vkE8` the usual choice). The log's
-  `typing into the game's chat` names the keys lifted (`lifted=["0xa2"]`).
+  callout's, reads the modifiers' own keys (`VK_LSHIFT` to `VK_RWIN`) before each batch it sends and
+  injects the key-up of each one down at the head of that batch (`game_chat::type_on`,
+  `game_chat::lifts`; right Ctrl and Alt and both Windows keys as extended keys), and never presses
+  them again: the ones held as the shortcut was pressed come up with the first `Enter`, and one
+  pressed while the line is typed (Shift for the game, or a shortcut pressed again while a line of
+  several messages goes out) with the next batch, so no `Enter` typed is a Shift+Enter or an
+  Alt+Enter. The owner's Ctrl+1 above is why typing lifts rather than waits: Ctrl held between
+  presses, so every press waited 1.5 s and typed nothing. `SendInput` "does not reset the keyboard's
+  current state. Any keys that are already pressed when the function is called might interfere
+  with the events that this function generates. To avoid this problem, check the keyboard's state
+  with the GetAsyncKeyState function and correct as necessary" (learn.microsoft.com, `SendInput`).
+  Before an Alt or Windows key-up it presses and releases virtual key 0xE8, "Unassigned" in
+  Microsoft's list: the hook took the shortcut's own key from the game, so Windows saw Alt or
+  Windows go down with no key after it, and would open Start when Windows comes up so, or give the
+  window's menu the keyboard when Alt does (AutoHotkey's `#MenuMaskKey` masks a hotkey's Alt and
+  Windows the same way, `vkE8` the usual choice). A batch that lifts any logs `lifting the modifiers
+held lifted=["0xa2"]` just before it goes.
 - While the user still holds a lifted modifier Windows reads it up, so the hook's
   `GetAsyncKeyState` no longer sees it. The hook keeps which modifiers the user holds from the
   events it sees, and one an injected key-up lifted still counts until the user's own key-up
@@ -740,11 +744,17 @@ pressed. What typing does since (`game_chat`), and what of it is measured:
   it typed, whatever sent it (`game_chat::Floor`): two shortcuts, the callout and a line, or a
   custom spacing under 0.6 s never put an `Enter` into a chat box still open. A line that typed
   nothing does not count. The pause is the measured typing's, not a measured minimum.
+- **One press at a time.** The shell carries out one press of the chat shortcuts at a time
+  (`hotkey::Hotkey::sending`), from the press until its line has gone out: posted to champ
+  select's chat, or typed into the game, the floor's wait included. A press meanwhile is not
+  queued; its notice says so (`CalloutSkip::Busy`, `PhraseSkip::Busy`: 上一句还没发完), where until
+  2026-12-07 it vanished without one. With a custom spacing under 0.6 s and presses 0.4 s apart,
+  about every other press is such a one.
 - **The custom spacing** (`comeback.spacing`, 自定义发送间隔, experimental, off): 0.1 to 3 s instead
   of `comeback::SPACING` (3 s) between two lines of the Quick chat page and a trade's; a press within
   it sends nothing, and its notice names the spacing in force (`spacingMs`). The test build of
   2026-12-06 saved the same switch as `comeback.holdRepeat`, which is still read.
-- **Not measured**: lifting on every press (Ctrl+1 with Ctrl held between presses; a quick tap
+- **Not measured**: lifting before every batch (Ctrl+1 with Ctrl held between presses; a quick tap
   whose own key-ups come after winer's; a held Alt or Windows shortcut, where Start should stay
   shut and the game's chat still open on `Enter`; what the game makes of 0xE8, of the injected
   key-ups, of the user's own key-up later for a key Windows already reads up, and of a modifier the

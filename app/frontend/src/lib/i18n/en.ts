@@ -1408,6 +1408,7 @@ export const en: Record<MessageKey, string> = {
   "callout.skip.noLines":
     "there is nothing to send: add some on the Quick chat page, or download the online library and turn it on",
   "callout.skip.tooSoon": "less than {s} s since the last line",
+  "callout.skip.busy": "the last line is still going out",
   // Typing into the game: a game started from WeGame runs as administrator, and Windows drops the
   // keys of a program that does not.
   "elevation.gameNote":
@@ -1473,7 +1474,7 @@ export const en: Record<MessageKey, string> = {
   "comeback.customSpacingAbout":
     "One press of a shortcut sends one line. Switched on, two lines go out at least the interval below apart (0.1 to 3 s) instead of 3 seconds, quick messages, random lines and champ-select phrases alike: a press within that interval of the last line sends nothing.",
   "comeback.customSpacingGame":
-    "In a game two lines are at least 0.6 s apart anyway: the next line is typed only once the last one's chat box has closed.",
+    "In a game two lines are at least 0.6 s apart anyway: the next line is typed only once the last one's chat box has closed. A press while the last line is still going out (waiting or being typed) sends nothing.",
   "comeback.customSpacingRisk":
     "Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own risk. Off by default.",
   "comeback.customSpacingOn": "Use a custom spacing",
@@ -1582,6 +1583,7 @@ export const en: Record<MessageKey, string> = {
   "phrase.skip.notChampSelect": "it goes out in champ select only",
   "phrase.skip.noTrade": "no trade asked yet: click Trade on that teammate in the client first",
   "phrase.skip.tooSoon": "less than {s} s since the last line",
+  "phrase.skip.busy": "the last line is still going out",
   // Share this game / Share recent games (pages/history/share): the dialog.
   "share.open": "Share",
   "share.gameTitle": "Share this game",

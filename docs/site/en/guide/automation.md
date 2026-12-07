@@ -215,7 +215,9 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
 - **Shortcut to send the callout**: none by default. Once set, pressing it in champ select posts the
   callout to the team chat, as **Send to team** on the Live game page does; in a game, with
   **In-game sending** on, it types the in-game lines chosen below into the game's team chat. It
-  works while winer's window is hidden, and what it did is noted in **Activity** on the overview. It
+  works while winer's window is hidden, and what it did is noted in **Activity** on the overview;
+  pressed while the last line, the callout's or a [Quick chat](/en/guide/live#quick-chat) line, is
+  still going out, it sends nothing, and **Activity** says "the last line is still going out". It
   is set the way the shortcut that brings up winer is (see [Settings](/en/guide/settings)); it cannot
   share a combination with that one, nor can the [Quick chat](/en/guide/live#quick-chat) page's
   shortcuts ([champ-select phrases](/en/guide/live#champ-select-phrases)' one included) share one
@@ -238,14 +240,16 @@ by line, and a line too long for one message goes out as several.
   The moment the game's window leaves the foreground, typing stops, and what was typed stays in
   the game's chat box unsent.
 - It starts typing as you press the shortcut, without waiting for `Ctrl`, `Alt`, `Shift` and `Win`
-  to come up: whichever of them is still held, winer lifts before its first `Enter` and never
-  presses again. `Enter` with `Shift` held opens the chat to everyone, and `Ctrl`, `Alt` and `Win`
-  turn letters and `Enter` into shortcuts, so they come up first. Holding `Ctrl` while pressing a
-  shortcut such as `Ctrl` + `1` again and again sends every time. Until you let go, Windows reads
-  the ones you still hold as up: to level up with `Ctrl` + `Q` after a line, release `Ctrl` and
-  press it again first, or the game may get a bare `Q`. Other keys held from before the shortcut
-  (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or keyboard
-  software keeps down) are not lifted and do not repeat into the line.
+  to come up: before each `Enter` (the one that opens the chat and the one that sends) and before
+  the text, winer lifts whichever of them is held at that moment, one you press while it types
+  included, and never presses them again. `Enter` with `Shift` held opens the chat to everyone, and
+  `Ctrl`, `Alt` and `Win` turn letters and `Enter` into shortcuts, so they come up first. Pressing
+  a shortcut such as `Ctrl` + `1` again with `Ctrl` still held sends as usual rather than being
+  skipped for the held `Ctrl`; the spacing between two lines still applies. Until you let go,
+  Windows reads the ones you still hold as up: to level up with `Ctrl` + `Q` after a line, release
+  `Ctrl` and press it again first, or the game may get a bare `Q`. Other keys held from before the
+  shortcut (Space for the camera, Tab for the scoreboard, or one of F13–F24 that some mouse or
+  keyboard software keeps down) are not lifted and do not repeat into the line.
 - Close the chat box before pressing the shortcut: with it open, the first `Enter` sends whatever it
   already holds.
 - Each message's text goes in in one go: from opening the chat to sending takes about a quarter of

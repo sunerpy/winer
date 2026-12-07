@@ -988,6 +988,8 @@ pub enum PhraseSkip {
     NoTrade,
     /// Within the spacing (`comeback::spacing`) of the last comeback or quick phrase that went out.
     TooSoon,
+    /// The last line was still going out, as for [`CalloutSkip::Busy`].
+    Busy,
 }
 
 /// Where a comeback goes: champ select's chat, or the game's team or all chat.
@@ -1025,6 +1027,11 @@ pub enum CalloutSkip {
     NoLines,
     /// Within the spacing (`comeback::spacing`) of the last comeback that went out.
     TooSoon,
+    /// The last line was still going out: a press of the callout's, a Quick chat line's or the
+    /// quick phrase's shortcut came while the one before it was still being posted to champ
+    /// select's chat or typed into the game, its wait for the last chat box to close included. The
+    /// shell carries out one press at a time, so this one sent nothing, and nothing waits to go.
+    Busy,
 }
 
 /// The downloaded library (在线语录) as the Comebacks page shows it (`comeback::Library`).

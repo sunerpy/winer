@@ -1,21 +1,23 @@
 //! Typing the callout and the Quick chat page's lines into the game's own chat, which has no API to
 //! post to: synthesized key presses into the game's window (Windows `SendInput`). The modifiers
-//! still held come up first, Enter opens the team chat, the text goes in at once as Unicode
-//! characters (whatever the keyboard layout or input method), Enter sends it, one message at a
-//! time; a message to everyone starts with `/all `. It is opt-in (`automation.callout.inGame`,
-//! `comeback.inGame`) and only ever types into the game's window while that already is the
-//! foreground window: winer never brings it there, and stops at the first batch of keys it finds
-//! anything else in front. Nor does it type into a game that runs with more rights than winer: the
-//! system would drop every key, and say nothing.
+//! held come up ahead of every batch of keys, Enter opens the team chat, the text goes in at once
+//! as Unicode characters (whatever the keyboard layout or input method), Enter sends it, one
+//! message at a time; a message to everyone starts with `/all `. It is opt-in
+//! (`automation.callout.inGame`, `comeback.inGame`) and only ever types into the game's window
+//! while that already is the foreground window: winer never brings it there, and stops at the first
+//! batch of keys it finds anything else in front. Nor does it type into a game that runs with more
+//! rights than winer: the system would drop every key, and say nothing.
 //!
-//! What is typed, and when, is planned here without touching the system and tested on every
-//! platform; `imp` carries the plan out on Windows and does nothing elsewhere.
+//! What is typed, and when, is planned and carried out here on a [`Keyboard`], without touching
+//! the system, and tested on every platform; `imp` is the system's keyboard on Windows and types
+//! nothing elsewhere.
 
 // The plan is carried out on Windows only; elsewhere it is still compiled for its tests.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use std::time::{Duration, Instant};
 
+use tracing::info;
 use winer_core::view::{CalloutSkip, ComebackPlace, NoticeKind};
 
 /// The game's executable: its window is the only one typed into.
@@ -100,15 +102,15 @@ const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 const KEYEVENTF_UNICODE: u32 = 0x0004;
 
-/// The key events that lift `down`, the modifiers' own keys down as typing starts (any other
-/// virtual key is not one, and stays as it is): each one's key-up, in [`MODIFIER_KEYS`]' order,
-/// after a press of [`MASK_KEY`] when Alt or Windows is among them. Shift still down with the first
-/// Enter would open the chat to everyone, and Ctrl, Alt or Windows would make a shortcut of it
-/// (Alt+Enter leaves full screen). Typing lifts them rather than wait for them to come up: the
-/// owner holds Ctrl between presses of Ctrl+1, and on 2026-12-05 every such press waited 1.5 s for
-/// it and typed nothing. They are never pressed again, since the user may have let go meanwhile: one
-/// the user still holds reads as up until they let go (`game_keys` still counts it for the next
-/// press of a combination).
+/// The key events that lift `down`, the modifiers' own keys down as a batch of typing is about to
+/// go (any other virtual key is not one, and stays as it is): each one's key-up, in
+/// [`MODIFIER_KEYS`]' order, after a press of [`MASK_KEY`] when Alt or Windows is among them. Shift
+/// still down with an Enter would open the chat to everyone, and Ctrl, Alt or Windows would make a
+/// shortcut of it (Alt+Enter leaves full screen). Typing lifts them rather than wait for them to
+/// come up: the owner holds Ctrl between presses of Ctrl+1, and on 2026-12-05 every such press
+/// waited 1.5 s for it and typed nothing. They are never pressed again, since the user may have let
+/// go meanwhile: one the user still holds reads as up until they let go (`game_keys` still counts
+/// it for the next press of a combination).
 pub(crate) fn lifts(down: &[u16]) -> Vec<KeyEvent> {
     let lifted: Vec<KeyEvent> = MODIFIER_KEYS
         .iter()
@@ -237,13 +239,11 @@ pub(crate) enum Step {
     Pause(Pause),
 }
 
-/// What typing `messages` does, with `down` the modifiers' own keys down as it starts, message by
-/// message: each one's strokes as steps, the keys between two pauses in one batch, so a message's
-/// text goes in at once; every message after the first opening with [`Pause::Message`], so the chat
-/// box has closed before its Enter. Whatever started the typing, `down` comes up in the first batch,
-/// ahead of the first Enter ([`lifts`]): typing waits for no key.
-pub(crate) fn plan(messages: &[String], down: &[u16]) -> Vec<Vec<Step>> {
-    let mut lift = lifts(down);
+/// What typing `messages` does, message by message: each one's strokes as steps, the keys between
+/// two pauses in one batch, so a message's text goes in at once; every message after the first
+/// opening with [`Pause::Message`], so the chat box has closed before its Enter. The modifiers are
+/// lifted as each batch goes ([`type_on`]).
+pub(crate) fn plan(messages: &[String]) -> Vec<Vec<Step>> {
     messages
         .iter()
         .enumerate()
@@ -252,7 +252,7 @@ pub(crate) fn plan(messages: &[String], down: &[u16]) -> Vec<Vec<Step>> {
                 .then_some(Step::Pause(Pause::Message))
                 .into_iter()
                 .collect();
-            let mut keys = std::mem::take(&mut lift);
+            let mut keys = Vec::new();
             for stroke in strokes(message) {
                 if let Stroke::Pause(pause) = stroke {
                     if !keys.is_empty() {
@@ -384,11 +384,74 @@ pub(crate) fn comeback_notice(typed: Typed, all: bool, message: Option<u8>) -> N
     }
 }
 
+/// The system as typing uses it ([`type_on`]): `imp`'s on Windows, a recording in the tests.
+pub(crate) trait Keyboard {
+    /// Whether the game's window is still the foreground window.
+    fn in_front(&mut self) -> bool;
+    /// The modifiers' own keys ([`MODIFIER_KEYS`]) down now, by the system's reading.
+    fn modifiers_down(&mut self) -> Vec<u16>;
+    /// Sends `events` as one batch, so nothing gets between a key's down and up: whether the system
+    /// took every one of them.
+    fn send(&mut self, events: &[KeyEvent]) -> bool;
+    /// Waits out `pause`.
+    fn wait(&mut self, pause: Pause);
+}
+
+/// Types `messages` on `keyboard` as [`plan`] has it. Before every batch of keys it checks that the
+/// game's window is still in front, then reads the modifiers' own keys and puts the key-ups that
+/// lift the ones down ahead of the batch ([`lifts`]): those held as the shortcut was pressed come
+/// up before the first Enter, and one the user presses while the line is typed (the game's Shift,
+/// or the shortcut's own pressed again) before the next batch, so that no Enter typed is a
+/// Shift+Enter or an Alt+Enter. Once anything else is in front, or the system refuses a batch,
+/// nothing more is typed.
+pub(crate) fn type_on(messages: &[String], keyboard: &mut impl Keyboard) -> Typed {
+    let (mut sent, mut pressed) = (0, false);
+    for steps in plan(messages) {
+        for step in steps {
+            let keys = match step {
+                Step::Pause(pause) => {
+                    keyboard.wait(pause);
+                    continue;
+                }
+                Step::Keys(keys) => keys,
+            };
+            let reason = if keyboard.in_front() {
+                let down = keyboard.modifiers_down();
+                if !down.is_empty() {
+                    info!(lifted = ?named(&down), "lifting the modifiers held");
+                }
+                let mut batch = lifts(&down);
+                batch.extend(keys);
+                if keyboard.send(&batch) {
+                    pressed = true;
+                    continue;
+                }
+                CalloutSkip::Blocked
+            } else {
+                CalloutSkip::NotInFront
+            };
+            info!(sent, ?reason, "typing into the game's chat stopped");
+            return if pressed {
+                Typed::Stopped { sent, reason }
+            } else {
+                Typed::Nothing(reason)
+            };
+        }
+        sent += 1;
+    }
+    Typed::Sent(sent)
+}
+
+/// Virtual keys as the log names them (`0xa2`).
+fn named(keys: &[u16]) -> Vec<String> {
+    keys.iter().map(|key| format!("{key:#04x}")).collect()
+}
+
 /// Types `lines` into the game's chat, the team's or, with `all`, everyone's, if the game's window
 /// is the foreground window now and the game runs with no more rights than winer; the modifiers
-/// still down are lifted first. Blocks for as long as the typing takes (about a quarter of a second
-/// a message, and [`Pause::Message`] between two): call it off the main thread and off the async
-/// runtime.
+/// down are lifted ahead of every batch of keys ([`type_on`]). Blocks for as long as the typing
+/// takes (about a quarter of a second a message, and [`Pause::Message`] between two): call it off
+/// the main thread and off the async runtime.
 pub(crate) fn type_lines(lines: &[String], all: bool) -> Typed {
     imp::type_messages(&messages(lines, all), all)
 }
@@ -433,7 +496,7 @@ mod imp {
         },
     };
 
-    use super::{CalloutSkip, KeyEvent, MODIFIER_KEYS, Step, Typed, is_game};
+    use super::{CalloutSkip, KeyEvent, Keyboard, MODIFIER_KEYS, Pause, Typed, is_game};
     use crate::elevation;
 
     // The plan's own constants are the system's.
@@ -477,56 +540,46 @@ mod imp {
             return Typed::Nothing(CalloutSkip::NeedsAdmin);
         }
         // After the last line's chat box has closed; then the modifiers are read as they are, and
-        // lifted rather than waited for.
+        // lifted rather than waited for (`super::type_on`).
         let wait = floor().wait(Instant::now());
         if !wait.is_zero() {
             thread::sleep(wait);
         }
-        let down = modifiers_down();
-        let lifted: Vec<String> = down.iter().map(|key| format!("{key:#04x}")).collect();
         info!(
             messages = messages.len(),
             all,
             elevated,
             game = ?rights,
-            ?lifted,
             "typing into the game's chat"
         );
-        let (mut sent, mut pressed) = (0, false);
-        for steps in super::plan(messages, &down) {
-            for step in steps {
-                let keys = match step {
-                    Step::Pause(pause) => {
-                        thread::sleep(pause.duration());
-                        continue;
-                    }
-                    Step::Keys(keys) => keys,
-                };
-                // Checked before every batch: once anything else is in front, nothing more is
-                // typed, the modifiers to lift among it.
-                // SAFETY: no arguments; a null window is compared like any other.
-                let reason = if unsafe { GetForegroundWindow() } != game {
-                    CalloutSkip::NotInFront
-                } else if send(&keys) {
-                    pressed = true;
-                    continue;
-                } else {
-                    CalloutSkip::Blocked
-                };
-                info!(sent, ?reason, "typing into the game's chat stopped");
-                let typed = if pressed {
-                    Typed::Stopped { sent, reason }
-                } else {
-                    Typed::Nothing(reason)
-                };
-                floor().record(typed, Instant::now());
-                return typed;
-            }
-            sent += 1;
-        }
-        let typed = Typed::Sent(sent);
+        let typed = super::type_on(messages, &mut System { game });
         floor().record(typed, Instant::now());
         typed
+    }
+
+    /// The system's keyboard, typing into the game's window `game`.
+    struct System {
+        game: HWND,
+    }
+
+    impl Keyboard for System {
+        fn in_front(&mut self) -> bool {
+            // SAFETY: no arguments; a null window is compared like any other.
+            let front = unsafe { GetForegroundWindow() };
+            front == self.game
+        }
+
+        fn modifiers_down(&mut self) -> Vec<u16> {
+            modifiers_down()
+        }
+
+        fn send(&mut self, events: &[KeyEvent]) -> bool {
+            send(events)
+        }
+
+        fn wait(&mut self, pause: Pause) {
+            thread::sleep(pause.duration());
+        }
     }
 
     /// When winer last typed into the game (`super::Floor`), across every press.
@@ -717,22 +770,70 @@ mod tests {
         );
     }
 
+    /// A keyboard that keeps what typing does to it, in order.
+    #[derive(Default)]
+    struct Recorded {
+        /// What each read of the modifiers finds, one read after another; none once they run out.
+        down: std::collections::VecDeque<Vec<u16>>,
+        /// Whether the game's window is in front at each check, in turn; it is once they run out.
+        front: std::collections::VecDeque<bool>,
+        /// The system refuses every batch once this many have gone.
+        refuses_after: Option<usize>,
+        /// The batches sent and the pauses waited.
+        steps: Vec<Step>,
+    }
+
+    impl Keyboard for Recorded {
+        fn in_front(&mut self) -> bool {
+            self.front.pop_front().unwrap_or(true)
+        }
+
+        fn modifiers_down(&mut self) -> Vec<u16> {
+            self.down.pop_front().unwrap_or_default()
+        }
+
+        fn send(&mut self, events: &[KeyEvent]) -> bool {
+            let sent = self
+                .steps
+                .iter()
+                .filter(|step| matches!(step, Step::Keys(_)))
+                .count();
+            if self.refuses_after.is_some_and(|after| sent >= after) {
+                return false;
+            }
+            self.steps.push(Step::Keys(events.to_vec()));
+            true
+        }
+
+        fn wait(&mut self, pause: Pause) {
+            self.steps.push(Step::Pause(pause));
+        }
+    }
+
     #[test]
     fn a_press_with_its_modifier_still_held_lifts_it_and_types_at_once() {
         // The owner's Ctrl+1 (2026-12-05): Ctrl held between presses, and every such press waited
         // 1.5 s for it and typed nothing. Whatever starts the typing now, a quick message, a random
-        // line or the callout, left Ctrl comes up in the batch of the first Enter, with no wait.
-        let plan = plan(&["/all 集合".to_owned()], &[0xA2]);
+        // line or the callout, left Ctrl comes up in the batch of the first Enter, with no wait;
+        // the system reads it up from then on, though the user still holds it.
+        let mut keyboard = Recorded {
+            down: [vec![0xA2]].into(),
+            ..Recorded::default()
+        };
+        assert_eq!(
+            type_on(&["/all 集合".to_owned()], &mut keyboard),
+            Typed::Sent(1)
+        );
         let mut first = vec![up(0xA2, 0x1D, false)];
         first.extend(key_events(Stroke::Enter));
         assert_eq!(
-            plan[0][0],
+            keyboard.steps[0],
             Step::Keys(first),
             "the first step, no wait before it"
         );
-        assert_eq!(plan[0][1], Step::Pause(Pause::Open));
+        assert_eq!(keyboard.steps[1], Step::Pause(Pause::Open));
         assert!(
-            plan[0][2..]
+            keyboard.steps[2..]
                 .iter()
                 .filter_map(|step| match step {
                     Step::Keys(keys) => Some(keys),
@@ -745,25 +846,141 @@ mod tests {
     }
 
     #[test]
-    fn the_plan_lifts_the_modifiers_first_types_each_text_at_once_and_keeps_the_pauses() {
+    fn a_modifier_pressed_while_a_line_is_typed_comes_up_before_the_next_batch() {
+        // A line in two messages, nothing held as it starts. Shift goes down in the pause between
+        // the two (the user's, or the shortcut's own pressed again), and Alt before the last Enter:
+        // each comes up ahead of the next batch, so no Enter is a Shift+Enter, which opens the chat
+        // to everyone, nor an Alt+Enter. A modifier the system reads as up is not lifted again.
+        let mut keyboard = Recorded {
+            down: [vec![], vec![], vec![], vec![0xA0], vec![], vec![0xA4]].into(),
+            ..Recorded::default()
+        };
+        let typed = type_on(&["ab".to_owned(), "c".to_owned()], &mut keyboard);
+        assert_eq!(typed, Typed::Sent(2));
         let enter = key_events(Stroke::Enter);
-        let plan = plan(&["ab".to_owned(), "c".to_owned()], &[0xA4, 0xA2]);
-        assert_eq!(plan.len(), 2, "a list of steps a message");
+        let mut shifted = vec![up(0xA0, 0x2A, false)];
+        shifted.extend(enter.iter().copied());
+        let mut alt = MASK.to_vec();
+        alt.push(up(0xA4, 0x38, false));
+        alt.extend(enter.iter().copied());
+        let mut ab = key_events(Stroke::Char('a'));
+        ab.extend(key_events(Stroke::Char('b')));
+        assert_eq!(
+            keyboard.steps,
+            [
+                Step::Keys(enter.clone()),
+                Step::Pause(Pause::Open),
+                Step::Keys(ab),
+                Step::Pause(Pause::Send),
+                Step::Keys(enter.clone()),
+                Step::Pause(Pause::Message),
+                Step::Keys(shifted),
+                Step::Pause(Pause::Open),
+                Step::Keys(key_events(Stroke::Char('c'))),
+                Step::Pause(Pause::Send),
+                Step::Keys(alt),
+            ],
+            "Shift up before the second message's Enter, Alt masked and up before the one that sends it"
+        );
+    }
+
+    #[test]
+    fn typing_lifts_the_modifiers_held_in_the_batch_of_the_first_enter() {
+        let lines = ["ab".to_owned(), "c".to_owned()];
+        let enter = key_events(Stroke::Enter);
+        let mut keyboard = Recorded {
+            down: [vec![0xA4, 0xA2]].into(),
+            ..Recorded::default()
+        };
+        assert_eq!(type_on(&lines, &mut keyboard), Typed::Sent(2));
         let mut first = MASK.to_vec();
         first.extend([up(0xA2, 0x1D, false), up(0xA4, 0x38, false)]);
         first.extend(enter.iter().copied());
+        let mut planned = plan(&lines).concat();
+        planned[0] = Step::Keys(first);
+        assert_eq!(
+            keyboard.steps, planned,
+            "Ctrl and Alt come up in the batch of the first Enter, and the rest goes as planned"
+        );
+        let mut keyboard = Recorded::default();
+        assert_eq!(type_on(&lines[..1], &mut keyboard), Typed::Sent(1));
+        assert_eq!(
+            keyboard.steps[0],
+            Step::Keys(enter),
+            "nothing held: nothing to lift"
+        );
+    }
+
+    #[test]
+    fn typing_stops_at_the_first_batch_the_game_is_not_in_front_for_or_the_system_refuses() {
+        let lines = ["ab".to_owned(), "c".to_owned()];
+        // In front for the first message's three batches, not for the next one.
+        let mut keyboard = Recorded {
+            front: [true, true, true, false].into(),
+            ..Recorded::default()
+        };
+        assert_eq!(
+            type_on(&lines, &mut keyboard),
+            Typed::Stopped {
+                sent: 1,
+                reason: CalloutSkip::NotInFront
+            }
+        );
+        let mut first = plan(&lines)[0].clone();
+        first.push(Step::Pause(Pause::Message));
+        assert_eq!(
+            keyboard.steps, first,
+            "nothing typed after the first message"
+        );
+        let mut keyboard = Recorded {
+            front: [false].into(),
+            down: [vec![0xA2]].into(),
+            ..Recorded::default()
+        };
+        assert_eq!(
+            type_on(&lines, &mut keyboard),
+            Typed::Nothing(CalloutSkip::NotInFront)
+        );
+        assert!(keyboard.steps.is_empty(), "not even the key-up");
+        let mut keyboard = Recorded {
+            refuses_after: Some(1),
+            ..Recorded::default()
+        };
+        assert_eq!(
+            type_on(&lines, &mut keyboard),
+            Typed::Stopped {
+                sent: 0,
+                reason: CalloutSkip::Blocked
+            },
+            "refused after the first Enter"
+        );
+        let mut keyboard = Recorded {
+            refuses_after: Some(0),
+            ..Recorded::default()
+        };
+        assert_eq!(
+            type_on(&lines, &mut keyboard),
+            Typed::Nothing(CalloutSkip::Blocked)
+        );
+    }
+
+    #[test]
+    fn the_plan_types_each_text_at_once_and_keeps_the_pauses() {
+        let enter = key_events(Stroke::Enter);
+        let plan = plan(&["ab".to_owned(), "c".to_owned()]);
+        assert_eq!(plan.len(), 2, "a list of steps a message");
         let mut text = key_events(Stroke::Char('a'));
         text.extend(key_events(Stroke::Char('b')));
         assert_eq!(
             plan[0],
             [
-                Step::Keys(first),
+                Step::Keys(enter.clone()),
                 Step::Pause(Pause::Open),
                 Step::Keys(text),
                 Step::Pause(Pause::Send),
                 Step::Keys(enter.clone()),
             ],
-            "Ctrl and Alt come up in the batch of the first Enter, and the text goes in as one batch"
+            "the text goes in as one batch"
         );
         assert_eq!(
             plan[1],
@@ -773,7 +990,7 @@ mod tests {
                 Step::Pause(Pause::Open),
                 Step::Keys(key_events(Stroke::Char('c'))),
                 Step::Pause(Pause::Send),
-                Step::Keys(enter.clone()),
+                Step::Keys(enter),
             ],
             "the next message's Enter waits for the box to close"
         );
@@ -782,12 +999,7 @@ mod tests {
             [Pause::Open, Pause::Send, Pause::Message].map(Pause::duration),
             [150, 80, 600].map(Duration::from_millis)
         );
-        assert_eq!(
-            super::plan(&["ab".to_owned()], &[])[0][0],
-            Step::Keys(enter),
-            "nothing held: nothing to lift"
-        );
-        assert!(super::plan(&[], &[0xA2]).is_empty(), "nothing to type");
+        assert!(super::plan(&[]).is_empty(), "nothing to type");
     }
 
     #[test]
