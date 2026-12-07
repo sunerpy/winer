@@ -28,6 +28,33 @@ async function panel(game: ReturnType<typeof demoGame> | null) {
 }
 
 describe("match details", () => {
+  it("gives WeGame's record of each champion a column of its own", async () => {
+    const game = demoGame();
+    const [first, second, ...rest] = game.teams[1] ?? [];
+    if (!first || !second) throw new Error("the demo game has an enemy team");
+    game.teams[1] = [
+      {
+        ...first,
+        career: { state: "found", total: 234, wins: 120, seasonTotal: null, seasonWins: null },
+      },
+      { ...second, career: { state: "overBudget" } },
+      ...rest,
+    ];
+    await panel(game);
+    const theirs = screen.getByRole("region", { name: "敌方 · 红色方" });
+    const [row, other] = within(theirs).getAllByRole("listitem");
+    const column = within(row as HTMLElement).getByText("WeGame 记录").parentElement as HTMLElement;
+    expect(column).toHaveTextContent("WeGame 记录234 场51%");
+    expect(column).toHaveAttribute("title", "数据来自 WeGame：234 场 120 胜");
+    const none = within(other as HTMLElement).getByText("WeGame 记录").parentElement as HTMLElement;
+    expect(none).toHaveTextContent("WeGame 记录—");
+    expect(none).toHaveAttribute("title", "WeGame 记录：本局查询已达上限");
+    expect(
+      within(theirs).getAllByText("WeGame 记录"),
+      "only where the source has something to say",
+    ).toHaveLength(2);
+  });
+
   it("lists both teams side by side, blue first, with the 对局 page's rows and nothing to press", async () => {
     await panel(demoGame());
     const main = screen.getByRole("main", { name: zhCN["details.title"] });

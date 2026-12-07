@@ -455,6 +455,7 @@ describe("controller", () => {
     game: null,
     friends: null,
     lobby: null,
+    wegame: null,
     ...extra,
   });
 

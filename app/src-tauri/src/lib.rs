@@ -16,6 +16,7 @@ mod plugin_host;
 mod storage;
 mod tray;
 mod updater;
+mod wegame;
 mod window;
 
 use std::{error::Error, path::PathBuf};
@@ -113,6 +114,10 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
         tauri::async_runtime::handle().inner().clone(),
     );
     service.set_backup_dir(local.join(storage::BACKUPS));
+    // The experimental WeGame source reads its login from winer's own window (`wegame.rs`).
+    service.set_wegame_session(std::sync::Arc::new(wegame::WebviewSession::new(
+        app.handle().clone(),
+    )));
     let bridge = tauri::async_runtime::block_on(Bridge::start(service.clone(), VERSION))?;
     app.manage(service.clone());
     app.manage(bridge.clone());
@@ -123,6 +128,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     app.manage(plugin_host::Host::new(local.join(storage::PENGU)));
     app.manage(hotkey::Hotkey::default());
     app.manage(details::Details::default());
+    app.manage(wegame::Wegame::new(local.join(wegame::ROOT)));
     // On the main thread here, so it is registered before the window shows.
     hotkey::apply(app.handle(), service.settings().general.hotkey);
     // Callout: the shortcut that sends it, none by default.
@@ -147,6 +153,8 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     events::forward(app.handle().clone(), service.clone(), bridge);
     service.start();
     window::create(app)?;
+    // The experimental WeGame source, if it was left on: its window comes up hidden.
+    wegame::follow(app.handle(), service.settings().experimental.wegame);
     tray::create(app.handle(), &service.settings())?;
     updater::check_in_background(app.handle().clone());
     if !(start_hidden && service.settings().general.close_to_tray) {

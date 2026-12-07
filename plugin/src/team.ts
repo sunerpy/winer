@@ -15,6 +15,7 @@ import {
   streakLabel,
   tierTone,
   winRate,
+  type CareerLookup,
   type ChampSelectView,
   type Language,
   type PickStats,
@@ -133,6 +134,44 @@ function pickPill(pick: PickStats, language: Language): HTMLElement | null {
   if (pick.games < TELLING_GAMES) return pill("neutral", games);
   const ratio = winRate(pick.wins, pick.games);
   return pill(rateTone(ratio), `${games} ${percent(ratio)}`);
+}
+
+type Career = Extract<CareerLookup, { state: "found" }>;
+
+/** WeGame's record of the seat's champion, where it has one (the experimental source). */
+function careerOf(seat: Seat): Career | null {
+  return seat.career?.state === "found" ? seat.career : null;
+}
+
+/** `WeGame记录 3000场 45%`, in the pick's place; under five games the count alone. */
+function careerPill(career: Career, language: Language): HTMLElement {
+  const games = textWith(language, "careerGames", {
+    label: text(language, "careerLabel"),
+    games: career.total,
+  });
+  if (career.total < TELLING_GAMES) return pill("neutral", games);
+  const ratio = winRate(career.wins, career.total);
+  return pill(rateTone(ratio), `${games} ${percent(ratio)}`);
+}
+
+/** The card's WeGame tile: the win rate from five games on, else the count, and where the
+ *  figures come from. */
+function careerTile(career: Career, language: Language): HTMLElement {
+  const counts = {
+    games: career.total,
+    wins: career.wins,
+    losses: career.total - career.wins,
+  };
+  const label = text(language, "careerLabel");
+  const sub = textWith(language, "cardCareerSub", counts);
+  if (career.total < TELLING_GAMES)
+    return tile(
+      label,
+      textWith(language, career.total === 1 ? "cardPickGame" : "cardPickGames", counts),
+      sub,
+    );
+  const ratio = winRate(career.wins, career.total);
+  return tile(label, percent(ratio), sub, rateClass(ratio));
 }
 
 /** `熟练 32级`; `熟练 0` where the player has never earned a point with the champion. */
@@ -277,6 +316,8 @@ export function seatCard(
   }
   const pick = seat.pick;
   if (pick && pick.window > 0) tiles.push(pickTile(pick, form.family, language));
+  const career = careerOf(seat);
+  if (career) tiles.push(careerTile(career, language));
   const mastery = pick?.mastery;
   if (mastery)
     tiles.push(
@@ -352,7 +393,8 @@ function contextChips(seat: Seat, language: Language, side: Side | null): (HTMLE
 }
 
 /** `[峡谷公务员] [近48场 60%] [KDA 3.2]` as pills; once the seat has a champion the figures are its:
- *  `[峡谷公务员] [本英雄 8场 63%] [熟练 32级]`. The note's tag, the side and the party go between the
+ *  `[峡谷公务员] [本英雄 8场 63%] [熟练 32级]`, WeGame's record in the pick's place where it has one
+ *  (`[WeGame记录 3000场 45%]`, the pick then in the card). The note's tag, the side and the party go between the
  *  first figure and the second: the row has 220px (`style.css`), so the tier and the first figure
  *  always show, and what does not fit is cut with an ellipsis. All of it is in the player's card
  *  (`seatCard`). */
@@ -377,15 +419,17 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
         seat.stats.state === "hidden" ? text(language, "hidden") : text(language, "failed"),
       ),
     );
-  if (seat.pick)
+  if (seat.pick) {
+    const career = careerOf(seat);
     return h(
       "span",
       { class: "winer-line" },
       tierPill(seat.rating),
-      pickPill(seat.pick, language),
+      career ? careerPill(career, language) : pickPill(seat.pick, language),
       ...context,
       masteryPill(seat.pick, language),
     );
+  }
   const form = summary.recent;
   const ratio = winRate(form.wins, form.games);
   return h(
@@ -450,6 +494,9 @@ export function lineKey(seat: Seat, language: Language, side: Side | null = null
     pick?.mastery?.level,
     pick?.mastery?.points,
     pick?.mastery?.lastPlayed,
+    seat.career?.state,
+    careerOf(seat)?.total,
+    careerOf(seat)?.wins,
     seat.rankedRecord?.queue,
     rank?.wins,
     rank?.losses,

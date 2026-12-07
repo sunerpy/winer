@@ -23,6 +23,7 @@ export function demoStorageHandlers(): {
     pengu: { files: 4, bytes: 508_204 },
     settings: { files: 2, bytes: 3_120 },
     updates: { files: 1, bytes: 6_291_456 },
+    wegame: NONE,
     memory: { entries: 523, imageBytes: 12_582_912 },
     limits: {
       logDays: 7,

@@ -11,7 +11,7 @@ use winer_core::{
     view::{CheckStatus, Connection, Event, NoticeKind, Patch},
 };
 
-use crate::{details, diagnostics, elevation, hotkey, plugin_host, tray, updater, window};
+use crate::{details, diagnostics, elevation, hotkey, plugin_host, tray, updater, wegame, window};
 
 /// Every core [`Event`], unchanged.
 pub(crate) const EVENT: &str = "winer://event";
@@ -209,6 +209,9 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
             elevate_for_the_game(app, service, settings);
             // Updates on their own: turned on, winer looks at once.
             updater::follow(app, settings.general.auto_update);
+            // The experimental WeGame source: its window as it comes on, everything gone as it goes
+            // off (a restore of the settings, say; the settings page logs out first itself).
+            wegame::follow(app, settings.experimental.wegame);
         }
         // Social: a click in the client asked for a player's history, which the window opens.
         Event::OpenHistory { .. } => window::show(app),

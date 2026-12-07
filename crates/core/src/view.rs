@@ -24,6 +24,9 @@ pub struct Snapshot {
     pub friends: Option<FriendsView>,
     /// The party, while the client shows the lobby (in it, in queue, match found).
     pub lobby: Option<LobbyView>,
+    /// The experimental WeGame source (`wegame`): its login as winer knows it; `None` while the
+    /// feature is off.
+    pub wegame: Option<WegameStatus>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -45,6 +48,7 @@ pub enum Patch {
     // Social.
     Friends(Option<FriendsView>),
     Lobby(Option<LobbyView>),
+    Wegame(Option<WegameStatus>),
 }
 
 /// Everything the core pushes, to the window and to the plugin alike.
@@ -367,6 +371,62 @@ pub struct Seat {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub ranked_record: Option<RankedRecord>,
+    /// WeGame's record of the player with the champion on the seat (`wegame`), or why there is
+    /// none; absent while the experimental source is off, logged out, expired or paused, and while
+    /// the seat has no champion. In champ select only the user's own team has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub career: Option<CareerLookup>,
+}
+
+/// A seat's champion as WeGame records its player's games with it (`wegame`), or why it does not.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum CareerLookup {
+    /// Queued, or being asked.
+    Loading,
+    /// WeGame's figures. Which games they count is not confirmed yet (`docs/platform-notes.md`),
+    /// so the window calls them WeGame's record. The season's are always absent: WeGame answered
+    /// zero for every champion seen (2026-12-08).
+    Found {
+        total: u32,
+        wins: u32,
+        season_total: Option<u32>,
+        season_wins: Option<u32>,
+    },
+    /// The player keeps their record from others.
+    Hidden,
+    /// WeGame has no account by the player's Riot ID in their region.
+    NotFound,
+    /// More than one account fits the Riot ID: none is guessed.
+    Ambiguous,
+    /// The game's requests ran out before the player's turn.
+    OverBudget,
+    Failed,
+}
+
+/// The experimental WeGame source's login, for 设置 › 实验功能.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum WegameStatus {
+    LoggedOut,
+    LoggedIn,
+    /// WeGame said the session is no longer valid: the user scans the code again.
+    Expired,
+    /// WeGame asked for a human check: nothing is asked until `until` (epoch milliseconds).
+    Paused {
+        until: i64,
+    },
+    /// WeGame refused the requests' form: winer asks nothing more until it restarts.
+    Incompatible,
 }
 
 /// The champion on a seat as its player has played it: their games with it within the recent form's
@@ -1227,6 +1287,8 @@ pub struct StorageReport {
     pub settings: DiskUse,
     /// Update installers left in the system's temporary folder.
     pub updates: DiskUse,
+    /// The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
+    pub wegame: DiskUse,
     pub memory: MemoryUse,
     pub limits: StorageLimits,
 }

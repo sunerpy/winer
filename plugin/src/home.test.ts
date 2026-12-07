@@ -45,6 +45,7 @@ const snapshot: Snapshot = {
   game: null,
   friends: null,
   lobby: null,
+  wegame: null,
 };
 
 /** A controller that knows its settings and draws. */

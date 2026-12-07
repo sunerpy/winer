@@ -35,7 +35,7 @@ use crate::{
     chat_apps::{self, ChatApp, ChatFocus},
     diagnostics, elevation, hotkey, plugin_host,
     storage::Storage,
-    updater,
+    updater, wegame,
 };
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -145,6 +145,9 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         // A share card pasted into WeChat or QQ: the apps running, and one brought to the front.
         get_chat_apps,
         focus_chat_app,
+        // The experimental WeGame source's login window.
+        wegame_login,
+        wegame_logout,
     ]
 }
 
@@ -429,6 +432,23 @@ async fn get_storage<R: Runtime>(app: AppHandle<R>) -> Result<StorageReport> {
 async fn clear_caches<R: Runtime>(app: AppHandle<R>) -> Result<CleanupReport> {
     let (storage, service) = (app.state::<Storage>().inner().clone(), service(&app));
     blocking(move || Ok(storage.clean(&service)?)).await
+}
+
+/// 登录 WeGame: WeGame's 战绩 page in winer's own window, for the user to log in with QQ's or
+/// WeChat's code; the window hides once the login is confirmed.
+#[tauri::command]
+async fn wegame_login<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    wegame::log_in(&app).await.map_err(internal)
+}
+
+/// 退出登录: the requests stop and the window's login data goes. Answers whether it is gone; still
+/// held by WebView2 after ten seconds, it goes at a later start and is never opened again.
+#[tauri::command]
+async fn wegame_logout<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let removed = wegame::log_out(&app).await;
+    // With the feature still on, logged out; turned off, the status stays away.
+    service(&app).set_wegame_status(winer_core::view::WegameStatus::LoggedOut);
+    Ok(removed)
 }
 
 #[tauri::command]

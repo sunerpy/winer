@@ -9,7 +9,7 @@ import { useT } from "../lib/i18n";
 import { useCatalog, useLive } from "../lib/store";
 import { ChampionIcon } from "./icons";
 import { queueName } from "./MatchRow";
-import { formFamily, formScope } from "./stats";
+import { CareerColumn, formFamily, formScope } from "./stats";
 import { SeatSummary } from "./TeamBoard";
 
 /** A side's colour, as the 对局 page's team tabs mark it. */
@@ -126,7 +126,10 @@ function Row({ seat, queueId }: { seat: Seat; queueId: number }) {
       )}
     >
       <ChampionIcon id={seat.championId} size={36} />
-      <SeatSummary seat={seat} summary={summary} queueId={queueId} compact />
+      <span className="min-w-0 flex-1">
+        <SeatSummary seat={seat} summary={summary} queueId={queueId} compact />
+      </span>
+      {seat.career && <CareerColumn career={seat.career} />}
     </li>
   );
 }

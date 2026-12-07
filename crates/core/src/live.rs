@@ -8,8 +8,8 @@ use crate::{
     model::{ChampSelectPlayer, ChampSelectSession, GamePlayer, GameflowSession, Lobby},
     rating,
     view::{
-        ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView, Mastery, Phase,
-        PlayerStats, Position, RiotId, Seat, SeatRating, Side, TimerView,
+        CareerLookup, ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView, Mastery,
+        Phase, PlayerStats, Position, RiotId, Seat, SeatRating, Side, TimerView,
     },
 };
 
@@ -36,6 +36,20 @@ pub fn attach_picks<'a>(
         };
         seat.pick = pick;
         seat.ranked_record = ranked_record;
+    }
+}
+
+/// Gives each seat what WeGame records of its player's champion, as `career` knows it now (the
+/// experimental source, `crate::wegame`); a seat without a player gets nothing.
+pub fn attach_careers<'a>(
+    seats: impl Iterator<Item = &'a mut Seat>,
+    career: impl Fn(&str, i64) -> Option<CareerLookup>,
+) {
+    for seat in seats {
+        seat.career = seat
+            .puuid
+            .as_deref()
+            .and_then(|puuid| career(puuid, seat.champion_id));
     }
 }
 
@@ -208,6 +222,7 @@ pub fn champ_select_view(
             cell_id: Some(player.cell_id),
             pick: None,
             ranked_record: None,
+            career: None,
         }
     };
     let mut my_team: Vec<&ChampSelectPlayer> = session.my_team.iter().collect();
@@ -319,6 +334,7 @@ pub fn game_view(
                         cell_id: None,
                         pick: None,
                         ranked_record: None,
+                        career: None,
                     }
                 })
                 .collect::<Vec<_>>()
@@ -934,6 +950,49 @@ mod tests {
     }
 
     #[test]
+    fn each_seat_gets_its_players_figures_for_its_champion() {
+        let seat = |puuid: Option<&str>, champion_id: i64| Seat {
+            puuid: puuid.map(Into::into),
+            name: None,
+            champion_id,
+            intent: false,
+            position: None,
+            spells: [0, 0],
+            is_self: false,
+            premade: None,
+            premade_inferred: false,
+            autofilled: false,
+            note: None,
+            stats: PlayerStats::Hidden,
+            rating: None,
+            cell_id: None,
+            pick: None,
+            ranked_record: None,
+            career: Some(CareerLookup::Failed),
+        };
+        let mut seats = [seat(Some("a"), 103), seat(Some("b"), 64), seat(None, 1)];
+        attach_careers(seats.iter_mut(), |puuid, champion| {
+            (puuid == "a").then_some(CareerLookup::Found {
+                total: u32::try_from(champion).unwrap(),
+                wins: 1,
+                season_total: None,
+                season_wins: None,
+            })
+        });
+        assert_eq!(
+            seats[0].career,
+            Some(CareerLookup::Found {
+                total: 103,
+                wins: 1,
+                season_total: None,
+                season_wins: None
+            })
+        );
+        assert_eq!(seats[1].career, None, "nothing known");
+        assert_eq!(seats[2].career, None, "no player");
+    }
+
+    #[test]
     fn champ_select_marks_the_party_the_lobby_made_and_a_custom_lobby_makes_none() {
         let seat = |puuid: &str| Seat {
             puuid: Some(puuid.into()),
@@ -952,6 +1011,7 @@ mod tests {
             cell_id: None,
             pick: None,
             ranked_record: None,
+            career: None,
         };
         let party = party_of(&lobby(false));
         let mut team = vec![seat("me"), seat("stranger"), seat("mate")];

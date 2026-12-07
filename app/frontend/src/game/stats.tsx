@@ -13,6 +13,7 @@ import {
   streakLabel,
   tierTone,
   winRate,
+  type CareerLookup,
   type ModeFamily,
   type PickStats,
   type PlayerStats,
@@ -276,6 +277,76 @@ export function RankedRecordValue({ record }: { record: RankedRecord }) {
     <span className="inline-flex items-center gap-1" title={t("history.rankedRecord", { queue })}>
       <span className="mono">{t("live.rankedGames", { n: wins + losses })}</span>
       <WinRate wins={wins} games={wins + losses} />
+    </span>
+  );
+}
+
+/** What WeGame's figures for a seat's champion say on hover: its counts, with the season's where
+ *  there are some. */
+function careerHint(career: Extract<CareerLookup, { state: "found" }>, t: Translate): string {
+  const all = t("live.careerHint", { games: career.total, wins: career.wins });
+  if (career.seasonTotal === null) return all;
+  const season = t("live.careerSeason", {
+    games: career.seasonTotal,
+    wins: career.seasonWins ?? 0,
+  });
+  return `${all} · ${season}`;
+}
+
+/** Why a seat has no WeGame figures, on hover. */
+function careerReason(career: Exclude<CareerLookup, { state: "found" }>, t: Translate): string {
+  return t("live.careerReason", {
+    label: t("live.career"),
+    reason: t(`live.career.${career.state}`),
+  });
+}
+
+/** WeGame's record of the champion on a seat (the experimental source, 设置 › 实验功能):
+ *  `WeGame 记录 3000 场` with the win rate from five games on, WeGame's own counts on hover; where
+ *  there is none, a dash, and why on hover. The 对局 page's rows put it before the champion's
+ *  recent games. */
+export function CareerItem({ career }: { career: CareerLookup }) {
+  const t = useT();
+  const label = t("live.career");
+  if (career.state !== "found")
+    return (
+      <span className="mono" title={careerReason(career, t)}>
+        {label} —
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1" title={careerHint(career, t)}>
+      <span className="mono">
+        {label} {t("live.careerGames", { games: career.total })}
+      </span>
+      {career.total >= TELLING_GAMES && <WinRate wins={career.wins} games={career.total} />}
+    </span>
+  );
+}
+
+/** The same as a column of its own at the end of a match details row: the label over the figures,
+ *  or over a dash. */
+export function CareerColumn({ career }: { career: CareerLookup }) {
+  const t = useT();
+  const found = career.state === "found" ? career : null;
+  return (
+    <span
+      className="flex w-[88px] shrink-0 flex-col items-end text-right"
+      title={
+        found
+          ? careerHint(found, t)
+          : careerReason(career as Exclude<CareerLookup, { state: "found" }>, t)
+      }
+    >
+      <span className="text-[10.5px] leading-4 text-fg-subtle">{t("live.career")}</span>
+      {found ? (
+        <span className="mono flex items-center gap-1 text-[12px] leading-4 text-fg">
+          {t("live.careerGames", { games: found.total })}
+          {found.total >= TELLING_GAMES && <WinRate wins={found.wins} games={found.total} />}
+        </span>
+      ) : (
+        <span className="mono text-[12px] leading-4 text-fg-subtle">—</span>
+      )}
     </span>
   );
 }

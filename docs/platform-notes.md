@@ -505,6 +505,42 @@ Linux build host the same day; each answers a plain GET with no key, cookie or u
 - Arena hands out its summoner spells: the client's `summoner-spells.json` lists two for `CHERRY`
   (2201 and 2202), and Arena has no rune page, so the rune and spell memory does not act there.
 
+## WeGame's web API (the experimental WeGame source)
+
+Step 0 of the plan for 实验功能 › WeGame 生涯数据: the owner's check in his own browser, 2026-12-08,
+with a probe that only asked `www.wegame.com.cn` itself, 0.8 s apart, and printed field names,
+codes and counts (no account in these notes). Nothing was captured: the tests build their answers
+from these field names with made-up values.
+
+- **The page logged in on matters.** Calls made from `https://www.wegame.com.cn/home/` all answered
+  `8000120`, `error_message` `登录信息过期`, both ways of searching. After logging in on the 战绩
+  page `https://www.wegame.com.cn/helper/lol/v2/index.html` they all answered. So winer's login
+  window opens that page and keeps it loaded, hidden, so that its own scripts keep the login fresh;
+  `8000120` counts as an expired login, as `8000102`, `8025004` and `8025009` do.
+- Others can be looked up: a teammate's `GetChampion` answered 173 champions.
+- `SearchPlayer` by the full Riot ID (`name#tag`) found the one account, its `tag_num` the tag. winer
+  searches by the full Riot ID first and by the name only when that finds nobody, and takes a
+  candidate only when it alone fits the tag and the region's areas.
+- `GetChampion` with `flag: 2` answered as without it: winer sends no `flag`.
+- A search's players carry `openid, area, icon_id, level, tier, queue, tag_num`; a champion's row
+  `champion_id, total, wins, expire_day, used_exp, instance_id, lanes, sid_exp, sid_total, sid_wins`.
+- `sid_total` and `sid_wins` were 0 for the top five champions of both players: no season figures are
+  shown.
+- Both players were in area 4, one of GZ100's (`4, 8, 11, 15, 24, 25`, after LeagueAkari's platform
+  table).
+- **What `total` and `wins` count is not confirmed yet**: they have not been set against the WeGame
+  client's champion page. The owner, level 368 and mostly ARAM, had 20 games at most with any
+  champion; the teammate 234 with a jungler: it may count the Rift alone. So the figures are labelled
+  WeGame 记录 (WeGame record), with a hover saying they come from WeGame, each one string in the
+  window's and the plugin's catalogs, to change without code once checked.
+- The code for a player who hides their record was not seen: an unknown code counts as a failure
+  (读取失败, asked again after five minutes).
+
+Not run yet on real hardware: the login in winer's window, a session surviving a restart, the
+figures in champ select (own team) and in a game (all ten), a player who hides their record, the
+budget's log lines, the folder gone after logging out, and that the QA build's DevTools port
+(`/json`) does not list the WeGame window.
+
 ## Pengu Loader (injected surface)
 
 - **A plugin winer updates waits for the next interface start.** The client loads the plugin as its

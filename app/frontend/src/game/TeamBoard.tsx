@@ -24,6 +24,7 @@ import { GroupBadge } from "./groups";
 import { NoteChip } from "./notes";
 import { ChampionIcon } from "./icons";
 import {
+  CareerItem,
   KdaValue,
   PickSummary,
   RankBadge,
@@ -171,7 +172,16 @@ export function SeatSummary({
               </>
             )}
           </span>
-          {seat.pick && <PickSummary pick={seat.pick} />}
+          {/* WeGame's record of the champion first, on the 对局 page: the panel gives it a column
+              of its own (`MatchDetails`). */}
+          {seat.career && !compact ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-fg-subtle">
+              <CareerItem career={seat.career} />
+              {seat.pick && <PickSummary pick={seat.pick} />}
+            </span>
+          ) : (
+            seat.pick && <PickSummary pick={seat.pick} />
+          )}
         </>
       ) : seat.stats.state === "loading" ? (
         <Skeleton className="h-3.5 w-40" />

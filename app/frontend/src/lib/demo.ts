@@ -1119,6 +1119,7 @@ const DEFAULT_SETTINGS: Settings = {
     messages: [],
     spacing: { on: false, intervalMs: 500 },
   },
+  experimental: { wegame: false },
 };
 
 /** The downloaded library's status before any download (`ComebackLibrary::default`). */
@@ -1255,6 +1256,8 @@ export function demoBackend({
     friends: friends(),
     // The client shows no lobby during champ select.
     lobby: null,
+    // The experimental WeGame source is off.
+    wegame: null,
   };
   // Champ select's runes and spells: the local player (cell 0) holds Ahri (103). A change draws
   // champ select again, as the core does.
@@ -1518,6 +1521,9 @@ export function demoBackend({
     refresh_player: () => null,
     get_chat_apps: () => ["wechat", "qq"],
     focus_chat_app: () => "focused",
+    // The demo has no WeGame to log in to.
+    wegame_login: () => null,
+    wegame_logout: () => true,
     run_diagnostics: () => ({
       at: Date.now(),
       clientVersion: "16.19.8217343",

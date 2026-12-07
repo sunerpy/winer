@@ -79,6 +79,11 @@ function linesOf(report: StorageReport, t: Translate): Line[] {
       note: t("storage.updatesNote"),
     },
     {
+      label: t("storage.wegame"),
+      value: <Size bytes={report.wegame.bytes} />,
+      note: t("storage.wegameNote"),
+    },
+    {
       label: t("storage.memory"),
       value: (
         <span className="text-fg-subtle">

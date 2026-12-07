@@ -178,6 +178,53 @@ setups** on the same row still deletes them all at once.
 The rating scheme, custom tiers, roast titles and the basis of every rating: see
 [How rating works](/en/rating).
 
+### Experimental
+
+**WeGame career figures** (off by default): in champ select for your team, and in the game for all
+ten, each player's games and win rate with their champion as WeGame records them, such as
+`WeGame record 3000 games 45%`; on hover, WeGame's games and wins, and that the figures come from
+WeGame. Which games WeGame counts there has not been checked against the WeGame client's champion
+page yet, so the figures are called WeGame's record rather than a career. In the client's champ
+select, WeGame's record takes the place of the champion's recent games where there is one, and those
+move into the card; the match details panel gets a WeGame record column.
+
+Turning it on first shows what it risks, and it comes on once you confirm:
+
+> This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer
+> to call WeGame's web API and read the champion games of the players in your games. The API is not
+> public, and Tencent may change or limit it at any time; the Tencent Games licence and service
+> agreement does not allow third-party tools to connect to Tencent's systems without authorisation,
+> and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat
+> password; the login stays in a browser folder of its own on this PC, and goes when you log out or
+> turn this off (when its files are in use, at winer's next start, and it is not used again before
+> that).
+
+- **Log in to WeGame** opens a window of winer's own on WeGame's 战绩 page: scan its code with QQ or
+  WeChat on your phone. Once winer has confirmed the login works, the window hides; it stays in the
+  background so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
+- **Log out** stops the lookups and deletes all of that window's browser data
+  (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the settings say so, and
+  the old data goes at winer's next start, never used before then. Turning the feature off logs out.
+  **Clear cache** leaves it.
+- The login's status:
+  - **Not logged in**: not yet, or logged out.
+  - **Logged in**: lookups go on.
+  - **Login expired**: WeGame says the login is no longer valid; **Log in again** to scan the code
+    again.
+  - **WeGame wants a check: paused until a time**: WeGame asked for a human check, which winer does
+    not do; nothing goes to WeGame for 30 minutes, then it resumes by itself.
+  - **WeGame's API changed: off for this run**: WeGame refused the form of the requests; nothing more
+    is asked this run. Update winer; it tries again after a restart.
+- Where there are no figures, the item reads `WeGame record —`, and on hover says why: loading, the
+  player hides their record, WeGame has no such player, more than one has the name, this game's
+  lookups have run out, or not read. With the login expired or paused nothing shows; the reason is
+  in the status here.
+- How much it asks: only the players of the current champ select (your team) and game; three requests
+  a player at most (the full name#tag first, the name when that finds nobody, then the champions),
+  30 a game, 2 at a time and 0.6 seconds apart. A WeGame account found is kept in memory for a day,
+  its champions for half an hour; nothing is written to disk, nor goes into a callout, a share card
+  or an export.
+
 ### About
 
 The version, whether winer runs as administrator, the log folder, and **Updates**, which checks
@@ -191,13 +238,13 @@ When it is off, winer connects to the update server only when you click **Check 
 
 **Storage** lists what winer keeps on your PC, how large each is and its limit: the logs, the
 window's WebView data, the game settings backups, the in-client components, the settings and your
-setups of runes and spells, update installers and the cache in memory. Where each lives is in
+setups of runes and spells, update installers, the WeGame login and the cache in memory. Where each lives is in
 [Data and privacy](/en/privacy).
 
 - **Clear cache**: removes the old logs (not the one being written), the installers an update left
   behind and the caches in memory; the WebView's cache is in use while the window is open, so it goes
-  the next time winer starts. The game settings backups, the settings and your own setups of runes
-  and spells stay. Afterwards a line under the list says what went, and how large it was.
+  the next time winer starts. The game settings backups, the settings, your own setups of runes
+  and spells and the WeGame login stay. Afterwards a line under the list says what went, and how large it was.
 - Without a cleanup nothing grows past its limit either: logs keep the last 7 days and 50 MB in all,
   the caches in memory let go of what expires, the WebView's page cache holds 32 MB at most, and
   update installers go at the next start.

@@ -909,6 +909,66 @@ describe("the team board's picks, mastery and ranked records", () => {
     expect(theirs.queryByText(/场 \d+%|^\d+ 场$/), "no Flex games, no record").toBeNull();
   });
 
+  it("puts WeGame's record of the champion before its recent games, and why there is none", () => {
+    const base = readWithin(rated("ann", games), "rift");
+    const pick = { championId: 1, games: 2, wins: 2, window: 3, mastery: null };
+    const seats: Seat[] = [
+      {
+        ...base,
+        pick,
+        career: {
+          state: "found",
+          total: 3000,
+          wins: 1350,
+          seasonTotal: null,
+          seasonWins: null,
+        },
+      },
+      {
+        ...base,
+        puuid: "bo",
+        name: { gameName: "bo", tagLine: "1" },
+        pick,
+        career: { state: "hidden" },
+      },
+      {
+        ...base,
+        puuid: "cy",
+        name: { gameName: "cy", tagLine: "1" },
+        pick,
+        career: { state: "found", total: 3, wins: 3, seasonTotal: 9, seasonWins: 4 },
+      },
+      { ...base, puuid: "di", name: { gameName: "di", tagLine: "1" }, pick },
+    ];
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={seats} onPlayer={vi.fn()} queueId={420} />
+      </StoreContext>,
+    );
+    const row = (name: string) =>
+      within(
+        screen.getByRole("button", { name: `查看 ${name}#1 的战绩` }).closest("li") as HTMLElement,
+      );
+    const career = row("ann").getByText("WeGame 记录 3000 场").parentElement as HTMLElement;
+    expect(career).toHaveAttribute("title", "数据来自 WeGame：3000 场 1350 胜");
+    expect(within(career).getByText("45%")).toBeInTheDocument();
+    expect(
+      career.compareDocumentPosition(row("ann").getByText("其中安妮 2 场")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      "before the champion's recent games",
+    ).toBeTruthy();
+    expect(row("bo").getByText("WeGame 记录 —")).toHaveAttribute(
+      "title",
+      "WeGame 记录：对方隐藏了战绩",
+    );
+    const few = row("cy").getByText("WeGame 记录 3 场").parentElement as HTMLElement;
+    expect(few, "three games say little: their count alone").toHaveTextContent(
+      /^WeGame 记录 3 场$/,
+    );
+    expect(few).toHaveAttribute("title", "数据来自 WeGame：3 场 3 胜 · 本赛季 9 场 4 胜");
+    expect(row("di").queryByText(/WeGame/), "the source off: nothing").toBeNull();
+  });
+
   it("colours the champion's win rate from five games on", () => {
     const ann: Seat = {
       ...readWithin(rated("ann", games), "rift"),

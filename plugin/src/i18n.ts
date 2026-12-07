@@ -26,6 +26,10 @@ const STRINGS = {
   pickGames: ["本英雄 {games}场", "This champ {games}"],
   pickNone: ["本英雄 近{n}场未用", "This champ: none in {n}"],
   masteryLevel: ["熟练 {level}级", "Mastery {level}"],
+  // The experimental WeGame source's record of the champion, in the pick's place: its label one
+  // string, so it can change without code once WeGame's count is confirmed.
+  careerLabel: ["WeGame记录", "WeGame record"],
+  careerGames: ["{label} {games}场", "{label} {games}"],
   masteryZero: ["熟练 0", "Mastery 0"],
   // The kind of game a recent form is read within, after its count: `近20场大乱斗里`.
   familyRift: ["峡谷", " Rift"],
@@ -47,6 +51,10 @@ const STRINGS = {
   cardPickFew: ["只玩了{games}场 · {wins}胜{losses}负", " only {games} · {wins}W {losses}L"],
   cardPickSome: [" {games} 场 · {wins}胜{losses}负", " {games} games · {wins}W {losses}L"],
   cardPickNone: ["没玩过", " none"],
+  cardCareerSub: [
+    "数据来自 WeGame：{games} 场 · {wins}胜{losses}负",
+    "From WeGame: {games} games · {wins}W {losses}L",
+  ],
   cardMastery: ["熟练度", "Mastery"],
   cardMasteryLevel: ["{level}级", "Level {level}"],
   masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],

@@ -246,6 +246,12 @@ pub fn typescript() -> String {
         ability::DamageMix,
         ability::SampleLabel,
     );
+    // 设置 › 实验功能, and the experimental WeGame source's figures on each seat (`wegame`).
+    declare!(
+        settings::ExperimentalSettings,
+        view::WegameStatus,
+        view::CareerLookup,
+    );
     out
 }
 

@@ -106,7 +106,19 @@ describe("state", () => {
     game: null,
     friends: null,
     lobby: null,
+    wegame: null,
   };
+
+  it("keeps the WeGame source's status in the snapshot, though it shows none of it", () => {
+    const state = new PluginState();
+    state.hello(snapshot, {} as Settings);
+    state.event({
+      type: "update",
+      data: { rev: 3, patch: { key: "wegame", value: { state: "expired" } } },
+    });
+    expect(state.snapshot?.wegame).toEqual({ state: "expired" });
+    expect(state.snapshot?.rev).toBe(3);
+  });
 
   it("applies newer patches only", () => {
     const state = new PluginState();
@@ -404,6 +416,64 @@ describe("team", () => {
     expect(lineKey(picked, "zh-CN"), "mastery read later rewrites it").not.toBe(
       lineKey({ ...picked, pick: { ...picked.pick!, mastery: null } }, "zh-CN"),
     );
+  });
+
+  it("gives the line's champion figure to WeGame's record where there is one", () => {
+    document.body.replaceChildren(partyRows(3));
+    const now = Date.now();
+    const picked: Seat = {
+      ...seat({ state: "ready", ...summary(12, 20, 3) }, 103, {
+        score: 6.8,
+        tier: 1,
+        tiers: 5,
+        label: "人形防御塔",
+        grade: null,
+        title: null,
+        quip: null,
+      }),
+      pick: {
+        championId: 103,
+        games: 8,
+        wins: 5,
+        window: 20,
+        mastery: { level: 24, points: 412_345, lastPlayed: now - 3 * 86_400_000 },
+      },
+    };
+    const found: Seat = {
+      ...picked,
+      career: { state: "found", total: 3000, wins: 1350, seasonTotal: null, seasonWins: null },
+    };
+    const few: Seat = {
+      ...picked,
+      career: { state: "found", total: 3, wins: 3, seasonTotal: null, seasonWins: null },
+    };
+    const hidden: Seat = { ...picked, career: { state: "hidden" } };
+    decorateRows(document, view([found, few, hidden]), "zh-CN");
+    const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "人形防御塔WeGame记录 3000场 45%熟练 24级",
+      "人形防御塔WeGame记录 3场熟练 24级",
+      "人形防御塔本英雄 8场 63%熟练 24级",
+    ]);
+    // The recent games with the champion go to the card, after which WeGame's record.
+    expect(tiles(seatCard(found, "zh-CN", null, now)).slice(2)).toEqual([
+      ["本英雄", "63%", "近20场里 8 场 · 5胜3负"],
+      ["WeGame记录", "45%", "数据来自 WeGame：3000 场 · 1350胜1650负"],
+      ["熟练度", "24级", "41.2万 · 3 天前"],
+    ]);
+    expect(tiles(seatCard(few, "en", null, now))[3]).toEqual([
+      "WeGame record",
+      "3 games",
+      "From WeGame: 3 games · 3W 0L",
+    ]);
+    expect(tiles(seatCard(hidden, "zh-CN", null, now)).map((tile) => tile[0])).not.toContain(
+      "WeGame记录",
+    );
+    expect(lineKey(found, "zh-CN"), "WeGame's answer rewrites the line").not.toBe(
+      lineKey(picked, "zh-CN"),
+    );
+    expect(lineKey(found, "zh-CN")).not.toBe(lineKey(few, "zh-CN"));
+    expect(lineKey(hidden, "zh-CN")).not.toBe(lineKey(picked, "zh-CN"));
   });
 
   it("says what the champion's games were counted within, and counts them under five", () => {

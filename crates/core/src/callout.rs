@@ -754,6 +754,7 @@ fn sample(me: &PlayerSummary, ranking: &Ranking, tier: usize, is_self: bool) -> 
         cell_id: None,
         pick: None,
         ranked_record: None,
+        career: None,
     }
 }
 
@@ -1223,6 +1224,7 @@ mod tests {
             cell_id: None,
             pick: None,
             ranked_record: None,
+            career: None,
         }
     }
 

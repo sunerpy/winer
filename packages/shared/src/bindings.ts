@@ -12,11 +12,16 @@ friends: FriendsView | null,
 /**
  * The party, while the client shows the lobby (in it, in queue, match found).
  */
-lobby: LobbyView | null, };
+lobby: LobbyView | null, 
+/**
+ * The experimental WeGame source (`wegame`): its login as winer knows it; `None` while the
+ * feature is off.
+ */
+wegame: WegameStatus | null, };
 
 export type Update = { rev: number, patch: Patch, };
 
-export type Patch = { "key": "connection", "value": Connection } | { "key": "me", "value": Me | null } | { "key": "phase", "value": Phase } | { "key": "champSelect", "value": ChampSelectView | null } | { "key": "game", "value": GameView | null } | { "key": "friends", "value": FriendsView | null } | { "key": "lobby", "value": LobbyView | null };
+export type Patch = { "key": "connection", "value": Connection } | { "key": "me", "value": Me | null } | { "key": "phase", "value": Phase } | { "key": "champSelect", "value": ChampSelectView | null } | { "key": "game", "value": GameView | null } | { "key": "friends", "value": FriendsView | null } | { "key": "lobby", "value": LobbyView | null } | { "key": "wegame", "value": WegameStatus | null };
 
 export type Event = { "type": "update", "data": Update } | { "type": "notice", "data": Notice } | { "type": "settings", "data": Settings } | { "type": "gameData" } | { "type": "openHistory", "data": { puuid: string, } };
 
@@ -137,7 +142,13 @@ pick?: PickStats,
  * one of the Rift's against players, and, in a game outside ranked, where the player has no
  * ranked games.
  */
-rankedRecord?: RankedRecord, };
+rankedRecord?: RankedRecord, 
+/**
+ * WeGame's record of the player with the champion on the seat (`wegame`), or why there is
+ * none; absent while the experimental source is off, logged out, expired or paused, and while
+ * the seat has no champion. In champ select only the user's own team has one.
+ */
+career?: CareerLookup, };
 
 export type PickStats = { championId: number, 
 /**
@@ -587,7 +598,11 @@ history: HistorySettings,
  * and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
  * here where 0.0.19 saved them (`comeback`).
  */
-comeback: ComebackSettings, };
+comeback: ComebackSettings, 
+/**
+ * 设置 › 实验功能: what is off until the user turns it on, having read what it risks.
+ */
+experimental: ExperimentalSettings, };
 
 export type Appearance = { theme: Theme, accent: Accent, density: Density, 
 /**
@@ -1430,7 +1445,11 @@ settings: DiskUse,
 /**
  * Update installers left in the system's temporary folder.
  */
-updates: DiskUse, memory: MemoryUse, limits: StorageLimits, };
+updates: DiskUse, 
+/**
+ * The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
+ */
+wegame: DiskUse, memory: MemoryUse, limits: StorageLimits, };
 
 export type CleanupReport = { 
 /**
@@ -1783,3 +1802,14 @@ platform: string,
  * The day it was read (`2026-12-05`).
  */
 date: string, };
+
+export type ExperimentalSettings = { 
+/**
+ * WeGame 生涯数据: each player's games on their champion as WeGame records them, read with
+ * the WeGame login the user makes in winer's own window (`wegame`). Off by default.
+ */
+wegame: boolean, };
+
+export type WegameStatus = { "state": "loggedOut" } | { "state": "loggedIn" } | { "state": "expired" } | { "state": "paused", until: number, } | { "state": "incompatible" };
+
+export type CareerLookup = { "state": "loading" } | { "state": "found", total: number, wins: number, seasonTotal: number | null, seasonWins: number | null, } | { "state": "hidden" } | { "state": "notFound" } | { "state": "ambiguous" } | { "state": "overBudget" } | { "state": "failed" };

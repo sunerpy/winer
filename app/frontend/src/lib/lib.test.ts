@@ -120,6 +120,7 @@ const SETTINGS = {
     messages: [],
     spacing: { on: false, intervalMs: 500 },
   },
+  experimental: { wegame: false },
 } satisfies Settings;
 
 /** A backend whose events the test fires by hand, with each command's answer settable. */
@@ -149,6 +150,13 @@ describe("store", () => {
     const next = applyPatch(EMPTY_SNAPSHOT, { key: "phase", value: "ChampSelect" });
     expect(next).toEqual({ ...EMPTY_SNAPSHOT, phase: "ChampSelect" });
     expect(next.connection).toBe(EMPTY_SNAPSHOT.connection);
+  });
+
+  it("starts without the WeGame source and follows its status", () => {
+    expect(EMPTY_SNAPSHOT.wegame).toBeNull();
+    const on = applyPatch(EMPTY_SNAPSHOT, { key: "wegame", value: { state: "loggedIn" } });
+    expect(on).toEqual({ ...EMPTY_SNAPSHOT, wegame: { state: "loggedIn" } });
+    expect(applyPatch(on, { key: "wegame", value: null }).wegame).toBeNull();
   });
 
   it("holds updates that arrive before the snapshot and applies only the newer ones", async () => {

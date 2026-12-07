@@ -1024,6 +1024,7 @@ describe("the runes panel in the controller", () => {
     game: null,
     friends: null,
     lobby: null,
+    wegame: null,
   });
   const panel = () => document.querySelector(`.winer-panel[data-winer-panel="${LOADOUT_PANEL}"]`);
 

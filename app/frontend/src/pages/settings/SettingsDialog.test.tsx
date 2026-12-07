@@ -7,10 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { demoBackend } from "../../lib/demo";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
+import { Toaster } from "../../ui";
 import { ComebackHotkeyRow } from "./HotkeyRow";
 import { SettingsDialog } from "./SettingsDialog";
 
-async function openGeneral() {
+async function openGeneral(section: "general" | "experimental" = "general") {
   const backend = demoBackend();
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
@@ -18,11 +19,12 @@ async function openGeneral() {
   render(
     <StoreContext value={store}>
       <SettingsDialog
-        section="general"
+        section={section}
         onSection={() => undefined}
         onClose={() => undefined}
         onOpenUpdate={() => undefined}
       />
+      <Toaster closeLabel="关闭" />
     </StoreContext>,
   );
   return { call, store, dialog: screen.getByRole("dialog", { name: zhCN["settings.title"] }) };
@@ -159,5 +161,74 @@ describe("settings › 通用 › 分享图", () => {
     });
     expect(own).toHaveAttribute("aria-checked", "false");
     expect(choice("share.card.full")).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("settings › 实验功能 › WeGame 生涯数据", () => {
+  it("is off, says what it risks, and comes on only once that is confirmed", async () => {
+    const user = userEvent.setup();
+    const { call, store, dialog } = await openGeneral("experimental");
+    expect(within(dialog).getByText(zhCN["wegame.risk"])).toBeVisible();
+    const toggle = within(dialog).getByRole("switch", { name: zhCN["wegame.title"] });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(within(dialog).queryByText(zhCN["wegame.status"]), "no login while off").toBeNull();
+
+    await user.click(toggle);
+    expect(within(dialog).getByText(zhCN["wegame.confirmText"])).toBeVisible();
+    expect(call).not.toHaveBeenCalledWith("set_settings", expect.anything());
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.cancel"] }));
+    expect(within(dialog).queryByText(zhCN["wegame.confirmText"])).toBeNull();
+    expect(store.settings.get()?.experimental.wegame).toBe(false);
+
+    await user.click(toggle);
+    await user.click(within(dialog).getByRole("button", { name: zhCN["wegame.confirm"] }));
+    await waitFor(() => expect(store.settings.get()?.experimental.wegame).toBe(true));
+    expect(within(dialog).getByText(zhCN["wegame.status.starting"])).toBeVisible();
+
+    // The core's word on the login, as it changes.
+    store.live.set({ ...store.live.get(), wegame: { state: "loggedOut" } });
+    expect(await within(dialog).findByText(zhCN["wegame.status.loggedOut"])).toBeVisible();
+    expect(
+      within(dialog).queryByRole("button", { name: zhCN["wegame.logout"] }),
+      "nothing to log out of",
+    ).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: zhCN["wegame.login"] }));
+    expect(call).toHaveBeenCalledWith("wegame_login");
+
+    store.live.set({ ...store.live.get(), wegame: { state: "expired" } });
+    expect(await within(dialog).findByText(zhCN["wegame.status.expired"])).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: zhCN["wegame.relogin"] })).toBeVisible();
+
+    store.live.set({ ...store.live.get(), wegame: { state: "incompatible" } });
+    expect(await within(dialog).findByText(zhCN["wegame.status.incompatible"])).toBeVisible();
+    expect(within(dialog).getByText(zhCN["wegame.statusHint.incompatible"])).toBeVisible();
+    expect(within(dialog).queryByRole("button", { name: zhCN["wegame.relogin"] })).toBeNull();
+
+    store.live.set({ ...store.live.get(), wegame: { state: "loggedIn" } });
+    expect(await within(dialog).findByText(zhCN["wegame.status.loggedIn"])).toBeVisible();
+    await user.click(within(dialog).getByRole("button", { name: zhCN["wegame.logout"] }));
+    expect(call).toHaveBeenCalledWith("wegame_logout");
+    expect(await screen.findByText(zhCN["wegame.loggedOutRemoved"])).toBeInTheDocument();
+  });
+
+  it("logs out before it goes off, and says when the old login data is still in use", async () => {
+    const user = userEvent.setup();
+    const { call, store, dialog } = await openGeneral("experimental");
+    await store.updateSettings((value) => ({
+      ...value,
+      experimental: { ...value.experimental, wegame: true },
+    }));
+    store.live.set({ ...store.live.get(), wegame: { state: "loggedIn" } });
+    const toggle = within(dialog).getByRole("switch", { name: zhCN["wegame.title"] });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+    call.mockClear();
+    // The first call the switch makes: WebView2 still holds the old folder.
+    call.mockImplementationOnce(async () => false as never);
+    await user.click(toggle);
+    expect(await screen.findByText(zhCN["wegame.loggedOutHeld"])).toBeInTheDocument();
+    await waitFor(() => expect(store.settings.get()?.experimental.wegame).toBe(false));
+    const order = call.mock.calls.map(([command]) => command);
+    expect(order.indexOf("wegame_logout")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("wegame_logout")).toBeLessThan(order.indexOf("set_settings"));
   });
 });

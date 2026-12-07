@@ -198,6 +198,12 @@ export interface Commands {
   get_chat_apps: Command<undefined, ChatApp[]>;
   /** Brings a running chat app's window to the front; never starts a program. */
   focus_chat_app: Command<{ app: ChatApp }, ChatFocus>;
+  // The experimental WeGame source (设置 › 实验功能).
+  /** Brings up WeGame's own page in winer's login window; it hides once the login is confirmed. */
+  wegame_login: Command<undefined, null>;
+  /** Stops the source's requests and deletes the window's login data. Answers whether it is gone:
+   *  still in use, it goes at winer's next start, and is never used again. */
+  wegame_logout: Command<undefined, boolean>;
   // The Comebacks page (反击).
   /** Posts quick phrase `index` (the user's, or the language's default) to champ select's chat for
    *  the teammate in `cellId` of champ select `gameId`; answers the message sent. Refused outside

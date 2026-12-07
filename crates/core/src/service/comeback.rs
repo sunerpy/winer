@@ -782,6 +782,7 @@ mod tests {
             cell_id: Some(cell_id),
             pick: None,
             ranked_record: None,
+            career: None,
         }
     }
 

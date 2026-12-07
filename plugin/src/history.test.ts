@@ -562,6 +562,7 @@ describe("the controller", () => {
     game: null,
     friends: null,
     lobby: lobbyView(),
+    wegame: null,
     ...extra,
   });
   /** Moves the view on by one patch and draws it. */

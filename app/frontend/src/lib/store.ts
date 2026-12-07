@@ -30,6 +30,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   game: null,
   friends: null,
   lobby: null,
+  wegame: null,
 };
 
 export function applyPatch(snapshot: Snapshot, patch: Patch): Snapshot {
@@ -48,6 +49,8 @@ export function applyPatch(snapshot: Snapshot, patch: Patch): Snapshot {
       return { ...snapshot, friends: patch.value };
     case "lobby":
       return { ...snapshot, lobby: patch.value };
+    case "wegame":
+      return { ...snapshot, wegame: patch.value };
   }
 }
 

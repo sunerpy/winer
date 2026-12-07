@@ -8,6 +8,7 @@ mod cross_region;
 mod loadout;
 mod rewards;
 mod ux;
+mod wegame;
 
 pub use comeback::Spaced;
 pub use ux::{Readiness, UiRestart};
@@ -247,6 +248,9 @@ struct Inner {
     rewards: rewards::RewardsClaimer,
     /// The Comebacks page: what went out last, and the downloaded library (`comeback`).
     comeback: comeback::ComebackState,
+    /// The experimental WeGame source: its login, what it knows of each player, its queue and its
+    /// budget (`crate::wegame`, `service/wegame.rs`).
+    wegame: crate::wegame::State,
 }
 
 /// Augment descriptions per language, with when they were fetched.
@@ -608,6 +612,7 @@ impl Service {
                 notes,
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
+                wegame: crate::wegame::State::default(),
             }),
         }
     }
@@ -1239,6 +1244,7 @@ impl Service {
             Patch::Game(value) => replace(&mut state.game, value),
             Patch::Friends(value) => replace(&mut state.friends, value),
             Patch::Lobby(value) => replace(&mut state.lobby, value),
+            Patch::Wegame(value) => replace(&mut state.wegame, value),
         };
         if changed {
             state.rev += 1;
@@ -1693,7 +1699,7 @@ impl Service {
     /// Rebuilds the champ select and game views from the last sessions and the stats known now,
     /// and sends the automatic callout once its lines are final.
     fn render(&self, client: &Client) {
-        let (champ_select, gameflow, me, party, preferences) = {
+        let (champ_select, gameflow, me, party, preferences, playing) = {
             let live = lock(&client.live);
             (
                 live.champ_select.clone(),
@@ -1701,6 +1707,7 @@ impl Service {
                 live.me.clone(),
                 live.party.clone(),
                 live.preferences.clone(),
+                live.phase.in_game(),
             )
         };
         let settings = self.settings();
@@ -1732,6 +1739,14 @@ impl Service {
                 view.my_team.iter_mut().chain(view.their_team.iter_mut()),
                 |puuid, champion| self.mastery_of(puuid, champion),
                 record,
+            );
+            // The experimental WeGame source: the user's own team alone, the user first.
+            self.careers(
+                client,
+                session.game_id,
+                settings.experimental.wegame,
+                true,
+                view.my_team.iter_mut().collect(),
             );
             let filled = session.local_player().is_some_and(|me| {
                 automation::autofilled(
@@ -1792,6 +1807,28 @@ impl Service {
                     view.teams.iter_mut().flatten(),
                     |puuid, champion| self.mastery_of(puuid, champion),
                     record,
+                );
+                // The experimental WeGame source: all ten, the user's team first and the user
+                // first; looked up while the game runs, as the records are.
+                let mine = view
+                    .teams
+                    .iter()
+                    .position(|team| team.iter().any(|seat| seat.is_self));
+                let mut seats: Vec<(bool, &mut Seat)> = view
+                    .teams
+                    .iter_mut()
+                    .enumerate()
+                    .flat_map(|(index, team)| {
+                        team.iter_mut().map(move |seat| (Some(index) != mine, seat))
+                    })
+                    .collect();
+                seats.sort_by_key(|(theirs, _)| *theirs);
+                self.careers(
+                    client,
+                    session.game_data.game_id,
+                    settings.experimental.wegame,
+                    playing,
+                    seats.into_iter().map(|(_, seat)| seat).collect(),
                 );
                 let champion = |id: i64| {
                     data.as_ref()?
@@ -4430,7 +4467,7 @@ mod tests {
 
     /// A connection whose client never answers (port 1): enough for what the views do with the
     /// state they are handed.
-    fn quiet_client(phase: Phase) -> Client {
+    pub(super) fn quiet_client(phase: Phase) -> Client {
         let credentials = Credentials::new(1, "t");
         Client {
             lcu: Lcu::new(&credentials).unwrap(),

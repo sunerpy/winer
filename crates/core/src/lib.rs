@@ -33,6 +33,7 @@ pub mod settings;
 pub mod sgp;
 pub mod sqlite;
 pub mod view;
+pub mod wegame;
 
 pub use service::{Asset, CoreError, Service};
 pub use settings::Settings;

@@ -35,6 +35,12 @@ pub(crate) fn browser_args_now() -> String {
     browser_args(devtools_port.as_deref())
 }
 
+/// What the WeGame login window's WebView starts with (`wegame`): its folder is its own, so it has
+/// a browser process of its own too, which never opens the QA build's DevTools port.
+pub(crate) fn isolated_browser_args() -> String {
+    browser_args(None)
+}
+
 /// Builds the main window from its `tauri.conf.json` entry (`create: false` there), so it can have
 /// browser arguments the config cannot express.
 pub(crate) fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
@@ -68,7 +74,8 @@ pub(crate) fn show<R: Runtime>(app: &AppHandle<R>) {
 /// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit). The
 /// match details panel has no close button; a close asked of it some other way only hides it.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
-    if window.label() == crate::details::LABEL {
+    // The WeGame login window's close button hides it: the page stays loaded, and keeps the login.
+    if window.label() == crate::details::LABEL || window.label() == crate::wegame::LABEL {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let _ = window.hide();
@@ -105,6 +112,10 @@ mod tests {
         assert_eq!(
             browser_args(Some("9333")),
             format!("{} --remote-debugging-port=9333", browser_args(None))
+        );
+        assert!(
+            !isolated_browser_args().contains("remote-debugging"),
+            "the WeGame window never opens the DevTools port"
         );
     }
 }

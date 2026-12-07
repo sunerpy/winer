@@ -14,29 +14,36 @@ import {
   Check,
   Copy,
   ExternalLink,
+  FlaskConical,
   FolderOpen,
+  LogIn,
+  LogOut,
   Info,
   Medal,
   Palette,
   RefreshCw,
   SlidersHorizontal,
+  TriangleAlert,
   Users,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import type { WegameStatus } from "@winer/shared";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
-import { type MessageKey, useT } from "../../lib/i18n";
-import { useSettings, useStore, useUpdateStatus } from "../../lib/store";
+import { type MessageKey, type Translate, useLanguage, useT } from "../../lib/i18n";
+import { useLive, useSettings, useStore, useUpdateStatus } from "../../lib/store";
 import { SCHEMES, TIER_NAMES } from "../../lib/tiers";
 import { useAsync } from "../../lib/useAsync";
 import type { SettingsSection } from "../../shell/navigation";
 import {
+  Badge,
   Button,
   CommitInput,
   Dialog,
   Lamp,
+  type LampTone,
   Row,
   Segmented,
   Toggle,
@@ -55,6 +62,7 @@ const SECTIONS: { id: SettingsSection; label: MessageKey; icon: typeof Palette }
   { id: "general", label: "settings.general", icon: SlidersHorizontal },
   { id: "setups", label: "settings.setups", icon: Bookmark },
   { id: "rating", label: "settings.rating", icon: Medal },
+  { id: "experimental", label: "settings.experimental", icon: FlaskConical },
   { id: "about", label: "settings.about", icon: Info },
 ];
 
@@ -497,6 +505,193 @@ function RatingSection() {
   );
 }
 
+/** The WeGame login as the core says it is: its words, its lamp, and what can be done from it.
+ *  `null` with the feature on is the moment before the core has looked. */
+function wegameStatus(
+  status: WegameStatus | null,
+  t: Translate,
+  language: string,
+): { label: string; hint: string; tone: LampTone; logIn: boolean; logOut: boolean } {
+  if (!status)
+    return {
+      label: t("wegame.status.starting"),
+      hint: t("wegame.statusHint.starting"),
+      tone: "idle",
+      logIn: false,
+      logOut: false,
+    };
+  switch (status.state) {
+    case "loggedOut":
+      return {
+        label: t("wegame.status.loggedOut"),
+        hint: t("wegame.statusHint.loggedOut"),
+        tone: "off",
+        logIn: true,
+        logOut: false,
+      };
+    case "loggedIn":
+      return {
+        label: t("wegame.status.loggedIn"),
+        hint: t("wegame.statusHint.loggedIn"),
+        tone: "ok",
+        logIn: false,
+        logOut: true,
+      };
+    case "expired":
+      return {
+        label: t("wegame.status.expired"),
+        hint: t("wegame.statusHint.expired"),
+        tone: "warn",
+        logIn: true,
+        logOut: true,
+      };
+    case "paused": {
+      const time = new Date(status.until).toLocaleTimeString(language, {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return {
+        label: t("wegame.status.paused", { time }),
+        hint: t("wegame.statusHint.paused"),
+        tone: "warn",
+        logIn: false,
+        logOut: true,
+      };
+    }
+    case "incompatible":
+      return {
+        label: t("wegame.status.incompatible"),
+        hint: t("wegame.statusHint.incompatible"),
+        tone: "danger",
+        logIn: false,
+        logOut: true,
+      };
+  }
+}
+
+/** 实验功能 › WeGame 生涯数据: what it shows and what it risks (the plan's words, which the owner may
+ *  change); the switch, on only once the risk is confirmed; then the login's status, 登录 WeGame (or
+ *  重新登录) and 退出登录. Turning it off logs out first and says whether the login's data is gone. */
+function ExperimentalSection() {
+  const t = useT();
+  const language = useLanguage();
+  const store = useStore();
+  const save = useSave();
+  const on = useSettings().experimental.wegame;
+  const status = useLive((snapshot) => snapshot.wegame);
+  const [confirming, setConfirming] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const title = useId();
+  const setOn = (wegame: boolean) =>
+    save((settings) => ({ ...settings, experimental: { ...settings.experimental, wegame } }));
+  const run = async (busy: (on: boolean) => void, work: () => Promise<void>) => {
+    busy(true);
+    try {
+      await work();
+    } catch (error) {
+      toast(errorMessage(error), "danger");
+    } finally {
+      busy(false);
+    }
+  };
+  const logOut = async () => {
+    const removed = await store.backend.call("wegame_logout");
+    toast(t(removed ? "wegame.loggedOutRemoved" : "wegame.loggedOutHeld"), removed ? "ok" : "info");
+  };
+  const turn = (next: boolean) => {
+    if (next) setConfirming(true);
+    else if (confirming) setConfirming(false);
+    else
+      void run(setLoggingOut, async () => {
+        try {
+          await logOut();
+        } finally {
+          setOn(false);
+        }
+      });
+  };
+  const shown = wegameStatus(status, t, language);
+  return (
+    <div>
+      <section aria-labelledby={title} className="border-b border-border pt-3 pb-4">
+        <h3 id={title} className="flex items-center gap-2 text-[14px] font-medium text-fg">
+          {t("wegame.title")}
+          <Badge tone="warning">{t("loadout.experimental")}</Badge>
+        </h3>
+        <div className="mt-2 flex flex-col gap-1.5 text-[12px] leading-5 text-fg-muted">
+          <p>{t("wegame.about")}</p>
+          <p className="flex items-start gap-1.5 text-warning">
+            <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
+            <span>{t("wegame.risk")}</span>
+          </p>
+        </div>
+      </section>
+      <Row label={t("wegame.title")} help={t("wegame.switchHint")}>
+        <Toggle
+          checked={on || confirming}
+          disabled={loggingOut}
+          onChange={turn}
+          label={t("wegame.title")}
+        />
+      </Row>
+      {confirming && !on && (
+        <div className="flex flex-col gap-2.5 border-b border-border py-3">
+          <p className="text-[12.5px] leading-5 text-fg">{t("wegame.confirmText")}</p>
+          <span className="flex gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setConfirming(false);
+                setOn(true);
+              }}
+            >
+              {t("wegame.confirm")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              {t("common.cancel")}
+            </Button>
+          </span>
+        </div>
+      )}
+      {on && (
+        <Row label={t("wegame.status")} help={shown.hint} group>
+          <span className="flex items-center gap-2 text-[12.5px] text-fg">
+            <Lamp tone={shown.tone} size={6} />
+            {shown.label}
+          </span>
+          {shown.logIn && (
+            <Button
+              size="sm"
+              icon={LogIn}
+              loading={loggingIn}
+              onClick={() =>
+                void run(setLoggingIn, async () => {
+                  await store.backend.call("wegame_login");
+                })
+              }
+            >
+              {status?.state === "expired" ? t("wegame.relogin") : t("wegame.login")}
+            </Button>
+          )}
+          {shown.logOut && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={LogOut}
+              loading={loggingOut}
+              onClick={() => void run(setLoggingOut, logOut)}
+            >
+              {t("wegame.logout")}
+            </Button>
+          )}
+        </Row>
+      )}
+    </div>
+  );
+}
+
 /** winer's QQ group (winer交流群); `open_community` opens its invitation, whose address the shell
  *  keeps (`COMMUNITY_URL`). */
 const COMMUNITY_GROUP = "1109319256";
@@ -656,6 +851,7 @@ export function SettingsDialog({
     general: <GeneralSection />,
     setups: <SetupsSection />,
     rating: <RatingSection />,
+    experimental: <ExperimentalSection />,
     about: <AboutSection onOpenUpdate={onOpenUpdate} />,
   };
 

@@ -30,6 +30,17 @@ pub struct Settings {
     /// and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
     /// here where 0.0.19 saved them (`comeback`).
     pub comeback: ComebackSettings,
+    /// 设置 › 实验功能: what is off until the user turns it on, having read what it risks.
+    pub experimental: ExperimentalSettings,
+}
+
+/// 设置 › 实验功能.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExperimentalSettings {
+    /// WeGame 生涯数据: each player's games on their champion as WeGame records them, read with
+    /// the WeGame login the user makes in winer's own window (`wegame`). Off by default.
+    pub wegame: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -2515,6 +2526,19 @@ mod tests {
             vec![message("集合", None, false)],
             "a message without a shortcut or a target goes to the team"
         );
+    }
+
+    #[test]
+    fn the_wegame_source_is_off_by_default_and_in_files_from_before_it() {
+        assert!(!Settings::default().experimental.wegame);
+        let old: Settings = serde_json::from_str(r#"{"general":{}}"#).unwrap();
+        assert!(!old.experimental.wegame);
+        let mut on = Settings::default();
+        on.experimental.wegame = true;
+        let saved = serde_json::to_value(&on).unwrap();
+        assert_eq!(saved["experimental"], serde_json::json!({"wegame": true}));
+        let read: Settings = serde_json::from_value(saved).unwrap();
+        assert!(read.normalized().experimental.wegame);
     }
 
     #[test]

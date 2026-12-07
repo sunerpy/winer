@@ -1,7 +1,8 @@
 //! What winer keeps on disk, for 设置 › 关于, and the cleanup there (`docs/site/privacy.md` lists
 //! the same): the log (`logging.rs`, which also bounds it), the WebView's folder, the game settings
-//! backups, Pengu Loader, the settings, the updater's installers in the temporary folder, and the
-//! core's caches in memory (`winer_core`'s `service/caches.rs`).
+//! backups, Pengu Loader, the settings, the updater's installers in the temporary folder, the WeGame
+//! login window's own folder (`wegame.rs`, which a cleanup leaves alone), and the core's caches in
+//! memory (`winer_core`'s `service/caches.rs`).
 //!
 //! A cleanup removes only what is safe to: caches, old logs and spent installers, never a backup,
 //! the settings or the user's own setups (我的方案). The WebView's caches are in use while its
@@ -21,7 +22,7 @@ use winer_core::{
 
 use crate::{
     logging::{self, Logs},
-    window,
+    wegame, window,
 };
 
 /// Under the app's local data: the game settings backups (the core's `set_backup_dir`) and the
@@ -99,6 +100,8 @@ impl Storage {
                 "update installers removed"
             );
         }
+        // The WeGame window's folders of logins that ended while WebView2 still held them.
+        wegame::at_start(&self.local);
     }
 
     pub(crate) fn report(&self, service: &Service) -> StorageReport {
@@ -114,6 +117,7 @@ impl Storage {
             updates: installers(&self.temp)
                 .iter()
                 .fold(DiskUse::default(), |sum, (_, size)| add(sum, *size)),
+            wegame: usage(&self.local.join(wegame::ROOT)),
             memory: service.memory_use(),
             limits: StorageLimits {
                 log_days: logging::KEEP_DAYS,
