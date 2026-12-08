@@ -507,7 +507,7 @@ Linux build host the same day; each answers a plain GET with no key, cookie or u
 
 ## WeGame's web API (the experimental WeGame source)
 
-Step 0 of the plan for 实验功能 › WeGame 生涯数据: the owner's check in his own browser, 2026-12-08,
+Step 0 of the plan for 实验功能 › WeGame 生涯数据: the owner's check in their own browser, 2026-12-08,
 with a probe that only asked `www.wegame.com.cn` itself, 0.8 s apart, and printed field names,
 codes and counts (no account in these notes). Nothing was captured: the tests build their answers
 from these field names with made-up values.
@@ -547,8 +547,19 @@ from these field names with made-up values.
   None, and the window logs its page, host, whether it holds a login and how many cookies (no
   names nor values) as they change, and every navigation or new window it refuses (host only).
   Not measured yet whether that was the cause.
+- **The login went with a restart** (test build 0dc25bc, 2026-12-08): QQ's code logged in (the
+  window's log went from 5 cookies to 14 with a `tgp_id`, 14:52:50Z); at 14:53:48Z winer restarted
+  elevated, the client being elevated, and the new process found 5 cookies and no `tgp_id`, so both
+  champ selects that followed ran logged out. WeGame's login cookies are session cookies (its login
+  script sets `tgp_env` and `tgp_user_type` with no expiry, and the server's went too), and WebView2
+  never writes a session cookie down (an `Expires` of -1). From the next build winer gives WeGame's
+  session cookies the API is sent an expiry 30 days on as it finds a login (the owner's choice),
+  and looks again every 30 s while the window is there, for cookies WeGame's page sets again. It
+  does so through the WebView's own cookie manager: tauri's `set_cookie` cannot, as the cookie
+  crate (0.18) drops the leading dot of `.wegame.com.cn`, which WebView2 takes for another domain. Chromium
+  writes its cookie store about every 30 s, so a restart within that of a login may still lose it.
 
-Not run yet on real hardware: the login in winer's window, a session surviving a restart, the
+Not run yet on real hardware: a login kept across a restart, the
 figures in champ select (own team) and in a game (all ten), a player who hides their record, the
 budget's log lines, the folder gone after logging out, and that the QA build's DevTools port
 (`/json`) does not list the WeGame window.

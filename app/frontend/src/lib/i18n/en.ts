@@ -737,7 +737,7 @@ export const en: Record<MessageKey, string> = {
   "wegame.about":
     "In champ select (your team) and in the game (all ten), each player's games and win rate with their champion as WeGame records them. You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
   "wegame.risk":
-    "This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer to call WeGame's web API and read the champion games of the players in your games. The API is not public, and Tencent may change or limit it at any time; the Tencent Games licence and service agreement does not allow third-party tools to connect to Tencent's systems without authorisation, and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat password; the login stays in a browser folder of its own on this PC, and goes when you log out or turn this off (when its files are in use, at winer's next start, and it is not used again before that).",
+    "This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer to call WeGame's web API and read the champion games of the players in your games. The API is not public, and Tencent may change or limit it at any time; the Tencent Games licence and service agreement does not allow third-party tools to connect to Tencent's systems without authorisation, and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's last renewal of it, and goes when you log out or turn this off (when its files are in use, at winer's next start, and it is not used again before that).",
   "wegame.switchHint": "Off by default",
   "wegame.confirmText":
     "Before turning it on: you have read the above, and take on any risk to your account from this feature.",
@@ -753,7 +753,7 @@ export const en: Record<MessageKey, string> = {
   "wegame.statusHint.loggedOut":
     "Log in to WeGame opens WeGame's home page: press 登录 at its top right and scan the code with QQ or WeChat on your phone",
   "wegame.statusHint.loggedIn":
-    "The login window stays hidden, so WeGame's page keeps you logged in",
+    "The login window stays hidden, so WeGame's page keeps you logged in; a restart of winer keeps the login, for 30 days from WeGame's last renewal of it",
   "wegame.statusHint.expired":
     "WeGame says the login expired: press Log in again, then 登录 at the top right of WeGame's home page, and scan again, with the client running, so that winer can confirm the new login",
   "wegame.statusHint.paused": "Nothing goes to WeGame until then; it resumes by itself",

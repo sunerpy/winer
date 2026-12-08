@@ -4,8 +4,9 @@
 //! and never reads a login another program keeps. The page stays loaded, hidden, while the feature
 //! is on and until a logout (登录 WeGame opens it again), so that its own scripts keep the login
 //! fresh, and each of the core's requests reads the
-//! window's cookies for WeGame's API as it goes ([`WebviewSession`]): nothing of them is written
-//! anywhere by winer, nor logged.
+//! window's cookies for WeGame's API as it goes ([`WebviewSession`]): winer writes nothing of them
+//! anywhere itself, nor logs them. It gives WeGame's session cookies an expiry ([`KEEP`]), so that
+//! WebView2 keeps the login in the window's folder across a restart.
 //!
 //! The window keeps its own WebView folder, apart from the main window's, and starts without the QA
 //! build's DevTools port, which so cannot reach it. It is in no capability: tauri 2.11.1 on holds
@@ -37,7 +38,8 @@ use std::{
 };
 
 use tauri::{
-    AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
+    AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder,
+    webview::{Cookie, NewWindowResponse, cookie::Expiration},
 };
 use tracing::{info, warn};
 use winer_core::{
@@ -72,6 +74,15 @@ const SETTLE: Duration = Duration::from_secs(5);
 /// A folder in use is tried again this often, this long, as the window's WebView goes.
 const REMOVE_RETRY: Duration = Duration::from_millis(500);
 const REMOVE_FOR: Duration = Duration::from_secs(10);
+/// How long a login winer finds in the window is kept on disk from then: WeGame's login cookies
+/// are session cookies, which WebView2 never writes down (an `Expires` of -1), so that they went
+/// as winer restarted, elevated, a minute into a login, the client running elevated (the owner's
+/// PC, 2026-12-08). The owner chose 30 days; WeGame still decides how long the login works.
+#[cfg_attr(not(windows), allow(dead_code))]
+const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+/// How often the window's cookies are looked at to keep, while it is there: WeGame's page may set
+/// a cookie again as a session cookie between two lookups, which would go with a restart.
+const KEEP_EVERY: Duration = Duration::from_secs(30);
 /// The hosts (and their subdomains) the window goes to: WeGame's, QQ's login and checks, and the
 /// CDNs their pages load from.
 const HOSTS: [&str; 5] = [
@@ -114,6 +125,59 @@ pub(crate) fn allowed(url: &Url) -> bool {
                         .is_some_and(|sub| sub.ends_with('.'))
             })
         })
+}
+
+/// The cookies' names and values.
+pub(crate) fn pairs(cookies: &[Cookie<'_>]) -> Vec<(String, String)> {
+    cookies
+        .iter()
+        .map(|cookie| (cookie.name().to_owned(), cookie.value().to_owned()))
+        .collect()
+}
+
+/// Whether a cookie the API is sent, of `domain`, a session cookie or not (`session`), is one winer
+/// keeps for [`KEEP`]: a session cookie of WeGame's.
+pub(crate) fn kept_for(domain: &str, session: bool) -> bool {
+    let domain = domain.trim_start_matches('.').to_ascii_lowercase();
+    session && (domain == "wegame.com.cn" || domain.ends_with(".wegame.com.cn"))
+}
+
+/// When a cookie kept at `now` (seconds since the epoch) expires.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn kept_until(now: f64) -> f64 {
+    now + KEEP.as_secs_f64()
+}
+
+/// The session cookies of WeGame's that a login in `cookies` (those the API is sent) holds, as a
+/// mark that changes as one of them is set again; `None` without a login, or with none of them
+/// left to keep.
+pub(crate) fn unkept(cookies: &[Cookie<'_>]) -> Option<u64> {
+    if !logged_in(&pairs(cookies)) {
+        return None;
+    }
+    let mut left: Vec<(&str, &str, &str)> = cookies
+        .iter()
+        .filter(|cookie| {
+            kept_for(
+                cookie.domain().unwrap_or_default(),
+                cookie.expires() == Some(Expiration::Session),
+            )
+        })
+        .map(|cookie| {
+            (
+                cookie.name(),
+                cookie.value(),
+                cookie.domain().unwrap_or_default(),
+            )
+        })
+        .collect();
+    if left.is_empty() {
+        return None;
+    }
+    left.sort_unstable();
+    let mut hasher = DefaultHasher::new();
+    left.hash(&mut hasher);
+    Some(hasher.finish())
 }
 
 /// The cookies as a Cookie header.
@@ -341,6 +405,9 @@ pub(crate) struct Wegame {
     watching: AtomicBool,
     /// The checks the login window's watch may still make: [`CHECKS`] from each 登录 WeGame.
     checks: AtomicU32,
+    /// The session cookies last asked to be kept ([`unkept`]): asked once, so that a failure is not
+    /// tried again with every look at them.
+    kept: Mutex<Option<u64>>,
     /// A login ended in this run: the next window opens a new folder, whatever `current` may still
     /// name, until it has named one.
     fresh: AtomicBool,
@@ -361,6 +428,7 @@ impl Wegame {
             last: Mutex::new(None),
             watching: AtomicBool::new(false),
             checks: AtomicU32::new(0),
+            kept: Mutex::new(None),
             login_start: Mutex::new(None),
             fresh: AtomicBool::new(false),
             lifecycle: tokio::sync::Mutex::new(0),
@@ -428,6 +496,18 @@ impl Wegame {
             .is_none_or(|start| start != signature)
     }
 
+    /// Whether the session cookies marked `unkept` ([`unkept`]) are to be kept now: not when there
+    /// are none, nor when the same were asked to be kept last time.
+    fn keep_due(&self, unkept: Option<u64>) -> bool {
+        let mut kept = self
+            .kept
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let due = unkept.is_some() && *kept != unkept;
+        *kept = unkept;
+        due
+    }
+
     /// Whether the watch has a check left.
     fn has_check(&self) -> bool {
         self.checks.load(Ordering::Acquire) > 0
@@ -459,6 +539,8 @@ impl<R: Runtime> WegameSession for WebviewSession<R> {
     fn cookie_header(&self) -> Pin<Box<dyn Future<Output = Option<String>> + Send + '_>> {
         Box::pin(async move {
             let cookies = read_cookies(&self.app).await?;
+            keep(&self.app, &cookies);
+            let cookies = pairs(&cookies);
             logged_in(&cookies).then(|| cookie_header(&cookies))
         })
     }
@@ -467,23 +549,108 @@ impl<R: Runtime> WegameSession for WebviewSession<R> {
 /// The window's cookies for WeGame's API; `None` without the window. On the blocking pool: on
 /// Windows, reading them on the main thread, in a synchronous command or in an event handler
 /// deadlocks (tauri's `cookies` documentation, wry#583).
-async fn read_cookies<R: Runtime>(app: &AppHandle<R>) -> Option<Vec<(String, String)>> {
+async fn read_cookies<R: Runtime>(app: &AppHandle<R>) -> Option<Vec<Cookie<'static>>> {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let window = app.get_webview_window(LABEL)?;
         let url = Url::parse(API_URL).ok()?;
-        let cookies = window.cookies_for_url(url).ok()?;
-        Some(
-            cookies
-                .iter()
-                .map(|cookie| (cookie.name().to_owned(), cookie.value().to_owned()))
-                .collect(),
-        )
+        window.cookies_for_url(url).ok()
     })
     .await
     .ok()
     .flatten()
 }
+
+/// Keeps a login in `cookies` (the window's, for the API) on disk for [`KEEP`], unless the same
+/// session cookies were asked to be kept last time ([`Wegame::keep_due`]).
+fn keep<R: Runtime>(app: &AppHandle<R>, cookies: &[Cookie<'_>]) {
+    let Some(wegame) = app.try_state::<Wegame>() else {
+        return;
+    };
+    if !wegame.keep_due(unkept(cookies)) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(LABEL) {
+        keep_login(&window);
+    }
+}
+
+/// Gives WeGame's session cookies the API is sent an expiry [`KEEP`] from now, through the
+/// window's own cookie manager, each as WebView2 reads it: tauri's `set_cookie` cannot, its
+/// cookie's domain losing the leading dot of `.wegame.com.cn` (cookie 0.18), which WebView2 takes
+/// for another domain. Asked on the main thread; the cookies are changed as WebView2 answers.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn keep_login<R: Runtime>(window: &tauri::WebviewWindow<R>) {
+    let done = window.with_webview(|webview| {
+        use webview2_com::{
+            GetCookiesCompletedHandler,
+            Microsoft::Web::WebView2::Win32::{ICoreWebView2_2, ICoreWebView2CookieList},
+            take_pwstr,
+        };
+        use windows::core::{BOOL, HSTRING, Interface as _, PCWSTR, PWSTR};
+        let uri = HSTRING::from(API_URL);
+        // SAFETY: COM calls on the window's own WebView, on the main thread `with_webview` runs
+        // on, where WebView2 also answers; `uri` outlives the call that reads it.
+        let asked = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_2>())
+                .and_then(|core| core.CookieManager())
+                .and_then(|manager| {
+                    let changer = manager.clone();
+                    let handler = GetCookiesCompletedHandler::create(Box::new(
+                        move |result, list: Option<ICoreWebView2CookieList>| {
+                            result?;
+                            let Some(list) = list else {
+                                return Ok(());
+                            };
+                            let mut count = 0;
+                            list.Count(&mut count)?;
+                            let until = kept_until(now_ms() as f64 / 1000.0);
+                            let (mut kept, mut failed) = (0_u32, 0_u32);
+                            for index in 0..count {
+                                let changed = list.GetValueAtIndex(index).and_then(|cookie| {
+                                    let mut session = BOOL::default();
+                                    cookie.IsSession(&mut session)?;
+                                    let mut domain = PWSTR::null();
+                                    cookie.Domain(&mut domain)?;
+                                    if !kept_for(&take_pwstr(domain), session.as_bool()) {
+                                        return Ok(false);
+                                    }
+                                    cookie.SetExpires(until)?;
+                                    changer.AddOrUpdateCookie(&cookie)?;
+                                    Ok(true)
+                                });
+                                match changed {
+                                    Ok(true) => kept += 1,
+                                    Ok(false) => {}
+                                    Err(_) => failed += 1,
+                                }
+                            }
+                            if failed == 0 {
+                                info!(kept, days = KEEP.as_secs() / 86_400, "WeGame login kept");
+                            } else {
+                                warn!(kept, failed, "WeGame login not kept whole");
+                            }
+                            Ok(())
+                        },
+                    ));
+                    manager.GetCookies(PCWSTR::from_raw(uri.as_ptr()), &handler)
+                })
+        };
+        if let Err(error) = asked {
+            warn!(%error, "WeGame login not kept");
+        }
+    });
+    if let Err(error) = done {
+        warn!(%error, "the WeGame window's WebView was not reached to keep the login");
+    }
+}
+
+#[cfg(not(windows))]
+fn keep_login<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
 
 fn service<R: Runtime>(app: &AppHandle<R>) -> Option<Service> {
     app.try_state::<Service>()
@@ -528,10 +695,9 @@ async fn open<R: Runtime>(app: &AppHandle<R>) {
     };
     match ensure_window(app).await {
         Ok(era) => {
-            let status = if read_cookies(app)
-                .await
-                .is_some_and(|cookies| logged_in(&cookies))
-            {
+            let cookies = read_cookies(app).await.unwrap_or_default();
+            keep(app, &cookies);
+            let status = if logged_in(&pairs(&cookies)) {
                 WegameStatus::LoggedIn
             } else {
                 WegameStatus::LoggedOut
@@ -548,8 +714,9 @@ async fn open<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The window, made hidden on the main thread unless it is there. Returns the logins ended so far
-/// as it was, for [`Wegame::settle`].
+/// The window, made hidden on the main thread unless it is there; a window made is looked at to
+/// keep its login ([`keep_while_there`]). Returns the logins ended so far as it was, for
+/// [`Wegame::settle`].
 async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<u64, String> {
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
     let ended = wegame.lifecycle.lock().await;
@@ -558,17 +725,37 @@ async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<u64, String> {
     let handle = app.clone();
     app.run_on_main_thread(move || {
         let result = if handle.get_webview_window(LABEL).is_some() {
-            Ok(())
+            Ok(false)
         } else {
-            create(&handle)
+            create(&handle).map(|()| true)
         };
         let _ = made.send(result);
     })
     .map_err(|error| error.to_string())?;
-    answer
-        .await
-        .map_err(|error| error.to_string())?
-        .map(|()| era)
+    let made = answer.await.map_err(|error| error.to_string())??;
+    drop(ended);
+    if made {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { keep_while_there(&app, era).await });
+    }
+    Ok(era)
+}
+
+/// Every [`KEEP_EVERY`], keeps the login in the window made in `era` ([`keep`]), until the window
+/// goes or that login ends.
+async fn keep_while_there<R: Runtime>(app: &AppHandle<R>, era: u64) {
+    let Some(wegame) = app.try_state::<Wegame>() else {
+        return;
+    };
+    loop {
+        tokio::time::sleep(KEEP_EVERY).await;
+        if wegame.era().await != era || app.get_webview_window(LABEL).is_none() {
+            return;
+        }
+        if let Some(cookies) = read_cookies(app).await {
+            keep(app, &cookies);
+        }
+    }
 }
 
 /// Makes the window, hidden, on WeGame's 战绩 page, in the folder of the current login. Main thread.
@@ -654,7 +841,7 @@ pub(crate) async fn log_in<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
     let window = app.get_webview_window(LABEL).ok_or("no WeGame window")?;
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
     // The login as it is now (an expired one's cookies stay): only one made after this is fresh.
-    let cookies = read_cookies(app).await.unwrap_or_default();
+    let cookies = pairs(&read_cookies(app).await.unwrap_or_default());
     wegame.begin_login(login_signature(&cookies));
     // The 战绩 page has no login of its own: WeGame's home page logs in, in its top bar.
     go(&window, Page::Home);
@@ -703,6 +890,9 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
         let Some(cookies) = read_cookies(app).await else {
             continue;
         };
+        // Kept as soon as it is there: winer may restart before it is checked.
+        keep(app, &cookies);
+        let cookies = pairs(&cookies);
         let url = window.url().ok();
         let now_seen = (
             url.as_ref().map_or(Page::Other, page_of),
@@ -873,6 +1063,97 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+
+    use tauri::webview::cookie::time::OffsetDateTime;
+
+    fn cookie(name: &str, value: &str, domain: &str, session: bool) -> Cookie<'static> {
+        let built = Cookie::build((name.to_owned(), value.to_owned()))
+            .domain(domain.to_owned())
+            .path("/");
+        if session {
+            built.expires(Expiration::Session).build()
+        } else {
+            built
+                .expires(OffsetDateTime::from_unix_timestamp(1_900_000_000).unwrap())
+                .build()
+        }
+    }
+
+    #[test]
+    fn wegames_session_cookies_are_kept_for_thirty_days_and_no_others() {
+        assert!(kept_for(".wegame.com.cn", true));
+        assert!(kept_for("www.wegame.com.cn", true));
+        assert!(kept_for("wegame.com.cn", true));
+        assert!(kept_for(".WeGame.com.cn", true));
+        assert!(!kept_for(".wegame.com.cn", false), "kept already");
+        assert!(!kept_for(".qq.com", true));
+        assert!(!kept_for("notwegame.com.cn", true));
+        assert!(!kept_for("wegame.com.cn.example.com", true));
+        assert!(!kept_for("", true));
+        assert_eq!(kept_until(1_000.0), 1_000.0 + 30.0 * 24.0 * 3600.0);
+    }
+
+    #[test]
+    fn a_login_with_wegame_session_cookies_left_to_keep_is_marked_by_them() {
+        let login = [
+            cookie("tgp_id", "7", ".wegame.com.cn", true),
+            cookie("tgp_biz_ticket", "a", ".wegame.com.cn", true),
+            cookie("pgv_pvid", "1", ".wegame.com.cn", false),
+        ];
+        let mark = unkept(&login);
+        assert!(mark.is_some());
+        let reordered = [login[2].clone(), login[1].clone(), login[0].clone()];
+        assert_eq!(unkept(&reordered), mark, "the order changes nothing");
+        let counted = [
+            login[0].clone(),
+            login[1].clone(),
+            cookie("pgv_pvid", "2", ".wegame.com.cn", false),
+        ];
+        assert_eq!(unkept(&counted), mark, "nor a kept cookie's value");
+        let ticket = [
+            login[0].clone(),
+            cookie("tgp_biz_ticket", "b", ".wegame.com.cn", true),
+            login[2].clone(),
+        ];
+        assert!(unkept(&ticket).is_some());
+        assert_ne!(unkept(&ticket), mark, "a new ticket is kept again");
+        let kept = [
+            cookie("tgp_id", "7", ".wegame.com.cn", false),
+            cookie("tgp_biz_ticket", "a", ".wegame.com.cn", false),
+        ];
+        assert_eq!(unkept(&kept), None, "nothing left to keep");
+        let set_again = [
+            kept[0].clone(),
+            kept[1].clone(),
+            cookie("tgp_env", "online", ".wegame.com.cn", true),
+        ];
+        assert!(
+            unkept(&set_again).is_some(),
+            "set again as a session cookie"
+        );
+        let no_login = [
+            cookie("tgp_id", "0", ".wegame.com.cn", true),
+            cookie("pgv_pvid", "1", ".wegame.com.cn", true),
+        ];
+        assert_eq!(unkept(&no_login), None, "no login to keep");
+        let elsewhere = [kept[0].clone(), cookie("skey", "s", ".qq.com", true)];
+        assert_eq!(unkept(&elsewhere), None, "not WeGame's");
+    }
+
+    #[test]
+    fn the_same_session_cookies_are_asked_to_be_kept_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let wegame = Wegame::new(dir.path().to_owned());
+        assert!(!wegame.keep_due(None));
+        assert!(wegame.keep_due(Some(1)));
+        assert!(!wegame.keep_due(Some(1)), "asked already: not again");
+        assert!(wegame.keep_due(Some(2)));
+        assert!(!wegame.keep_due(None), "kept");
+        assert!(
+            wegame.keep_due(Some(2)),
+            "the same cookies set again as session cookies, once kept"
+        );
+    }
 
     #[test]
     fn the_window_tells_wegames_home_page_from_its_stats_page_and_the_logins() {

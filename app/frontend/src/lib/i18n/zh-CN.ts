@@ -709,7 +709,7 @@ export const zhCN = {
   "wegame.about":
     "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 记录的场次和胜率。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
   "wegame.risk":
-    "这是实验功能。打开后，winer 会用你在 winer 里登录的 WeGame 账号，调用 WeGame 网页版的接口，查询对局中玩家的英雄场次数据。这些接口不是公开接口，腾讯可能随时修改或限制；《腾讯游戏许可及服务协议》不允许未经授权的第三方工具接入腾讯的系统，使用本功能带来的账号风险由你自己承担。winer 不保存你的 QQ 或微信密码，登录信息只留在本机的独立浏览器数据里，点「退出登录」或关掉这个功能即删除（文件正被占用时在下次启动 winer 时删除，在那之前也不会再被使用）。",
+    "这是实验功能。打开后，winer 会用你在 winer 里登录的 WeGame 账号，调用 WeGame 网页版的接口，查询对局中玩家的英雄场次数据。这些接口不是公开接口，腾讯可能随时修改或限制；《腾讯游戏许可及服务协议》不允许未经授权的第三方工具接入腾讯的系统，使用本功能带来的账号风险由你自己承担。winer 不保存你的 QQ 或微信密码，登录信息只留在本机的独立浏览器数据里，从 WeGame 最后一次续期起保留 30 天，点「退出登录」或关掉这个功能即删除（文件正被占用时在下次启动 winer 时删除，在那之前也不会再被使用）。",
   "wegame.switchHint": "默认关闭",
   "wegame.confirmText": "打开前请确认：你已读过上面的说明，并自己承担使用这个功能带来的账号风险。",
   "wegame.confirm": "我已了解风险，打开",
@@ -723,7 +723,8 @@ export const zhCN = {
   "wegame.statusHint.starting": "正在打开 WeGame 登录窗口（隐藏）",
   "wegame.statusHint.loggedOut":
     "点「登录 WeGame」打开 WeGame 官网首页，在页面右上角点「登录」，用手机 QQ 或微信扫码",
-  "wegame.statusHint.loggedIn": "登录窗口隐藏在后台，让 WeGame 页面自己保持登录",
+  "wegame.statusHint.loggedIn":
+    "登录窗口隐藏在后台，让 WeGame 页面自己保持登录；重启 winer 不用重新扫码，登录从 WeGame 最后一次续期起保留 30 天",
   "wegame.statusHint.expired":
     "WeGame 说登录已过期：点「重新登录」，在 WeGame 首页右上角点「登录」重新扫码；要连着客户端，winer 才能确认新的登录",
   "wegame.statusHint.paused": "这段时间不会向 WeGame 发请求，到时自动恢复",

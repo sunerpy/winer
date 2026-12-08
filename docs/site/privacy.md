@@ -23,25 +23,26 @@ WeGame 战绩页（`www.wegame.com.cn/helper/lol/v2/index.html`）在 winer 的�
 不带任何账号或玩家信息；在 **设置 › 通用** 关掉 **配装推荐** 后不再读取。
 
 客户端的凭证和访问令牌只在内存里使用，不写入设置文件，也不写进日志。WeGame 的登录信息由 WebView2 保存在下面的独立
-目录里，winer 自己不写入设置和日志；每次查询时从登录窗口读出，用完即丢。WeGame 的查询结果只缓存在内存里，不进喊话、
+目录里，winer 自己不写入设置和日志。WeGame 网站发给查询接口的会话 Cookie（含登录 Cookie）本来关掉 winer 就失效，
+winer 把它们改成 30 天后过期（WeGame 换发后重新计算），让 WebView2 存到这个目录里，重启 winer 后不用重新扫码；每次查询时从登录窗口读出，用完即丢。WeGame 的查询结果只缓存在内存里，不进喊话、
 分享卡和导出。
 
 ## 保存在本机的数据
 
-| 内容                                       | 位置                                                      | 保留多久、最多多大                                                                                                                                              |
-| ------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 设置                                       | `%APPDATA%\app.winer.desktop\settings.json`               | 一直保留，几 KB                                                                                                                                                 |
-| 我的方案（符文和召唤师技能）               | `%APPDATA%\app.winer.desktop\loadout-presets.json`        | 一直保留，你保存的每套几百字节；可在 **自动化** 里清除                                                                                                          |
-| 旧版本的上一局配置                         | `%APPDATA%\app.winer.desktop\loadouts.json`               | 0.0.24 及以前写下的，不再使用；可在 **自动化** 里删除                                                                                                           |
-| 玩家备注                                   | `%APPDATA%\app.winer.desktop\notes.json`                  | 一直保留，最多 5000 条，每条最多 200 字；可在 **工具 › 我的备注** 里删除                                                                                        |
-| 客户端版本记录                             | `%APPDATA%\app.winer.desktop\diagnostics.json`            | 一直保留，只有上次连上的客户端版本号，用来在客户端更新后自动诊断                                                                                                |
-| 下载的在线语录                             | `%APPDATA%\app.winer.desktop\comeback-library.json`       | 只在你下载后才有，约 200 KB；在 **快捷喊话 › 在线语录** 点 **移除** 删除                                                                                        |
-| 游戏设置备份                               | `%LOCALAPPDATA%\app.winer.desktop\game-settings`          | 最多 10 份，每份几 KB，超出时删除最旧的一份                                                                                                                     |
-| 内置的 Pengu Loader 与插件                 | `%LOCALAPPDATA%\app.winer.desktop\pengu`                  | 约 0.5 MB，随 winer 更新                                                                                                                                        |
-| 日志                                       | `%LOCALAPPDATA%\app.winer.desktop\logs`                   | 最近 7 天，合计最多 50 MB；单个文件写到 10 MB 后换下一个，超出时先删除最旧的                                                                                    |
-| 窗口的网页视图数据                         | `%LOCALAPPDATA%\app.winer.desktop\EBWebView`              | 其中网页缓存最多 32 MB；其余是 WebView2 自己下载和更新的组件，由它自行管理                                                                                      |
-| WeGame 登录窗口的网页数据（含登录 Cookie） | `%LOCALAPPDATA%\app.winer.desktop\wegame`                 | 只在打开实验功能「WeGame 生涯数据」后才有；保留到退出登录或关闭这个功能时删除，文件正被占用时在下次启动 winer 时删除，在那之前不会再被使用；**清理缓存** 不删它 |
-| 更新安装包                                 | 系统临时文件夹中以 `winer-` 开头、含 `-updater-` 的文件夹 | 更新完成后，winer 下次启动时删除                                                                                                                                |
+| 内容                                       | 位置                                                      | 保留多久、最多多大                                                                                                                                                                                        |
+| ------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 设置                                       | `%APPDATA%\app.winer.desktop\settings.json`               | 一直保留，几 KB                                                                                                                                                                                           |
+| 我的方案（符文和召唤师技能）               | `%APPDATA%\app.winer.desktop\loadout-presets.json`        | 一直保留，你保存的每套几百字节；可在 **自动化** 里清除                                                                                                                                                    |
+| 旧版本的上一局配置                         | `%APPDATA%\app.winer.desktop\loadouts.json`               | 0.0.24 及以前写下的，不再使用；可在 **自动化** 里删除                                                                                                                                                     |
+| 玩家备注                                   | `%APPDATA%\app.winer.desktop\notes.json`                  | 一直保留，最多 5000 条，每条最多 200 字；可在 **工具 › 我的备注** 里删除                                                                                                                                  |
+| 客户端版本记录                             | `%APPDATA%\app.winer.desktop\diagnostics.json`            | 一直保留，只有上次连上的客户端版本号，用来在客户端更新后自动诊断                                                                                                                                          |
+| 下载的在线语录                             | `%APPDATA%\app.winer.desktop\comeback-library.json`       | 只在你下载后才有，约 200 KB；在 **快捷喊话 › 在线语录** 点 **移除** 删除                                                                                                                                  |
+| 游戏设置备份                               | `%LOCALAPPDATA%\app.winer.desktop\game-settings`          | 最多 10 份，每份几 KB，超出时删除最旧的一份                                                                                                                                                               |
+| 内置的 Pengu Loader 与插件                 | `%LOCALAPPDATA%\app.winer.desktop\pengu`                  | 约 0.5 MB，随 winer 更新                                                                                                                                                                                  |
+| 日志                                       | `%LOCALAPPDATA%\app.winer.desktop\logs`                   | 最近 7 天，合计最多 50 MB；单个文件写到 10 MB 后换下一个，超出时先删除最旧的                                                                                                                              |
+| 窗口的网页视图数据                         | `%LOCALAPPDATA%\app.winer.desktop\EBWebView`              | 其中网页缓存最多 32 MB；其余是 WebView2 自己下载和更新的组件，由它自行管理                                                                                                                                |
+| WeGame 登录窗口的网页数据（含登录 Cookie） | `%LOCALAPPDATA%\app.winer.desktop\wegame`                 | 只在打开实验功能「WeGame 生涯数据」后才有；登录 Cookie 从 WeGame 最后一次续期起保留 30 天；退出登录或关闭这个功能时删除，文件正被占用时在下次启动 winer 时删除，在那之前不会再被使用；**清理缓存** 不删它 |
+| 更新安装包                                 | 系统临时文件夹中以 `winer-` 开头、含 `-updater-` 的文件夹 | 更新完成后，winer 下次启动时删除                                                                                                                                                                          |
 
 日志按天保存（按 UTC 日期）；winer 启动时和运行期间每天检查一次，超出期限或总量的旧文件会被删除。
 

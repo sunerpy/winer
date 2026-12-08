@@ -195,16 +195,20 @@ Turning it on first shows what it risks, and it comes on once you confirm:
 > public, and Tencent may change or limit it at any time; the Tencent Games licence and service
 > agreement does not allow third-party tools to connect to Tencent's systems without authorisation,
 > and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat
-> password; the login stays in a browser folder of its own on this PC, and goes when you log out or
-> turn this off (when its files are in use, at winer's next start, and it is not used again before
-> that).
+> password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's
+> last renewal of it, and goes when you log out or turn this off (when its files are in use, at
+> winer's next start, and it is not used again before that).
 
 - **Log in to WeGame** shows a window of winer's own on WeGame's home page: press 登录 at its top
   right and scan the code with QQ or WeChat on your phone. winer then takes the window to WeGame's
   战绩 page (which has no login of its own, but where the lookups' login is kept fresh) and
   confirms the login. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
   winer does not connect to WeGame again until you press **Log in to WeGame**. Once winer has confirmed the login works, the window hides; it stays in the background
-  so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
+  so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login. The session
+  cookies WeGame's site sends its lookups, the login's among them, would go as winer closes; winer
+  looks every 30 s and gives them an expiry 30 days on, so a restart of winer keeps the login, and
+  new ones from WeGame get 30 days again within 30 s. A restart within 30 s of a scan or a renewal
+  may still lose them. When WeGame says the login is no longer valid, you still scan the code again.
 - **Log out** stops the lookups and deletes all of that window's browser data
   (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the settings say so, and
   the old data goes at winer's next start, never used before then. Turning the feature off logs out.
