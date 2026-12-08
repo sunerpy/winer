@@ -16,7 +16,8 @@ places it connects to:
 | `www.wegame.com.cn`'s lookups      | the cookie of the WeGame session you log in to in winer; the Riot IDs of the players in your games (search) and their WeGame account ids and areas (lookup) | the experimental WeGame career figures, once logged in: 30 requests a game at most, and up to 5 to confirm each login (**Settings › Experimental**)                                        |
 
 WeGame's 战绩 page (`www.wegame.com.cn/helper/lol/v2/index.html`) runs WeGame's own scripts in winer's
-hidden window and, as in a browser, connects to WeGame and the QQ login and CDN addresses it loads.
+hidden window and, as in a browser, connects to WeGame and the QQ login and CDN addresses it loads;
+**Log in to WeGame** first opens WeGame's home page (`www.wegame.com.cn/home/`) in it for you to log in.
 winer itself asks `www.wegame.com.cn`'s lookups only once you are logged in.
 
 The build panel reads the statistics of the champion on the Live game page only (yours, in champ

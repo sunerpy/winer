@@ -199,8 +199,10 @@ Turning it on first shows what it risks, and it comes on once you confirm:
 > turn this off (when its files are in use, at winer's next start, and it is not used again before
 > that).
 
-- **Log in to WeGame** shows a window of winer's own on WeGame's 战绩 page: scan its code with QQ or
-  WeChat on your phone. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
+- **Log in to WeGame** shows a window of winer's own on WeGame's home page: press 登录 at its top
+  right and scan the code with QQ or WeChat on your phone. winer then takes the window to WeGame's
+  战绩 page (which has no login of its own, but where the lookups' login is kept fresh) and
+  confirms the login. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
   winer does not connect to WeGame again until you press **Log in to WeGame**. Once winer has confirmed the login works, the window hides; it stays in the background
   so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login.
 - **Log out** stops the lookups and deletes all of that window's browser data

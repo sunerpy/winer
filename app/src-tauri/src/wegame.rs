@@ -44,7 +44,7 @@ use winer_core::{
     Service,
     settings::Language,
     view::WegameStatus,
-    wegame::{API_URL, LOGIN_PAGE, WegameCheck, WegameSession},
+    wegame::{API_URL, HOME_PAGE, STATS_PAGE, WegameCheck, WegameSession},
 };
 
 use crate::window;
@@ -67,6 +67,8 @@ const RECHECK: Duration = Duration::from_secs(30);
 /// The checks each 登录 WeGame makes at most, each one search WeGame answers. The page's own
 /// cookies changing as it loads can cost one or two before the code is scanned.
 const CHECKS: u32 = 5;
+/// How long the stats page loads before a login is checked there.
+const SETTLE: Duration = Duration::from_secs(5);
 /// A folder in use is tried again this often, this long, as the window's WebView goes.
 const REMOVE_RETRY: Duration = Duration::from_millis(500);
 const REMOVE_FOR: Duration = Duration::from_secs(10);
@@ -173,6 +175,61 @@ pub(crate) fn next(check: WegameCheck, status: Option<WegameStatus>) -> Next {
         WegameCheck::Unchecked => Next::LoggedIn,
         WegameCheck::Incompatible => Next::Stop,
         WegameCheck::Expired | WegameCheck::Failed => Next::Again,
+    }
+}
+
+/// The pages of WeGame's the window shows: its home page, whose top bar logs in (the 战绩 page has
+/// no login of its own), and the 战绩 page, whose scripts keep the login fresh for the API (step 0:
+/// every call made from the home page alone answered 8000120).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Page {
+    Home,
+    Stats,
+    /// Anything else: QQ's or WeChat's login, or a page WeGame went to.
+    Other,
+}
+
+/// The page `url` is.
+pub(crate) fn page_of(url: &Url) -> Page {
+    let same = |page: &str| {
+        Url::parse(page).is_ok_and(|page| {
+            url.scheme() == page.scheme()
+                && url.host_str() == page.host_str()
+                && url.path() == page.path()
+        })
+    };
+    if same(HOME_PAGE) {
+        Page::Home
+    } else if same(STATS_PAGE) {
+        Page::Stats
+    } else {
+        Page::Other
+    }
+}
+
+/// The login cookies' values, hashed: `tgp_*` (`tgp_id`, `tgp_biz_ticket`, …), `puin` and `pkey`,
+/// which a new login replaces. The page's other cookies change as it runs.
+pub(crate) fn login_signature(cookies: &[(String, String)]) -> u64 {
+    let mut login: Vec<&(String, String)> = cookies
+        .iter()
+        .filter(|(name, _)| name.starts_with("tgp_") || name == "puin" || name == "pkey")
+        .collect();
+    login.sort();
+    let mut hasher = DefaultHasher::new();
+    login.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Where the window goes after a check that found `check` and came to `step`, on `page`, a login
+/// having been made in it since 登录 WeGame (`fresh`); `None`: it stays.
+pub(crate) fn move_after(check: WegameCheck, step: Next, page: Page, fresh: bool) -> Option<Page> {
+    match step {
+        Next::LoggedIn => (page != Page::Stats).then_some(Page::Stats),
+        Next::Again if check == WegameCheck::Expired && fresh => Some(match page {
+            Page::Stats => Page::Home,
+            Page::Home | Page::Other => Page::Stats,
+        }),
+        Next::Again | Next::Stop | Next::Wait => None,
     }
 }
 
@@ -287,6 +344,9 @@ pub(crate) struct Wegame {
     /// A login ended in this run: the next window opens a new folder, whatever `current` may still
     /// name, until it has named one.
     fresh: AtomicBool,
+    /// The login cookies as 登录 WeGame found them ([`login_signature`]): a login made in the window
+    /// since is one whose cookies differ.
+    login_start: Mutex<Option<u64>>,
     /// Making the window and taking it away go one at a time: a window made while a logout is
     /// under way could otherwise open the folder it is about to forget. It counts the logins ended,
     /// so that a status found for one that has ended since is let go ([`Self::settle`]).
@@ -301,6 +361,7 @@ impl Wegame {
             last: Mutex::new(None),
             watching: AtomicBool::new(false),
             checks: AtomicU32::new(0),
+            login_start: Mutex::new(None),
             fresh: AtomicBool::new(false),
             lifecycle: tokio::sync::Mutex::new(0),
         }
@@ -349,6 +410,22 @@ impl Wegame {
     /// 登录 WeGame: the watch may make [`CHECKS`] checks again.
     fn allow_checks(&self) {
         self.checks.store(CHECKS, Ordering::Release);
+    }
+
+    /// The login cookies are as `signature` from now on: only a login made after this is fresh.
+    fn begin_login(&self, signature: u64) {
+        *self
+            .login_start
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(signature);
+    }
+
+    /// Whether the login cookies, as `signature`, are another login's than at [`Self::begin_login`].
+    fn fresh_login(&self, signature: u64) -> bool {
+        self.login_start
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_none_or(|start| start != signature)
     }
 
     /// Whether the watch has a check left.
@@ -498,7 +575,7 @@ async fn ensure_window<R: Runtime>(app: &AppHandle<R>) -> Result<u64, String> {
 fn create<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
     let dir = wegame.folder(now_ms()).map_err(|error| error.to_string())?;
-    let url = Url::parse(LOGIN_PAGE).map_err(|error| error.to_string())?;
+    let url = Url::parse(STATS_PAGE).map_err(|error| error.to_string())?;
     let english =
         service(app).is_some_and(|service| service.settings().general.language == Language::En);
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(url))
@@ -528,10 +605,15 @@ fn create<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
 pub(crate) async fn log_in<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     ensure_window(app).await?;
     let window = app.get_webview_window(LABEL).ok_or("no WeGame window")?;
+    let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
+    // The login as it is now (an expired one's cookies stay): only one made after this is fresh.
+    let cookies = read_cookies(app).await.unwrap_or_default();
+    wegame.begin_login(login_signature(&cookies));
+    // The 战绩 page has no login of its own: WeGame's home page logs in, in its top bar.
+    go(&window, Page::Home);
     let _ = window.unminimize();
     window.show().map_err(|error| error.to_string())?;
     let _ = window.set_focus();
-    let wegame = app.try_state::<Wegame>().ok_or("no WeGame state")?;
     wegame.allow_checks();
     if !wegame.watching.swap(true, Ordering::AcqRel) {
         let app = app.clone();
@@ -554,6 +636,8 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
         return;
     };
     let mut last: Option<Checked> = None;
+    // Moved to the stats page for a check there: not before it has loaded and kept the login.
+    let mut settle_until: Option<Instant> = None;
     loop {
         tokio::time::sleep(POLL).await;
         // Taken before the window and its cookies: a logout from here on voids what they show.
@@ -575,7 +659,7 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
         cookie_header(&cookies).hash(&mut hasher);
         let hash = hasher.finish();
         let now = Instant::now();
-        if !check_due(last, hash, now) {
+        if settle_until.is_some_and(|until| now < until) || !check_due(last, hash, now) {
             continue;
         }
         if !wegame.has_check() {
@@ -595,6 +679,23 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
             at: now,
             failed: check == WegameCheck::Failed,
         });
+        let page = window.url().map_or(Page::Other, |url| page_of(&url));
+        let fresh = wegame.fresh_login(login_signature(&cookies));
+        let moved = move_after(check, step, page, fresh);
+        if let Some(to) = moved {
+            info!(?page, ?to, "WeGame login window moved");
+            go(&window, to);
+        }
+        match moved {
+            // Refused on the home page: asked again on the stats page once it has loaded.
+            Some(Page::Stats) if step == Next::Again => {
+                last = None;
+                settle_until = Some(now + SETTLE);
+            }
+            // Refused there too: logged in again on the home page; only a new login is checked.
+            Some(Page::Home) => wegame.begin_login(login_signature(&cookies)),
+            _ => {}
+        }
         match step {
             Next::LoggedIn => {
                 let set = wegame
@@ -614,6 +715,21 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
             }
             Next::Again | Next::Wait => {}
         }
+    }
+}
+
+/// Sends the window to `page`'s address; elsewhere is not a place to send it.
+fn go<R: Runtime>(window: &tauri::WebviewWindow<R>, page: Page) {
+    let address = match page {
+        Page::Home => HOME_PAGE,
+        Page::Stats => STATS_PAGE,
+        Page::Other => return,
+    };
+    if let Err(error) = Url::parse(address)
+        .map_err(|error| error.to_string())
+        .and_then(|url| window.navigate(url).map_err(|error| error.to_string()))
+    {
+        warn!(%error, "the WeGame window did not go to its page");
     }
 }
 
@@ -693,6 +809,96 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
+
+    #[test]
+    fn the_window_tells_wegames_home_page_from_its_stats_page_and_the_logins() {
+        let page = |url: &str| page_of(&Url::parse(url).unwrap());
+        assert_eq!(page(HOME_PAGE), Page::Home);
+        assert_eq!(
+            page("https://www.wegame.com.cn/home/?from=nav#top"),
+            Page::Home
+        );
+        assert_eq!(page(STATS_PAGE), Page::Stats);
+        assert_eq!(
+            page("https://www.wegame.com.cn/helper/lol/v2/index.html#/battle"),
+            Page::Stats
+        );
+        assert_eq!(
+            page("https://xui.ptlogin2.qq.com/cgi-bin/xlogin"),
+            Page::Other
+        );
+        assert_eq!(page("https://www.wegame.com.cn/store/"), Page::Other);
+        assert_eq!(
+            page("http://www.wegame.com.cn/home/"),
+            Page::Other,
+            "not over plain HTTP"
+        );
+    }
+
+    #[test]
+    fn a_login_is_told_by_its_own_cookies_and_not_by_the_pages() {
+        let jar = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+            pairs
+                .iter()
+                .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+                .collect()
+        };
+        let before = jar(&[("tgp_id", "7"), ("tgp_biz_ticket", "a"), ("pgv_pvid", "1")]);
+        let counted = jar(&[("pgv_pvid", "2"), ("tgp_biz_ticket", "a"), ("tgp_id", "7")]);
+        assert_eq!(
+            login_signature(&before),
+            login_signature(&counted),
+            "the page's own counters, and the order, change nothing"
+        );
+        let again = jar(&[("tgp_id", "7"), ("tgp_biz_ticket", "b"), ("pgv_pvid", "1")]);
+        assert_ne!(
+            login_signature(&before),
+            login_signature(&again),
+            "a new ticket"
+        );
+        let qq = jar(&[
+            ("tgp_id", "7"),
+            ("tgp_biz_ticket", "a"),
+            ("puin", "9"),
+            ("pkey", "k"),
+        ]);
+        assert_ne!(login_signature(&before), login_signature(&qq));
+        assert_ne!(login_signature(&[]), login_signature(&before));
+    }
+
+    #[test]
+    fn a_login_made_on_the_home_page_moves_to_the_stats_page_and_back_only_when_it_fails_there() {
+        use WegameCheck::{Confirmed, Expired, Failed, Incompatible, Unchecked};
+        // A login that works hides on the stats page, whose scripts keep it fresh.
+        assert_eq!(
+            move_after(Confirmed, Next::LoggedIn, Page::Home, true),
+            Some(Page::Stats)
+        );
+        assert_eq!(
+            move_after(Unchecked, Next::LoggedIn, Page::Other, true),
+            Some(Page::Stats)
+        );
+        assert_eq!(
+            move_after(Confirmed, Next::LoggedIn, Page::Stats, true),
+            None
+        );
+        // Made on the home page and refused there: tried on the stats page, as in step 0.
+        assert_eq!(
+            move_after(Expired, Next::Again, Page::Home, true),
+            Some(Page::Stats)
+        );
+        // Refused there too: back to log in again.
+        assert_eq!(
+            move_after(Expired, Next::Again, Page::Stats, true),
+            Some(Page::Home)
+        );
+        // An old login's cookies, before any login in the window: the user is still to log in.
+        assert_eq!(move_after(Expired, Next::Again, Page::Home, false), None);
+        // No answer, or a changed API: nowhere.
+        assert_eq!(move_after(Failed, Next::Again, Page::Home, true), None);
+        assert_eq!(move_after(Incompatible, Next::Stop, Page::Home, true), None);
+        assert_eq!(move_after(Unchecked, Next::Wait, Page::Home, true), None);
+    }
 
     #[test]
     fn the_switch_opens_on_its_first_value_or_a_change_to_on_and_closes_on_one_to_off() {

@@ -751,11 +751,11 @@ export const en: Record<MessageKey, string> = {
   "wegame.status.incompatible": "WeGame's API changed: off for this run",
   "wegame.statusHint.starting": "Opening the WeGame login window (hidden)",
   "wegame.statusHint.loggedOut":
-    "Log in to WeGame opens WeGame's own page; scan its code with QQ or WeChat on your phone",
+    "Log in to WeGame opens WeGame's home page: press 登录 at its top right and scan the code with QQ or WeChat on your phone",
   "wegame.statusHint.loggedIn":
     "The login window stays hidden, so WeGame's page keeps you logged in",
   "wegame.statusHint.expired":
-    "WeGame says the login expired: scan the code again, with the client running, so that winer can confirm the new login",
+    "WeGame says the login expired: press Log in again, then 登录 at the top right of WeGame's home page, and scan again, with the client running, so that winer can confirm the new login",
   "wegame.statusHint.paused": "Nothing goes to WeGame until then; it resumes by itself",
   "wegame.statusHint.incompatible": "Update winer; it tries again after a restart",
   "wegame.login": "Log in to WeGame",

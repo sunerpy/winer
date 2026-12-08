@@ -15,7 +15,8 @@ winer 没有账号，不收集使用数据，也没有自己的服务器。它�
 | `www.wegame.com.cn` 的查询接口 | 你在 winer 里登录的 WeGame 会话 Cookie、对局中玩家的 Riot ID（搜索）和 WeGame 账号 id 与大区号（查询） | 实验功能「WeGame 生涯数据」，登录后才发：每局最多 30 次请求，每次登录另有最多 5 次确认（**设置 › 实验功能**）                    |
 
 WeGame 战绩页（`www.wegame.com.cn/helper/lol/v2/index.html`）在 winer 的隐藏窗口里运行 WeGame 自己的脚本，像在浏览器里
-一样连接 WeGame 和它自己加载的 QQ 登录、CDN 地址。登录之后，winer 自己才向 `www.wegame.com.cn` 的查询接口发请求。
+一样连接 WeGame 和它自己加载的 QQ 登录、CDN 地址；点「登录 WeGame」时，这个窗口先打开 WeGame 官网首页
+（`www.wegame.com.cn/home/`）让你登录。登录之后，winer 自己才向 `www.wegame.com.cn` 的查询接口发请求。
 
 配装推荐只读取对局页上显示的那个英雄的统计（英雄选择和游戏中是你自己的英雄）；打开了自动写入装备方案、自动应用我的方案
 （默认打开），或者客户端里显示着符文面板时，英雄选择中也会为你预选或锁定的英雄读取一次。请求里只有英雄、模式、分路和版本，

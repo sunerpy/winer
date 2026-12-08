@@ -34,9 +34,12 @@ use crate::{
 pub const BASE: &str = "https://www.wegame.com.cn";
 /// The API's address, whose cookies a request sends: what the shell reads from the login window.
 pub const API_URL: &str = "https://www.wegame.com.cn/api/v1/wegame.pallas.game.LolBattle/";
-/// The 战绩 page the login window opens: calls made from WeGame's home page were refused as a login
-/// expired (8000120) where the same calls after logging in here answered (2026-12-08).
-pub const LOGIN_PAGE: &str = "https://www.wegame.com.cn/helper/lol/v2/index.html";
+/// WeGame's 战绩 page, which the login window keeps loaded and every request names as its referrer:
+/// calls made from WeGame's home page were refused as a login expired (8000120) where the same
+/// calls from here answered (step 0, 2026-12-08). It has no login of its own ([`HOME_PAGE`]).
+pub const STATS_PAGE: &str = "https://www.wegame.com.cn/helper/lol/v2/index.html";
+/// WeGame's home page, whose top bar logs in (QQ's or WeChat's code), as 登录 WeGame shows it.
+pub const HOME_PAGE: &str = "https://www.wegame.com.cn/home/";
 const SEARCH: &str = "/api/v1/wegame.pallas.game.LolBattle/SearchPlayer";
 const CHAMPION: &str = "/api/v1/wegame.pallas.game.LolBattle/GetChampion";
 /// The headers the 战绩 page's own requests carry.
@@ -904,7 +907,7 @@ impl State {
             .post(format!("{}{path}", self.base))
             .header(CONTENT_TYPE, "application/json")
             .header(ORIGIN_HEADER, ORIGIN)
-            .header(REFERER, LOGIN_PAGE)
+            .header(REFERER, STATS_PAGE)
             .header("trpc-caller", CALLER)
             .header(COOKIE, cookie)
             .timeout(REQUEST_TIMEOUT)
