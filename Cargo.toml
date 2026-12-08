@@ -46,6 +46,9 @@ windows-sys = "=0.61.2"
 # The window handle type tauri's `owner_raw` takes (`app/src-tauri/src/details.rs`): the version
 # tauri 2.11.5 and tao use, so nothing new is built.
 windows = { version = "=0.61.3", default-features = false }
+# The WeGame window's WebView2 profile (`app/src-tauri/src/wegame.rs`): the version wry 0.57 and
+# tauri 2.11.5 use, so nothing new is built.
+webview2-com = "=0.38.2"
 
 tauri = { version = "=2.11.5", features = ["tray-icon"] }
 tauri-build = "=2.6.3"

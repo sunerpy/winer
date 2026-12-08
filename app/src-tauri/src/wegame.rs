@@ -590,14 +590,61 @@ fn create<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         .data_directory(dir)
         // Its own WebView, apart from the main window's: never the QA build's DevTools port.
         .additional_browser_args(&window::isolated_browser_args())
-        .on_navigation(allowed)
-        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_navigation(|url| {
+            let go = allowed(url);
+            if !go {
+                info!(scheme = url.scheme(), host = ?url.host_str(), "the WeGame window may not go there");
+            }
+            go
+        })
+        .on_new_window(|url, _| {
+            info!(host = ?url.host_str(), "the WeGame window opens no other window");
+            NewWindowResponse::Deny
+        })
         .build()
-        .map(drop)
+        .map(no_tracking_prevention)
         .map_err(|error| error.to_string())?;
     info!("WeGame window ready");
     Ok(())
 }
+
+/// Lets the window's pages keep the cookies of the sites they embed, as a browser does by default:
+/// WebView2's tracking prevention (Balanced unless changed) may hold back those of a site met in an
+/// embedded frame only, and QQ's code login keeps its own there, in a frame of WeGame's page.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn no_tracking_prevention<R: Runtime>(window: tauri::WebviewWindow<R>) {
+    let done = window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE, ICoreWebView2_13, ICoreWebView2Profile3,
+        };
+        use windows::core::Interface as _;
+        // SAFETY: COM calls on the window's own WebView, on the main thread `with_webview` runs on.
+        let set = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_13>())
+                .and_then(|core| core.Profile())
+                .and_then(|profile| profile.cast::<ICoreWebView2Profile3>())
+                .and_then(|profile| {
+                    profile.SetPreferredTrackingPreventionLevel(
+                        COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE,
+                    )
+                })
+        };
+        match set {
+            Ok(()) => info!("the WeGame window's tracking prevention is off"),
+            Err(error) => warn!(%error, "the WeGame window's tracking prevention stays"),
+        }
+    });
+    if let Err(error) = done {
+        warn!(%error, "the WeGame window's WebView was not reached");
+    }
+}
+
+#[cfg(not(windows))]
+fn no_tracking_prevention<R: Runtime>(_: tauri::WebviewWindow<R>) {}
 
 /// 登录 WeGame: the window, made as the feature does unless it is there, comes up for the user to
 /// log in, and its cookies are watched until a login there is confirmed (the window then hides),
@@ -638,6 +685,9 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
     let mut last: Option<Checked> = None;
     // Moved to the stats page for a check there: not before it has loaded and kept the login.
     let mut settle_until: Option<Instant> = None;
+    // What the log last said of the window: its page and host, whether it holds a login, and how
+    // many cookies (never their names nor values).
+    let mut seen: Option<(Page, Option<String>, bool, usize)> = None;
     loop {
         tokio::time::sleep(POLL).await;
         // Taken before the window and its cookies: a logout from here on voids what they show.
@@ -647,11 +697,25 @@ async fn watch<R: Runtime>(app: &AppHandle<R>) {
         };
         // Closed by the user: hidden, the login kept.
         if !window.is_visible().unwrap_or(false) {
+            info!("WeGame login window closed: no longer watched");
             return;
         }
         let Some(cookies) = read_cookies(app).await else {
             continue;
         };
+        let url = window.url().ok();
+        let now_seen = (
+            url.as_ref().map_or(Page::Other, page_of),
+            url.as_ref()
+                .and_then(|url| url.host_str().map(str::to_owned)),
+            logged_in(&cookies),
+            cookies.len(),
+        );
+        if seen.as_ref() != Some(&now_seen) {
+            let (page, host, login, count) = &now_seen;
+            info!(?page, ?host, login, cookies = count, "WeGame login window");
+            seen = Some(now_seen);
+        }
         if !logged_in(&cookies) {
             continue;
         }

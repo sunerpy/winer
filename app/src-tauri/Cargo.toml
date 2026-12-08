@@ -76,6 +76,8 @@ windows-sys = { workspace = true, features = [
 ] }
 # The match details panel's owner, as tauri's `owner_raw` takes it (`details.rs`).
 windows = { workspace = true, features = ["Win32_Foundation"] }
+# The WeGame login window's tracking prevention (`wegame.rs`).
+webview2-com.workspace = true
 
 [dev-dependencies]
 sha2.workspace = true

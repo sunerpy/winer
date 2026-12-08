@@ -536,6 +536,18 @@ from these field names with made-up values.
 - The code for a player who hides their record was not seen: an unknown code counts as a failure
   (读取失败, asked again after five minutes).
 
+- **The login window on the owner's PC** (test build 0ce4af1, 2026-12-08): 登录 WeGame opened WeGame's
+  home page and the owner scanned QQ's code there; the page did not change, and winer never saw a
+  `tgp_id` cookie (its log has no check at all). WeGame's login script (`wegame-login.desktop.js`,
+  read 2026-12-08) logs in inside frames: QQ's in a `xui.ptlogin2.qq.com` frame (`target: self`,
+  then WeGame's own callback page in it), WeChat's in an `open.weixin.qq.com` frame
+  (`self_redirect`); TCaptcha may load from `turing.captcha.qcloud.com`. QQ's code login keeps its
+  state in a `ptlogin2.qq.com` cookie of that embedded frame, which WebView2's tracking prevention
+  (Balanced by default) may hold back. From the next build the WeGame window's profile sets it to
+  None, and the window logs its page, host, whether it holds a login and how many cookies (no
+  names nor values) as they change, and every navigation or new window it refuses (host only).
+  Not measured yet whether that was the cause.
+
 Not run yet on real hardware: the login in winer's window, a session surviving a restart, the
 figures in champ select (own team) and in a game (all ten), a player who hides their record, the
 budget's log lines, the folder gone after logging out, and that the QA build's DevTools port
