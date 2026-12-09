@@ -830,8 +830,9 @@
   color: #fff4f3;
 }
 
-/* A player's card beside their line (card.ts): the panels' frame, above the page, never taking the
- * pointer, so the client and a click on the line work as before. */
+/* A player's card beside their line (card.ts): the panels' frame, above the page. Unpinned, only its
+ * pin and its foot take the pointer, so a press or the wheel over the rest reaches the client; a
+ * click on the line works as before. */
 .winer-card {
   position: fixed;
   z-index: 9100;
@@ -847,11 +848,84 @@
     12px/16px "Microsoft YaHei UI",
     "Microsoft YaHei",
     sans-serif;
-  pointer-events: none;
 }
 
 .winer-card[hidden] {
   display: none;
+}
+
+.winer-card:not(.winer-card--pinned) {
+  pointer-events: none;
+}
+
+.winer-card:not(.winer-card--pinned) .winer-card-control,
+.winer-card:not(.winer-card--pinned) .winer-card-foot {
+  pointer-events: auto;
+}
+
+/* Pinned (card.ts): held on screen, its edge in the brand's gold, every text whole; it takes the
+ * pointer, below winer's panels (9000), so a history its foot or its line opens draws over it. */
+.winer-card--pinned {
+  z-index: 8990;
+  border-color: rgba(200, 170, 110, 0.55);
+}
+
+.winer-card--pinned .winer-card-name,
+.winer-card--pinned .winer-card-meta,
+.winer-card--pinned .winer-card-sub {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* The pin, and once pinned the close, at the top right, over the head's first line, which leaves
+ * them room (.winer-card-name). */
+.winer-card-controls {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.winer-card-control {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ba7b3;
+  font:
+    600 12px/24px "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+}
+
+.winer-card-control:hover {
+  background: rgba(236, 230, 214, 0.08);
+  color: #ece6d6;
+}
+
+.winer-card-control[aria-pressed="true"] {
+  color: #d9bf86;
+}
+
+.winer-card-control[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.winer-card-control:focus-visible {
+  outline: 2px solid #d9bf86;
+  outline-offset: 1px;
+}
+
+.winer-card-foot {
+  cursor: pointer;
 }
 
 .winer-card-head {
@@ -873,10 +947,15 @@
 
 .winer-card-name {
   overflow: hidden;
+  padding-right: 24px;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.winer-card--pinned .winer-card-name {
+  padding-right: 52px;
 }
 
 .winer-card-chips {

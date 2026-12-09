@@ -70,6 +70,10 @@ const STRINGS = {
   masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],
   cardNote: ["备注：{text}", "Note: {text}"],
   cardOpen: ["点击查看完整战绩", "Click for their full history"],
+  // The card's controls (card.ts): its pin, and once pinned its close.
+  cardPin: ["固定卡片", "Pin the card"],
+  cardUnpin: ["取消固定", "Unpin"],
+  cardClose: ["关闭", "Close"],
   rankedRecord: [
     "{queue} {rank} · {games} 场，胜率 {rate}",
     "{queue} {rank}: {games} games, {rate} won",

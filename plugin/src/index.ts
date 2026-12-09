@@ -103,6 +103,7 @@ export class Controller {
     this.card = new HoverCard(
       this.doc,
       () => this.doc.documentElement.dataset.winerOwner === this.context,
+      { language: () => this.state.settings?.general.language ?? "zh-CN" },
     );
   }
 
@@ -155,7 +156,7 @@ export class Controller {
 
   render(): void {
     if (!this.owns()) {
-      this.card.hide();
+      this.card.close();
       return;
     }
     this.#render();

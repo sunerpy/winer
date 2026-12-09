@@ -401,6 +401,12 @@ export function seatCard(
 
 /** What a seat's card shows, so an unchanged card is not drawn again: the line's own key, and who
  *  the player is. */
+/** Whose card a seat's is, across its row being drawn again: its cell, else its player. */
+function seatId(seat: Seat): string | undefined {
+  if (seat.cellId !== null && seat.cellId !== undefined) return `cell:${seat.cellId}`;
+  return seat.puuid ? `player:${seat.puuid}` : undefined;
+}
+
 function cardKey(seat: Seat, language: Language, side: Side | null): string {
   const summary = summaryOf(seat);
   return [
@@ -586,6 +592,7 @@ export function decorateRows(root: ParentNode, view: ChampSelectView, language: 
         cardKey(seat, language, view.side),
         () => seatCard(seat, language, view.side) ?? h("div"),
         row,
+        seatId(seat),
       );
     else clearCard(line);
   });
@@ -632,6 +639,7 @@ export function panelRows(
             cardKey(seat, language, view.side),
             () => seatCard(seat, language, view.side) ?? h("div"),
             element,
+            seatId(seat),
           );
         return element;
       };
