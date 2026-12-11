@@ -43,14 +43,14 @@ describe("match details", () => {
     await panel(game);
     const theirs = screen.getByRole("region", { name: "敌方 · 红色方" });
     const [row, other] = within(theirs).getAllByRole("listitem");
-    const column = within(row as HTMLElement).getByText("WeGame 记录").parentElement as HTMLElement;
-    expect(column).toHaveTextContent("WeGame 记录234 场51%");
-    expect(column).toHaveAttribute("title", "数据来自 WeGame：234 场 120 胜");
-    const none = within(other as HTMLElement).getByText("WeGame 记录").parentElement as HTMLElement;
-    expect(none).toHaveTextContent("WeGame 记录—");
-    expect(none).toHaveAttribute("title", "WeGame 记录：本局查询已达上限");
+    const column = within(row as HTMLElement).getByText("WeGame 生涯").parentElement as HTMLElement;
+    expect(column).toHaveTextContent("WeGame 生涯234 场51%");
+    expect(column).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：234 场 120 胜");
+    const none = within(other as HTMLElement).getByText("WeGame 生涯").parentElement as HTMLElement;
+    expect(none).toHaveTextContent("WeGame 生涯—");
+    expect(none).toHaveAttribute("title", "WeGame 生涯：本局查询已达上限");
     expect(
-      within(theirs).getAllByText("WeGame 记录"),
+      within(theirs).getAllByText("WeGame 生涯"),
       "only where the source has something to say",
     ).toHaveLength(2);
   });

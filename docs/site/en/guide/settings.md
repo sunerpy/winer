@@ -181,12 +181,11 @@ The rating scheme, custom tiers, roast titles and the basis of every rating: see
 ### Experimental
 
 **WeGame career figures** (off by default): in champ select for your team, and in the game for all
-ten, each player's games and win rate with their champion as WeGame records them, such as
-`WeGame record 3000 games 45%`; on hover, WeGame's games and wins, and that the figures come from
-WeGame. Which games WeGame counts there has not been checked against the WeGame client's champion
-page yet, so the figures are called WeGame's record rather than a career. In the client's champ
-select, WeGame's record takes the place of the champion's recent games where there is one, and those
-move into the card; the match details panel gets a WeGame record column.
+ten, each player's career games and win rate with their champion as WeGame counts them, such as
+`WeGame career 3000 games 45%`; on hover, WeGame's games and wins. WeGame **does not count ARAM**
+there, so a champion played mostly in ARAM shows far fewer games than 掌盟's 我的英雄, which does.
+In the client's champ select, WeGame's career takes the place of the champion's recent games where
+there is one, and those move into the card; the match details panel gets a WeGame career column.
 
 Turning it on first shows what it risks, and it comes on once you confirm:
 
@@ -224,7 +223,7 @@ Turning it on first shows what it risks, and it comes on once you confirm:
     not do; nothing goes to WeGame for 30 minutes, then it resumes by itself.
   - **WeGame's API changed: off for this run**: WeGame refused the form of the requests; nothing more
     is asked this run. Update winer; it tries again after a restart.
-- Where there are no figures, the item reads `WeGame record —`, and on hover says why: loading, the
+- Where there are no figures, the item reads `WeGame career —`, and on hover says why: loading, the
   player hides their record, WeGame has no such player, more than one has the name, this game's
   lookups have run out, or not read. With the login expired or paused nothing shows; the reason is
   in the status here.

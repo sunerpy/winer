@@ -949,23 +949,23 @@ describe("the team board's picks, mastery and ranked records", () => {
       within(
         screen.getByRole("button", { name: `查看 ${name}#1 的战绩` }).closest("li") as HTMLElement,
       );
-    const career = row("ann").getByText("WeGame 记录 3000 场").parentElement as HTMLElement;
-    expect(career).toHaveAttribute("title", "数据来自 WeGame：3000 场 1350 胜");
+    const career = row("ann").getByText("WeGame 生涯 3000 场").parentElement as HTMLElement;
+    expect(career).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：3000 场 1350 胜");
     expect(within(career).getByText("45%")).toBeInTheDocument();
     expect(
       career.compareDocumentPosition(row("ann").getByText("其中安妮 2 场")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
       "before the champion's recent games",
     ).toBeTruthy();
-    expect(row("bo").getByText("WeGame 记录 —")).toHaveAttribute(
+    expect(row("bo").getByText("WeGame 生涯 —")).toHaveAttribute(
       "title",
-      "WeGame 记录：对方隐藏了战绩",
+      "WeGame 生涯：对方隐藏了战绩",
     );
-    const few = row("cy").getByText("WeGame 记录 3 场").parentElement as HTMLElement;
+    const few = row("cy").getByText("WeGame 生涯 3 场").parentElement as HTMLElement;
     expect(few, "three games say little: their count alone").toHaveTextContent(
-      /^WeGame 记录 3 场$/,
+      /^WeGame 生涯 3 场$/,
     );
-    expect(few).toHaveAttribute("title", "数据来自 WeGame：3 场 3 胜 · 本赛季 9 场 4 胜");
+    expect(few).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：3 场 3 胜 · 本赛季 9 场 4 胜");
     expect(row("di").queryByText(/WeGame/), "the source off: nothing").toBeNull();
   });
 

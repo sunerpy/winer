@@ -26,9 +26,9 @@ const STRINGS = {
   pickGames: ["本英雄 {games}场", "This champ {games}"],
   pickNone: ["本英雄 近{n}场未用", "This champ: none in {n}"],
   masteryLevel: ["熟练 {level}级", "Mastery {level}"],
-  // The experimental WeGame source's record of the champion, in the pick's place: its label one
-  // string, so it can change without code once WeGame's count is confirmed.
-  careerLabel: ["WeGame记录", "WeGame record"],
+  // The experimental WeGame source's career with the champion, in the pick's place: WeGame counts
+  // no ARAM (the owner's check, 2026-12-11), which the card says.
+  careerLabel: ["WeGame生涯", "WeGame career"],
   careerGames: ["{label} {games}场", "{label} {games}"],
   masteryZero: ["熟练 0", "Mastery 0"],
   // The kind of game a recent form is read within, after its count: `近20场大乱斗里`.
@@ -52,8 +52,8 @@ const STRINGS = {
   cardPickSome: [" {games} 场 · {wins}胜{losses}负", " {games} games · {wins}W {losses}L"],
   cardPickNone: ["没玩过", " none"],
   cardCareerSub: [
-    "数据来自 WeGame：{games} 场 · {wins}胜{losses}负",
-    "From WeGame: {games} games · {wins}W {losses}L",
+    "不含大乱斗：{games} 场 · {wins}胜{losses}负",
+    "ARAM not counted: {games} games · {wins}W {losses}L",
   ],
   cardMastery: ["熟练度", "Mastery"],
   cardMasteryLevel: ["{level}级", "Level {level}"],

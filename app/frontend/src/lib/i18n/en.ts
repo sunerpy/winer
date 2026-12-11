@@ -266,9 +266,9 @@ export const en: Record<MessageKey, string> = {
   "live.masteryNone": "Mastery 0",
   "live.masteryHint": "Level {level}, {points} points, last played {when}",
   "live.masteryHintNever": "No mastery with {champion} on this account yet",
-  "live.career": "WeGame record",
+  "live.career": "WeGame career",
   "live.careerGames": "{games} games",
-  "live.careerHint": "From WeGame: {games} games, {wins} wins",
+  "live.careerHint": "WeGame career, ARAM not counted: {games} games, {wins} wins",
   "live.careerSeason": "this season {games} games, {wins} wins",
   "live.careerReason": "{label}: {reason}",
   "live.career.loading": "loading",
@@ -735,7 +735,7 @@ export const en: Record<MessageKey, string> = {
   "settings.experimental": "Experimental",
   "wegame.title": "WeGame career figures",
   "wegame.about":
-    "In champ select (your team) and in the game (all ten), each player's games and win rate with their champion as WeGame records them. You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
+    "In champ select (your team) and in the game (all ten), each player's career games and win rate with their champion as WeGame counts them (ARAM not counted). You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
   "wegame.risk":
     "This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer to call WeGame's web API and read the champion games of the players in your games. The API is not public, and Tencent may change or limit it at any time; the Tencent Games licence and service agreement does not allow third-party tools to connect to Tencent's systems without authorisation, and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's last renewal of it, and goes when you log out or turn this off (when its files are in use, at winer's next start, and it is not used again before that).",
   "wegame.switchHint": "Off by default",

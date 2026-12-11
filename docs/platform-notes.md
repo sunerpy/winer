@@ -528,11 +528,12 @@ from these field names with made-up values.
   shown.
 - Both players were in area 4, one of GZ100's (`4, 8, 11, 15, 24, 25`, after LeagueAkari's platform
   table).
-- **What `total` and `wins` count is not confirmed yet**: they have not been set against the WeGame
-  client's champion page. The owner, level 368 and mostly ARAM, had 20 games at most with any
-  champion; the teammate 234 with a jungler: it may count the Rift alone. So the figures are labelled
-  WeGame 记录 (WeGame record), with a hover saying they come from WeGame, each one string in the
-  window's and the plugin's catalogs, to change without code once checked.
+- **`total` and `wins` do not count ARAM** (the owner's check, 2026-12-11): the owner's Lillia read
+  2 games here and 73 (60%) in 掌盟's 我的英雄, whose footnote says it counts every mode but bots and
+  custom games since 2013-10. WeGame's own 我的英雄 page shows the same `total` as 场次, and its
+  scripts (helper v2, 100 chunks read 2026-12-09) have no other per-champion call and no mode field.
+  The figures are labelled WeGame 生涯 (WeGame career), the hover saying ARAM is not counted. Whether
+  other modes (URF, Arena) count is not checked.
 - The code for a player who hides their record was not seen: an unknown code counts as a failure
   (读取失败, asked again after five minutes).
 

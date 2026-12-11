@@ -143,7 +143,7 @@ function careerOf(seat: Seat): Career | null {
   return seat.career?.state === "found" ? seat.career : null;
 }
 
-/** `WeGame记录 3000场 45%`, in the pick's place; under five games the count alone. */
+/** `WeGame生涯 3000场 45%`, in the pick's place; under five games the count alone. */
 function careerPill(career: Career, language: Language): HTMLElement {
   const games = textWith(language, "careerGames", {
     label: text(language, "careerLabel"),
@@ -394,7 +394,7 @@ function contextChips(seat: Seat, language: Language, side: Side | null): (HTMLE
 
 /** `[峡谷公务员] [近48场 60%] [KDA 3.2]` as pills; once the seat has a champion the figures are its:
  *  `[峡谷公务员] [本英雄 8场 63%] [熟练 32级]`, WeGame's record in the pick's place where it has one
- *  (`[WeGame记录 3000场 45%]`, the pick then in the card). The note's tag, the side and the party go between the
+ *  (`[WeGame生涯 3000场 45%]`, the pick then in the card). The note's tag, the side and the party go between the
  *  first figure and the second: the row has 220px (`style.css`), so the tier and the first figure
  *  always show, and what does not fit is cut with an ellipsis. All of it is in the player's card
  *  (`seatCard`). */

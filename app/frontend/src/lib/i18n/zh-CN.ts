@@ -260,9 +260,9 @@ export const zhCN = {
   // The experimental WeGame source's figures for the seat's champion. Which games WeGame counts is
   // not confirmed yet (docs/platform-notes.md): the label and the hover say only where they come
   // from, each one string, so either can change without code.
-  "live.career": "WeGame 记录",
+  "live.career": "WeGame 生涯",
   "live.careerGames": "{games} 场",
-  "live.careerHint": "数据来自 WeGame：{games} 场 {wins} 胜",
+  "live.careerHint": "WeGame 生涯（不含大乱斗）：{games} 场 {wins} 胜",
   "live.careerSeason": "本赛季 {games} 场 {wins} 胜",
   "live.careerReason": "{label}：{reason}",
   "live.career.loading": "读取中",
@@ -707,7 +707,7 @@ export const zhCN = {
   "settings.experimental": "实验功能",
   "wegame.title": "WeGame 生涯数据",
   "wegame.about":
-    "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 记录的场次和胜率。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
+    "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
   "wegame.risk":
     "这是实验功能。打开后，winer 会用你在 winer 里登录的 WeGame 账号，调用 WeGame 网页版的接口，查询对局中玩家的英雄场次数据。这些接口不是公开接口，腾讯可能随时修改或限制；《腾讯游戏许可及服务协议》不允许未经授权的第三方工具接入腾讯的系统，使用本功能带来的账号风险由你自己承担。winer 不保存你的 QQ 或微信密码，登录信息只留在本机的独立浏览器数据里，从 WeGame 最后一次续期起保留 30 天，点「退出登录」或关掉这个功能即删除（文件正被占用时在下次启动 winer 时删除，在那之前也不会再被使用）。",
   "wegame.switchHint": "默认关闭",

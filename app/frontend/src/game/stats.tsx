@@ -302,7 +302,7 @@ function careerReason(career: Exclude<CareerLookup, { state: "found" }>, t: Tran
 }
 
 /** WeGame's record of the champion on a seat (the experimental source, 设置 › 实验功能):
- *  `WeGame 记录 3000 场` with the win rate from five games on, WeGame's own counts on hover; where
+ *  `WeGame 生涯 3000 场` with the win rate from five games on, WeGame's own counts on hover; where
  *  there is none, a dash, and why on hover. The 对局 page's rows put it before the champion's
  *  recent games. */
 export function CareerItem({ career }: { career: CareerLookup }) {

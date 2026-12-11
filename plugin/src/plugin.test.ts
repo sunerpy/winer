@@ -451,23 +451,23 @@ describe("team", () => {
     decorateRows(document, view([found, few, hidden]), "zh-CN");
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(lines.map((line) => line.textContent)).toEqual([
-      "人形防御塔WeGame记录 3000场 45%熟练 24级",
-      "人形防御塔WeGame记录 3场熟练 24级",
+      "人形防御塔WeGame生涯 3000场 45%熟练 24级",
+      "人形防御塔WeGame生涯 3场熟练 24级",
       "人形防御塔本英雄 8场 63%熟练 24级",
     ]);
     // The recent games with the champion go to the card, after which WeGame's record.
     expect(tiles(seatCard(found, "zh-CN", null, now)).slice(2)).toEqual([
       ["本英雄", "63%", "近20场里 8 场 · 5胜3负"],
-      ["WeGame记录", "45%", "数据来自 WeGame：3000 场 · 1350胜1650负"],
+      ["WeGame生涯", "45%", "不含大乱斗：3000 场 · 1350胜1650负"],
       ["熟练度", "24级", "41.2万 · 3 天前"],
     ]);
     expect(tiles(seatCard(few, "en", null, now))[3]).toEqual([
-      "WeGame record",
+      "WeGame career",
       "3 games",
-      "From WeGame: 3 games · 3W 0L",
+      "ARAM not counted: 3 games · 3W 0L",
     ]);
     expect(tiles(seatCard(hidden, "zh-CN", null, now)).map((tile) => tile[0])).not.toContain(
-      "WeGame记录",
+      "WeGame生涯",
     );
     expect(lineKey(found, "zh-CN"), "WeGame's answer rewrites the line").not.toBe(
       lineKey(picked, "zh-CN"),

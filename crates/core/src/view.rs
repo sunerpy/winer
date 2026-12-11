@@ -389,9 +389,9 @@ pub struct Seat {
 pub enum CareerLookup {
     /// Queued, or being asked.
     Loading,
-    /// WeGame's figures. Which games they count is not confirmed yet (`docs/platform-notes.md`),
-    /// so the window calls them WeGame's record. The season's are always absent: WeGame answered
-    /// zero for every champion seen (2026-12-08).
+    /// WeGame's figures, which count no ARAM (`docs/platform-notes.md`): the window calls them
+    /// WeGame's career and says so. The season's are always absent: WeGame answered zero for every
+    /// champion seen (2026-12-08).
     Found {
         total: u32,
         wins: u32,
