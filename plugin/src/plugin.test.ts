@@ -141,6 +141,14 @@ describe("state", () => {
 });
 
 /** A card's four figures: each tile's label, big figure and line under it. */
+/** The lines of the tile `index`'s sub, where it is one of whole parts (`winer-card-sub--wrap`):
+ *  each part shows whole, pinned or not. */
+function subLines(card: HTMLElement | null, index: number): string[] | null {
+  const sub = card?.querySelectorAll(".winer-card-tile")[index]?.querySelector(".winer-card-sub");
+  if (!sub?.classList.contains("winer-card-sub--wrap")) return null;
+  return [...sub.querySelectorAll(":scope > span")].map((part) => part.textContent ?? "");
+}
+
 function tiles(card: HTMLElement | null): string[][] {
   return [...(card?.querySelectorAll(".winer-card-tile") ?? [])].map((tile) =>
     [...tile.children].map((part) => part.textContent ?? ""),
@@ -460,29 +468,34 @@ describe("team", () => {
     // The recent games with the champion go to the card, after which WeGame's record.
     expect(tiles(seatCard(found, "zh-CN", null, now)).slice(2)).toEqual([
       ["本英雄", "63%", "近20场里 8 场 · 5胜3负"],
-      ["WeGame生涯", "45%", "不含大乱斗：3000 场 · 1350胜1650负"],
+      ["WeGame生涯", "45%", "不含大乱斗 3000场1350胜1650负"],
       ["熟练度", "24级", "41.2万 · 3 天前"],
     ]);
     expect(tiles(seatCard(few, "en", null, now))[3]).toEqual([
       "WeGame career",
       "3 games",
-      "ARAM not counted: 3 games · 3W 0L",
+      "No ARAM: 33W 0L",
     ]);
+    // Two whole lines, the same pinned or not: never cut with an ellipsis.
+    expect(subLines(seatCard(found, "zh-CN", null, now), 3)).toEqual([
+      "不含大乱斗 3000场",
+      "1350胜1650负",
+    ]);
+    expect(subLines(seatCard(few, "en", null, now), 3)).toEqual(["No ARAM: 3", "3W 0L"]);
     // No figures: the card says why, a login to make again first of all.
     expect(tiles(seatCard(hidden, "zh-CN", null, now))[3]).toEqual([
       "WeGame生涯",
       "—",
       "对方隐藏了战绩",
     ]);
-    expect(tiles(seatCard(expired, "zh-CN", null, now))[3]).toEqual([
-      "WeGame生涯",
-      "—",
-      "登录已失效：在 winer 的 设置 › 实验功能 重新登录",
+    expect(subLines(seatCard(hidden, "zh-CN", null, now), 3)).toEqual(["对方隐藏了战绩"]);
+    expect(subLines(seatCard(expired, "zh-CN", null, now), 3)).toEqual([
+      "登录已失效",
+      "去 winer 设置重新登录",
     ]);
-    expect(tiles(seatCard(expired, "en", null, now))[3]).toEqual([
-      "WeGame career",
-      "—",
-      "Login expired: log in again in winer's Settings › Experimental",
+    expect(subLines(seatCard(expired, "en", null, now), 3)).toEqual([
+      "Login expired",
+      "see winer's Settings",
     ]);
     expect(
       tiles(seatCard(picked, "zh-CN", null, now)).map((tile) => tile[0]),

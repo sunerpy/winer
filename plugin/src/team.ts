@@ -154,12 +154,24 @@ function careerPill(career: Career, language: Language): HTMLElement {
   return pill(rateTone(ratio), `${games} ${percent(ratio)}`);
 }
 
+/** A tile's sub of whole lines: each part breaks only from the next, never inside, and is cut by
+ *  no ellipsis, pinned or not (`style.css`, `.winer-card-sub--wrap`; the owner asked, 2026-12-11). */
+function lines(...parts: string[]): HTMLElement {
+  const sub = h("span", { class: "winer-card-sub winer-card-sub--wrap" });
+  parts.forEach((part, index) => {
+    if (index > 0) sub.append(h("wbr"));
+    sub.append(h("span", {}, part));
+  });
+  return sub;
+}
+
 /** The card's WeGame tile where there are no figures: a dash, and why (an expired login above all,
  *  which the owner took for the feature missing, 2026-12-11). */
 function careerWhyTile(seat: Seat, language: Language): HTMLElement | null {
   const career = seat.career;
   if (!career || career.state === "found") return null;
-  return tile(text(language, "careerLabel"), "—", text(language, `careerWhy_${career.state}`));
+  const why = text(language, `careerWhy_${career.state}`).split("|");
+  return tile(text(language, "careerLabel"), "—", lines(...why));
 }
 
 /** The card's WeGame tile: the win rate from five games on, else the count, and where the
@@ -171,15 +183,19 @@ function careerTile(career: Career, language: Language): HTMLElement {
     losses: career.total - career.wins,
   };
   const label = text(language, "careerLabel");
-  const sub = textWith(language, "cardCareerSub", counts);
+  const sub = () =>
+    lines(
+      textWith(language, "cardCareerScope", counts),
+      textWith(language, "cardCareerRecord", counts),
+    );
   if (career.total < TELLING_GAMES)
     return tile(
       label,
       textWith(language, career.total === 1 ? "cardPickGame" : "cardPickGames", counts),
-      sub,
+      sub(),
     );
   const ratio = winRate(career.wins, career.total);
-  return tile(label, percent(ratio), sub, rateClass(ratio));
+  return tile(label, percent(ratio), sub(), rateClass(ratio));
 }
 
 /** `熟练 32级`; `熟练 0` where the player has never earned a point with the champion. */
