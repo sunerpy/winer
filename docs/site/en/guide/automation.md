@@ -321,4 +321,7 @@ A live preview shows what one press types, with your own recent form.
 - **Take wishlist champions**: in ARAM and Hextech ARAM, takes a bench champion that ranks above the
   one you hold on the wishlist, at once and without the cooldown. The **Wishlist** holds up to 20
   champions, the earlier the better; while you hold a champion that is not on it, any wishlist
-  champion is better.
+  champion is better. A swap that does not go through is tried again at once, four times at most,
+  and counts only once the session shows the champion in your hand. Nothing is taken before you are
+  dealt a champion; once you change the one you hold yourself (a reroll, a bench click in winer or
+  the client, a trade), winer takes no more wishlist champions for the rest of that champ select.

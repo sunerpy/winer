@@ -381,6 +381,12 @@ struct Live {
     /// champ select and wishlist automation stays off.
     bench_yielded: bool,
     bench_game_id: Option<i64>,
+    /// The champion in hand as the last session showed it: a change outside a pending swap is the
+    /// player's (a reroll, a bench click, a trade), from the first change on.
+    bench_held: Option<i64>,
+    /// The last swap winer confirmed by reading the session back, until the event stream shows it:
+    /// a session sent before it landed may still come, the champion given away in hand.
+    bench_landed: Option<BenchPending>,
     /// Invalidates an older asynchronous swap after a manual choice or champ-select reset.
     bench_generation: u64,
     /// What winer keeps in the chat presence: the disguised rank and the remembered status.
@@ -433,6 +439,8 @@ impl Live {
         self.automatic_bench = None;
         self.bench_yielded = false;
         self.bench_game_id = None;
+        self.bench_held = None;
+        self.bench_landed = None;
         self.bench_generation = self.bench_generation.wrapping_add(1);
         self.recommend = None;
         self.trade_watch = crate::comeback::TradeWatch::default();
@@ -449,6 +457,8 @@ impl Live {
             self.automatic_bench = None;
             self.bench_yielded = false;
             self.bench_game_id = Some(session.game_id);
+            self.bench_held = None;
+            self.bench_landed = None;
             self.bench_generation = self.bench_generation.wrapping_add(1);
         }
         let offered: HashSet<i64> = session
@@ -468,17 +478,32 @@ impl Live {
         if held <= 0 {
             return;
         }
-        let manual = match self.bench_pending {
-            Some(pending) if held == pending.champion => {
+        let manual = match (self.bench_pending, self.bench_landed) {
+            (Some(pending), _) if held == pending.champion => {
                 self.automatic_bench = Some(held);
                 false
             }
-            Some(pending) => held != pending.held_before,
-            None => self
-                .automatic_bench
-                .is_some_and(|automatic| held != automatic),
+            (Some(pending), _) => held != pending.held_before,
+            // Sent before the swap winer confirmed landed: nothing the player did.
+            (None, Some(landed)) if held == landed.held_before => return,
+            (None, Some(landed)) if held == landed.champion => {
+                self.automatic_bench = Some(held);
+                self.bench_landed = None;
+                false
+            }
+            (None, _) => match self.automatic_bench {
+                Some(automatic) => held != automatic,
+                None => self.bench_held.is_some_and(|before| before != held),
+            },
         };
+        self.bench_held = Some(held);
         if manual {
+            info!(
+                held,
+                automatic = ?self.automatic_bench,
+                pending = ?self.bench_pending.map(|pending| pending.champion),
+                "the champion in hand changed by hand: no more wishlist swaps this champ select"
+            );
             self.bench_yielded = true;
             self.bench_pending = None;
             self.bench_generation = self.bench_generation.wrapping_add(1);
@@ -2402,6 +2427,13 @@ impl Service {
             let Some(session) = live.champ_select.as_ref() else {
                 return;
             };
+            // Not before the player holds a champion: the deal comes first.
+            let held_before = session
+                .local_player()
+                .map_or(0, |player| player.champion_id);
+            if held_before <= 0 {
+                return;
+            }
             let Some(champion) = automation::bench_pick(session, wishlist) else {
                 return;
             };
@@ -2411,13 +2443,12 @@ impl Service {
             let pending = BenchPending {
                 game_id: session.game_id,
                 champion,
-                held_before: session
-                    .local_player()
-                    .map_or(0, |player| player.champion_id),
+                held_before,
                 generation: live.bench_generation.wrapping_add(1),
             };
             live.bench_generation = pending.generation;
             live.bench_pending = Some(pending);
+            live.bench_landed = None;
             pending
         };
 
@@ -2514,6 +2545,10 @@ impl Service {
                             if held == pending.champion {
                                 live.automatic_bench = Some(pending.champion);
                                 live.bench_pending = None;
+                                // The stream may still bring a session from before: the champion
+                                // is not asked for again, nor its absence taken for the player's.
+                                live.swaps.insert(pending.champion, u8::MAX);
+                                live.bench_landed = Some(pending);
                                 drop(live);
                                 service.notice(NoticeKind::Swapped {
                                     champion_id: pending.champion,
@@ -4731,8 +4766,8 @@ mod tests {
 
     // Champ select automation.
 
-    fn aram_bench(held: i64, bench: &[i64]) -> ChampSelectSession {
-        serde_json::from_value(json!({
+    fn aram_bench_json(held: i64, bench: &[i64]) -> serde_json::Value {
+        json!({
             "gameId": 7,
             "queueId": 450,
             "localPlayerCellId": 0,
@@ -4742,14 +4777,29 @@ mod tests {
                 .iter()
                 .map(|champion| json!({"championId": champion}))
                 .collect::<Vec<_>>()
-        }))
-        .unwrap()
+        })
+    }
+
+    fn aram_bench(held: i64, bench: &[i64]) -> ChampSelectSession {
+        serde_json::from_value(aram_bench_json(held, bench)).unwrap()
     }
 
     fn bench_client(session: ChampSelectSession) -> Client {
-        let credentials = Credentials::new(1, "t");
+        bench_client_on(Credentials::new(1, "t"), false, session)
+    }
+
+    /// An ARAM champ select's client: at `credentials`, over plain HTTP when `plain` (a stand-in).
+    fn bench_client_on(
+        credentials: Credentials,
+        plain: bool,
+        session: ChampSelectSession,
+    ) -> Client {
         Client {
-            lcu: Lcu::new(&credentials).unwrap(),
+            lcu: if plain {
+                Lcu::plain(&credentials).unwrap()
+            } else {
+                Lcu::new(&credentials).unwrap()
+            },
             credentials,
             platform_id: String::new(),
             data: Arc::new(Mutex::new(Some(Arc::new(GameData {
@@ -4839,9 +4889,94 @@ mod tests {
         let live = lock(&client.live);
         assert!(live.bench_yielded, "the manual change is remembered");
         assert_eq!(
-            live.swaps.get(&10),
-            None,
+            live.bench_pending, None,
             "after the player replaces an automatically taken champion, their manual choice wins"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_sent_before_a_confirmed_swap_landed_is_not_taken_for_a_choice_made_by_hand()
+    {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            (CHAMP_SELECT.into(), aram_bench_json(10, &[99]).to_string()),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+
+        service.automate(&client);
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        // The stream then brings a session sent before the swap landed: 99 still in hand.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        {
+            let live = lock(&client.live);
+            assert!(!live.bench_yielded, "the player did nothing");
+            assert_eq!(live.bench_pending, None, "and 10 is not asked for again");
+        }
+        service.on_champ_select(&client, Some(aram_bench(10, &[99])));
+        assert!(!lock(&client.live).bench_yielded);
+        // Then the player takes 42 themselves.
+        service.on_champ_select(&client, Some(aram_bench(42, &[10, 99])));
+        let live = lock(&client.live);
+        assert!(live.bench_yielded, "now the change is the player's");
+        assert_eq!(live.bench_pending, None);
+        let swaps = lock(&asked)
+            .iter()
+            .filter(|path| path.contains("/bench/swap/"))
+            .count();
+        assert_eq!(swaps, 1, "one swap asked for");
+    }
+
+    #[tokio::test]
+    async fn a_choice_made_by_hand_before_any_automatic_swap_wins_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client(aram_bench(0, &[]));
+        // Dealt 20 at the start: nothing better on the bench.
+        service.on_champ_select(&client, Some(aram_bench(0, &[])));
+        service.on_champ_select(&client, Some(aram_bench(20, &[])));
+        assert_eq!(lock(&client.live).bench_pending, None);
+        assert!(
+            !lock(&client.live).bench_yielded,
+            "the deal is not the player's choice"
+        );
+        // The player rerolls: 42 in hand, 20 on the bench.
+        service.on_champ_select(&client, Some(aram_bench(42, &[20])));
+        let live = lock(&client.live);
+        assert!(live.bench_yielded, "the reroll is the player's choice");
+        assert_eq!(live.bench_pending, None, "20 is not taken back");
+    }
+
+    #[tokio::test]
+    async fn the_champion_dealt_first_is_still_upgraded_from_the_bench() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client(aram_bench(0, &[]));
+        service.on_champ_select(&client, Some(aram_bench(0, &[10])));
+        assert_eq!(
+            lock(&client.live).bench_pending,
+            None,
+            "no swap before the player holds a champion"
+        );
+        service.on_champ_select(&client, Some(aram_bench(42, &[10])));
+        let live = lock(&client.live);
+        assert!(!live.bench_yielded, "dealt 42: not the player's choice");
+        assert_eq!(
+            live.bench_pending
+                .map(|pending| (pending.champion, pending.held_before)),
+            Some((10, 42))
         );
     }
 
