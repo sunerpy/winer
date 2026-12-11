@@ -651,6 +651,13 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   `requestAnimationFrame` never fires: anything the plugin draws waits until the window is shown.
 - `POST /lol-champ-select/v1/session/bench/swap/{id}` answered OK for a champion that was on the
   client's cooldown, sent through the bridge from a page-level mouse click in the client.
+- **An OK swap may move nothing** (the owner's PC, Hextech ARAM, 2026-12-11, build f5016da): twice,
+  8 and 9 s into champ select, winer's automatic swap answered OK four times over 2 s and the
+  session read back showed the champion still on the bench and the old one in hand; the second
+  time the owner's own click on the same champion, 0.7 s after winer gave up, took it at once. It
+  fits the bench's cooldown (above) holding the swap back on the server. From the next build an
+  automatic swap keeps trying every half second for 12 s. How long the cooldown lasts is not
+  measured; the owner's clicks on a champion often came several in a row (2026-12-09).
 - **Pengu Loader 1.2.0-dev (`+dab9d75`) activates through IFEO**, measured on windows-local
   (elevated) on 2026-10-07: `Pengu Loader.exe --install` exits 0 and writes
   `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\LeagueClientUx.exe`

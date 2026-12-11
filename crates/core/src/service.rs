@@ -106,14 +106,20 @@ const FRIENDS_RETRY: Duration = Duration::from_secs(5);
 const MESSAGE_GAP: Duration = Duration::from_millis(350);
 /// Champ select's chat room opens a moment after champ select itself.
 const CHAT_WAIT_ATTEMPTS: u32 = 10;
-/// An ARAM bench offer is brief and shared by the team. Retry a refused automatic swap promptly,
-/// but stop after a bounded burst so a broken client route is not hammered for the whole select.
-const BENCH_TRIES: u8 = 4;
+/// An ARAM bench offer is brief and shared by the team: an automatic swap is tried again at once,
+/// then every half second, while its champion stays on the bench, for this long at most. The client
+/// answers OK and moves nothing while a champion is on the bench's cooldown: on the owner's PC
+/// (2026-12-11) four tries over 2 s did so, 8–9 s into champ select, and the owner's own click on
+/// the champion 0.7 s later took it.
+const BENCH_WINDOW: Duration = Duration::from_secs(12);
 const BENCH_RETRIES: [Duration; 3] = [
     Duration::from_millis(75),
     Duration::from_millis(150),
     Duration::from_millis(300),
 ];
+const BENCH_PACE: Duration = Duration::from_millis(500);
+/// In `swaps`: the champion is given up on while it stays on the bench (taken, or its window spent).
+const BENCH_DONE: u8 = u8::MAX;
 /// A successful HTTP answer is not proof that the champion moved. Give the champ-select session a
 /// moment to show the result, as automated picks and bans do below.
 const BENCH_READS: [Duration; 3] = [
@@ -2437,7 +2443,7 @@ impl Service {
             let Some(champion) = automation::bench_pick(session, wishlist) else {
                 return;
             };
-            if live.swaps.get(&champion).copied().unwrap_or_default() >= BENCH_TRIES {
+            if live.swaps.get(&champion) == Some(&BENCH_DONE) {
                 return;
             }
             let pending = BenchPending {
@@ -2455,7 +2461,8 @@ impl Service {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             let mut last_error = None;
-            for attempt in 0..BENCH_TRIES {
+            let started = tokio::time::Instant::now();
+            for attempt in 0.. {
                 let cached = {
                     let mut live = lock(&client.live);
                     if live.bench_pending != Some(pending) || live.bench_yielded {
@@ -2480,7 +2487,8 @@ impl Service {
                                 Some(true)
                             }
                             Some((_, true)) => {
-                                *live.swaps.entry(pending.champion).or_default() += 1;
+                                let tries = live.swaps.entry(pending.champion).or_default();
+                                *tries = tries.saturating_add(1).min(BENCH_DONE - 1);
                                 Some(false)
                             }
                             _ => {
@@ -2547,7 +2555,7 @@ impl Service {
                                 live.bench_pending = None;
                                 // The stream may still bring a session from before: the champion
                                 // is not asked for again, nor its absence taken for the player's.
-                                live.swaps.insert(pending.champion, u8::MAX);
+                                live.swaps.insert(pending.champion, BENCH_DONE);
                                 live.bench_landed = Some(pending);
                                 drop(live);
                                 service.notice(NoticeKind::Swapped {
@@ -2568,9 +2576,10 @@ impl Service {
                     }
                 }
 
-                if let Some(wait) = BENCH_RETRIES.get(usize::from(attempt)) {
-                    sleep(*wait).await;
+                if started.elapsed() >= BENCH_WINDOW {
+                    break;
                 }
+                sleep(BENCH_RETRIES.get(attempt).copied().unwrap_or(BENCH_PACE)).await;
             }
 
             let failed = {
@@ -2578,6 +2587,8 @@ impl Service {
                 let current = live.bench_pending == Some(pending) && !live.bench_yielded;
                 if current {
                     live.bench_pending = None;
+                    // Not tried again while it stays on the bench.
+                    live.swaps.insert(pending.champion, BENCH_DONE);
                 }
                 current
             };
@@ -4834,16 +4845,29 @@ mod tests {
         let client = bench_client(aram_bench(99, &[10]));
         let mut events = service.subscribe();
 
+        let started = tokio::time::Instant::now();
         service.automate(&client);
-        let failed = next_notice(&mut events).await;
+        let failed = tokio::time::timeout(BENCH_WINDOW * 2, async {
+            loop {
+                if let Ok(Event::Notice(notice)) = events.recv().await {
+                    return notice.kind;
+                }
+            }
+        })
+        .await
+        .ok();
         assert!(
             matches!(failed, Some(NoticeKind::Failed { ref action, .. }) if action == "swap"),
-            "the stand-in client eventually refuses the swap: {failed:?}"
+            "the stand-in client keeps refusing the swap: {failed:?}"
+        );
+        assert!(
+            started.elapsed() >= BENCH_WINDOW,
+            "tried for the whole window, not one burst"
         );
         assert_eq!(
             lock(&client.live).swaps.get(&10),
-            Some(&BENCH_TRIES),
-            "the wished champion is still on the bench, so a transient failure gets its bounded retry burst"
+            Some(&BENCH_DONE),
+            "given up on while it stays on the bench"
         );
     }
 
@@ -4892,6 +4916,83 @@ mod tests {
             live.bench_pending, None,
             "after the player replaces an automatically taken champion, their manual choice wins"
         );
+    }
+
+    /// A stand-in for the client whose session answers `before` to its first `reads` reads, then
+    /// `after`; every bench swap answers OK. Keeps how many reads and swaps were asked for.
+    fn bench_stand_in(
+        reads: usize,
+        before: String,
+        after: String,
+    ) -> (Credentials, Arc<Mutex<(usize, usize)>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
+        let counts = Arc::new(Mutex::new((0, 0)));
+        let seen = counts.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let body = if path.contains("/bench/swap/") {
+                    lock(&seen).1 += 1;
+                    "{}".to_owned()
+                } else {
+                    let mut seen = lock(&seen);
+                    seen.0 += 1;
+                    if seen.0 <= reads {
+                        before.clone()
+                    } else {
+                        after.clone()
+                    }
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (credentials, counts)
+    }
+
+    #[tokio::test]
+    async fn a_swap_the_bench_cooldown_holds_back_is_tried_until_it_lands() {
+        // The owner's PC (2026-12-11): four swaps over 2 s answered OK and moved nothing, and the
+        // owner's own click 0.7 s later took the champion. Here the bench moves after 15 reads.
+        let (credentials, counts) = bench_stand_in(
+            15,
+            aram_bench_json(99, &[10]).to_string(),
+            aram_bench_json(10, &[99]).to_string(),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+
+        // As the client's session event comes: the bench seen first, then the automation.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        assert!(
+            lock(&counts).1 > 4,
+            "more than the first burst was asked for"
+        );
+        assert_eq!(lock(&client.live).automatic_bench, Some(10));
     }
 
     #[tokio::test]
