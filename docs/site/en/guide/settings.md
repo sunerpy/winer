@@ -216,7 +216,8 @@ Turning it on first shows what it risks, and it comes on once you confirm:
   - **Not logged in**: not yet, or logged out.
   - **Logged in**: lookups go on.
   - **Login expired**: WeGame says the login is no longer valid; **Log in again** to scan the code
-    again. The old login's cookie stays in the window, and only a search for your own Riot ID tells
+    again. A WeGame web login lasts about a day (logged in on 2026-12-09, it had expired by the next
+    noon), and winer cannot renew it for you, so expect to scan again the next day. The old login's cookie stays in the window, and only a search for your own Riot ID tells
     the new login from it, so winer can confirm it only with the client running; until then the
     window stays up.
   - **WeGame wants a check: paused until a time**: WeGame asked for a human check, which winer does
@@ -225,8 +226,9 @@ Turning it on first shows what it risks, and it comes on once you confirm:
     is asked this run. Update winer; it tries again after a restart.
 - Where there are no figures, the item reads `WeGame career —`, and on hover says why: loading, the
   player hides their record, WeGame has no such player, more than one has the name, this game's
-  lookups have run out, or not read. With the login expired or paused nothing shows; the reason is
-  in the status here.
+  lookups have run out, not read, or not logged in, login expired, paused, API changed. The card in
+  the client's champ select has the tile too, with the same reason, such as "Login expired: log in
+  again in winer's Settings › Experimental".
 - How much it asks: only the players of the current champ select (your team) and game; three requests
   a player at most (the full name#tag first, the name when that finds nobody, then the champions),
   30 a game, 2 at a time and 0.6 seconds apart. Each time you log in, up to 5 more searches confirm

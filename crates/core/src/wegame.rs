@@ -661,8 +661,13 @@ impl State {
             return None;
         }
         let mut book = lock(&self.book);
-        if book.status != Some(WegameStatus::LoggedIn) {
-            return None;
+        // Not logged in: every seat says why it has nothing; off (`None`), nothing shows.
+        match book.status? {
+            WegameStatus::LoggedIn => {}
+            WegameStatus::LoggedOut => return Some(CareerLookup::LoggedOut),
+            WegameStatus::Expired => return Some(CareerLookup::Expired),
+            WegameStatus::Paused { .. } => return Some(CareerLookup::Paused),
+            WegameStatus::Incompatible => return Some(CareerLookup::Incompatible),
         }
         Some(match book.players.get(puuid)?.clone() {
             Player::Loading { .. } => CareerLookup::Loading,
@@ -1576,6 +1581,26 @@ mod tests {
 
     // ---- What an answer does to the source ----
 
+    #[test]
+    fn a_seat_says_why_the_source_has_nothing_while_it_is_not_logged_in() {
+        let fake = fake(|_, _| (200, failure(8000120)));
+        let state = source(&fake);
+        let now = Instant::now();
+        assert!(state.set_status(WegameStatus::LoggedOut, now));
+        assert_eq!(state.career("p1", 103), Some(CareerLookup::LoggedOut));
+        assert!(state.set_status(WegameStatus::Incompatible, now));
+        assert_eq!(state.career("p1", 103), Some(CareerLookup::Incompatible));
+        assert!(state.set_status(
+            WegameStatus::Paused {
+                until: 1_800_000_000_000
+            },
+            now
+        ));
+        assert_eq!(state.career("p1", 103), Some(CareerLookup::Paused));
+        assert!(state.stop());
+        assert_eq!(state.career("p1", 103), None, "the feature is off");
+    }
+
     #[tokio::test]
     async fn an_expired_login_stops_every_request_until_the_next_login() {
         let fake = fake(|_, _| (200, failure(8000120)));
@@ -1587,7 +1612,17 @@ mod tests {
         assert!(ran.iter().any(|ran| ran.status_changed));
         assert_eq!(fake.count(), 1, "the queue went with the first answer");
         assert_eq!(state.status(), Some(WegameStatus::Expired));
-        assert_eq!(state.career("p1", 103), None, "nothing shows");
+        assert_eq!(
+            state.career("p1", 103),
+            Some(CareerLookup::Expired),
+            "the seat says why it has nothing"
+        );
+        assert_eq!(
+            state.career("p9", 103),
+            Some(CareerLookup::Expired),
+            "a player not asked for too"
+        );
+        assert_eq!(state.career("p1", 0), None, "no champion yet");
         assert_eq!(state.want(1, "GZ100", &who, now), 0);
         assert_eq!(fake.count(), 1);
         // Logged in again: asked again.

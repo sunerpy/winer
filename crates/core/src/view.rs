@@ -407,6 +407,15 @@ pub enum CareerLookup {
     /// The game's requests ran out before the player's turn.
     OverBudget,
     Failed,
+    /// The source is on, but not logged in: every seat says so, so that the figures' absence is
+    /// not taken for the feature missing (the owner's PC, 2026-12-11, a login expired the day after).
+    LoggedOut,
+    /// WeGame said the login is no longer valid: logged in again in 设置 › 实验功能.
+    Expired,
+    /// WeGame asked for a human check: nothing is asked until the pause ends.
+    Paused,
+    /// WeGame refused the requests' form: off for this run.
+    Incompatible,
 }
 
 /// The experimental WeGame source's login, for 设置 › 实验功能.

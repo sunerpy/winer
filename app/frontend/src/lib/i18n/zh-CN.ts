@@ -271,6 +271,10 @@ export const zhCN = {
   "live.career.ambiguous": "WeGame 里有重名的玩家，无法确定是哪一个",
   "live.career.overBudget": "本局查询已达上限",
   "live.career.failed": "读取失败",
+  "live.career.loggedOut": "未登录，在 设置 › 实验功能 登录 WeGame",
+  "live.career.expired": "登录已失效，在 设置 › 实验功能 重新登录",
+  "live.career.paused": "WeGame 要求验证，暂停中",
+  "live.career.incompatible": "WeGame 接口有变化，本次运行已停用",
   "live.rankedGames": "{n} 场",
   // Champ select's quick phrases (选人快捷语), sent to one teammate from the board.
   "live.phraseFor": "给 {name} 发快捷语",

@@ -154,6 +154,14 @@ function careerPill(career: Career, language: Language): HTMLElement {
   return pill(rateTone(ratio), `${games} ${percent(ratio)}`);
 }
 
+/** The card's WeGame tile where there are no figures: a dash, and why (an expired login above all,
+ *  which the owner took for the feature missing, 2026-12-11). */
+function careerWhyTile(seat: Seat, language: Language): HTMLElement | null {
+  const career = seat.career;
+  if (!career || career.state === "found") return null;
+  return tile(text(language, "careerLabel"), "—", text(language, `careerWhy_${career.state}`));
+}
+
 /** The card's WeGame tile: the win rate from five games on, else the count, and where the
  *  figures come from. */
 function careerTile(career: Career, language: Language): HTMLElement {
@@ -318,6 +326,10 @@ export function seatCard(
   if (pick && pick.window > 0) tiles.push(pickTile(pick, form.family, language));
   const career = careerOf(seat);
   if (career) tiles.push(careerTile(career, language));
+  else {
+    const why = careerWhyTile(seat, language);
+    if (why) tiles.push(why);
+  }
   const mastery = pick?.mastery;
   if (mastery)
     tiles.push(

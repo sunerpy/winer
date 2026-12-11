@@ -939,6 +939,13 @@ describe("the team board's picks, mastery and ranked records", () => {
         career: { state: "found", total: 3, wins: 3, seasonTotal: 9, seasonWins: 4 },
       },
       { ...base, puuid: "di", name: { gameName: "di", tagLine: "1" }, pick },
+      {
+        ...base,
+        puuid: "ed",
+        name: { gameName: "ed", tagLine: "1" },
+        pick,
+        career: { state: "expired" },
+      },
     ];
     render(
       <StoreContext value={store()}>
@@ -967,6 +974,10 @@ describe("the team board's picks, mastery and ranked records", () => {
     );
     expect(few).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：3 场 3 胜 · 本赛季 9 场 4 胜");
     expect(row("di").queryByText(/WeGame/), "the source off: nothing").toBeNull();
+    expect(row("ed").getByText("WeGame 生涯 —")).toHaveAttribute(
+      "title",
+      "WeGame 生涯：登录已失效，在 设置 › 实验功能 重新登录",
+    );
   });
 
   it("colours the champion's win rate from five games on", () => {

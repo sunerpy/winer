@@ -1812,4 +1812,4 @@ wegame: boolean, };
 
 export type WegameStatus = { "state": "loggedOut" } | { "state": "loggedIn" } | { "state": "expired" } | { "state": "paused", until: number, } | { "state": "incompatible" };
 
-export type CareerLookup = { "state": "loading" } | { "state": "found", total: number, wins: number, seasonTotal: number | null, seasonWins: number | null, } | { "state": "hidden" } | { "state": "notFound" } | { "state": "ambiguous" } | { "state": "overBudget" } | { "state": "failed" };
+export type CareerLookup = { "state": "loading" } | { "state": "found", total: number, wins: number, seasonTotal: number | null, seasonWins: number | null, } | { "state": "hidden" } | { "state": "notFound" } | { "state": "ambiguous" } | { "state": "overBudget" } | { "state": "failed" } | { "state": "loggedOut" } | { "state": "expired" } | { "state": "paused" } | { "state": "incompatible" };

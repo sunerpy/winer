@@ -277,6 +277,10 @@ export const en: Record<MessageKey, string> = {
   "live.career.ambiguous": "more than one WeGame player has that name; none is guessed",
   "live.career.overBudget": "this game's lookups have run out",
   "live.career.failed": "not read",
+  "live.career.loggedOut": "not logged in; log in to WeGame in Settings › Experimental",
+  "live.career.expired": "the login expired; log in again in Settings › Experimental",
+  "live.career.paused": "WeGame asked for a check: paused",
+  "live.career.incompatible": "WeGame's API changed: off this run",
   "live.rankedGames": "{n} games",
   // Champ select's quick phrases, sent to one teammate from the board.
   "live.phraseFor": "Send {name} a phrase",

@@ -534,6 +534,12 @@ from these field names with made-up values.
   scripts (helper v2, 100 chunks read 2026-12-09) have no other per-champion call and no mode field.
   The figures are labelled WeGame 生涯 (WeGame career), the hover saying ARAM is not counted. Whether
   other modes (URF, Arena) count is not checked.
+- **A WeGame login lasts about a day** (the owner's PC): logged in on 2026-12-09 at 12:09Z and
+  answered until 13:50Z; the first lookup on 2026-12-10, at 12:46Z, answered `8025004` (expired), as
+  did every one on 2026-12-11. The cookies were still on disk (kept 30 days) and still named the
+  login (`tgp_id`), so winer started as logged in each time. WeGame's helper v2 scripts hold no
+  renewal of the login: it is made again with a code scanned. Not measured: whether winer staying up
+  with the page loaded renews it.
 - The code for a player who hides their record was not seen: an unknown code counts as a failure
   (读取失败, asked again after five minutes).
 

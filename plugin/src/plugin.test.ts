@@ -419,7 +419,7 @@ describe("team", () => {
   });
 
   it("gives the line's champion figure to WeGame's record where there is one", () => {
-    document.body.replaceChildren(partyRows(3));
+    document.body.replaceChildren(partyRows(4));
     const now = Date.now();
     const picked: Seat = {
       ...seat({ state: "ready", ...summary(12, 20, 3) }, 103, {
@@ -448,11 +448,13 @@ describe("team", () => {
       career: { state: "found", total: 3, wins: 3, seasonTotal: null, seasonWins: null },
     };
     const hidden: Seat = { ...picked, career: { state: "hidden" } };
-    decorateRows(document, view([found, few, hidden]), "zh-CN");
+    const expired: Seat = { ...picked, career: { state: "expired" } };
+    decorateRows(document, view([found, few, hidden, expired]), "zh-CN");
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(lines.map((line) => line.textContent)).toEqual([
       "人形防御塔WeGame生涯 3000场 45%熟练 24级",
       "人形防御塔WeGame生涯 3场熟练 24级",
+      "人形防御塔本英雄 8场 63%熟练 24级",
       "人形防御塔本英雄 8场 63%熟练 24级",
     ]);
     // The recent games with the champion go to the card, after which WeGame's record.
@@ -466,9 +468,26 @@ describe("team", () => {
       "3 games",
       "ARAM not counted: 3 games · 3W 0L",
     ]);
-    expect(tiles(seatCard(hidden, "zh-CN", null, now)).map((tile) => tile[0])).not.toContain(
+    // No figures: the card says why, a login to make again first of all.
+    expect(tiles(seatCard(hidden, "zh-CN", null, now))[3]).toEqual([
       "WeGame生涯",
-    );
+      "—",
+      "对方隐藏了战绩",
+    ]);
+    expect(tiles(seatCard(expired, "zh-CN", null, now))[3]).toEqual([
+      "WeGame生涯",
+      "—",
+      "登录已失效：在 winer 的 设置 › 实验功能 重新登录",
+    ]);
+    expect(tiles(seatCard(expired, "en", null, now))[3]).toEqual([
+      "WeGame career",
+      "—",
+      "Login expired: log in again in winer's Settings › Experimental",
+    ]);
+    expect(
+      tiles(seatCard(picked, "zh-CN", null, now)).map((tile) => tile[0]),
+      "the source off",
+    ).not.toContain("WeGame生涯");
     expect(lineKey(found, "zh-CN"), "WeGame's answer rewrites the line").not.toBe(
       lineKey(picked, "zh-CN"),
     );

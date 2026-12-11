@@ -55,6 +55,26 @@ const STRINGS = {
     "不含大乱斗：{games} 场 · {wins}胜{losses}负",
     "ARAM not counted: {games} games · {wins}W {losses}L",
   ],
+  // Why the card's WeGame tile has no figures, by the lookup's state.
+  careerWhy_loading: ["读取中", "Loading"],
+  careerWhy_hidden: ["对方隐藏了战绩", "The player hides their record"],
+  careerWhy_notFound: ["WeGame 里搜不到这名玩家", "WeGame has no such player"],
+  careerWhy_ambiguous: ["WeGame 里有重名的玩家", "More than one WeGame player has the name"],
+  careerWhy_overBudget: ["本局查询已达上限", "This game's lookups ran out"],
+  careerWhy_failed: ["读取失败", "Not read"],
+  careerWhy_loggedOut: [
+    "未登录：在 winer 的 设置 › 实验功能 登录 WeGame",
+    "Not logged in: log in to WeGame in winer's Settings › Experimental",
+  ],
+  careerWhy_expired: [
+    "登录已失效：在 winer 的 设置 › 实验功能 重新登录",
+    "Login expired: log in again in winer's Settings › Experimental",
+  ],
+  careerWhy_paused: ["WeGame 要求验证，暂停中", "WeGame asked for a check: paused"],
+  careerWhy_incompatible: [
+    "WeGame 接口有变化，本次运行已停用",
+    "WeGame's API changed: off this run",
+  ],
   cardMastery: ["熟练度", "Mastery"],
   cardMasteryLevel: ["{level}级", "Level {level}"],
   masteryHintNever: ["这个号还没用这个英雄得过熟练度", "No mastery with this champion yet"],
