@@ -29,7 +29,7 @@ const GRANTS: &str = "/lol-rewards/v1/grants";
 const SETTLE_POLL: Duration = Duration::from_millis(500);
 const SETTLE_POLLS: u32 = 20;
 /// The post-game screen gets a moment first, as before going back to the lobby.
-const AFTER_GAME: Duration = Duration::from_secs(3);
+const AFTER_GAME: Duration = super::AFTER_GAME_WAIT;
 
 /// Where claiming may go on: out of the queue, champ select and the game. The queue is out too,
 /// because the ready check can come at any moment.
@@ -293,6 +293,9 @@ impl Service {
                             failed: report.failed.len() as u32,
                         });
                     }
+                }
+                Err(error) if service.closed_meanwhile(&client).await => {
+                    info!(%error, "rewards not claimed: the client closed");
                 }
                 Err(error) => {
                     warn!(%error, "claiming rewards automatically failed");

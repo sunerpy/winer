@@ -315,6 +315,8 @@ A live preview shows what one press types, with your own recent form.
 - **Return to the lobby**: goes back to the lobby when the game ends, ready to queue again.
 - **Claim rewards automatically**: claims the rewards that need no choice when winer connects to
   the client and after each game. The switch is in [Tools › Rewards](/en/guide/settings#rewards).
+  Both wait 3 s on the post-game screen first; if you close the client meanwhile, neither goes, and
+  nothing is noted as failed.
 
 ## Bench
 

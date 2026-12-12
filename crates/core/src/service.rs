@@ -104,6 +104,14 @@ const FRIENDS_RETRY: Duration = Duration::from_secs(5);
 /// Between team-visible callout lines sent one a message (`CalloutDelivery::Lines`): the gap keeps
 /// the six messages below the chat's burst limit.
 const MESSAGE_GAP: Duration = Duration::from_millis(350);
+/// How long winer gives the post-game screen before going back to the lobby (and, in
+/// `rewards`, before claiming).
+const AFTER_GAME_WAIT: Duration = Duration::from_secs(3);
+/// How long a failed automatic request waits to see whether the client is closing, which takes its
+/// services away first: on the owner's PC (2026-12-07 to 12-12, four times, the client closed from
+/// the post-game screen) both requests failed, and the connection ended 1.1–2.4 s later.
+const CLOSING_WAIT: Duration = Duration::from_secs(5);
+const CLOSING_POLL: Duration = Duration::from_millis(250);
 /// Champ select's chat room opens a moment after champ select itself.
 const CHAT_WAIT_ATTEMPTS: u32 = 10;
 /// An ARAM bench offer is brief and shared by the team: an automatic swap is tried again at once,
@@ -1171,6 +1179,31 @@ impl Service {
         self.current_platform()
             .await
             .is_some_and(|current| current.eq_ignore_ascii_case(platform.trim()))
+    }
+
+    /// Whether `client` is the connection still.
+    fn holds(&self, client: &Client) -> bool {
+        self.inner
+            .client
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .is_some_and(|now| Arc::ptr_eq(&now.live, &client.live))
+    }
+
+    /// After an automatic request to `client` failed: whether the client went within
+    /// [`CLOSING_WAIT`], as it does when the user closes it, rather than refused while it stays.
+    async fn closed_meanwhile(&self, client: &Client) -> bool {
+        let until = tokio::time::Instant::now() + CLOSING_WAIT;
+        loop {
+            if !self.holds(client) {
+                return true;
+            }
+            if tokio::time::Instant::now() >= until {
+                return false;
+            }
+            sleep(CLOSING_POLL).await;
+        }
     }
 
     fn client(&self) -> Result<Client, CoreError> {
@@ -2642,7 +2675,7 @@ impl Service {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             // Give the post-game screen a moment; the user may be reading it.
-            sleep(Duration::from_secs(3)).await;
+            sleep(AFTER_GAME_WAIT).await;
             // Asked again: meanwhile the user may have left, or narrowed the rule.
             if !service.wants_play_again(&client) {
                 return;
@@ -2653,6 +2686,9 @@ impl Service {
                 .await
             {
                 Ok(()) => service.notice(NoticeKind::PlayedAgain),
+                Err(error) if service.closed_meanwhile(&client).await => {
+                    info!(%error, "not back to the lobby: the client closed");
+                }
                 Err(error) => service.notice(NoticeKind::Failed {
                     action: "playAgain".into(),
                     message: error.to_string(),
@@ -4728,6 +4764,91 @@ mod tests {
             "chat had not said: the issuer names the shard"
         );
         assert_eq!(platform_from(" ", None), None);
+    }
+
+    /// A service holding `client` as its connection, going back to the lobby and claiming
+    /// rewards after a game.
+    fn after_game_service(dir: &std::path::Path, client: &Client) -> Service {
+        let service = Service::new(dir.join("settings.json"), Handle::current());
+        let mut settings = service.settings();
+        settings.automation.play_again = true;
+        settings.automation.claim_rewards = true;
+        service.set_settings(settings).unwrap();
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
+        service
+    }
+
+    /// The notices sent within `within`.
+    async fn notices_within(
+        events: &mut broadcast::Receiver<Event>,
+        within: Duration,
+    ) -> Vec<NoticeKind> {
+        let mut kinds = Vec::new();
+        let _ = tokio::time::timeout(within, async {
+            loop {
+                match events.recv().await {
+                    Ok(Event::Notice(notice)) => kinds.push(notice.kind),
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(broadcast::error::RecvError::Closed) => return,
+                }
+            }
+        })
+        .await;
+        kinds
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_client_closing_after_a_game_is_no_failure_of_play_again_or_the_rewards() {
+        // The owner's PC (2026-12-07 to 12-12, four times): the owner closed the client from the
+        // post-game screen; both requests failed 9 s on, and the connection ended 2 s after.
+        let dir = tempfile::tempdir().unwrap();
+        let client = quiet_client(Phase::EndOfGame);
+        let service = after_game_service(dir.path(), &client);
+        let mut events = service.subscribe();
+
+        service.play_again(&client);
+        service.claim_rewards_by_rule(&client, true);
+        let closing = service.clone();
+        tokio::spawn(async move {
+            sleep(AFTER_GAME_WAIT + Duration::from_millis(500)).await;
+            *closing
+                .inner
+                .client
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        });
+        let kinds = notices_within(&mut events, Duration::from_secs(30)).await;
+        assert!(
+            !kinds
+                .iter()
+                .any(|kind| matches!(kind, NoticeKind::Failed { .. })),
+            "the client went: {kinds:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failure_while_the_client_stays_is_still_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let client = quiet_client(Phase::EndOfGame);
+        let service = after_game_service(dir.path(), &client);
+        let mut events = service.subscribe();
+
+        service.play_again(&client);
+        service.claim_rewards_by_rule(&client, true);
+        let kinds = notices_within(&mut events, Duration::from_secs(30)).await;
+        let failed: Vec<&str> = kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                NoticeKind::Failed { action, .. } => Some(action.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(failed.len(), 2, "{kinds:?}");
+        assert!(failed.contains(&"playAgain") && failed.contains(&"claimRewards"));
     }
 
     #[tokio::test]

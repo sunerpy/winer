@@ -649,6 +649,12 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   `sessionStorage` is usable.
 - The page is `visibilityState: hidden` while the client window is minimized or hidden, and then
   `requestAnimationFrame` never fires: anything the plugin draws waits until the window is shown.
+- **Closing the client from the post-game screen** (the owner's PC, four times, 2026-12-07 to
+  12-12): the plugin's bridge dropped about 9 s after the game ended; within the next second
+  `POST /lol-lobby/v2/play-again` answered `500 Game Mode not set` and
+  `GET /lol-rewards/v1/grants?status=PENDING_SELECTION` answered `503 REWARDS_UNAVAILABLE`, and the
+  event socket closed 1.1–2.4 s after that. winer waits up to 5 s after such a failure and, the
+  connection gone by then, logs it rather than telling it.
 - `POST /lol-champ-select/v1/session/bench/swap/{id}` answered OK for a champion that was on the
   client's cooldown, sent through the bridge from a page-level mouse click in the client.
 - **An OK swap may move nothing** (the owner's PC, Hextech ARAM, 2026-12-11, build f5016da): twice,
