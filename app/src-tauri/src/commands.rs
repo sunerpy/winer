@@ -28,7 +28,7 @@ use winer_core::{
         ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HistorySource,
         HistoryStoreReport, HistoryTrim, HotkeyStatus, IpcError, MatchDetail, MatchPage,
         OfflineHistory, PlayerProfile, PlayerStanding, PlayerSummary, Position, Presence, RiotId,
-        Snapshot, StorageReport, StoredPlayer, UpdateStatus,
+        Snapshot, StorageReport, StoredPlayer, TelemetryStatus, UpdateStatus,
     },
 };
 
@@ -37,6 +37,7 @@ use crate::{
     chat_apps::{self, ChatApp, ChatFocus},
     diagnostics, elevation, hotkey, plugin_host,
     storage::Storage,
+    telemetry::{Facts, Telemetry},
     updater, wegame,
 };
 
@@ -95,6 +96,9 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         record_star_prompt,
         star_never,
         open_repo,
+        // 使用统计: its one-time notice and 设置 › 关于's read-only rows.
+        mark_telemetry_notice_seen,
+        telemetry_status,
         // The profile tools on the Tools page.
         get_skins,
         get_profile_background,
@@ -634,6 +638,25 @@ async fn star_never<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     .await
 }
 
+/// The usage statistics' one-time notice showed: it is seen, however it was closed.
+#[tauri::command]
+async fn mark_telemetry_notice_seen<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.mark_telemetry_notice_seen();
+        Ok(())
+    })
+    .await
+}
+
+/// 设置 › 关于 › 使用统计, read-only: where the reports go, the install id, the last one sent and
+/// the next one byte for byte. A build without a server answers with nothing but that.
+#[tauri::command]
+async fn telemetry_status<R: Runtime>(app: AppHandle<R>) -> Result<TelemetryStatus> {
+    let facts = Facts::of(&service(&app));
+    Ok(app.state::<Telemetry>().status(facts))
+}
+
 /// Opens winer's repository for a Star, as the release page opens: the URL is fixed here. Opened,
 /// it counts as clicked and no prompt comes again; a browser that did not open counts nothing.
 #[tauri::command]
@@ -655,6 +678,8 @@ pub(crate) enum DocsPage {
     Rating,
     /// The overview's 开始使用 card: the quick start.
     QuickStart,
+    /// 数据与隐私, from the usage statistics' notice and 设置 › 关于 › 使用统计.
+    Privacy,
 }
 
 impl DocsPage {
@@ -669,6 +694,7 @@ impl DocsPage {
             Self::Home => root,
             Self::Rating => format!("{root}rating"),
             Self::QuickStart => format!("{root}guide/quick-start"),
+            Self::Privacy => format!("{root}privacy"),
         }
     }
 }
@@ -1072,6 +1098,47 @@ mod tests {
             DocsPage::QuickStart.url(Language::ZhCn),
             "https://firlab.app/winer/guide/quick-start"
         );
+        assert_eq!(
+            DocsPage::Privacy.url(Language::En),
+            "https://firlab.app/winer/en/privacy"
+        );
+    }
+
+    #[test]
+    fn a_build_without_a_statistics_server_shows_no_notice_and_sends_nothing() {
+        let (app, dir) = app();
+        app.manage(Telemetry::new(
+            None,
+            &dir.path().join(crate::telemetry::FILE),
+        ));
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let status = telemetry_status(handle.clone()).await.unwrap();
+            assert_eq!(
+                (status.endpoint, status.id, status.next),
+                (None, None, None)
+            );
+            let view = get_onboarding(handle.clone(), Vec::new()).await.unwrap();
+            assert!(!view.telemetry_notice);
+            // A sending build sets its notice; seen once, it is not due again.
+            handle
+                .state::<Service>()
+                .set_telemetry_notice(crate::telemetry::NOTICE);
+            assert!(
+                get_onboarding(handle.clone(), Vec::new())
+                    .await
+                    .unwrap()
+                    .telemetry_notice
+            );
+            mark_telemetry_notice_seen(handle.clone()).await.unwrap();
+            assert!(
+                !get_onboarding(handle, Vec::new())
+                    .await
+                    .unwrap()
+                    .telemetry_notice
+            );
+        });
+        assert!(!dir.path().join(crate::telemetry::FILE).exists());
     }
 
     // ---- Onboarding ----

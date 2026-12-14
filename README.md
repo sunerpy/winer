@@ -84,8 +84,11 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 - 只使用客户端在本机开放的接口，不读取游戏内存，不修改游戏文件；客户端的凭证只在内存里使用。唯一要你在 winer 里
   另外登录账号的是默认关闭的实验功能「WeGame 生涯数据」：打开并在 winer 里扫码登录 WeGame 后，用你的 WeGame 账号查
-  WeGame 网页版的接口。联网的只有大区的战绩服务器、配装数据、强化符文说明、软件更新、你点了下载时的在线语录，以及打开了
+  WeGame 网页版的接口。联网的只有大区的战绩服务器、配装数据、强化符文说明、软件更新、使用统计、你点了下载时的在线语录，以及打开了
   这个实验功能时的 WeGame，见 [数据与隐私](https://firlab.app/winer/privacy)。
+- 发布版运行时会向作者的统计服务器发送使用统计：随机安装 ID、winer 和 Windows 的版本号、界面语言、是否连着客户端，
+  不含游戏账号、战绩和对局，不能关闭。第一次打开时说明一次，**设置 › 关于 › 使用统计** 能看到发送的原样内容。服务器不保存
+  IP，记录在设备 180 天没出现后删除，代码在 [`server/`](./server/README.md)；本地构建和 fork 的构建不发送。
 
 <table>
   <tr>
@@ -192,16 +195,18 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 
 ## 结构
 
-| 路径              | 内容                                                                       |
-| ----------------- | -------------------------------------------------------------------------- |
-| `crates/lcu`      | LCU 传输：凭据发现（进程命令行，lockfile 兜底）、TLS 校验、REST、WAMP 事件 |
-| `crates/core`     | 领域内核：快照与增量、选人/对局视图、自动化决策、评分、喊话、插件桥、设置  |
-| `app/src-tauri`   | Tauri 外壳：命令、托盘、窗口、`lcu` 资源协议、提权重启、日志、更新         |
-| `app/frontend`    | 桌面窗口（React 19 + Tailwind v4）                                         |
-| `plugin`          | Pengu Loader 插件（纯 TypeScript DOM，适配客户端的 Chromium 108）          |
-| `packages/shared` | `ts-rs` 生成的类型（`bindings.ts`）与共享格式化函数                        |
-| `fixtures`        | 从真实客户端抓取的 LCU 响应，供测试使用                                    |
-| `scripts/windows` | Windows 真机验收脚本                                                       |
+| 路径               | 内容                                                                          |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `crates/lcu`       | LCU 传输：凭据发现（进程命令行，lockfile 兜底）、TLS 校验、REST、WAMP 事件    |
+| `crates/core`      | 领域内核：快照与增量、选人/对局视图、自动化决策、评分、喊话、插件桥、设置     |
+| `crates/telemetry` | 使用统计的协议：上报格式、校验、每版本密钥和签名，客户端和服务器共用          |
+| `app/src-tauri`    | Tauri 外壳：命令、托盘、窗口、`lcu` 资源协议、提权重启、日志、更新            |
+| `app/frontend`     | 桌面窗口（React 19 + Tailwind v4）                                            |
+| `plugin`           | Pengu Loader 插件（纯 TypeScript DOM，适配客户端的 Chromium 108）             |
+| `packages/shared`  | `ts-rs` 生成的类型（`bindings.ts`）与共享格式化函数                           |
+| `fixtures`         | 从真实客户端抓取的 LCU 响应，供测试使用                                       |
+| `scripts/windows`  | Windows 真机验收脚本                                                          |
+| `server`           | 统计服务器 `winer-stats`（独立的 Cargo workspace，部署见 `server/README.md`） |
 
 设计规范见 `DESIGN.md`；实测的平台事实见 `docs/platform-notes.md`。
 
@@ -214,6 +219,7 @@ cargo test --workspace       # Rust 全部测试（含 TypeScript 类型漂移�
 pnpm test                    # 前端、插件、共享包测试
 pnpm lint && pnpm typecheck && pnpm format:check
 cargo clippy --workspace --all-targets -- -D warnings
+cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # 统计服务器
 ```
 
 Rust 侧的视图类型改动后，用 `UPDATE_BINDINGS=1 cargo test -p winer-core bindings` 重新生成
@@ -235,6 +241,8 @@ cargo xwin build --release --target x86_64-pc-windows-msvc -p winer --features c
 release-please 维护：改动经 squash 合并进 `main` 后，它开出 `chore: release X.Y.Z` 的发布 PR，合并后
 `.github/workflows/release.yml` 在 Windows 上构建安装包，校验更新签名，生成 `latest.json`、`SHA256SUMS`
 和构建证明，全部核对无误才公开发布。0.1.0 之前每次只增加最后一位版本号。规则写在 `AGENTS.md`。
+仓库 secret `TELEMETRY_MASTER_KEY` 和 `TELEMETRY_ENDPOINT` 都设置时，发布版发送使用统计（每个版本的密钥在构建前派生，
+master 不进构建）；都没有时发布版不发送；只设置一个时发布失败。
 
 ## 真机验收
 

@@ -1217,6 +1217,57 @@ pub struct AppInfo {
     pub notices: String,
 }
 
+/// When a usage statistics report goes out (使用统计, the shell's `telemetry.rs`): 30 s after
+/// start, every 10 minutes while winer runs, and at exit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TelemetryEvent {
+    Start,
+    Beat,
+    Stop,
+}
+
+/// How a report went. A failed one is dropped, never sent again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum TelemetryOutcome {
+    /// The server took it (204).
+    Delivered,
+    /// No answer: offline, the server down or refusing connections, its name not found, or no
+    /// answer in time.
+    Unreachable,
+    /// The server answered with another status.
+    Refused { status: u16 },
+}
+
+/// The last report sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySend {
+    /// Epoch milliseconds.
+    pub at: i64,
+    pub event: TelemetryEvent,
+    pub outcome: TelemetryOutcome,
+}
+
+/// 设置 › 关于 › 使用统计, read-only: where the reports go, the install id, the last one sent and
+/// the next one exactly as it will be sent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryStatus {
+    /// The statistics server, `https://host`; `None` in a build that has none and never sends.
+    pub endpoint: Option<String>,
+    /// The install id (a random UUID made on the first run); `None` while nothing is sent.
+    pub id: Option<String>,
+    pub last: Option<TelemetrySend>,
+    /// The next report's body as it will be sent, byte for byte; `None` while nothing is sent.
+    pub next: Option<String>,
+}
+
 /// The updater's progress, owned by the shell and broadcast to the window.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[serde(

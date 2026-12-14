@@ -5576,6 +5576,8 @@ name = "winer"
 version = "0.0.0"
 dependencies = [
  "embed-resource",
+ "getrandom 0.4.3",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",
@@ -5601,6 +5603,7 @@ dependencies = [
  "windows",
  "windows-sys 0.61.2",
  "winer-core",
+ "winer-telemetry",
 ]
 
 [[package]]
@@ -5625,6 +5628,16 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "ts-rs",
+]
+
+[[package]]
+name = "winer-telemetry"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "ring",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

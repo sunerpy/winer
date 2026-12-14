@@ -324,6 +324,18 @@ memory. Where each lives is in [Data and privacy](/en/privacy).
   you chose, logs keep the last 7 days and 50 MB in all, the caches in memory let go of what
   expires, the WebView's page cache holds 32 MB at most, and update installers go at the next start.
 
+**Usage statistics**, under Storage, is read-only and has no switch: winer sends usage statistics
+while it runs, and this cannot be turned off (see [Data and privacy](/en/privacy)).
+
+- **Last sent**: when, and how it went: "Delivered", or why it failed; a failed one is not sent again,
+  and nothing else in winer is affected.
+- **What is sent**: **Show** opens this PC's next report exactly as it goes out, as a capture on this
+  PC would see it.
+- **Install id**: its first 8 and last 4 characters, with a button that copies the whole id; quote it
+  to have this PC's records deleted, at the address on the privacy page.
+- A build without a statistics server (local, debug or fork builds) says so in one line and sends
+  nothing.
+
 **Diagnostics** checks what winer relies on: the client and its version, whether every client route
 winer uses is still there, the match-history server, the data sources the settings use, the
 in-client plugin, the shortcuts, and how the last check for updates went. **Run checks** runs them,

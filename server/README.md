@@ -1,0 +1,176 @@
+# winer-stats：winer 的统计服务器
+
+winer 运行时会发送使用统计（「数据与隐私」的「使用统计」一节）。这个目录是接收它的服务器：一个 Rust 写的单文件程序
+`winer-stats`，前面放 Caddy，数据存在 SQLite 里。它是一个独立的 Cargo workspace，winer 自己的构建不编译它；CI 的
+`server` 任务检查它。
+
+下面的域名 `stats.example.com`（接收上报）和 `admin.example.com`（后台）都是例子，换成你已经 ICP 备案的域名的子域名。
+统计服务器的正式地址在发布时写入（仓库 secret `TELEMETRY_ENDPOINT`）。
+
+## 它做什么，不做什么
+
+- 收：`POST /v1/beat`，winer 的上报，七个字段（安装 ID、事件、winer 版本、Windows 版本号、两种界面语言、是否连着客户端），
+  见 `crates/telemetry`。
+- 存：`devices`（每台一行，含累计心跳次数）和 `device_days`（每台每天一行：那天的 winer 版本、Windows 版本号和省份），
+  都在设备最后一次出现 180 天后删除；
+  `online_samples`（每 10 分钟的在线人数）、`daily_stats`（每日汇总）和 `rejects`（拒绝原因计数）不含安装 ID，长期保留。
+- **不存 IP。** 客户端的地址只从 Caddy 写的 `X-Winer-Client-IP` 头读，只在内存里用于限流，最多 10 分钟；用离线 IP 库
+  推算出省份（境外只到国家）后就丢掉。数据库、备份、日志和错误响应里都没有 IP，`tests/privacy.rs` 和
+  `scripts/privacy-check.sh` 检查这一点。Caddy 也不写访问日志（`deploy/Caddyfile` 没有 `log` 指令）。
+- 后台只读：看板、CSV 导出，只有一个写操作：按用户发来的完整安装 ID 删除那台设备的全部记录。
+
+## 能挡住什么，挡不住什么
+
+- 编进 winer.exe 的地址和本版本密钥一定能被取出来（`strings`、调试器、本机 HTTPS 抓包代理）。GitHub secrets 只让它们
+  不出现在公开仓库、fork 和本地构建里，防不住逆向。服务器把每个请求都当成不可信的。
+- 每个版本的密钥不同（`HMAC-SHA256(master, "winer-telemetry/v1/" + 版本号)`），请求体里的版本号必须和签名用的版本一致，
+  所以漏出去的 0.0.28 密钥只能冒充 0.0.28。时间戳 ±5 分钟、nonce 只能用一次、严格的格式、限流、可疑标记和按版本隔离
+  能压小伪造的影响，但挡不住有人用取出的密钥编造新设备。
+- 限流（内存里，按 IP 的都不超过 10 分钟；IPv6 地址按它的 /64 前缀算一个）：每个 IP 每 10 分钟 300 次；每个 IP 每 10 分钟 20 个新安装 ID，超出的照样
+  写入但记为可疑（看板默认不算）；每个安装 ID 每小时最多 6 次 `start`，离上一次不到 5 分钟的 `beat` 丢弃。
+- 后台：argon2id 密码加 TOTP 两步验证，会话 Cookie `HttpOnly; Secure; SameSite=Strict`，12 小时过期；连续失败 5 次
+  锁定登录 15 分钟。同一时间只核对一次登录（每次 argon2id 要 19 MiB 内存），同时到的其他登录不核对，直接回 429。锁定对所有人生效（服务器不记 IP，没法只锁一个地址），所以公网后台最好再加 IP 白名单，或者只用 SSH 隧道。
+
+## 安装（阿里云 ECS，中国内地）
+
+需要：一台 Linux 服务器（2 核 2G 足够）、已备案域名的两个子域名解析到它、Caddy 2、Rust（只在构建的机器上）。
+安全组只开 TCP 443；用 SSH 的话，22 只对你自己的 IP 开。
+
+1. 构建并复制二进制文件：
+
+   ```bash
+   cd server && cargo build --release --locked
+   scp target/release/winer-stats ecs:/usr/local/bin/winer-stats
+   ```
+
+2. 在服务器上放配置和密钥。密钥文件只让 root 读（systemd 以 root 身份读取后交给服务）；`config.toml` 里没有密钥，
+   服务的动态用户要自己读它，所以目录和它都是所有人可读：
+
+   ```bash
+   sudo install -d -m 0755 /etc/winer-stats
+   sudo install -m 0644 deploy/config.toml /etc/winer-stats/config.toml
+   # master：和仓库 secret TELEMETRY_MASTER_KEY 是同一个值。在服务器上生成，不要打印到聊天或日志里。
+   sudo sh -c 'umask 077; openssl rand -hex 32 > /etc/winer-stats/master.key'
+   ```
+
+3. 第一次设置后台密码和 TOTP：
+
+   ```bash
+   # 输入密码（至少 12 个字符），把输出的 argon2id 哈希存起来
+   winer-stats hash-password | sudo tee /etc/winer-stats/admin.argon2 >/dev/null
+   sudo chmod 0600 /etc/winer-stats/admin.argon2
+   # 生成 TOTP 密钥写进文件，终端里只显示一次 otpauth:// 地址，用手机上的验证器（例如 Google Authenticator）录入
+   sudo winer-stats totp-secret /etc/winer-stats/admin.totp
+   ```
+
+   换密码：重新运行 `hash-password` 覆盖 `admin.argon2`，然后 `systemctl restart winer-stats`（所有会话随之失效）。
+
+4. IP 库（ip2region，约 11 MB）：
+
+   ```bash
+   sudo deploy/fetch-ip2region.sh /usr/local/share/winer-stats/ip2region_v4.xdb
+   ```
+
+   它从 `deploy/ip2region.lock` 记下的提交下载 `data/ip2region_v4.xdb`，大小和 git blob id 不符就拒收。第一次下载时把
+   文件的 SHA-256 写进 `ip2region.lock`，之后每次下载都要和它一致；写进去后把这个文件提交到仓库。没有 IP 库时服务器照常
+   运行，只是地区全部为空，启动时记一条警告。
+
+5. systemd 和 Caddy：
+
+   ```bash
+   sudo install -m 0644 deploy/winer-stats.service /etc/systemd/system/winer-stats.service
+   sudo systemctl daemon-reload && sudo systemctl enable --now winer-stats
+   # 把 deploy/Caddyfile 里的两个域名换成你的，放到 /etc/caddy/Caddyfile
+   sudo systemctl reload caddy
+   ```
+
+6. 上线前的检查，然后才设置仓库 secret：
+
+   ```bash
+   curl -sf http://127.0.0.1:8080/healthz          # ok
+   python3 scripts/send-test.py --endpoint https://stats.example.com \
+     --master-file /etc/winer-stats/master.key --version 0.0.28   # 204 和测试设备的安装 ID
+   ```
+
+   在后台找到这台测试设备，用完整安装 ID 删掉。确认无误后，在你自己的电脑上设置两个仓库 secret
+   （`gh secret set TELEMETRY_MASTER_KEY`、`gh secret set TELEMETRY_ENDPOINT`，值为 `https://stats.example.com`）；
+   下一个发布版就开始发送。两个都没有时，发布版不发送；只有一个时，发布直接失败。
+
+## 后台
+
+`https://admin.example.com/`，或者不开公网入口，只用 SSH 隧道：
+
+```bash
+ssh -L 8081:127.0.0.1:8081 ecs   # 然后打开 http://127.0.0.1:8081/
+```
+
+看板：注册设备、在线、日活、周活、月活、今日新增，近 24 小时在线，每日日活和新增，版本、Windows 版本、地区和语言分布，
+被拒绝的请求（按原因计数），服务器自己的状态，设备列表（安装 ID 只显示前 8 位）和 CSV 导出。
+
+### 按安装 ID 删除
+
+用户把 设置 › 关于 › 使用统计 里的安装 ID 发到隐私页上的联系邮箱后：在后台最下面输入**完整的** 36 位安装 ID，点删除。
+它删除这台设备在 `devices` 和 `device_days` 里的全部记录；每日汇总里不含安装 ID，不受影响。注意：winer 的发送停不下来，
+那台电脑下一次心跳时会以同一个安装 ID 重新出现；用户要的是删除过去的记录，这一点在回复里说明。
+
+## 每天 03:00（北京时间）
+
+写入前一天的汇总，删除 180 天没出现的设备和它们的每日记录，用 `VACUUM INTO` 备份到 `/var/lib/winer-stats/backups/`，
+保留最新 7 份。手动运行一次：
+
+```bash
+sudo systemctl stop winer-stats
+sudo winer-stats daily --config /etc/winer-stats/config.toml   # 在 systemd 外，密钥从配置文件旁边读
+# 以 root 运行时新建的文件（例如第一次的 backups/）交还给服务的动态用户，否则服务写不了它们
+sudo chown -R --reference=/var/lib/private/winer-stats /var/lib/private/winer-stats
+sudo systemctl start winer-stats
+```
+
+### 从备份恢复
+
+```bash
+sudo systemctl stop winer-stats
+sudo cp /var/lib/private/winer-stats/backups/winer-stats-2027-01-22.db /var/lib/private/winer-stats/stats.db
+sudo rm -f /var/lib/private/winer-stats/stats.db-wal /var/lib/private/winer-stats/stats.db-shm
+# cp 出来的 stats.db 归 root：交还给服务的动态用户，否则服务只能只读打开，每个上报都回 500
+sudo chown -R --reference=/var/lib/private/winer-stats /var/lib/private/winer-stats
+sudo systemctl start winer-stats
+```
+
+（`DynamicUser=yes` 时 StateDirectory 实际在 `/var/lib/private/winer-stats`，`/var/lib/winer-stats` 是指向它的链接。）
+
+## 隔离一个版本
+
+某个版本的密钥被滥用时，把版本号加进 `config.toml` 的 `quarantine`，重启服务。这个版本的上报照样回 204，但不再写入，
+只在「被拒绝的请求」里按「隔离的版本」计数。已经写入的数据不变。
+
+## 换密钥（master 泄露时）
+
+master 只可能从 GitHub 或这台服务器泄露。换法：新旧两代同时接受，各自只签自己的版本，等旧版本没人用了再下线旧的。
+
+1. 生成新 master：`sudo sh -c 'umask 077; openssl rand -hex 32 > /etc/winer-stats/master-k2.key'`。
+2. 定下第一个用新 master 发布的版本，例如 0.0.31。`config.toml` 里旧的 `[[keys]]` 加 `until = "0.0.30"`（用它发布的
+   最后一个版本），再加一段 `[[keys]]`：`label = "k2"`、`file = "master-k2.key"`、`from = "0.0.31"`。版本号按数字逐段
+   比较。这样泄露的旧 master 只能冒充 0.0.30 及以前的版本，冒充 0.0.31 以后的请求一律 401。`winer-stats.service` 加
+   `LoadCredential=master-k2.key:/etc/winer-stats/master-k2.key`；`daemon-reload` 后重启。
+3. `.github/workflows/release.yml` 的派生步骤（「Derive the per-release statistics key」）把 `TELEMETRY_KEY_LABEL`
+   设为 `k2`，即派生 `winer-telemetry/v1/k2/<版本号>`；把仓库 secret `TELEMETRY_MASTER_KEY` 换成新值。之后发布的版本
+   用新 master。
+4. 旧版本在看板上没人用了，删掉旧的 `[[keys]]`、它的 `LoadCredential` 和 `master.key`。旧 master 泄露期间伪造的数据
+   只会落在 `until` 以内的旧版本上，可以先用 `quarantine` 隔离那些版本。
+
+## 回滚
+
+- 停服务器：`systemctl stop winer-stats`。winer 照常运行，发送失败就丢掉。
+- 不让新版本发送：删掉两个仓库 secret，下一个发布版就是不发送的版本。已经发布的版本会继续发往原地址，直到这里隔离
+  它的版本或者关掉服务器。
+
+## 开发
+
+```bash
+cd server
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+scripts/privacy-check.sh    # 真实二进制、Python 签名的请求、日常任务和备份，再在数据库、备份和日志里找测试 IP
+```
+
+测试不用真实的 IP 库：`ip2region::build` 按一张已知的表现场生成一个很小的 xdb。

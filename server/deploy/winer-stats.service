@@ -1,0 +1,52 @@
+# systemd unit for winer-stats (server/README.md). Install as
+# /etc/systemd/system/winer-stats.service. The secrets stay root-only (0600) in /etc/winer-stats/
+# and reach the service through LoadCredential, never through its environment or its command line;
+# config.toml beside them holds no secret and is world-readable (0644), because the dynamic user
+# reads it itself.
+[Unit]
+Description=winer usage statistics (winer-stats)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/winer-stats serve --config /etc/winer-stats/config.toml
+# A user of its own, made for each start; the database lives in /var/lib/winer-stats.
+DynamicUser=yes
+StateDirectory=winer-stats
+StateDirectoryMode=0700
+UMask=0077
+LoadCredential=master.key:/etc/winer-stats/master.key
+LoadCredential=admin.argon2:/etc/winer-stats/admin.argon2
+LoadCredential=admin.totp:/etc/winer-stats/admin.totp
+# After a key rotation (README: 换密钥), the new master beside the old one:
+# LoadCredential=master-k2.key:/etc/winer-stats/master-k2.key
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+MemoryMax=256M
+# The process holds client addresses in memory for the limits: a crash writes no core dump and
+# none of its memory goes to swap.
+LimitCORE=0
+MemorySwapMax=0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

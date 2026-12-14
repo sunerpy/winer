@@ -64,6 +64,7 @@ import type {
   StarMoment,
   StorageReport,
   StoredPlayer,
+  TelemetryStatus,
   UpdateStatus,
 } from "@winer/shared";
 
@@ -136,7 +137,7 @@ export interface Commands {
   open_releases: Command<undefined, null>;
   /** Opens winer's QQ group (交流群); the shell holds the address, the window never passes one. */
   open_community: Command<undefined, null>;
-  open_docs: Command<{ page: "home" | "rating" | "quickStart" }, null>;
+  open_docs: Command<{ page: "home" | "rating" | "quickStart" | "privacy" }, null>;
   // The new-features introduction, the 开始使用 card and the Star invitation
   // (crates/core/src/onboarding.rs); nothing of it goes on the network.
   /** The record for the running version, the window bundling `manifests`. */
@@ -150,6 +151,13 @@ export interface Commands {
   /** Opens winer's repository in the browser (the shell holds the address) and, opened, counts the
    *  Star as clicked: no prompt comes again. */
   open_repo: Command<undefined, null>;
+  // 使用统计 (app/src-tauri/src/telemetry.rs): on by default with no switch; the window tells once
+  // and shows what is sent, read-only.
+  /** The one-time notice showed: it is seen, however it was closed. */
+  mark_telemetry_notice_seen: Command<undefined, null>;
+  /** Where the reports go, the install id, the last one sent and the next one byte for byte; all
+   *  `null` in a build without a statistics server, which sends nothing. */
+  telemetry_status: Command<undefined, TelemetryStatus>;
   // The profile tools on the Tools page.
   get_skins: Command<undefined, SkinChoice[]>;
   get_profile_background: Command<undefined, number | null>;

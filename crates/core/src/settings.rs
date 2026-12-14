@@ -1589,7 +1589,7 @@ impl SettingsStore {
 
 /// Temp file, `sync_all`, then `rename`. On Windows `rename` replaces an open destination where
 /// `MoveFileExW` was measured failing (`docs/platform-notes.md`).
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

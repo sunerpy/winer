@@ -1,8 +1,9 @@
-// The schedule of winer's two interruptions, the new-features introduction (新功能介绍) and the GitHub
-// Star invitation: at most one shows by itself in a run, the introduction first, only while the
-// window is in front, nothing else is open or being typed in, and the client is idle, in a lobby
-// or at the end of a game. The core keeps the caps (crates/core/src/onboarding.rs); this decides
-// the moment.
+// The schedule of winer's interruptions, the usage statistics' one-time notice (使用统计), the
+// new-features introduction (新功能介绍) and the GitHub Star invitation: at most one shows by itself in
+// a run, the notice first and the introduction next, only while the window is in front, nothing
+// else is open or being typed in, and the client is idle, in a lobby or at the end of a game (the
+// notice at rest alone: idle, no client, or a lobby). The core keeps the caps
+// (crates/core/src/onboarding.rs); this decides the moment.
 import type { Phase, Snapshot, StarMoment } from "@winer/shared";
 
 import { Observable } from "../lib/observable";
@@ -26,6 +27,11 @@ export function phaseKnown(snapshot: Pick<Snapshot, "connection" | "me">): boole
   return status === "searching" || (status === "connected" && snapshot.me !== null);
 }
 
+/** At rest, where the usage statistics' notice may come: no client or idle, or a lobby. */
+export function restPhase(phase: Phase): boolean {
+  return phase === "None" || phase === "Lobby";
+}
+
 /** Where an open prompt closes by itself, and the title bar's note hides: from the queue on, the
  *  ready check, champ select, the game and a reconnect. */
 export function interrupts(phase: Phase): boolean {
@@ -44,6 +50,8 @@ export interface PromptState {
   uptimeMs: number;
   /** A prompt has shown by itself in this run already. */
   shownThisRun: boolean;
+  /** The usage statistics' notice is due: a build that sends, its notice not shown yet. */
+  telemetryNoticeDue: boolean;
   /** The core has versions to introduce. */
   whatsNewDue: boolean;
   /** The Star moments the core's caps allow now. */
@@ -53,6 +61,7 @@ export interface PromptState {
 }
 
 export type Prompt =
+  | { kind: "telemetry" }
   | { kind: "whatsNew" }
   | { kind: "star"; moment: StarMoment; form: "toast" | "dialog" };
 
@@ -60,6 +69,8 @@ export type Prompt =
 export function nextPrompt(state: PromptState): Prompt | null {
   if (state.shownThisRun || !state.focused || state.busy) return null;
   if (!state.known || !quietPhase(state.phase)) return null;
+  // The notice goes before everything else, at rest; while it waits, nothing takes its turn.
+  if (state.telemetryNoticeDue) return restPhase(state.phase) ? { kind: "telemetry" } : null;
   if (state.whatsNewDue) return { kind: "whatsNew" };
   const allowed = (moment: StarMoment) => state.starMoments.includes(moment);
   // The two toasts come while the user looks at what just happened: a card sent, a first game.

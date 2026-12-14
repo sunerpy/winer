@@ -49,7 +49,8 @@ Scores and tiers are winer's own formulas, all written out in [How rating works]
 - No macOS or Linux version.
 - It does not read the game's memory, change game files or inject into the game itself; the plugin
   runs only in the client's interface pages.
-- It collects no usage data and needs no account. Where it connects is listed in
-  [Data and privacy](/en/privacy).
+- It needs no account. It sends usage statistics with no game account or game in them (a random
+  install id, version numbers, display languages, whether the client is connected) and keeps no IP;
+  where it connects, and what the statistics take and keep, is in [Data and privacy](/en/privacy).
 
 winer is not a product of Riot Games or Tencent and is not endorsed by them.

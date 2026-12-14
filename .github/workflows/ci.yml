@@ -1,5 +1,5 @@
-# CI for winer: the plugin and the window's frontend, the Rust workspace on Windows, and the release
-# configuration. The commands are AGENTS.md's baseline; `CI Success` is the one status the ruleset
+# CI for winer: the plugin and the window's frontend, the Rust workspace on Windows, the statistics
+# server (`server/`, a Cargo workspace of its own), and the release configuration. The commands are AGENTS.md's baseline; `CI Success` is the one status the ruleset
 # on `main` requires.
 #
 # winer ships for Windows only, so the Rust workspace is built and tested on Windows alone; the
@@ -9,7 +9,8 @@
 #
 # A release PR and the squash commit it lands as change nothing but release-please's version bump,
 # on code CI has just tested on main: `Changes` proves that (.github/scripts/release-fast-lane.py)
-# and then the Rust and frontend jobs are skipped. Every other run builds and tests everything.
+# and then the Rust, server and frontend jobs are skipped. Every other run builds and tests
+# everything.
 name: CI
 
 on:
@@ -167,6 +168,45 @@ jobs:
         shell: bash
         run: cargo test --locked --workspace
 
+  # The statistics server runs on Linux (an Aliyun ECS) and is checked there, in its own workspace:
+  # winer's builds never compile it. It path-depends on crates/telemetry, so a change to the shared
+  # protocol is checked from both sides in every run.
+  server:
+    name: Statistics server
+    needs: changes
+    if: needs.changes.outputs.fast != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master 2026-09-12
+        with:
+          toolchain: 1.96.0
+          components: rustfmt,clippy
+
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "server -> target"
+          shared-key: server-ci
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
   config:
     name: Release config
     runs-on: ubuntu-latest
@@ -188,14 +228,18 @@ jobs:
       - name: Test the release fast lane's rules
         run: python3 .github/scripts/release-fast-lane.py --self-test
 
+      # The release's statistics key derivation against the vectors the Rust crate checks.
+      - name: Test the statistics key derivation
+        run: python3 .github/scripts/telemetry-key.py --self-test
+
   ci-success:
     name: CI Success
-    needs: [changes, frontend, windows, config]
+    needs: [changes, frontend, windows, server, config]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # A skip passes only for the two jobs the fast lane leaves out, and only once `Changes` has
+      # A skip passes only for the three jobs the fast lane leaves out, and only once `Changes` has
       # proved the run is a version bump; any other skip fails.
       - name: Require every CI job to succeed
         env:
@@ -204,5 +248,5 @@ jobs:
         run: |
           jq -e --arg fast "$FAST" '
             .changes.result == "success" and .config.result == "success" and
-            ([.frontend.result, .windows.result] | all(
+            ([.frontend.result, .windows.result, .server.result] | all(
               . == "success" or (. == "skipped" and $fast == "true")))' <<<"$NEEDS_JSON"

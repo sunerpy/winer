@@ -3,6 +3,7 @@ use std::{env, fs, path::PathBuf};
 fn main() {
     embed_plugin_bundle();
     app_version();
+    telemetry();
     windows_manifest();
     let windows = tauri_build::WindowsAttributes::new_without_app_manifest();
     if let Err(error) =
@@ -60,6 +61,29 @@ fn app_version() {
         .as_str()
         .expect("package.json has a version");
     println!("cargo:rustc-env=WINER_VERSION={version}");
+}
+
+/// Whether this build sends usage statistics (`src/telemetry.rs`): the release workflow sets both
+/// values from the repository's secrets, and every other build (local, debug, a fork's, a pull
+/// request's) sets neither and never sends. One alone, or a value of the wrong form, fails the build
+/// (`winer_telemetry::config::from_env`), so a release cannot ship half configured. The values go
+/// on to the code through `cargo:rustc-env`; the key is the per-release one, which ships inside
+/// winer.exe anyway, never the master it was derived from. No message here names it.
+fn telemetry() {
+    const KEY: &str = "WINER_TELEMETRY_KEY";
+    const ENDPOINT: &str = "WINER_TELEMETRY_ENDPOINT";
+    println!("cargo:rerun-if-env-changed={KEY}");
+    println!("cargo:rerun-if-env-changed={ENDPOINT}");
+    let key = env::var(KEY).ok();
+    let endpoint = env::var(ENDPOINT).ok();
+    match winer_telemetry::config::from_env(key.as_deref(), endpoint.as_deref()) {
+        Ok(Some(config)) => {
+            println!("cargo:rustc-env={KEY}={}", config.key_hex());
+            println!("cargo:rustc-env={ENDPOINT}={}", config.endpoint());
+        }
+        Ok(None) => {}
+        Err(error) => panic!("usage statistics: {error}"),
+    }
 }
 
 /// The in-client plugin ships inside the binary, so installing it needs no download. A release

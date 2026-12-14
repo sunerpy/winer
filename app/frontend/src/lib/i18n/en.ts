@@ -1977,7 +1977,7 @@ export const en: Record<MessageKey, string> = {
   "star.dialogTitle": "Is winer working well for you?",
   "star.dialogSub": "In these {days} days, winer was there for {games} of your games",
   "star.dialogBody":
-    "winer is a free, open-source project with no ads, and it collects none of your data. If it helps, give it a Star on GitHub: the more Stars, the more players find it.",
+    "winer is a free, open-source project with no ads, and it collects nothing about your game account or games. If it helps, give it a Star on GitHub: the more Stars, the more players find it.",
   "star.go": "Star it on GitHub",
   "star.goShort": "Star on GitHub",
   "star.later": "Not now",
@@ -2073,6 +2073,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.rating": "rating tiers horses",
   "search.syn.titles": "titles roast",
   "search.syn.relaunch": "administrator elevated rights wegame",
+  "search.syn.telemetry": "telemetry statistics usage privacy install id device online heartbeat",
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
@@ -2140,4 +2141,48 @@ export const en: Record<MessageKey, string> = {
   "status.attention": "{n} to fix",
   "status.activeTitle": "Back to Overview › In effect",
   "status.search": "Ctrl K search settings",
+
+  "telemetry.title": "Usage statistics",
+  "telemetry.noticeTitle": "winer sends usage statistics",
+  "telemetry.noticeBody":
+    "From this version on, winer sends a device record to its author's statistics server while it runs, to learn how many PCs use winer and how many still run each version, so as to decide what to fix first and how long to support old versions. It sends only:",
+  "telemetry.sendId": "A random install id",
+  "telemetry.sendIdHint":
+    "Made at random on this PC, unrelated to its hardware, QQ, WeChat or game account",
+  "telemetry.sendVersions": "winer's version, Windows' version number, the display languages",
+  "telemetry.sendVersionsHint": "For example 0.0.28, 10.0.26100, Simplified Chinese",
+  "telemetry.sendClient": "Whether the client is connected",
+  "telemetry.sendClientHint": "Only yes or no",
+  "telemetry.noSend":
+    "It does not send your game account, summoner name, history, games, friends, notes or settings.",
+  "telemetry.noticeWhen":
+    "It sends at start, every 10 minutes while running and at exit. The server is in mainland China (Aliyun); the statistics keep no IP, only the province worked out from it, and a PC's records are deleted 180 days after it last sent. Settings › About › Usage statistics shows exactly what is sent, at any time.",
+  "telemetry.showPayload": "See exactly what is sent",
+  "telemetry.hidePayload": "Hide what is sent",
+  "telemetry.privacy": "Data and privacy",
+  "telemetry.gotIt": "Got it",
+  "telemetry.intro":
+    "While it runs, winer sends a device record that tells its author how many PCs use winer and how many still run each version. No game account, summoner, history or game is in it. The server, {host}, is on Aliyun in mainland China, and only the author looks at it.",
+  "telemetry.last": "Last sent",
+  "telemetry.lastHint": "At start, every 10 minutes while running and at exit.",
+  "telemetry.lastNone": "Nothing sent yet: the first goes 30 seconds after start",
+  "telemetry.delivered": "Delivered",
+  "telemetry.unreachable": "Could not connect",
+  "telemetry.refused": "Refused by the server (HTTP {status})",
+  "telemetry.failedNote": "A failed one is not sent again, and nothing else in winer is affected.",
+  "telemetry.today": "Today {time}",
+  "telemetry.payload": "What is sent",
+  "telemetry.payloadHint": "This PC's next report, exactly as it goes out.",
+  "telemetry.expand": "Show",
+  "telemetry.collapse": "Hide",
+  "telemetry.ipNote":
+    "The server sees your IP address; the statistics keep only the province worked out from it. The signature only shows the request was signed with this version's key, which can be extracted from winer, so it does not prove the request came from winer.",
+  "telemetry.id": "Install id",
+  "telemetry.idHint":
+    "Made at random on this PC, unrelated to its hardware, QQ or game account; quote it to have this PC's records deleted.",
+  "telemetry.copyId": "Copy the install id",
+  "telemetry.idCopied": "Install id copied",
+  "telemetry.idCopyFailed": "Could not copy; the install id is {id}",
+  "telemetry.none": "This build has no statistics server and sends nothing",
+  "telemetry.loadFailed": "Could not read the usage statistics' status",
 };

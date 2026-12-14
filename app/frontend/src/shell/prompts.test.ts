@@ -19,6 +19,7 @@ const AT_REST: PromptState = {
   busy: false,
   uptimeMs: LONG_USE_UPTIME_MS,
   shownThisRun: false,
+  telemetryNoticeDue: false,
   whatsNewDue: false,
   starMoments: [],
   shared: false,
@@ -121,6 +122,28 @@ describe("the prompt schedule", () => {
     ).toBeNull();
     expect(nextPrompt(state({ starMoments: ["longUse"], phase: "Lobby" }))).toBeNull();
     expect(nextPrompt(state({ starMoments: ["longUse"], phase: "EndOfGame" }))).toBeNull();
+  });
+
+  it("tells about the usage statistics first, at rest only, and nothing else takes its turn", () => {
+    const due = {
+      telemetryNoticeDue: true,
+      whatsNewDue: true,
+      starMoments: ["longUse", "shared"] as const,
+    };
+    expect(nextPrompt(state({ ...due, shared: true }))).toEqual({ kind: "telemetry" });
+    expect(nextPrompt(state({ ...due, phase: "Lobby" }))).toEqual({ kind: "telemetry" });
+    expect(
+      nextPrompt(state({ ...due, phase: "EndOfGame", shared: true })),
+      "not at the end of a game, nor anything in its place",
+    ).toBeNull();
+    for (const phase of ["ChampSelect", "InProgress", "ReadyCheck"] as const)
+      expect(nextPrompt(state({ ...due, phase })), phase).toBeNull();
+    expect(nextPrompt(state({ ...due, focused: false })), "the window in the tray").toBeNull();
+    expect(nextPrompt(state({ ...due, known: false }))).toBeNull();
+    expect(nextPrompt(state({ ...due, busy: true }))).toBeNull();
+    // Shown, it was this run's prompt: the introduction waits for the next run.
+    expect(nextPrompt(state({ ...due, shownThisRun: true }))).toBeNull();
+    expect(nextPrompt(state({ ...due, telemetryNoticeDue: false }))).toEqual({ kind: "whatsNew" });
   });
 
   it("resumes the introduction after the page left, or on it when champ select cut it short", () => {

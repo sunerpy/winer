@@ -63,6 +63,7 @@ import { BuildSettingsRows } from "./BuildSettings";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { SetupsSection } from "./SetupsSection";
 import { StorageRows } from "./StorageRows";
+import { TelemetryRows } from "./TelemetryRows";
 import { updateLine } from "./UpdateDialog";
 import { useRelaunch } from "../common";
 
@@ -852,6 +853,7 @@ function AboutSection({
         </Button>
       </Row>
       <StorageRows />
+      <TelemetryRows />
       <Row setting="action.checkUpdate" label={t("settings.update")} help={updateLine(update, t)}>
         {hasUpdate ? (
           <Button size="sm" variant="accent" onClick={onOpenUpdate}>

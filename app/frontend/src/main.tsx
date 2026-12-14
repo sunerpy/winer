@@ -32,6 +32,8 @@ async function backend(): Promise<Backend> {
         new URLSearchParams(window.location.search).has(flag),
       ),
       onboarding,
+      // `?telemetry=none`: a build without a statistics server.
+      telemetryServer: new URLSearchParams(window.location.search).get("telemetry") !== "none",
     });
   }
   return tauriBackend;

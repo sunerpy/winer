@@ -1,0 +1,15 @@
+{
+  "about": "Shared test vectors: crates/telemetry's tests, the server's and .github/scripts/telemetry-key.py --self-test all check these values, computed with Python's hmac and hashlib.",
+  "master": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "version": "0.0.28",
+  "key": "ca55b40d6fa5da04803f85d1b9e5157025d874e20d3a214f5ef8f3a0bdd840d0",
+  "keyK2": "2d8c9829559bcb41f915fa466c9a31176fb92a9c65aa2c9c33a49110c455b540",
+  "method": "POST",
+  "path": "/v1/beat",
+  "timestamp": 1797072120,
+  "nonce": "9c1f0e7a4b2d6c83e5a1f04b7d9e2c16",
+  "body": "{\"id\":\"7f3c9a2e-5b1d-4c8e-9a0f-3e6b2d1c41d8\",\"event\":\"beat\",\"version\":\"0.0.28\",\"os\":\"10.0.26100\",\"lang\":\"zh-CN\",\"osLang\":\"zh-CN\",\"client\":true}",
+  "bodySha256": "95b36b4905f3b21320729e26727705270ce5167b475a1ea33cd41568f06bbbdc",
+  "signature": "joR+6OMjMzZdG/BPTpmot05J5vdD8U4DKZA3NLREG6Y=",
+  "signatureK2": "zlhdeQStesiwWsSKEMsIHs2ES+z1C6o+sdEsxXxw1ZI="
+}

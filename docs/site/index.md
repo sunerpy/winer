@@ -160,7 +160,7 @@ home:
 
   privacy:
     title: 数据去向
-    intro: winer 没有账号，不收集使用数据，也没有自己的服务器。下面是它会连接的全部地址。
+    intro: winer 没有账号，也不需要登录。它会向作者的统计服务器发送不含游戏账号和对局的使用统计；下面是它会连接的全部地址。
     sendsLabel: 发送
     modes:
       - name: 本机的客户端
@@ -178,6 +178,9 @@ home:
       - name: jsDelivr 与 GitHub
         sends: 普通的网页请求
         detail: 只在你点了下载时，下载快捷喊话用的在线语录。
+      - name: winer 的统计服务器
+        sends: 随机安装 ID、winer 和 Windows 的版本号、界面语言、是否连着客户端
+        detail: 统计有多少台电脑在用、各版本还有多少人在用；不存 IP，记录在 180 天没出现后删除，不能关闭。
 ---
 
 <HomeIndex />

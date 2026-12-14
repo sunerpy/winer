@@ -172,7 +172,7 @@ registered (a test renders every page to check both ways).
   so under its help while it does, in `warning` with a triangle: 关着时，自动化里开着的「自动写入装备方案」
   不会生效。 and the link to it.
 
-The settings dialog's sections are 外观, 通用, 我的方案, 评级 and 关于, a vertical tab rail on the left.
+The settings dialog's sections are 外观, 通用, 我的方案, 评级, 实验功能 and 关于, a vertical tab rail on the left.
 我的方案 opens with 自动应用我的方案, the Automation page's own switch in a Row whose help says its modes
 and 没有我的方案时用推荐 are set on that page, then lists the user's saved setups by champion, one row
 each with hairlines between: the 36px champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
@@ -208,7 +208,17 @@ what it removes, as 我的方案's delete does; and the eviction rule in 11.5px 
 switch off asks in a line first (取消 · 关掉并删除, danger); a lower cap removes at once and says
 what went in a status line with an `ok` lamp; a file made again, a newer winer's set aside or a
 failure during the run is one line with a `warn` lamp at the block's top. 清理缓存 never touches it,
-and its hint says so. 评级
+and its hint says so. Under 存储空间, 使用统计 is read-only, with no switch, reset or delete (the owner's
+decision, 2026-12-14; search finds it as an `info` row, counted as no setting): a 14px title over a
+12px `fg-muted` intro naming the server's host and ending in a 数据与隐私 link (the site's privacy page);
+上次发送, its help the schedule and under it a 6px lamp (`ok` delivered, `idle` failed), the time in mono
+(今天 15:42) and the result, a failure adding that it is not sent again; 会发送的内容, an outline small
+展开/收起 (`aria-expanded`) that opens, under a hairline, the request in an `inset` hairline block in
+11.5px mono (`POST https://<host>/v1/beat` in `fg-subtle`, then the body byte for byte as the shell
+makes it, wrapping) over a 12px `fg-muted` line with an Eye glyph saying the server sees the IP and
+keeps the province alone; and 安装 ID, its first 8 and last 4 characters in mono (`7f3c9a2e…41d8`)
+with a 24px copy IconButton that copies the whole id. A build without a statistics server shows the
+title and one line, 这个版本没有内置统计服务器，不会发送, and nothing else. 评级
 holds the rating scheme as radio cards (name, one-line hint, the tiers best to worst; two columns
 from 520px), the custom names as five inputs while 自定义 is chosen, the titles switch, and 评价依据
 in an inset block whose 完整说明 opens the site's rating page (`docs/site/rating.md`). 自动化 › 喊话 shows the scheme by
@@ -637,13 +647,27 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
 
 ### Onboarding
 
-The two interruptions winer allows itself, the new-features introduction and the GitHub Star
-invitation, share one schedule (`shell/prompts.ts`): at most one shows by itself in a run, the
-introduction first, only while the window is in front with no other dialog open and no field being
-typed in, and only while the client is idle, in a lobby or at the end of a game. From the queue on
+The interruptions winer allows itself, the usage statistics' notice, the new-features introduction
+and the GitHub Star invitation, share one schedule (`shell/prompts.ts`): at most one shows by itself
+in a run, the notice first and the introduction next, only while the window is in front with no
+other dialog open and no field being typed in, and only while the client is idle, in a lobby or at
+the end of a game (the notice at rest alone: idle, no client or a lobby). From the queue on
 (ready check, champ select, the game, a reconnect) an open one closes and counts as shown. The
 record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothing goes on the network.
 
+- **使用统计的告知.** An sm Dialog titled winer 会发送使用统计, shown once to a new install and to an
+  upgrade alike, in a build that sends; winer already sends, so it tells and asks nothing. The body:
+  the purpose in 13px; an `inset` hairline list (radius 6) of the three things sent, each a 14px
+  `accent-text` Check, a 13px medium title and a 12px `fg-muted` example (随机安装 ID; winer 版本、
+  Windows 版本号、界面语言; 是否连着客户端), hairlines between; a 12px `fg-muted` line with a Ban glyph
+  of what is not sent; the schedule, the server's place, no IP and 180 days in 12px `fg-muted`; then
+  two links in `accent-text`: 查看会发送的原样内容 (Eye), which opens the request in place as 设置 ›
+  关于 shows it, and 数据与隐私 (ExternalLink), the site's privacy page. The footer holds one button,
+  知道了 (accent, 88px at least, the first focus); ✕, Esc and the scrim close it too. It is recorded
+  as seen the moment it shows (`onboarding.json`'s `telemetryNotice`, the notice's number, raised
+  when a report gains a field so everyone sees it again); while it waits, at the end of a game, the
+  introduction does not take its turn, and once shown the introduction waits for the next run. From
+  the queue on it closes as the others do. A build without a statistics server never shows it.
 - **新功能介绍.** A large Dialog titled `winer 0.0.28 新功能` (or 自 0.0.25 以来的新功能 over skipped
   versions, at most three, newest first), the page as `1 / 7` in 11px mono before the ✕. A 220px rail
   on the left: per version an eyebrow (the version, and 本次更新 for the running one or the release's

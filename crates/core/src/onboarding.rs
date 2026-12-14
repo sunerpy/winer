@@ -1,6 +1,7 @@
 //! What winer remembers about introducing itself: the last version whose new features were shown
 //! (新功能介绍), whether this copy began as a new install (the overview's 开始使用 card), the days
-//! and games counted since, and the GitHub Star invitation's record. `onboarding.json`, beside the
+//! and games counted since, the GitHub Star invitation's record, and the usage statistics' notice
+//! (使用统计) last shown. `onboarding.json`, beside the
 //! settings, a few hundred bytes; nothing here leaves the PC, and nothing asks GitHub anything.
 //!
 //! The rules are pure functions over the record, so each is tested on its own; the store only
@@ -13,7 +14,7 @@ use std::{
     path::PathBuf,
     sync::{
         Mutex, MutexGuard,
-        atomic::{AtomicBool, Ordering as AtomicOrdering},
+        atomic::{AtomicBool, AtomicU32, Ordering as AtomicOrdering},
     },
 };
 
@@ -98,6 +99,9 @@ pub struct Onboarding {
     /// The newest of their ids, so a game is counted once.
     pub recent_games: Vec<i64>,
     pub star: StarRecord,
+    /// The usage statistics' notice (winer 会发送使用统计) last shown, by its number; 0 for none.
+    /// The notice's number goes up when what is sent changes, so everyone sees it again.
+    pub telemetry_notice: u32,
 }
 
 /// A manifest the window bundles: its version and whether it has highlights (a version of fixes
@@ -136,6 +140,9 @@ pub struct OnboardingView {
     pub star_stopped: bool,
     /// The moments the caps allow now; the window adds the phase, the focus and the run.
     pub star_moments: Vec<StarMoment>,
+    /// The usage statistics' notice is due: this build sends, and its notice was not shown yet.
+    /// It goes before the introduction (`shell/prompts.ts`).
+    pub telemetry_notice: bool,
 }
 
 /// Why a Star prompt may not show.
@@ -316,6 +323,9 @@ pub struct OnboardingStore {
     /// The file is there but could not be read: this run's record stays in memory, so the user's
     /// own (不再提示, the Star clicked, the versions seen) is there again at the next start.
     memory_only: bool,
+    /// The usage statistics' notice this build shows, by its number; 0 for a build that never
+    /// sends, which shows none.
+    telemetry_notice: AtomicU32,
 }
 
 impl OnboardingStore {
@@ -367,6 +377,7 @@ impl OnboardingStore {
             record: Mutex::new(record),
             first_game_this_run: AtomicBool::new(false),
             memory_only,
+            telemetry_notice: AtomicU32::new(0),
         };
         if new {
             store.write(&store.lock());
@@ -408,6 +419,7 @@ impl OnboardingStore {
     /// and a version with nothing to introduce (fixes only), are recorded as seen here.
     pub fn view(&self, running: &str, manifests: &[ManifestEntry], now: i64) -> OnboardingView {
         let first_game = self.first_game_this_run.load(AtomicOrdering::Relaxed);
+        let notice = self.telemetry_notice.load(AtomicOrdering::Relaxed);
         self.change(|record| {
             let mut changed = false;
             if record.install == Install::Fresh
@@ -449,6 +461,7 @@ impl OnboardingStore {
                 star_opened: record.star.opened,
                 star_stopped: record.star.opened || record.star.never,
                 star_moments,
+                telemetry_notice: notice > record.telemetry_notice,
             };
             (changed, view)
         })
@@ -464,6 +477,23 @@ impl OnboardingStore {
             };
             if ahead {
                 record.last_seen_version = Some(running.to_owned());
+            }
+            (ahead, ())
+        });
+    }
+
+    /// This build sends usage statistics and shows notice number `notice` (0: it sends nothing).
+    pub fn set_telemetry_notice(&self, notice: u32) {
+        self.telemetry_notice.store(notice, AtomicOrdering::Relaxed);
+    }
+
+    /// The usage statistics' notice showed: it is seen, however it was closed.
+    pub fn mark_telemetry_notice_seen(&self) {
+        let notice = self.telemetry_notice.load(AtomicOrdering::Relaxed);
+        self.change(|record| {
+            let ahead = notice > record.telemetry_notice;
+            if ahead {
+                record.telemetry_notice = notice;
             }
             (ahead, ())
         });
@@ -813,6 +843,45 @@ mod tests {
         let view = opened.view("0.0.28", &[], NOW);
         assert!(view.star_opened && view.star_stopped);
         assert!(view.star_moments.is_empty());
+    }
+
+    // ---- The usage statistics' notice ----
+
+    #[test]
+    fn the_statistics_notice_is_due_once_per_notice_version_in_a_sending_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        for fresh in [true, false] {
+            let store = OnboardingStore::open(dir.path().join(format!("{fresh}.json")), fresh);
+            assert!(
+                !store.view("0.0.28", &[], NOW).telemetry_notice,
+                "a build that never sends shows no notice"
+            );
+            store.set_telemetry_notice(1);
+            assert!(
+                store.view("0.0.28", &[], NOW).telemetry_notice,
+                "a new install and an upgrade alike"
+            );
+        }
+        let store = OnboardingStore::open(&path, false);
+        store.set_telemetry_notice(1);
+        assert!(store.view("0.0.28", &[], NOW).telemetry_notice);
+        store.mark_telemetry_notice_seen();
+        assert!(!store.view("0.0.28", &[], NOW).telemetry_notice);
+        assert_eq!(store.get().telemetry_notice, 1);
+        // Kept across starts, and shown again when a later version sends a new field.
+        let again = OnboardingStore::open(&path, false);
+        again.set_telemetry_notice(1);
+        assert!(!again.view("0.0.29", &[], NOW).telemetry_notice);
+        again.set_telemetry_notice(2);
+        assert!(again.view("0.0.29", &[], NOW).telemetry_notice);
+        // Marking it seen in a build that sends nothing records nothing.
+        let quiet = OnboardingStore::open(dir.path().join("quiet.json"), false);
+        quiet.mark_telemetry_notice_seen();
+        assert_eq!(quiet.get().telemetry_notice, 0);
+        // An older winer's record has no field: nothing seen yet.
+        let old: Onboarding = serde_json::from_str(r#"{"install":"upgrade"}"#).unwrap();
+        assert_eq!(old.telemetry_notice, 0);
     }
 
     // ---- The store ----

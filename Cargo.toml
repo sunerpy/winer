@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/lcu", "crates/core", "app/src-tauri"]
+members = ["crates/lcu", "crates/core", "crates/telemetry", "app/src-tauri"]
+# The statistics server is a Cargo workspace of its own (`server/`), so winer's builds never compile it.
+exclude = ["server"]
 
 [workspace.package]
 # Static on purpose: the app's version lives in the root package.json alone (release-please bumps it,
@@ -16,12 +18,16 @@ repository = "https://github.com/sunerpy/winer"
 [workspace.dependencies]
 lcu = { path = "crates/lcu" }
 winer-core = { path = "crates/core" }
+winer-telemetry = { path = "crates/telemetry", default-features = false }
 
 base64 = "=0.22.1"
 # The history cache (`crates/core/src/history_store.rs`) deflates each game it keeps.
 flate2 = "=1.1.10"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "=0.4.3"
+# HMAC-SHA256 for the usage statistics' signature (`crates/telemetry`): the version rustls already
+# brings, so nothing new is built.
+ring = { version = "=0.17.14", default-features = false }
 # `system-proxy` lets a client read the proxy set in Windows' settings, which a GUI app otherwise
 # never sees (it has no HTTPS_PROXY). It is on for the updater, whose reqwest is this one: in
 # China GitHub is often reachable only through that proxy. The LCU and game-data clients opt out

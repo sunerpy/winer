@@ -15,8 +15,18 @@ export type SettingPlace =
   | { page: "comeback"; tab: ComebackTab }
   | { section: SettingsSection };
 
-/** What a row holds: a saved setting of some kind, or a one-shot action (`操作`). */
-export type SettingKind = "switch" | "choice" | "list" | "text" | "hotkey" | "number" | "action";
+/** What a row holds: a saved setting of some kind, a one-shot action (`操作`), or what winer does
+ *  with nothing to set, shown read-only (`info`: 使用统计). Neither of the last two counts as a
+ *  setting. */
+export type SettingKind =
+  | "switch"
+  | "choice"
+  | "list"
+  | "text"
+  | "hotkey"
+  | "number"
+  | "action"
+  | "info";
 
 /** A setting's current value, as a search result shows it to confirm, never to change it. */
 export type SettingValue =
@@ -1102,6 +1112,15 @@ const SPECS = {
     kind: "switch",
     value: on((settings) => settings.general.autoUpdate),
   },
+  // 设置 › 关于 › 使用统计: read-only, no switch (the owner's decision).
+  "about.telemetry": {
+    label: "telemetry.title",
+    place: ABOUT,
+    section: "settings.about",
+    help: "telemetry.payloadHint",
+    synonyms: "search.syn.telemetry",
+    kind: "info",
+  },
   "action.community": {
     label: "settings.community",
     place: ABOUT,
@@ -1192,11 +1211,16 @@ export function landingOf(id: SettingId, settings: Settings): SettingId[] {
   return chain;
 }
 
-/** How many settings (not actions) each page and the dialog hold. */
+/** Whether a row holds a setting: not an action, nor something shown read-only. */
+export function isSetting(entry: SettingEntry): boolean {
+  return entry.kind !== "action" && entry.kind !== "info";
+}
+
+/** How many settings (not actions, nothing read-only) each page and the dialog hold. */
 export function countsByPage(): Map<Page | "settings", number> {
   const counts = new Map<Page | "settings", number>();
   for (const entry of SETTINGS) {
-    if (entry.kind === "action") continue;
+    if (!isSetting(entry)) continue;
     const page = pageOf(entry);
     counts.set(page, (counts.get(page) ?? 0) + 1);
   }

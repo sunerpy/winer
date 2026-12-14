@@ -32,6 +32,7 @@ import {
   type SettingId,
   isSettingId,
   pageName,
+  isSetting,
   settingEntry,
   valueOf,
 } from "../lib/settingsIndex";
@@ -412,7 +413,7 @@ function SearchPanel({
             {query.trim()
               ? t("search.count", { n: matches.length, pages })
               : t("search.total", {
-                  n: SETTINGS.filter((entry) => entry.kind !== "action").length,
+                  n: SETTINGS.filter(isSetting).length,
                 })}
           </span>
         </div>

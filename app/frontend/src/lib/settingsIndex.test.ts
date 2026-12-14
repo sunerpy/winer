@@ -184,6 +184,16 @@ describe("settings search", () => {
     expect(settingEntry("action.clearCache").kind).toBe("action");
   });
 
+  it("finds 使用统计 by the words people use, read-only and not counted as a setting", () => {
+    for (const query of ["使用统计", "统计", "隐私", "安装ID", "遥测"])
+      expect(ids(query), query).toContain("about.telemetry");
+    expect(ids("telemetry", english)).toContain("about.telemetry");
+    expect(ids("install id", english)).toContain("about.telemetry");
+    expect(settingEntry("about.telemetry").kind).toBe("info");
+    expect(pathOf("about.telemetry", zh)).toEqual(["设置", "关于", "使用统计"]);
+    expect(valueOf("about.telemetry", DEFAULT_SETTINGS, zh), "nothing to set").toBeNull();
+  });
+
   it("finds nothing for an empty query, a page's own name alone, or a word it does not hold", () => {
     expect(searchSettings("   ", zh)).toEqual([]);
     expect(ids("不存在的设置")).toEqual([]);

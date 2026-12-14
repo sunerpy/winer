@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>winer 统计 · 登录</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/admin.css" />
+  </head>
+  <body class="login">
+    <main class="login-card">
+      <h1>winer 统计</h1>
+      <p class="muted">作者本人的后台。只读：没有 IP，也没有任何游戏账号信息。</p>
+      <form method="post" action="/login">
+        <label>
+          密码
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <label>
+          两步验证码
+          <input
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            required
+          />
+        </label>
+        <p class="error" role="alert">{{message}}</p>
+        <button class="btn accent" type="submit">登录</button>
+      </form>
+      <p class="note">连续失败 5 次会锁定 15 分钟。</p>
+    </main>
+  </body>
+</html>

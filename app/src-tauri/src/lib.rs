@@ -14,6 +14,7 @@ mod hotkey;
 mod logging;
 mod plugin_host;
 mod storage;
+mod telemetry;
 mod tray;
 mod updater;
 mod wegame;
@@ -86,11 +87,13 @@ pub fn run() {
         .build(context)
         .expect("winer failed to start")
         .run(|app, event| {
-            // The history cache marks a clean end, so the next start does not look it over.
-            if let tauri::RunEvent::Exit = event
-                && let Some(service) = app.try_state::<Service>()
-            {
-                service.close_history_store();
+            if let tauri::RunEvent::Exit = event {
+                // The usage statistics' `stop`, two seconds at most.
+                telemetry::stop(app);
+                // The history cache marks a clean end, so the next start does not look it over.
+                if let Some(service) = app.try_state::<Service>() {
+                    service.close_history_store();
+                }
             }
         });
 }
@@ -135,6 +138,16 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     service.set_wegame_session(std::sync::Arc::new(wegame::WebviewSession::new(
         app.handle().clone(),
     )));
+    // The usage statistics (使用统计): in a build that sends, the install id beside the settings
+    // and the one-time notice; a build without a server reads, writes and sends nothing.
+    let telemetry = telemetry::Telemetry::new(
+        telemetry::build_config(),
+        &paths.settings.with_file_name(telemetry::FILE),
+    );
+    if telemetry.sends() {
+        service.set_telemetry_notice(telemetry::NOTICE);
+    }
+    app.manage(telemetry);
     let bridge = tauri::async_runtime::block_on(Bridge::start(service.clone(), VERSION))?;
     app.manage(service.clone());
     app.manage(bridge.clone());
@@ -166,6 +179,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     wegame::follow(app.handle(), service.settings().experimental.wegame);
     tray::create(app.handle(), &service.settings())?;
     updater::check_in_background(app.handle().clone());
+    telemetry::start(app.handle().clone());
     if !(start_hidden && service.settings().general.close_to_tray) {
         window::show(app.handle());
     }
