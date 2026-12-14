@@ -1,5 +1,5 @@
-// Sidebar 224 + title bar 40 + content + status bar 28, plus the settings dialog, the update dialog
-// and the toasts. Only <main> scrolls.
+// Sidebar 224 + title bar 40 + content + status bar 28, plus the settings dialog, the update dialog,
+// the new-features introduction, the Star invitation and the toasts. Only <main> scrolls.
 import { riotId } from "@winer/shared";
 import { ArrowUpCircle } from "lucide-react";
 import {
@@ -27,6 +27,7 @@ import { ToolsPage } from "../pages/Tools";
 import { SettingsDialog } from "../pages/settings/SettingsDialog";
 import { UpdateDialog } from "../pages/settings/UpdateDialog";
 import { Lamp, Toaster, toast } from "../ui";
+import type { Target } from "../whats-new/releases";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
   PAGE_ORDER,
@@ -36,6 +37,8 @@ import {
   ShellContext,
 } from "./navigation";
 import { useNoticeToasts } from "./notices";
+import { useOnboardingPrompts } from "./Onboarding";
+import { spotlight } from "./spotlight";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -196,14 +199,41 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleCollapsed]);
 
+  // A jump lights its target up once the page or the section is drawn; a second jump cancels the
+  // first one's light.
+  const unlight = useRef<(() => void) | null>(null);
+  const light = useCallback((spot?: string) => {
+    unlight.current?.();
+    unlight.current = spot ? spotlight(spot) : null;
+  }, []);
   const shell = useMemo(
     () => ({
       route,
-      navigate: setRoute,
-      openSettings: (section?: SettingsSection) => setSettings(section ?? "appearance"),
+      navigate: (next: Route, spot?: string) => {
+        setRoute(next);
+        light(spot);
+      },
+      openSettings: (section?: SettingsSection, spot?: string) => {
+        setSettings(section ?? "appearance");
+        light(spot);
+      },
     }),
-    [route],
+    [route, light],
   );
+  // 新功能介绍's 去看看: the page or the settings section, its target lit up.
+  const go = useCallback(
+    (target: Target) => {
+      if (target.kind === "page") {
+        setSettings(null);
+        setRoute(target.route);
+      } else {
+        setSettings(target.section);
+      }
+      light(target.spot);
+    },
+    [light],
+  );
+  const onboarding = useOnboardingPrompts({ go });
 
   return (
     <ShellContext value={shell}>
@@ -220,7 +250,12 @@ export function Shell() {
           <TitleBar
             title={t(TITLES[route.page])}
             readout={<Readout />}
-            right={<UpdateBadge onOpen={() => setUpdateOpen(true)} />}
+            right={
+              <>
+                {onboarding.pill}
+                <UpdateBadge onOpen={() => setUpdateOpen(true)} />
+              </>
+            }
             chrome={chrome}
           />
           <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
@@ -243,8 +278,13 @@ export function Shell() {
         onSection={setSettings}
         onClose={() => setSettings(null)}
         onOpenUpdate={() => setUpdateOpen(true)}
+        onOpenWhatsNew={() => {
+          setSettings(null);
+          onboarding.openAll();
+        }}
       />
       <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} />
+      {onboarding.layers}
       <Toaster closeLabel={t("common.close")} />
     </ShellContext>
   );

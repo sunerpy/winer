@@ -34,6 +34,9 @@ pub(crate) const PENGU_CORE: &[u8] = include_bytes!("../../../vendor/pengu-loade
 pub(crate) const PENGU_VERSION: &str = "1.1.6";
 /// The release page the window may send the user to; the window never opens a URL it was given.
 pub(crate) const RELEASES_URL: &str = "https://github.com/sunerpy/winer/releases";
+/// winer's repository, where the Star invitation and 设置 › 关于 › 支持 winer send the user; the
+/// window never opens a URL it was given.
+pub(crate) const REPO_URL: &str = "https://github.com/sunerpy/winer";
 /// The documentation's home; its pages are `DocsPage`'s.
 pub(crate) const DOCS_URL: &str = "https://firlab.app/winer/";
 /// The invitation to winer's QQ group (winer交流群, 群号 1109319256): the link its QR code holds,

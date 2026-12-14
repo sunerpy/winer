@@ -60,6 +60,7 @@ function ShortcutRow({
   taken,
   suggested,
   onSave,
+  spot,
 }: {
   label: string;
   hint: ReactNode;
@@ -71,6 +72,8 @@ function ShortcutRow({
   /** A combination offered in one click while none is set, unless another shortcut holds it. */
   suggested?: string;
   onSave: (combo: string | null) => Promise<void>;
+  /** Where 新功能介绍's 去看看 lights the row up. */
+  spot?: string;
 }) {
   const t = useT();
   const store = useStore();
@@ -155,6 +158,7 @@ function ShortcutRow({
   return (
     <Row
       group
+      spot={spot}
       label={label}
       help={
         <>
@@ -461,6 +465,7 @@ export function DetailsHotkeyRows() {
   return (
     <>
       <ShortcutRow
+        spot="general.detailsHotkey"
         label={t("details.hotkey")}
         hint={t("details.hotkeyHint")}
         combo={detailsHotkey}

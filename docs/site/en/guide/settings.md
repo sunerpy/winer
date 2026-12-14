@@ -244,8 +244,25 @@ it starts and every 6 hours while it runs, downloads a new version in the backgr
 ready, **Restart to update** in the title bar installs it; see [Update](/en/guide/install#update).
 When it is off, winer connects to the update server only when you click **Check for updates**.
 
+**What's new** (on the **Version** row) opens the new-features window: the highlights of each
+version winer carries, each with a picture, one sentence and **Take a look**, which goes to the page
+or setting the feature lives in and lights its row up for a moment. After an update to a version
+with new features, winer opens it once by itself, the first time it is at rest (not in the queue,
+champ select or a game, the window in front and no other window open); a version of fixes alone
+does not, and neither does a new install, which gets a **Get started** card on the Overview instead
+until its first game or its ✕. Closed before the end, it leaves **N more new features** in the title
+bar to go on with, for this run. Its words and pictures are in winer's own files: nothing is read
+from the network.
+
 **Community**: the QQ group winer交流群 (number 1109319256), for reports and questions.
 **Join the QQ group** opens its invitation link, **Copy the number** copies the number.
+
+**Support winer**: winer is free and open source. **GitHub Star** opens winer's GitHub page in your
+browser; a Star needs a GitHub login. winer only opens the page: it does not know whether you
+starred it and does not check. After a while of use (7 days connected to the client and 20 games
+watched), or after your first game or a share card, winer may ask once whether you would star it:
+twice at most in all, at least 5 days apart, never in the queue, champ select or a game. Once you
+press **Star it on GitHub** or **Don't ask again**, it never asks again.
 
 **Storage** lists what winer keeps on your PC, how large each is and its limit: the logs, the
 window's WebView data, the game settings backups, the in-client components, the settings and your

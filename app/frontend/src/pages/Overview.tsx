@@ -1,5 +1,5 @@
 import { averageLine, duration, riotId, type FriendView, type Settings } from "@winer/shared";
-import { ArrowRight, Eye, Swords } from "lucide-react";
+import { ArrowRight, Bot, ExternalLink, Eye, Plug, Puzzle, Swords, X } from "lucide-react";
 import { useMemo } from "react";
 
 import { FormLabel } from "../game/FormRules";
@@ -12,12 +12,30 @@ import { cx } from "../lib/cx";
 import { useCached } from "../lib/historyCache";
 import { useLanguage, useT } from "../lib/i18n";
 import { MODES, MODE_LABEL, type ScopedRule } from "../lib/modes";
-import { useCatalog, useLive, useNotices, useSettings, useStore } from "../lib/store";
+import {
+  useCatalog,
+  useLive,
+  useNotices,
+  useOnboarding,
+  useSettings,
+  useStore,
+} from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { useNow } from "../lib/useNow";
 import { useShell } from "../shell/navigation";
 import { isFailure, noticeText } from "../shell/notices";
-import { Button, Card, EmptyState, ErrorNote, Panel, Skeleton, Toggle, toast } from "../ui";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorNote,
+  IconButton,
+  Lamp,
+  Panel,
+  Skeleton,
+  Toggle,
+  toast,
+} from "../ui";
 import { AbilityCard } from "./ability/AbilityCard";
 import { ConnectionBanner, PageBody } from "./common";
 import { historyFailure } from "./history/failure";
@@ -178,11 +196,116 @@ function FormCard() {
   );
 }
 
+/** 开始使用: a new install's three steps, at the top until its first game or its ✕ (the core keeps
+ *  both, `crates/core/src/onboarding.rs`). An update never shows it. */
+function WelcomeCard() {
+  const t = useT();
+  const store = useStore();
+  const { navigate } = useShell();
+  const welcome = useOnboarding()?.welcome ?? false;
+  const connection = useLive((snapshot) => snapshot.connection.status);
+  if (!welcome) return null;
+  const dismiss = () => {
+    store.onboarding.update((view) => view && { ...view, welcome: false });
+    void store.backend.call("dismiss_welcome").catch(() => undefined);
+  };
+  const status =
+    connection === "connected" ? (
+      <>
+        <Lamp tone="ok" size={6} />
+        <span className="text-fg-muted">{t("connection.connected")}</span>
+      </>
+    ) : connection === "accessDenied" ? (
+      <>
+        <Lamp tone="warn" size={6} />
+        <span className="text-fg-muted">{t("connection.accessDenied")}</span>
+      </>
+    ) : (
+      <>
+        <Lamp tone="idle" size={6} pulse={connection === "connecting"} />
+        <span className="text-fg-muted">
+          {connection === "connecting" ? t("connection.connecting") : t("welcome.searching")}
+        </span>
+      </>
+    );
+  const steps = [
+    { icon: Plug, title: t("welcome.step1"), hint: t("welcome.step1Hint"), act: status },
+    {
+      icon: Bot,
+      title: t("welcome.step2"),
+      hint: t("welcome.step2Hint"),
+      act: (
+        <Button size="sm" onClick={() => navigate({ page: "automation" })}>
+          {t("welcome.step2Go")}
+          <ArrowRight size={13} strokeWidth={2} aria-hidden />
+        </Button>
+      ),
+    },
+    {
+      icon: Puzzle,
+      title: t("welcome.step3"),
+      hint: t("welcome.step3Hint"),
+      act: (
+        <Button size="sm" onClick={() => navigate({ page: "plugin" })}>
+          {t("welcome.step3Go")}
+          <ArrowRight size={13} strokeWidth={2} aria-hidden />
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <Panel
+      eyebrow={t("welcome.eyebrow")}
+      title={t("welcome.title")}
+      right={
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={ExternalLink}
+            onClick={() =>
+              void store.backend
+                .call("open_docs", { page: "quickStart" })
+                .catch((error: unknown) => toast(errorMessage(error), "danger"))
+            }
+          >
+            {t("welcome.guide")}
+          </Button>
+          <IconButton icon={X} label={t("welcome.hide")} onClick={dismiss} />
+        </>
+      }
+    >
+      <ol className="grid grid-cols-1 gap-3 @[720px]:grid-cols-3">
+        {steps.map(({ icon: Icon, title, hint, act }, index) => (
+          <li key={title} className="flex flex-col gap-1.5 rounded-10 bg-inset p-3.5 hairline">
+            <p className="mono flex items-center gap-2 text-[11px] text-accent-text">
+              {String(index + 1).padStart(2, "0")}
+              <Icon size={14} strokeWidth={2} aria-hidden className="text-fg-subtle" />
+            </p>
+            <h3 className="text-[14px] font-medium text-fg">{title}</h3>
+            <p className="flex-1 text-[12.5px] leading-[19px] text-fg-muted">{hint}</p>
+            <div className="mt-1.5 flex items-center gap-2 text-[12px]">{act}</div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2.5 text-[12px] text-fg-subtle">{t("welcome.foot")}</p>
+    </Panel>
+  );
+}
+
 /** 能力评价: the signed-in player's newest games of one mode against winer's own sample, a row of
  *  its own under the two cards about them. Another account starts it over. */
 function AbilityPanel() {
   const puuid = useLive((snapshot) => snapshot.me?.puuid);
-  return <AbilityCard key={puuid ?? ""} puuid={puuid} isMe className="col-span-12" />;
+  return (
+    <AbilityCard
+      key={puuid ?? ""}
+      puuid={puuid}
+      isMe
+      className="col-span-12"
+      spot="overview.ability"
+    />
+  );
 }
 
 function AutomationCard() {
@@ -527,6 +650,7 @@ export function OverviewPage() {
           }
         />
       )}
+      <WelcomeCard />
       {connected ? (
         <div className="grid grid-cols-12 gap-3">
           <MeCard />

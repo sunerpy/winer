@@ -29,8 +29,14 @@ export interface DialogProps {
   closeLabel: string;
   children: ReactNode;
   footer?: ReactNode;
-  /** A fixed frame (settings) instead of one sized by its content. */
-  size?: "sm" | "lg";
+  /** A fixed frame (settings) instead of one sized by its content; `xs` is a 400px card. */
+  size?: "xs" | "sm" | "lg";
+  /** A readout before the corner ✕ (新功能介绍's `1 / 7`). */
+  aside?: ReactNode;
+  /** No header bar: the ✕ floats in the corner and the content lays out its own heading, whose id
+   *  `labelledBy` names (the Star invitation). */
+  bare?: boolean;
+  labelledBy?: string;
   /** Off by default: each call site decides whether a stray click may discard what is open. */
   dismissOnScrim?: boolean;
   className?: string;
@@ -44,6 +50,9 @@ export function Dialog({
   children,
   footer,
   size = "sm",
+  aside,
+  bare = false,
+  labelledBy,
   dismissOnScrim = false,
   className,
 }: DialogProps) {
@@ -103,22 +112,45 @@ export function Dialog({
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={bare && labelledBy ? labelledBy : titleId}
         className={cx(
           "relative flex flex-col overflow-hidden rounded-14 bg-raised shadow-win hairline",
           size === "lg"
             ? "h-[min(600px,calc(100vh-96px))] w-[min(820px,calc(100vw-64px))]"
-            : "max-h-[calc(100vh-96px)] w-[min(460px,calc(100vw-64px))]",
+            : size === "xs"
+              ? "max-h-[calc(100vh-96px)] w-[min(400px,calc(100vw-64px))]"
+              : "max-h-[calc(100vh-96px)] w-[min(460px,calc(100vw-64px))]",
           className,
         )}
         style={{ animation: "winer-rise 200ms ease-out" }}
       >
-        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-5">
-          <h2 id={titleId} className="truncate text-[14px] font-semibold text-fg">
-            {title}
-          </h2>
-          <IconButton icon={X} label={closeLabel} onClick={onClose} />
-        </header>
+        {bare ? (
+          <>
+            {!labelledBy && (
+              <h2 id={titleId} className="sr-only">
+                {title}
+              </h2>
+            )}
+            <IconButton
+              icon={X}
+              label={closeLabel}
+              onClick={onClose}
+              className="absolute top-2 right-2 z-10"
+            />
+          </>
+        ) : (
+          <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-5">
+            <h2 id={titleId} className="truncate text-[14px] font-semibold text-fg">
+              {title}
+            </h2>
+            <div className="flex shrink-0 items-center gap-3">
+              {aside !== undefined && (
+                <span className="mono text-[11px] text-fg-subtle">{aside}</span>
+              )}
+              <IconButton icon={X} label={closeLabel} onClick={onClose} />
+            </div>
+          </header>
+        )}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         {footer !== undefined && (
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3">

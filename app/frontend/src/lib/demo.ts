@@ -28,6 +28,7 @@ import type {
   MatchDetail,
   MatchPage,
   MatchSummary,
+  OnboardingView,
   PlayerLine,
   PlayerStanding,
   PlayerSummary,
@@ -40,6 +41,7 @@ import type {
   Settings,
   SkinChoice,
   Snapshot,
+  StarMoment,
   TitleChoice,
   UpdateStatus,
 } from "@winer/shared";
@@ -1159,14 +1161,75 @@ function tierNames(rule: CalloutRule): string[] {
 
 /** The demo, in champ select; with `inGame`, in the demo game (`demoGame`), for the match details
  *  panel's page (`?details`). */
+/** The onboarding record the demo starts from: nothing due, no card, no Star prompt, unless a
+ *  test or the browser preview (`?whatsnew`, `?welcome`, `?star=…`) asks for one. */
+export interface DemoOnboarding {
+  /** The versions the automatic introduction shows, newest first. */
+  whatsNew: string[];
+  since: string | null;
+  earlier: boolean;
+  welcome: boolean;
+  days: number;
+  games: number;
+  /** The Star moments the caps allow; a prompt shown takes them all (the five days' gap). */
+  starMoments: StarMoment[];
+  starOpened: boolean;
+  starNever: boolean;
+}
+
+/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.28's introduction),
+ *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`. */
+export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
+  const params = new URLSearchParams(search);
+  const star = params.get("star");
+  return {
+    ...(params.has("whatsnew") ? { whatsNew: ["0.0.28"] } : {}),
+    ...(params.has("welcome") ? { welcome: true, games: 0 } : {}),
+    ...(star === "firstSuccess" || star === "longUse" || star === "shared"
+      ? { starMoments: [star] }
+      : {}),
+  };
+}
+
+const DEMO_ONBOARDING: DemoOnboarding = {
+  whatsNew: [],
+  since: null,
+  earlier: false,
+  welcome: false,
+  days: 9,
+  games: 23,
+  starMoments: [],
+  starOpened: false,
+  starNever: false,
+};
+
 export function demoBackend({
   inGame = false,
+  idle = false,
   setups = false,
+  onboarding: onboardingStart,
 }: {
   inGame?: boolean;
+  /** The client idle rather than in champ select: where the onboarding prompts may show. */
+  idle?: boolean;
   /** A few setups of the user's own already saved (我的方案), as the browser preview shows. */
   setups?: boolean;
+  onboarding?: Partial<DemoOnboarding>;
 } = {}): Backend {
+  let onboarding: DemoOnboarding = { ...DEMO_ONBOARDING, ...onboardingStart };
+  const onboardingView = (bundled: string[]): OnboardingView => ({
+    whatsNew: {
+      versions: onboarding.whatsNew.filter((version) => bundled.includes(version)),
+      since: onboarding.since,
+      earlier: onboarding.earlier,
+    },
+    welcome: onboarding.welcome,
+    days: onboarding.days,
+    games: onboarding.games,
+    starOpened: onboarding.starOpened,
+    starStopped: onboarding.starOpened || onboarding.starNever,
+    starMoments: onboarding.starOpened || onboarding.starNever ? [] : onboarding.starMoments,
+  });
   let settings = DEFAULT_SETTINGS;
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
@@ -1252,8 +1315,8 @@ export function demoBackend({
       iconId: 29,
       ranked: { solo: rank("DIAMOND", "II", 56), flex: rank("PLATINUM", "I", 75) },
     },
-    phase: inGame ? "InProgress" : "ChampSelect",
-    champSelect: inGame ? null : champSelect(),
+    phase: inGame ? "InProgress" : idle ? "None" : "ChampSelect",
+    champSelect: inGame || idle ? null : champSelect(),
     game: inGame ? demoGame() : null,
     friends: friends(),
     // The client shows no lobby during champ select.
@@ -1558,6 +1621,29 @@ export function demoBackend({
     open_releases: () => null,
     open_community: () => null,
     open_docs: () => null,
+    get_onboarding: ({ manifests }) =>
+      onboardingView(manifests.filter((entry) => entry.highlights).map((entry) => entry.version)),
+    mark_whats_new_seen: () => {
+      onboarding = { ...onboarding, whatsNew: [], since: null, earlier: false };
+      return null;
+    },
+    dismiss_welcome: () => {
+      onboarding = { ...onboarding, welcome: false };
+      return null;
+    },
+    record_star_prompt: ({ moment }) => {
+      const allowed = onboardingView([]).starMoments.includes(moment);
+      if (allowed) onboarding = { ...onboarding, starMoments: [] };
+      return allowed;
+    },
+    star_never: () => {
+      onboarding = { ...onboarding, starNever: true };
+      return null;
+    },
+    open_repo: () => {
+      onboarding = { ...onboarding, starOpened: true };
+      return null;
+    },
     get_skins: () => SKINS,
     get_profile_background: () => background,
     // As the server does with a skin the player does not own: the background stays.

@@ -5,8 +5,8 @@
 use ts_rs::{Config, TS};
 
 use crate::{
-    ability, backup, bridge, builds, export, loadout, notes, plugin, profile, rating, rewards,
-    settings, view,
+    ability, backup, bridge, builds, export, loadout, notes, onboarding, plugin, profile, rating,
+    rewards, settings, view,
 };
 
 pub fn typescript() -> String {
@@ -76,6 +76,10 @@ pub fn typescript() -> String {
         notes::NoteTag,
         notes::PlayerNote,
         notes::NoteEntry,
+        onboarding::StarMoment,
+        onboarding::ManifestEntry,
+        onboarding::WhatsNewDue,
+        onboarding::OnboardingView,
         view::Recommendation,
         view::RecommendReason,
         view::DiagnosticsReport,

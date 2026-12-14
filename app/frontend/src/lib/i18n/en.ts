@@ -1843,4 +1843,107 @@ export const en: Record<MessageKey, string> = {
   "ability.noRole": "No role can be read from these games, so there is no chart",
   "ability.tooFew": "{scope}: only {n} games; the chart needs {min}",
   "ability.noSample": "No sample for this mode yet, so there is nothing to compare with",
+  // What's new: each version's manifest, bundled with the window (whats-new/releases.ts).
+  "whatsNew.title": "What's new in winer {version}",
+  "whatsNew.titleSince": "New since {version}",
+  "whatsNew.titleAll": "What's new in winer",
+  "whatsNew.list": "New features",
+  "whatsNew.thisUpdate": "This update",
+  "whatsNew.more": "Other improvements",
+  "whatsNew.moreOf": "Other improvements · {version}",
+  "whatsNew.moreFoot":
+    "Every change is in Full release notes, on GitHub's release page in your browser.",
+  "whatsNew.earlier": "Older versions: see Full release notes",
+  "whatsNew.new": "New",
+  "whatsNew.experimental": "Experimental",
+  "whatsNew.seen": "Seen",
+  "whatsNew.go": "Take a look",
+  "whatsNew.releases": "Full release notes",
+  "whatsNew.again": "Open it again from Settings › About › What's new",
+  "whatsNew.previous": "Previous",
+  "whatsNew.next": "Next",
+  "whatsNew.done": "Done",
+  "whatsNew.remaining": "{n} more new features",
+  "whatsNew.remainingHide": "Hide the new-features note",
+  "wn.0028.pills.rail": "Champ select tags",
+  "wn.0028.pills.title": "Champ select in the client: coloured tags and player cards",
+  "wn.0028.pills.line":
+    "Each teammate's line is now coloured tags: tier, recent win rate and KDA, then games, win rate and mastery on their pick. Point at it for a card; pin the card to keep it.",
+  "wn.0028.details.rail": "Match details",
+  "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
+  "wn.0028.details.line":
+    "Hold a shortcut set in Settings › General in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
+  "wn.0028.setups.rail": "Setups keep items",
+  "wn.0028.setups.title": "My setups now keep their item builds",
+  "wn.0028.setups.line":
+    "A saved setup now keeps its items, put up with its runes and spells at lock-in by Apply my setup automatically (on by default). Settings › My setups lists them by champion.",
+  "wn.0028.ability.rail": "Ability radar",
+  "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
+  "wn.0028.ability.line":
+    "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
+  "wn.0028.postGame.rail": "After the game",
+  "wn.0028.postGame.title": "After the game: one shortcut posts your lines at the end of game",
+  "wn.0028.postGame.line":
+    "Write up to 6 lines in Quick chat › After the game and set a shortcut; on the end-of-game screen one press posts them in order, 0.1 s apart by default. winer ships no lines.",
+  "wn.0028.wegame.rail": "WeGame",
+  "wn.0028.wegame.title": "WeGame career figures: games on each player's champion",
+  "wn.0028.wegame.line":
+    "Each player's champion shows WeGame's career games and win rate (no ARAM): your team in champ select, all ten in the game. Off by default; it needs a WeGame login in winer.",
+  "wn.0028.bench.title": "Wishlist champions are taken more reliably",
+  "wn.0028.bench.line":
+    "Swaps are timed on the bench's 3 s cooldown, every 0.15 s as it ends, and count once the champion is yours; after you change champions yourself, none follow in that champ select.",
+  "wn.0028.roleScore.title": "A game's score follows the role played in it",
+  "wn.0028.roleScore.line":
+    "Each player's role is read from their build (the lane first on the Rift) and set against what that role and champion usually reach; history and the scoreboard show the role.",
+  "wn.0028.typing.title": "Quick chat types faster in the game",
+  "wn.0028.typing.line":
+    "A line is typed as soon as its shortcut is pressed, each message into the game's chat at once instead of letter by letter.",
+  // Settings › About: the introduction again, and the Star's lasting place.
+  "settings.whatsNew": "What's new",
+  "settings.support": "Support winer",
+  "settings.supportHint":
+    "winer is free and open source. If you like it, a Star on GitHub helps more players find it.",
+  "settings.supportThanks":
+    "winer is free and open source. You have opened its GitHub page: thank you.",
+  "settings.supportStar": "GitHub Star",
+  // The GitHub Star invitation: two prompts at most, five days apart (crates/core/src/onboarding.rs).
+  "star.dialogTitle": "Is winer working well for you?",
+  "star.dialogSub": "In these {days} days, winer was there for {games} of your games",
+  "star.dialogBody":
+    "winer is a free, open-source project with no ads, and it collects none of your data. If it helps, give it a Star on GitHub: the more Stars, the more players find it.",
+  "star.go": "Star it on GitHub",
+  "star.goShort": "Star on GitHub",
+  "star.later": "Not now",
+  "star.never": "Don't ask again",
+  "star.foot":
+    "Opens github.com/sunerpy/winer in your browser; a Star needs a GitHub login. Not starring changes nothing in winer.",
+  "star.firstTitle": "Your first game is done",
+  "star.firstBody": "If winer helped, a Star on GitHub helps more players find it.",
+  "star.sharedTitle": "Your card is ready",
+  "star.sharedBody":
+    "Like how it looks? Give winer a Star too: open-source projects are found by their Stars.",
+  "star.opened": "GitHub is open in your browser. Thank you for the support",
+  "star.neverSaid": "No more Star prompts. To support winer later, Settings › About has it.",
+  "star.failed": "The browser did not open. The address is github.com/sunerpy/winer",
+  "star.copyLink": "Copy link",
+  "star.copied": "Link copied",
+  "star.copyFailed": "Could not copy. The address is github.com/sunerpy/winer",
+  // The overview's Get started card, for a new install until its first game.
+  "welcome.eyebrow": "Get started",
+  "welcome.title": "winer in three steps",
+  "welcome.guide": "Full guide",
+  "welcome.hide": "Hide Get started",
+  "welcome.step1": "Connect to the client",
+  "welcome.step1Hint":
+    "Start League of Legends and sign in: winer finds the client and connects by itself, nothing to fill in.",
+  "welcome.searching": "Looking for the client",
+  "welcome.step2": "Turn on the automation you want",
+  "welcome.step2Hint":
+    "Accept matches, pick champions, take wishlist champions in ARAM… each one can be switched per mode.",
+  "welcome.step2Go": "Open Automation",
+  "welcome.step3": "See your teammates in the client's champ select",
+  "welcome.step3Hint":
+    "winer brings its own in-client features: in champ select, teammates' ranks and recent form are written into the client itself.",
+  "welcome.step3Go": "Open In-client",
+  "welcome.foot": "This card goes away after your first game; press ✕ if you don't need it now.",
 };

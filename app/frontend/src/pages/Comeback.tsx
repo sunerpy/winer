@@ -205,6 +205,7 @@ function PostGamePanel() {
     <Panel
       eyebrow={t("postGame.title")}
       className="col-span-12"
+      data-spot="comeback.postGame"
       right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
@@ -302,6 +303,7 @@ function GamePanel() {
   return (
     <Panel eyebrow={t("comeback.gameSection")} className="col-span-12">
       <Row
+        spot="comeback.inGame"
         label={t("comeback.inGame")}
         help={
           <>

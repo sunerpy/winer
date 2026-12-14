@@ -9,6 +9,7 @@ import type {
   TierSet,
 } from "@winer/shared";
 import {
+  ArrowUpRight,
   BookOpen,
   Bookmark,
   Check,
@@ -23,6 +24,7 @@ import {
   Palette,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   TriangleAlert,
   Users,
 } from "lucide-react";
@@ -33,15 +35,17 @@ import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { type MessageKey, type Translate, useLanguage, useT } from "../../lib/i18n";
-import { useLive, useSettings, useStore, useUpdateStatus } from "../../lib/store";
+import { useLive, useOnboarding, useSettings, useStore, useUpdateStatus } from "../../lib/store";
 import { SCHEMES, TIER_NAMES } from "../../lib/tiers";
 import { useAsync } from "../../lib/useAsync";
 import type { SettingsSection } from "../../shell/navigation";
+import { openRepo } from "../../shell/StarPrompt";
 import {
   Badge,
   Button,
   CommitInput,
   Dialog,
+  GitHubMark,
   Lamp,
   type LampTone,
   Row,
@@ -627,7 +631,7 @@ function ExperimentalSection() {
           </p>
         </div>
       </section>
-      <Row label={t("wegame.title")} help={t("wegame.switchHint")}>
+      <Row label={t("wegame.title")} help={t("wegame.switchHint")} spot="experimental.wegame">
         <Toggle
           checked={on || confirming}
           disabled={loggingOut}
@@ -732,7 +736,33 @@ function CommunityRow() {
   );
 }
 
-function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
+/** 关于 › 支持 winer: the Star's lasting place, as plain as 发布页. Pressed and opened, it thanks
+ *  the user from then on and no prompt asks again. */
+function SupportRow() {
+  const t = useT();
+  const store = useStore();
+  const opened = useOnboarding()?.starOpened ?? false;
+  return (
+    <Row
+      label={t("settings.support")}
+      help={opened ? t("settings.supportThanks") : t("settings.supportHint")}
+    >
+      <Button size="sm" variant="ghost" onClick={() => void openRepo(store, t)}>
+        <GitHubMark size={13} />
+        {t("settings.supportStar")}
+        <ArrowUpRight size={13} strokeWidth={2} aria-hidden />
+      </Button>
+    </Row>
+  );
+}
+
+function AboutSection({
+  onOpenUpdate,
+  onOpenWhatsNew,
+}: {
+  onOpenUpdate: () => void;
+  onOpenWhatsNew: () => void;
+}) {
   const t = useT();
   const store = useStore();
   const save = useSave();
@@ -751,6 +781,9 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
     <div>
       <Row label={t("settings.version")}>
         <span className="mono text-[13px] text-fg">{info.data?.version ?? "—"}</span>
+        <Button size="sm" variant="ghost" icon={Sparkles} onClick={onOpenWhatsNew}>
+          {t("settings.whatsNew")}
+        </Button>
       </Row>
       <Row label={t("settings.elevated")}>
         <span className="flex items-center gap-2 text-[12.5px] text-fg">
@@ -804,6 +837,7 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
         />
       </Row>
       <CommunityRow />
+      <SupportRow />
       <DiagnosticsRow version={info.data?.version ?? ""} />
       <Row label={t("settings.notices")} help={t("settings.noticesHint")}>
         <details className="w-full">
@@ -825,11 +859,14 @@ export function SettingsDialog({
   onSection,
   onClose,
   onOpenUpdate,
+  onOpenWhatsNew = () => undefined,
 }: {
   section: SettingsSection | null;
   onSection: (section: SettingsSection) => void;
   onClose: () => void;
   onOpenUpdate: () => void;
+  /** 关于 › 版本 › 新功能介绍: the shell closes the settings and opens the introduction. */
+  onOpenWhatsNew?: () => void;
 }) {
   const t = useT();
   const tabs = useRef<HTMLDivElement>(null);
@@ -852,7 +889,7 @@ export function SettingsDialog({
     setups: <SetupsSection />,
     rating: <RatingSection />,
     experimental: <ExperimentalSection />,
-    about: <AboutSection onOpenUpdate={onOpenUpdate} />,
+    about: <AboutSection onOpenUpdate={onOpenUpdate} onOpenWhatsNew={onOpenWhatsNew} />,
   };
 
   return (

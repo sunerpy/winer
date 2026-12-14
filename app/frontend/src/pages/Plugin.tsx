@@ -204,7 +204,7 @@ function FeaturesPanel() {
 
   return (
     <Panel eyebrow={t("plugin.features")} className="col-span-12">
-      <Row label={t("plugin.teamPanel")} help={t("plugin.teamPanelHint")}>
+      <Row label={t("plugin.teamPanel")} help={t("plugin.teamPanelHint")} spot="plugin.teamPanel">
         <Toggle
           checked={plugin.teamPanel}
           onChange={(teamPanel) => save((value) => ({ ...value, teamPanel }))}

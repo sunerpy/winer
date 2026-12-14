@@ -14,6 +14,7 @@ import { type MessageKey, useLanguage, useT } from "../../../lib/i18n";
 import { type AppStore, useCatalog, useLive, useSettings, useStore } from "../../../lib/store";
 import { useAsync } from "../../../lib/useAsync";
 import { Logo } from "../../../shell/Logo";
+import { noteShared } from "../../../shell/prompts";
 import {
   Button,
   Dialog,
@@ -388,11 +389,18 @@ function OpenShare({
       toast(t("share.imageRefused"), "danger");
     }
   };
-  const copyImage = () => writeImage(() => toast(t("share.imageCopied"), "ok"));
+  // Each image that went out counts for the Star invitation's 分享战报后 (`shell/prompts.ts`); the
+  // text alone does not.
+  const copyImage = () =>
+    writeImage(() => {
+      toast(t("share.imageCopied"), "ok");
+      noteShared();
+    });
   // 复制并切到微信 / QQ: the image as 复制图片 copies it, then the app's window comes forward. winer
   // starts no program: an app without a window to show is the user's to open.
   const copyTo = (app: ChatApp) =>
     writeImage(() => {
+      noteShared();
       store.backend.call("focus_chat_app", { app }).then(
         (focus) =>
           focus === "focused"
@@ -418,6 +426,7 @@ function OpenShare({
         contents: await base64(await blob),
       });
       toast(t("history.exported", { name: file }), "ok");
+      noteShared();
     } catch (error) {
       toast(errorMessage(error), "danger");
     } finally {

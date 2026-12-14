@@ -18,8 +18,15 @@ async function backend(): Promise<Backend> {
   // A browser tab under `pnpm dev` gets an in-memory demo; `import.meta.env.DEV` is a build-time
   // constant, so a release bundle carries neither this branch nor the demo module.
   if (import.meta.env.DEV && !isTauri()) {
-    const { demoBackend } = await import("./lib/demo");
-    return demoBackend({ inGame: details, setups: true });
+    const { demoBackend, demoOnboardingFrom } = await import("./lib/demo");
+    const onboarding = demoOnboardingFrom(window.location.search);
+    return demoBackend({
+      inGame: details,
+      // The onboarding prompts show only at rest (`?idle` alone shows the idle overview).
+      idle: !details && (Object.keys(onboarding).length > 0 || location.search.includes("idle")),
+      setups: true,
+      onboarding,
+    });
   }
   return tauriBackend;
 }

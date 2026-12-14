@@ -402,6 +402,7 @@ export function AbilityCard({
   isMe,
   refreshKey = 0,
   className,
+  spot,
 }: {
   /** The player; none yet while the signed-in one is being read, which shows the card loading. */
   puuid: string | undefined;
@@ -412,6 +413,8 @@ export function AbilityCard({
   /** Changes when the player's games are asked for again (刷新战绩): the card reads them again. */
   refreshKey?: number;
   className?: string;
+  /** Where 新功能介绍's 去看看 lights the card up. */
+  spot?: string;
 }) {
   const t = useT();
   const store = useStore();
@@ -488,6 +491,7 @@ export function AbilityCard({
         last ? t("ability.scope", { n: last.total, mode: t(MODE_NAME[last.mode]) }) : undefined
       }
       className={className}
+      data-spot={spot}
     >
       <div className="@container flex flex-col gap-3">
         <div className="flex flex-col items-start gap-2">

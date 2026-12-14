@@ -638,7 +638,7 @@ export function AutomationPage() {
 
       {shown("bench") && (
         <Panel eyebrow={eyebrow(t("auto.section.bench"), "bench")} className="col-span-12">
-          <Row label={t("auto.bench")} help={t("auto.benchHint")}>
+          <Row label={t("auto.bench")} help={t("auto.benchHint")} spot="automation.bench">
             <Toggle
               checked={automation.bench.enabled}
               onChange={(enabled) =>

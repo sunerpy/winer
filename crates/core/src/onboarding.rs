@@ -1,0 +1,1011 @@
+//! What winer remembers about introducing itself: the last version whose new features were shown
+//! (新功能介绍), whether this copy began as a new install (the overview's 开始使用 card), the days
+//! and games counted since, and the GitHub Star invitation's record. `onboarding.json`, beside the
+//! settings, a few hundred bytes; nothing here leaves the PC, and nothing asks GitHub anything.
+//!
+//! The rules are pure functions over the record, so each is tested on its own; the store only
+//! reads, applies and writes. A write that fails is logged and the change kept in memory: the worst
+//! a lost write costs is one prompt shown again at the next start.
+
+use std::{
+    cmp::Ordering,
+    fs, io,
+    path::PathBuf,
+    sync::{
+        Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering as AtomicOrdering},
+    },
+};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::settings::write_atomic;
+
+/// Versions one introduction lists at most when versions were skipped; older ones are left to the
+/// release page.
+pub const MAX_WHATS_NEW_VERSIONS: usize = 3;
+/// Star prompts in all, whichever moments come first.
+pub const STAR_PROMPTS: usize = 2;
+const DAY_MS: i64 = 86_400_000;
+/// The least time between two Star prompts. One that comes sooner is not shown and not used up.
+pub const STAR_GAP_MS: i64 = 5 * DAY_MS;
+/// 用了一段时间: days winer was connected to the client, and games it watched to their end.
+pub const LONG_USE_DAYS: u32 = 7;
+pub const LONG_USE_GAMES: u32 = 20;
+/// Days are counted on China's calendar (UTC+8), which is the servers' and their players'.
+const DAY_OFFSET_MS: i64 = 8 * 3_600_000;
+/// Game ids kept to count a game once, however many times its end is seen.
+const RECENT_GAMES: usize = 10;
+
+/// How this copy's record began. `Fresh`: neither settings.json nor diagnostics.json was there,
+/// so nothing had run before; `Upgrade`: an older winer without this record had.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Install {
+    Fresh,
+    #[default]
+    Upgrade,
+}
+
+/// When winer may ask for a Star: after the first game watched from champ select to its end
+/// (a new install only), after a while of use (`LONG_USE_DAYS` and `LONG_USE_GAMES`), or after a
+/// share card went out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum StarMoment {
+    FirstSuccess,
+    LongUse,
+    Shared,
+}
+
+/// One Star prompt shown, with when (epoch milliseconds).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarAsk {
+    pub moment: StarMoment,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StarRecord {
+    /// Every prompt shown, the oldest first.
+    pub asked: Vec<StarAsk>,
+    /// 不再提示.
+    pub never: bool,
+    /// 前往 GitHub Star was clicked and the browser opened, in a prompt or in 设置 › 关于. winer
+    /// cannot know whether a Star followed, and does not look.
+    pub opened: bool,
+}
+
+/// `onboarding.json`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Onboarding {
+    pub install: Install,
+    /// The newest version whose introduction was shown, or passed over for having none. `None` on
+    /// an upgrade from a winer without this record: where it came from is not known.
+    pub last_seen_version: Option<String>,
+    /// The 开始使用 card's ✕.
+    pub welcome_dismissed: bool,
+    /// Days winer was connected to the client, counted from this record's start.
+    pub days: u32,
+    /// The last of them, as `day_of` numbers it.
+    pub last_day: Option<i64>,
+    /// Games watched from champ select to their end, counted from this record's start.
+    pub games: u32,
+    /// The newest of their ids, so a game is counted once.
+    pub recent_games: Vec<i64>,
+    pub star: StarRecord,
+}
+
+/// A manifest the window bundles: its version and whether it has highlights (a version of fixes
+/// alone is never introduced).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestEntry {
+    pub version: String,
+    pub highlights: bool,
+}
+
+/// What the automatic introduction shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WhatsNewDue {
+    /// The versions to introduce, newest first; empty when nothing is due.
+    pub versions: Vec<String>,
+    /// The version seen last, when more than one is introduced: 自 0.0.25 以来的新功能.
+    pub since: Option<String>,
+    /// Versions with features may lie before those listed: 更早的版本见完整更新说明.
+    pub earlier: bool,
+}
+
+/// The window's view of the record.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OnboardingView {
+    pub whats_new: WhatsNewDue,
+    /// The overview's 开始使用 card: a new install, before its first game and its ✕.
+    pub welcome: bool,
+    pub days: u32,
+    pub games: u32,
+    /// 前往 GitHub Star was clicked (设置 › 关于 then thanks).
+    pub star_opened: bool,
+    /// 不再提示, or the Star was opened: no prompt ever again.
+    pub star_stopped: bool,
+    /// The moments the caps allow now; the window adds the phase, the focus and the run.
+    pub star_moments: Vec<StarMoment>,
+}
+
+/// Why a Star prompt may not show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StarBlock {
+    /// 不再提示, or the Star was opened.
+    Stopped,
+    /// `STAR_PROMPTS` shown already.
+    Full,
+    /// This moment had its prompt.
+    Asked,
+    /// Within `STAR_GAP_MS` of the last prompt: not used up, it may come again.
+    TooSoon,
+    /// winer has never been connected to the client.
+    NeverConnected,
+    /// The moment's own condition is not met.
+    NotYet,
+}
+
+/// `0.0.28` as numbers; a leading `v` and anything after `-` or `+` are ignored. `None` for
+/// anything else.
+pub fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
+    let version = version.trim();
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let core = version.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let mut next = || parts.next()?.parse::<u64>().ok();
+    let parsed = (next()?, next()?, next()?);
+    parts.next().is_none().then_some(parsed)
+}
+
+/// How two versions compare; `None` when either does not parse.
+pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
+    Some(parse_version(a)?.cmp(&parse_version(b)?))
+}
+
+fn newer(a: &str, than: &str) -> bool {
+    compare_versions(a, than) == Some(Ordering::Greater)
+}
+
+/// What the automatic introduction shows for `running`, the record having seen `seen` last:
+/// every bundled version with highlights after `seen` and up to `running`, newest first, at most
+/// `MAX_WHATS_NEW_VERSIONS`. Without a `seen` version (the first upgrade to a winer with this
+/// record) only `running`'s own; a new install's is already seen.
+pub fn whats_new_due(
+    seen: Option<&str>,
+    install: Install,
+    running: &str,
+    manifests: &[ManifestEntry],
+) -> WhatsNewDue {
+    if parse_version(running).is_none() {
+        return WhatsNewDue::default();
+    }
+    let Some(seen) = seen else {
+        let own = install == Install::Upgrade
+            && manifests.iter().any(|manifest| {
+                manifest.highlights
+                    && compare_versions(&manifest.version, running) == Some(Ordering::Equal)
+            });
+        return WhatsNewDue {
+            versions: if own {
+                vec![running.to_owned()]
+            } else {
+                Vec::new()
+            },
+            since: None,
+            earlier: false,
+        };
+    };
+    let mut due: Vec<&ManifestEntry> = manifests
+        .iter()
+        .filter(|manifest| {
+            manifest.highlights
+                && newer(&manifest.version, seen)
+                && !newer(&manifest.version, running)
+        })
+        .collect();
+    due.sort_by(|a, b| compare_versions(&b.version, &a.version).unwrap_or(Ordering::Equal));
+    due.dedup_by(|a, b| compare_versions(&a.version, &b.version) == Some(Ordering::Equal));
+    // The bundle keeps the newest few versions: a jump from before the oldest may have passed
+    // versions it no longer holds.
+    let oldest = manifests
+        .iter()
+        .filter_map(|manifest| parse_version(&manifest.version))
+        .min();
+    let unbundled = match (parse_version(seen), oldest) {
+        (Some(seen), Some(oldest)) => (seen.0, seen.1, seen.2 + 1) < oldest,
+        _ => false,
+    };
+    let earlier = !due.is_empty() && (due.len() > MAX_WHATS_NEW_VERSIONS || unbundled);
+    let versions: Vec<String> = due
+        .into_iter()
+        .take(MAX_WHATS_NEW_VERSIONS)
+        .map(|manifest| manifest.version.clone())
+        .collect();
+    WhatsNewDue {
+        since: (versions.len() > 1).then(|| seen.to_owned()),
+        versions,
+        earlier,
+    }
+}
+
+/// The calendar day `now` (epoch milliseconds) falls on, in UTC+8.
+pub fn day_of(now: i64) -> i64 {
+    (now + DAY_OFFSET_MS).div_euclid(DAY_MS)
+}
+
+/// Whether a Star prompt for `moment` may show at `now`. `first_game_this_run`: the first game
+/// winer ever counted ended in this run (a new install's first success).
+pub fn star_check(
+    record: &Onboarding,
+    moment: StarMoment,
+    now: i64,
+    first_game_this_run: bool,
+) -> Result<(), StarBlock> {
+    let star = &record.star;
+    if star.never || star.opened {
+        return Err(StarBlock::Stopped);
+    }
+    if star.asked.len() >= STAR_PROMPTS {
+        return Err(StarBlock::Full);
+    }
+    if star.asked.iter().any(|ask| ask.moment == moment) {
+        return Err(StarBlock::Asked);
+    }
+    if star
+        .asked
+        .iter()
+        .any(|ask| now.saturating_sub(ask.at) < STAR_GAP_MS)
+    {
+        return Err(StarBlock::TooSoon);
+    }
+    if record.days == 0 {
+        return Err(StarBlock::NeverConnected);
+    }
+    let met = match moment {
+        StarMoment::FirstSuccess => record.install == Install::Fresh && first_game_this_run,
+        StarMoment::LongUse => record.days >= LONG_USE_DAYS && record.games >= LONG_USE_GAMES,
+        StarMoment::Shared => true,
+    };
+    if met { Ok(()) } else { Err(StarBlock::NotYet) }
+}
+
+/// Counts the day `now` falls on, once. Returns whether it was a new one.
+pub fn count_day(record: &mut Onboarding, now: i64) -> bool {
+    let day = day_of(now);
+    if record.last_day == Some(day) {
+        return false;
+    }
+    record.last_day = Some(day);
+    record.days = record.days.saturating_add(1);
+    true
+}
+
+/// Counts game `game_id`, watched to its end at `now`, once (and its day, which winer was
+/// connected on). An id of 0 (the client named none) cannot be told apart and is always counted.
+/// Returns whether it was counted.
+pub fn count_game(record: &mut Onboarding, game_id: i64, now: i64) -> bool {
+    if game_id != 0 && record.recent_games.contains(&game_id) {
+        return false;
+    }
+    if game_id != 0 {
+        record.recent_games.push(game_id);
+        let excess = record.recent_games.len().saturating_sub(RECENT_GAMES);
+        record.recent_games.drain(..excess);
+    }
+    record.games = record.games.saturating_add(1);
+    count_day(record, now);
+    true
+}
+
+/// `onboarding.json`, beside the settings. Writes are atomic, as the settings' are.
+pub struct OnboardingStore {
+    path: PathBuf,
+    record: Mutex<Onboarding>,
+    /// The first game ever counted ended in this run: a new install's first success.
+    first_game_this_run: AtomicBool,
+    /// The file is there but could not be read: this run's record stays in memory, so the user's
+    /// own (不再提示, the Star clicked, the versions seen) is there again at the next start.
+    memory_only: bool,
+}
+
+impl OnboardingStore {
+    /// Reads `path`. Missing, the record starts now, as a new install's where `fresh` (nothing of
+    /// winer's was there before) and as an upgrade's otherwise, and is written at once: settings
+    /// saved before anything else would make the next start read an upgrade. A file that does not
+    /// parse is moved aside, and the record starts as an upgrade's. One that cannot be read (held
+    /// by another program, its rights) is left alone: the run starts as an upgrade's in memory.
+    pub fn open(path: impl Into<PathBuf>, fresh: bool) -> Self {
+        let path = path.into();
+        let read = fs::read(&path);
+        Self::from_read(path, fresh, read)
+    }
+
+    /// `open`, given what reading the file answered.
+    fn from_read(path: PathBuf, fresh: bool, read: io::Result<Vec<u8>>) -> Self {
+        let (record, new, memory_only) = match read {
+            Ok(bytes) => match serde_json::from_slice(&bytes) {
+                Ok(record) => (record, false, false),
+                Err(error) => {
+                    let aside = path.with_extension("json.invalid");
+                    tracing::warn!(%error, aside = %aside.display(), "onboarding file is invalid, starting over");
+                    let _ = fs::rename(&path, aside);
+                    (Onboarding::default(), true, false)
+                }
+            },
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let install = if fresh {
+                    Install::Fresh
+                } else {
+                    Install::Upgrade
+                };
+                (
+                    Onboarding {
+                        install,
+                        ..Onboarding::default()
+                    },
+                    true,
+                    false,
+                )
+            }
+            Err(error) => {
+                tracing::warn!(%error, "onboarding file is unreadable, starting over in memory");
+                (Onboarding::default(), false, true)
+            }
+        };
+        let store = Self {
+            path,
+            record: Mutex::new(record),
+            first_game_this_run: AtomicBool::new(false),
+            memory_only,
+        };
+        if new {
+            store.write(&store.lock());
+        }
+        store
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Onboarding> {
+        self.record
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn write(&self, record: &Onboarding) {
+        if self.memory_only {
+            return;
+        }
+        let bytes = serde_json::to_vec_pretty(record).expect("the onboarding record serializes");
+        if let Err(error) = write_atomic(&self.path, &bytes) {
+            tracing::warn!(%error, "onboarding file not written; kept in memory for this run");
+        }
+    }
+
+    /// Applies `change`, writing the record when it says something changed.
+    fn change<T>(&self, change: impl FnOnce(&mut Onboarding) -> (bool, T)) -> T {
+        let mut record = self.lock();
+        let (changed, value) = change(&mut record);
+        if changed {
+            self.write(&record);
+        }
+        value
+    }
+
+    pub fn get(&self) -> Onboarding {
+        self.lock().clone()
+    }
+
+    /// The window's view for `running`, the window bundling `manifests`. A new install's version,
+    /// and a version with nothing to introduce (fixes only), are recorded as seen here.
+    pub fn view(&self, running: &str, manifests: &[ManifestEntry], now: i64) -> OnboardingView {
+        let first_game = self.first_game_this_run.load(AtomicOrdering::Relaxed);
+        self.change(|record| {
+            let mut changed = false;
+            if record.install == Install::Fresh
+                && record.last_seen_version.is_none()
+                && parse_version(running).is_some()
+            {
+                record.last_seen_version = Some(running.to_owned());
+                changed = true;
+            }
+            let whats_new = whats_new_due(
+                record.last_seen_version.as_deref(),
+                record.install,
+                running,
+                manifests,
+            );
+            let behind = match record.last_seen_version.as_deref() {
+                Some(seen) => newer(running, seen),
+                None => parse_version(running).is_some(),
+            };
+            if whats_new.versions.is_empty() && behind {
+                record.last_seen_version = Some(running.to_owned());
+                changed = true;
+            }
+            let star_moments = [
+                StarMoment::FirstSuccess,
+                StarMoment::LongUse,
+                StarMoment::Shared,
+            ]
+            .into_iter()
+            .filter(|moment| star_check(record, *moment, now, first_game).is_ok())
+            .collect();
+            let view = OnboardingView {
+                whats_new,
+                welcome: record.install == Install::Fresh
+                    && !record.welcome_dismissed
+                    && record.games == 0,
+                days: record.days,
+                games: record.games,
+                star_opened: record.star.opened,
+                star_stopped: record.star.opened || record.star.never,
+                star_moments,
+            };
+            (changed, view)
+        })
+    }
+
+    /// The automatic introduction opened for `running`: it is seen, whether or not it is read to
+    /// its end. A version older than the one seen changes nothing.
+    pub fn mark_seen(&self, running: &str) {
+        self.change(|record| {
+            let ahead = match record.last_seen_version.as_deref() {
+                Some(seen) => newer(running, seen),
+                None => parse_version(running).is_some(),
+            };
+            if ahead {
+                record.last_seen_version = Some(running.to_owned());
+            }
+            (ahead, ())
+        });
+    }
+
+    pub fn dismiss_welcome(&self) {
+        self.change(|record| {
+            let changed = !record.welcome_dismissed;
+            record.welcome_dismissed = true;
+            (changed, ())
+        });
+    }
+
+    /// winer connected to the client at `now`.
+    pub fn record_day(&self, now: i64) {
+        self.change(|record| (count_day(record, now), ()));
+    }
+
+    /// Game `game_id` was watched from champ select to its end at `now`. Returns whether it was
+    /// counted.
+    pub fn record_game(&self, game_id: i64, now: i64) -> bool {
+        self.change(|record| {
+            let counted = count_game(record, game_id, now);
+            if counted && record.games == 1 {
+                self.first_game_this_run
+                    .store(true, AtomicOrdering::Relaxed);
+            }
+            (counted, counted)
+        })
+    }
+
+    /// A Star prompt for `moment` is about to show at `now`: allowed, it is recorded as shown
+    /// (whatever the user answers), and `true` returned.
+    pub fn ask_star(&self, moment: StarMoment, now: i64) -> bool {
+        let first_game = self.first_game_this_run.load(AtomicOrdering::Relaxed);
+        self.change(|record| {
+            let allowed = star_check(record, moment, now, first_game).is_ok();
+            if allowed {
+                record.star.asked.push(StarAsk { moment, at: now });
+            }
+            (allowed, allowed)
+        })
+    }
+
+    /// 不再提示.
+    pub fn star_never(&self) {
+        self.change(|record| {
+            let changed = !record.star.never;
+            record.star.never = true;
+            (changed, ())
+        });
+    }
+
+    /// The browser opened GitHub's page for a Star.
+    pub fn star_opened(&self) {
+        self.change(|record| {
+            let changed = !record.star.opened;
+            record.star.opened = true;
+            (changed, ())
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: i64 = 1_765_700_000_000;
+
+    fn manifest(version: &str, highlights: bool) -> ManifestEntry {
+        ManifestEntry {
+            version: version.to_owned(),
+            highlights,
+        }
+    }
+
+    fn used(days: u32, games: u32) -> Onboarding {
+        Onboarding {
+            install: Install::Upgrade,
+            days,
+            games,
+            ..Onboarding::default()
+        }
+    }
+
+    // ---- Versions ----
+
+    #[test]
+    fn versions_compare_by_their_numbers() {
+        assert_eq!(parse_version("0.0.28"), Some((0, 0, 28)));
+        assert_eq!(parse_version("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(parse_version("0.0.28-qa.1"), Some((0, 0, 28)));
+        assert_eq!(parse_version("0.0.28+build"), Some((0, 0, 28)));
+        assert_eq!(parse_version("0.0"), None);
+        assert_eq!(parse_version("0.0.28.1"), None);
+        assert_eq!(parse_version("next"), None);
+        assert_eq!(compare_versions("0.0.10", "0.0.9"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("0.1.0", "0.0.99"), Some(Ordering::Greater));
+        assert_eq!(compare_versions("0.0.28", "v0.0.28"), Some(Ordering::Equal));
+        assert_eq!(compare_versions("0.0.28", "x"), None);
+    }
+
+    // ---- Which manifests show ----
+
+    #[test]
+    fn the_versions_after_the_one_seen_and_up_to_the_running_one_show_newest_first() {
+        let manifests = [
+            manifest("0.0.26", true),
+            manifest("0.0.27", true),
+            manifest("0.0.28", true),
+            manifest("0.0.29", true),
+        ];
+        let due = whats_new_due(Some("0.0.25"), Install::Upgrade, "0.0.28", &manifests);
+        assert_eq!(due.versions, ["0.0.28", "0.0.27", "0.0.26"]);
+        assert_eq!(
+            due.since.as_deref(),
+            Some("0.0.25"),
+            "more than one: 自 0.0.25 以来"
+        );
+        assert!(!due.earlier);
+        let one = whats_new_due(Some("0.0.27"), Install::Upgrade, "0.0.28", &manifests);
+        assert_eq!(one.versions, ["0.0.28"]);
+        assert_eq!(one.since, None, "one version is named by itself");
+    }
+
+    #[test]
+    fn a_version_of_fixes_alone_is_never_introduced() {
+        let manifests = [manifest("0.0.28", true), manifest("0.0.29", false)];
+        let due = whats_new_due(Some("0.0.28"), Install::Upgrade, "0.0.29", &manifests);
+        assert!(due.versions.is_empty());
+        let skipped = whats_new_due(Some("0.0.27"), Install::Upgrade, "0.0.29", &manifests);
+        assert_eq!(skipped.versions, ["0.0.28"]);
+    }
+
+    #[test]
+    fn at_most_three_versions_show_and_the_rest_point_to_the_release_page() {
+        let manifests: Vec<ManifestEntry> = (28..=32)
+            .map(|patch| manifest(&format!("0.0.{patch}"), true))
+            .collect();
+        let due = whats_new_due(Some("0.0.27"), Install::Upgrade, "0.0.32", &manifests);
+        assert_eq!(due.versions, ["0.0.32", "0.0.31", "0.0.30"]);
+        assert!(due.earlier);
+        let three = whats_new_due(Some("0.0.28"), Install::Upgrade, "0.0.31", &manifests);
+        assert_eq!(three.versions, ["0.0.31", "0.0.30", "0.0.29"]);
+        assert!(!three.earlier);
+    }
+
+    #[test]
+    fn a_jump_from_before_the_bundle_says_there_may_be_more() {
+        let manifests = [manifest("0.0.40", true), manifest("0.0.41", true)];
+        let due = whats_new_due(Some("0.0.30"), Install::Upgrade, "0.0.41", &manifests);
+        assert_eq!(due.versions, ["0.0.41", "0.0.40"]);
+        assert!(due.earlier, "0.0.31 to 0.0.39 are no longer bundled");
+        let adjacent = whats_new_due(Some("0.0.39"), Install::Upgrade, "0.0.41", &manifests);
+        assert!(!adjacent.earlier);
+    }
+
+    #[test]
+    fn a_newer_manifest_than_the_running_version_waits_for_it() {
+        // A 0.0.27 test build bundling 0.0.28's manifest: 设置 › 关于 can open it, nothing pops up.
+        let manifests = [manifest("0.0.28", true)];
+        let due = whats_new_due(Some("0.0.26"), Install::Upgrade, "0.0.27", &manifests);
+        assert!(due.versions.is_empty());
+    }
+
+    #[test]
+    fn the_first_upgrade_to_a_winer_with_the_record_lists_its_own_version_only() {
+        let manifests = [manifest("0.0.27", true), manifest("0.0.28", true)];
+        let due = whats_new_due(None, Install::Upgrade, "0.0.28", &manifests);
+        assert_eq!(due.versions, ["0.0.28"]);
+        assert_eq!((due.since, due.earlier), (None, false));
+        let fixes = whats_new_due(None, Install::Upgrade, "0.0.29", &manifests);
+        assert!(fixes.versions.is_empty(), "no manifest of its own");
+        let fresh = whats_new_due(None, Install::Fresh, "0.0.28", &manifests);
+        assert!(
+            fresh.versions.is_empty(),
+            "a new install introduces nothing"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_running_version_shows_nothing() {
+        let manifests = [manifest("0.0.28", true)];
+        assert!(
+            whats_new_due(Some("0.0.27"), Install::Upgrade, "dev", &manifests)
+                .versions
+                .is_empty()
+        );
+    }
+
+    // ---- Days and games ----
+
+    #[test]
+    fn days_are_counted_once_each_on_chinas_calendar() {
+        let mut record = Onboarding::default();
+        // 2026-12-14 23:30 and 23:59 in UTC+8: one day; 00:10 the next morning: another.
+        let late = 1_765_726_200_000;
+        assert!(count_day(&mut record, late));
+        assert!(!count_day(&mut record, late + 29 * 60_000));
+        assert_eq!(record.days, 1);
+        assert!(count_day(&mut record, late + 40 * 60_000));
+        assert_eq!(record.days, 2);
+        assert_eq!(day_of(late + 40 * 60_000) - day_of(late), 1);
+    }
+
+    #[test]
+    fn a_game_counts_once_by_its_id_and_counts_its_day() {
+        let mut record = Onboarding::default();
+        assert!(count_game(&mut record, 7, NOW));
+        assert!(
+            !count_game(&mut record, 7, NOW + 1000),
+            "its end seen again"
+        );
+        assert_eq!((record.games, record.days), (1, 1));
+        for id in 100..120 {
+            count_game(&mut record, id, NOW);
+        }
+        assert_eq!(record.games, 21);
+        assert_eq!(
+            record.recent_games.len(),
+            RECENT_GAMES,
+            "only the newest ids are kept"
+        );
+        assert!(count_game(&mut record, 0, NOW) && count_game(&mut record, 0, NOW));
+        assert_eq!(
+            record.games, 23,
+            "a game without an id cannot be told apart"
+        );
+    }
+
+    // ---- Star caps ----
+
+    #[test]
+    fn a_star_prompt_needs_its_moments_condition() {
+        let fresh = Onboarding {
+            install: Install::Fresh,
+            days: 1,
+            games: 1,
+            ..Onboarding::default()
+        };
+        assert_eq!(
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, true),
+            Ok(())
+        );
+        assert_eq!(
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, false),
+            Err(StarBlock::NotYet),
+            "the first game ended in another run"
+        );
+        assert_eq!(
+            star_check(&used(1, 1), StarMoment::FirstSuccess, NOW, true),
+            Err(StarBlock::NotYet),
+            "an upgrade has no first success"
+        );
+        assert_eq!(
+            star_check(&used(7, 20), StarMoment::LongUse, NOW, false),
+            Ok(())
+        );
+        assert_eq!(
+            star_check(&used(6, 40), StarMoment::LongUse, NOW, false),
+            Err(StarBlock::NotYet)
+        );
+        assert_eq!(
+            star_check(&used(9, 19), StarMoment::LongUse, NOW, false),
+            Err(StarBlock::NotYet)
+        );
+        assert_eq!(
+            star_check(&used(1, 0), StarMoment::Shared, NOW, false),
+            Ok(())
+        );
+        assert_eq!(
+            star_check(&used(0, 0), StarMoment::Shared, NOW, false),
+            Err(StarBlock::NeverConnected),
+            "installed and never connected: never asked"
+        );
+    }
+
+    #[test]
+    fn each_moment_asks_once_and_two_prompts_in_all() {
+        let mut record = used(10, 30);
+        record.star.asked.push(StarAsk {
+            moment: StarMoment::Shared,
+            at: NOW - 30 * DAY_MS,
+        });
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, NOW, false),
+            Err(StarBlock::Asked)
+        );
+        assert_eq!(star_check(&record, StarMoment::LongUse, NOW, false), Ok(()));
+        record.star.asked.push(StarAsk {
+            moment: StarMoment::LongUse,
+            at: NOW - 10 * DAY_MS,
+        });
+        let fresh = Onboarding {
+            install: Install::Fresh,
+            ..record.clone()
+        };
+        assert_eq!(
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, true),
+            Err(StarBlock::Full),
+            "the third moment comes too late"
+        );
+    }
+
+    #[test]
+    fn two_prompts_are_five_days_apart_and_one_too_soon_is_not_used_up() {
+        let store_dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(store_dir.path().join("onboarding.json"), false);
+        store.record_day(NOW);
+        assert!(store.ask_star(StarMoment::Shared, NOW));
+        let mut record = store.get();
+        record.days = 7;
+        record.games = 20;
+        assert_eq!(
+            star_check(&record, StarMoment::LongUse, NOW + STAR_GAP_MS - 1, false),
+            Err(StarBlock::TooSoon)
+        );
+        *store.lock() = record;
+        assert!(!store.ask_star(StarMoment::LongUse, NOW + 2 * DAY_MS));
+        assert_eq!(
+            store.get().star.asked.len(),
+            1,
+            "the early one is not recorded"
+        );
+        assert!(store.ask_star(StarMoment::LongUse, NOW + STAR_GAP_MS));
+        assert_eq!(store.get().star.asked.len(), 2);
+    }
+
+    #[test]
+    fn never_and_opened_stop_every_prompt_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, false);
+        store.record_day(NOW);
+        store.star_never();
+        assert!(!store.ask_star(StarMoment::Shared, NOW));
+        let again = OnboardingStore::open(&path, false);
+        assert_eq!(
+            star_check(&again.get(), StarMoment::Shared, NOW, false),
+            Err(StarBlock::Stopped)
+        );
+
+        let other = tempfile::tempdir().unwrap();
+        let opened = OnboardingStore::open(other.path().join("onboarding.json"), false);
+        opened.record_day(NOW);
+        opened.star_opened();
+        let view = opened.view("0.0.28", &[], NOW);
+        assert!(view.star_opened && view.star_stopped);
+        assert!(view.star_moments.is_empty());
+    }
+
+    // ---- The store ----
+
+    #[test]
+    fn a_new_install_is_written_at_once_and_sees_its_own_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, true);
+        assert!(path.exists(), "written before anything else is");
+        assert_eq!(
+            OnboardingStore::open(&path, false).get().install,
+            Install::Fresh
+        );
+        let manifests = [manifest("0.0.28", true)];
+        let view = store.view("0.0.28", &manifests, NOW);
+        assert!(
+            view.whats_new.versions.is_empty(),
+            "a new install is not introduced"
+        );
+        assert!(view.welcome, "it gets the 开始使用 card");
+        assert_eq!(store.get().last_seen_version.as_deref(), Some("0.0.28"));
+        // The next version with features is introduced.
+        let next = [manifest("0.0.28", true), manifest("0.0.29", true)];
+        assert_eq!(
+            store.view("0.0.29", &next, NOW).whats_new.versions,
+            ["0.0.29"]
+        );
+    }
+
+    #[test]
+    fn the_welcome_card_goes_with_its_cross_or_the_first_game() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), true);
+        assert!(store.view("0.0.28", &[], NOW).welcome);
+        assert!(store.record_game(5, NOW));
+        assert!(
+            !store.view("0.0.28", &[], NOW).welcome,
+            "after the first game"
+        );
+
+        let other = tempfile::tempdir().unwrap();
+        let dismissed = OnboardingStore::open(other.path().join("onboarding.json"), true);
+        dismissed.dismiss_welcome();
+        assert!(!dismissed.view("0.0.28", &[], NOW).welcome);
+        let upgrade = OnboardingStore::open(other.path().join("upgrade.json"), false);
+        assert!(
+            !upgrade.view("0.0.28", &[], NOW).welcome,
+            "an upgrade never sees it"
+        );
+    }
+
+    #[test]
+    fn an_upgrade_is_introduced_once_and_a_fix_only_version_is_recorded_quietly() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, false);
+        let manifests = [manifest("0.0.28", true), manifest("0.0.29", false)];
+        assert_eq!(
+            store.view("0.0.28", &manifests, NOW).whats_new.versions,
+            ["0.0.28"]
+        );
+        store.mark_seen("0.0.28");
+        assert!(
+            store
+                .view("0.0.28", &manifests, NOW)
+                .whats_new
+                .versions
+                .is_empty()
+        );
+        assert!(
+            store
+                .view("0.0.29", &manifests, NOW)
+                .whats_new
+                .versions
+                .is_empty(),
+            "0.0.29 has fixes alone"
+        );
+        assert_eq!(
+            OnboardingStore::open(&path, false)
+                .get()
+                .last_seen_version
+                .as_deref(),
+            Some("0.0.29"),
+            "and is recorded as seen"
+        );
+        store.mark_seen("0.0.27");
+        assert_eq!(
+            store.get().last_seen_version.as_deref(),
+            Some("0.0.29"),
+            "never back"
+        );
+    }
+
+    #[test]
+    fn the_first_game_of_a_new_install_is_its_first_success_in_that_run_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, true);
+        store.record_day(NOW);
+        assert!(store.record_game(11, NOW));
+        assert_eq!(
+            store.view("0.0.28", &[], NOW).star_moments,
+            [StarMoment::FirstSuccess, StarMoment::Shared]
+        );
+        let restarted = OnboardingStore::open(&path, false);
+        assert_eq!(
+            restarted.view("0.0.28", &[], NOW).star_moments,
+            [StarMoment::Shared],
+            "the next run has no first success"
+        );
+        assert!(store.ask_star(StarMoment::FirstSuccess, NOW));
+        assert!(!store.ask_star(StarMoment::FirstSuccess, NOW + 6 * DAY_MS));
+    }
+
+    #[test]
+    fn a_bad_file_is_moved_aside_and_counts_as_an_upgrade() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        fs::write(&path, b"{ not json").unwrap();
+        let store = OnboardingStore::open(&path, true);
+        assert!(path.with_extension("json.invalid").exists());
+        assert_eq!(store.get().install, Install::Upgrade);
+        assert!(path.exists(), "a new record replaces it");
+    }
+
+    #[test]
+    fn a_record_that_cannot_be_written_is_kept_in_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        // The record's path is a directory: every write fails.
+        let path = dir.path().join("onboarding.json");
+        fs::create_dir(&path).unwrap();
+        let store = OnboardingStore::open(&path, false);
+        store.record_day(NOW);
+        assert!(store.ask_star(StarMoment::Shared, NOW));
+        assert!(
+            !store.ask_star(StarMoment::Shared, NOW),
+            "this run remembers"
+        );
+    }
+
+    #[test]
+    fn a_record_that_cannot_be_read_is_never_written_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let mut kept = Onboarding {
+            last_seen_version: Some("0.0.27".into()),
+            ..Onboarding::default()
+        };
+        kept.star.never = true;
+        let bytes = serde_json::to_vec_pretty(&kept).unwrap();
+        fs::write(&path, &bytes).unwrap();
+        // A backup or antivirus tool holds the file without read sharing.
+        let held = io::Error::from(io::ErrorKind::PermissionDenied);
+        let store = OnboardingStore::from_read(path.clone(), false, Err(held));
+        store.record_day(NOW);
+        store.mark_seen("0.0.28");
+        store.dismiss_welcome();
+        assert_eq!(store.get().last_seen_version.as_deref(), Some("0.0.28"));
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            bytes,
+            "不再提示 and the versions seen are still there for the next start"
+        );
+        assert_eq!(OnboardingStore::open(&path, false).get(), kept);
+    }
+
+    #[test]
+    fn the_file_is_a_few_hundred_bytes_of_camel_case() {
+        let mut record = Onboarding {
+            install: Install::Fresh,
+            last_seen_version: Some("0.0.28".into()),
+            ..Onboarding::default()
+        };
+        for id in 0..RECENT_GAMES as i64 {
+            count_game(&mut record, 9_000_000_000 + id, NOW);
+        }
+        record.star.asked = vec![
+            StarAsk {
+                moment: StarMoment::FirstSuccess,
+                at: NOW,
+            },
+            StarAsk {
+                moment: StarMoment::LongUse,
+                at: NOW,
+            },
+        ];
+        let text = serde_json::to_string_pretty(&record).unwrap();
+        assert!(text.len() < 1024, "{} bytes", text.len());
+        assert!(text.contains("\"lastSeenVersion\"") && text.contains("\"firstSuccess\""));
+        let back: Onboarding = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, record);
+        let empty: Onboarding = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty.install, Install::Upgrade, "fields default one by one");
+    }
+}

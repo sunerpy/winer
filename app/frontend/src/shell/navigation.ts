@@ -94,8 +94,10 @@ export const PAGE_ORDER: Page[] = NAV_GROUPS.flatMap((group) =>
 
 export interface ShellApi {
   route: Route;
-  navigate: (route: Route) => void;
-  openSettings: (section?: SettingsSection) => void;
+  /** Goes to `route`; with `spot`, lights up the element marked `data-spot="<spot>"` there
+   *  (`spotlight.ts`). */
+  navigate: (route: Route, spot?: string) => void;
+  openSettings: (section?: SettingsSection, spot?: string) => void;
 }
 
 export const ShellContext = createContext<ShellApi | null>(null);

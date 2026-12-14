@@ -6,6 +6,7 @@ mod caches;
 mod comeback;
 mod cross_region;
 mod loadout;
+mod onboarding;
 mod rewards;
 mod ux;
 mod wegame;
@@ -258,6 +259,9 @@ struct Inner {
     versions: diagnose::VersionStore,
     /// The user's notes on other players (`notes`).
     notes: NoteStore,
+    /// The new-features introduction, the 开始使用 card and the Star invitation, with the days and
+    /// games they count (`crate::onboarding`, `service/onboarding.rs`).
+    onboarding: crate::onboarding::OnboardingStore,
     /// Claims the rewards the client holds, one run at a time (`rewards`).
     rewards: rewards::RewardsClaimer,
     /// The Comebacks page: what went out last, and the downloaded library (`comeback`).
@@ -426,6 +430,9 @@ struct Live {
     joined_champ_select: bool,
     /// The trades the user asks for in this champ select (`crate::comeback::trade_events`).
     trade_watch: crate::comeback::TradeWatch,
+    /// The game of the champ select this connection saw, until its end is counted
+    /// (`service/onboarding.rs`): a dodge or a new queue lets it go.
+    watched_game: Option<i64>,
 }
 
 impl Live {
@@ -731,6 +738,15 @@ impl Service {
     pub fn new(settings_path: impl Into<PathBuf>, runtime: Handle) -> Self {
         let (events, _) = broadcast::channel(256);
         let settings_path = settings_path.into();
+        // A new install has neither the settings nor the client version seen: settings alone are
+        // not enough, an older user who never changed one has none. Looked at before anything here
+        // writes either.
+        let fresh =
+            !settings_path.exists() && !settings_path.with_file_name("diagnostics.json").exists();
+        let onboarding = crate::onboarding::OnboardingStore::open(
+            settings_path.with_file_name("onboarding.json"),
+            fresh,
+        );
         // The user's own setups live in a file of their own beside the settings, as does the client
         // version last seen; the setups winer up to 0.0.24 remembered by itself are only counted.
         let presets = settings_path.with_file_name("loadout-presets.json");
@@ -763,6 +779,7 @@ impl Service {
                 plugin_hellos: watch::Sender::new(0),
                 versions,
                 notes,
+                onboarding,
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
                 wegame: crate::wegame::State::default(),
@@ -1546,7 +1563,7 @@ impl Service {
         let client = Client {
             lcu,
             credentials,
-            platform_id: platform_id.clone(),
+            platform_id,
             data: Arc::default(),
             live: Arc::new(Mutex::new(Live::connected(summoner.puuid.clone()))),
         };
@@ -1556,21 +1573,7 @@ impl Service {
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
 
-        self.set_me(&client, summoner).await;
-        info!(%platform_id, "connected to the client");
-        self.patch(Patch::Connection(Connection::Connected {
-            port: client.credentials.port,
-            platform_id,
-        }));
-        self.load_game_data(&client);
-        let initial = match client.lcu.get::<String>(PHASE).await {
-            Ok(phase) => {
-                let phase = Phase::parse(&phase);
-                self.on_phase(&client, phase).await;
-                Some(phase)
-            }
-            Err(_) => None,
-        };
+        let initial = self.announce(&client, summoner).await;
         // A client starting up resets the status; winer's disguise is not there yet either.
         self.open_presence_window(&client);
         self.follow_friends(&client);
@@ -1613,6 +1616,30 @@ impl Service {
             }
         }
         Ok(())
+    }
+
+    /// Tells the window of `client`: its player, then its phase, then the connection, so the phase
+    /// of a connected client is the client's own and never the `None` from before it was read (the
+    /// window's prompts wait for that, `prompts.ts`). Returns the phase read, if the client answered.
+    async fn announce(&self, client: &Client, summoner: Summoner) -> Option<Phase> {
+        self.set_me(client, summoner).await;
+        self.load_game_data(client);
+        let initial = match client.lcu.get::<String>(PHASE).await {
+            Ok(phase) => {
+                let phase = Phase::parse(&phase);
+                self.on_phase(client, phase).await;
+                Some(phase)
+            }
+            Err(_) => None,
+        };
+        info!(platform_id = %client.platform_id, "connected to the client");
+        self.patch(Patch::Connection(Connection::Connected {
+            port: client.credentials.port,
+            platform_id: client.platform_id.clone(),
+        }));
+        // A day winer was connected, for the Star invitation's 用了一段时间.
+        self.inner.onboarding.record_day(now_ms());
+        initial
     }
 
     async fn set_me(&self, client: &Client, summoner: Summoner) {
@@ -1675,6 +1702,8 @@ impl Service {
         if game_over(previous, phase) {
             self.forget_newest(client);
         }
+        // Counted before the window hears of the phase, so what it reads then counts the game.
+        self.follow_watched_game(client, phase);
         self.patch(Patch::Phase(phase));
         if profile::after_a_game(previous, phase) {
             self.open_presence_window(client);
@@ -1860,6 +1889,7 @@ impl Service {
             // player's own, which the rule then leaves (`loadout`).
             self.loadout_session(&session, live.joined_champ_select);
             let swapped = live.observe_bench(&session);
+            live.watched_game = Some(session.game_id);
             live.champ_select = Some(session.clone());
             swapped
         };
@@ -4754,6 +4784,46 @@ mod tests {
             panic!("an update")
         };
         assert_eq!(second.rev, 2);
+    }
+
+    #[tokio::test]
+    async fn a_connection_is_announced_after_its_player_and_its_phase() {
+        let (credentials, _) = stand_in(vec![(PHASE.into(), r#""ChampSelect""#.into())]);
+        let client = Client {
+            lcu: Lcu::plain(&credentials).unwrap(),
+            credentials,
+            platform_id: "HN1".into(),
+            data: Arc::default(),
+            live: Arc::new(Mutex::new(Live::connected("me".into()))),
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client.clone());
+        let mut events = service.subscribe();
+        let summoner = Summoner {
+            puuid: "me".into(),
+            ..Summoner::default()
+        };
+        assert_eq!(
+            service.announce(&client, summoner).await,
+            Some(Phase::ChampSelect)
+        );
+        let mut patches = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            if let Event::Update(update) = event {
+                patches.push(update.patch);
+            }
+        }
+        let at = |wanted: fn(&Patch) -> bool| patches.iter().position(wanted);
+        let me = at(|patch| matches!(patch, Patch::Me(Some(_))));
+        let phase = at(|patch| matches!(patch, Patch::Phase(Phase::ChampSelect)));
+        let connected =
+            at(|patch| matches!(patch, Patch::Connection(Connection::Connected { .. })));
+        assert!(
+            me.is_some() && phase.is_some() && connected.is_some(),
+            "{patches:?}"
+        );
+        // A window that sees `connected` has the phase already: the `None` before it was no idle client.
+        assert!(me < phase && phase < connected, "{patches:?}");
     }
 
     #[tokio::test]

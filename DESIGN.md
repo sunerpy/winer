@@ -144,8 +144,10 @@ turns it off; a lamp says 已生效, or the row says in `danger` that the system
 (腾讯 101 · OP.GG), 大乱斗 and 斗魂竞技场 as Segmented (OP.GG · 关闭), then the Hextech ARAM.GG fallback and
 the augment descriptions as switches; the hints name each source's terms. 通用 ends with a 分享图
 eyebrow over 默认显示我的名字 (on), 默认显示其他玩家名字 (off) and 分享这一局默认卡片 (个人 | 全场,
-个人), kept in settings.json under `history.share`; a file without them reads the defaults. 关于 holds 交流群 (the QQ
-group's name and number, 加入 QQ 群 and 复制群号) and 诊断: 立即检查 lists
+个人), kept in settings.json under `history.share`; a file without them reads the defaults. 关于's 版本 row
+ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
+and 复制群号), under it 支持 winer (a line of help and a ghost GitHub Star ↗ with the GitHub mark, as
+plain as 发布页: no badge, no colour; once the page was opened the help thanks instead), and 诊断: 立即检查 lists
 one line a check (a lamp by status, the check's name, why, and in mono the routes a client lost), and
 复制 copies the report as text, falling back to a read-only text box when the clipboard refuses. 评级
 holds the rating scheme as radio cards (name, one-line hint, the tiers best to worst; two columns
@@ -189,24 +191,24 @@ page.
 
 Primitives (`app/frontend/src/ui`), each with its states:
 
-| primitive    | anatomy                                                                          | states                                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Button       | 32px (28 small), radius 6, label + optional glyph                                | primary · outline · ghost · danger · link; hover, focus-visible ring, active, disabled (`not-allowed`), loading (spinner, keeps width) |
-| IconButton   | 28/24px square, glyph 16/14, required label                                      | as Button; hover background is `fg/8`, never a surface token                                                                           |
-| Card / Panel | surface, hairline, radius 10; Panel adds an eyebrow header row with a right slot | interactive cards darken their border on hover                                                                                         |
-| Badge        | 20px, radius 4, label + optional readout                                         | neutral · accent · ok · danger · warning · info · win · loss                                                                           |
-| Lamp         | 6/8px dot                                                                        | ok · warn · danger · idle (ring) · off; `pulse` while something is in progress                                                         |
-| Toggle       | 32×19 switch, accent when on                                                     | on, off, disabled; label click flips it                                                                                                |
-| Segmented    | inset track, raised selection                                                    | selected, hover, disabled; none selected while the state is one no option stands for                                                   |
-| Input        | 32px, radius 6, optional leading glyph                                           | focus ring, invalid (danger border + message), disabled                                                                                |
-| CommitInput  | an Input that saves on blur or Enter, never per key                              | commits only when the text changed while focused; a saved value comes back normalized                                                  |
-| Dialog       | sized frame `min(absolute, viewport)`, lifted surface, corner ✕                  | focus trapped (edges only), Esc and scrim close, focus restored by the shell                                                           |
-| Popover      | a layer of its own (portal, fixed), anchored to its trigger                      | prefers a side, flips when that side has no room, never leaves the window; closes on an outside pointer or Esc                         |
-| Hint         | a 20px help glyph (14px circle-help) beside a figure; a Popover with the rule    | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
-| Toast        | bottom-right stack, auto-dismiss 4s                                              | ok · danger · info                                                                                                                     |
-| Pager        | ‹ · page numbers · ›, mono 12px, the current page in `accent-soft`               | the first, the last known and two either side of the current; a trailing … while more pages may follow; ‹ and › disable at the ends    |
-| EmptyState   | glyph, title, one sentence saying what to do, optional action                    |                                                                                                                                        |
-| Skeleton     | pulsing inset block shaped like the content it replaces                          |                                                                                                                                        |
+| primitive    | anatomy                                                                                                                           | states                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Button       | 32px (28 small), radius 6, label + optional glyph                                                                                 | primary · outline · ghost · danger · link; hover, focus-visible ring, active, disabled (`not-allowed`), loading (spinner, keeps width) |
+| IconButton   | 28/24px square, glyph 16/14, required label                                                                                       | as Button; hover background is `fg/8`, never a surface token                                                                           |
+| Card / Panel | surface, hairline, radius 10; Panel adds an eyebrow header row with a right slot                                                  | interactive cards darken their border on hover                                                                                         |
+| Badge        | 20px, radius 4, label + optional readout                                                                                          | neutral · accent · ok · danger · warning · info · win · loss                                                                           |
+| Lamp         | 6/8px dot                                                                                                                         | ok · warn · danger · idle (ring) · off; `pulse` while something is in progress                                                         |
+| Toggle       | 32×19 switch, accent when on                                                                                                      | on, off, disabled; label click flips it                                                                                                |
+| Segmented    | inset track, raised selection                                                                                                     | selected, hover, disabled; none selected while the state is one no option stands for                                                   |
+| Input        | 32px, radius 6, optional leading glyph                                                                                            | focus ring, invalid (danger border + message), disabled                                                                                |
+| CommitInput  | an Input that saves on blur or Enter, never per key                                                                               | commits only when the text changed while focused; a saved value comes back normalized                                                  |
+| Dialog       | sized frame `min(absolute, viewport)` (xs 400, sm 460, lg 820×600), lifted surface, corner ✕, an optional mono readout before it  | focus trapped (edges only), Esc and scrim close, focus restored by the shell; `bare`: no header bar, the ✕ floats in the corner        |
+| Popover      | a layer of its own (portal, fixed), anchored to its trigger                                                                       | prefers a side, flips when that side has no room, never leaves the window; closes on an outside pointer or Esc                         |
+| Hint         | a 20px help glyph (14px circle-help) beside a figure; a Popover with the rule                                                     | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
+| Toast        | bottom-right stack, auto-dismiss 4s (7s danger); optional bold title, own glyph, a row of 28px actions, a longer stay, 372px wide | ok · danger · info; the pointer over it holds its time; an action dismisses it; never takes the focus                                  |
+| Pager        | ‹ · page numbers · ›, mono 12px, the current page in `accent-soft`                                                                | the first, the last known and two either side of the current; a trailing … while more pages may follow; ‹ and › disable at the ends    |
+| EmptyState   | glyph, title, one sentence saying what to do, optional action                                                                     |                                                                                                                                        |
+| Skeleton     | pulsing inset block shaped like the content it replaces                                                                           |                                                                                                                                        |
 
 Game primitives (`app/frontend/src/game`): `ChampionIcon` (rounded square, hairline ring; initials
 while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, spells, runes),
@@ -526,6 +528,60 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   A win, B and C neutral) or Arena's average place and first-place share, and what it does. A button
   that writes to the client (应用符文, 应用召唤师技能, 写入装备方案) says what came of it on a line of
   its own; a source that did not answer is an ErrorNote with a retry, never an empty grid.
+
+### Onboarding
+
+The two interruptions winer allows itself, the new-features introduction and the GitHub Star
+invitation, share one schedule (`shell/prompts.ts`): at most one shows by itself in a run, the
+introduction first, only while the window is in front with no other dialog open and no field being
+typed in, and only while the client is idle, in a lobby or at the end of a game. From the queue on
+(ready check, champ select, the game, a reconnect) an open one closes and counts as shown. The
+record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothing goes on the network.
+
+- **新功能介绍.** A large Dialog titled `winer 0.0.28 新功能` (or 自 0.0.25 以来的新功能 over skipped
+  versions, at most three, newest first), the page as `1 / 7` in 11px mono before the ✕. A 220px rail
+  on the left: per version an eyebrow (the version, and 本次更新 for the running one or the release's
+  date), then one 36px entry a page (30px over several versions): the highlight's Lucide glyph, its
+  short name, a `warning` 实验 Badge where experimental, a `fg-subtle` ✓ on pages turned away from in
+  this opening (never stored; it takes the Badge's place), and 其他改进 with its count last; 更早的版本见「完整更新说明」 at the foot where
+  older versions may have features. The page: the picture (552 × 311, a 2× WebP, radius 10, hairline,
+  on `inset`), the title in 16px semibold with a Badge (accent 新功能, warning 实验, neutral with the
+  version for an older version's page), the sentence in 13px `fg-muted`, then 去看看 → (accent, small)
+  and where it goes in 12px `fg-subtle` (`设置 › 通用 › 对局详情快捷键`). 其他改进 lists up to three under an
+  eyebrow, each a glyph, a 14px title, a sentence and an outline 去看看 → where it has a place. The
+  footer: 完整更新说明 (ghost, opens the release page) and `以后可在 设置 › 关于 › 新功能介绍 再看` on the
+  left, 上一个 (outline) and 下一个 (primary, the first focus; 完成 on the last page) on the right; ← →
+  turn the pages. ✕, Esc, the scrim and 完成 close it; 去看看 closes it and opens the page or the
+  settings section. Content is per version in `whats-new/releases.ts`, 3–6 highlights and up to three
+  improvements, both languages, pictures at most 60 KB and 300 KB a version (a test checks).
+- **The jump's light.** The target (`data-spot`) scrolls to the centre and wears a 2px `accent-text`
+  ring over `accent-soft`, radius 10, for 1.5 s, then fades in 200ms; a settings row grows 12px each
+  side into its own padding so its words keep their place, and loses its hairline while lit. Reduced
+  motion: no smooth scroll, no fade. A target not drawn (the overview's ability card without a client)
+  leaves the page as it opens.
+- **还有 N 项新功能.** Left unfinished, the automatic introduction leaves a 28px note in the title bar
+  before the update badge: `accent-soft`, radius 6, a 14px Sparkles and the count in 12px
+  `accent-text`, a 20px ✕. It resumes after the page left (on it when champ select cut it short), hides
+  outside the quiet phases, and lasts the run.
+- **Star toast.** 第一次成功使用 and 分享战报后 are a wide Toast (372px): a 32px GitHub tile (`inset`,
+  hairline, radius 6, the mark at 18px in `fg`), a 13px title, the sentence in `fg-muted`, then 去 GitHub
+  Star (accent, a filled 13px star), 以后再说 (ghost) and 不再提示 (a `fg-subtle` word at the far end).
+  It stays 20 s, held while pointed at, and never takes the focus; ✕ is 以后再说.
+- **Star dialog.** 用了一段时间 is an xs `bare` Dialog, centred, 28px padding: the 52px GitHub tile
+  (radius 10), winer 用得还顺手吗？ in 16px semibold, `这 9 天里，winer 陪你打了 23 局` in 12.5px
+  `fg-muted` (the counts in mono), the body in 13px, a full-width 40px pill 前往 GitHub Star in `accent`
+  (14px semibold, a filled star; the accent, never the brand gold), 以后再说 (the first focus, so Enter
+  opens nothing) and 不再提示 as 28px quiet buttons, and under a hairline the 11.5px `fg-subtle` foot
+  naming the address, the login a Star needs, and that not starring changes nothing.
+- **GitHub mark.** Octicons' `mark-github`, solid in `currentColor`, as GitHub's logo guidelines allow
+  for a link to a project on GitHub: never reshaped, never in winer's own colours, only on the Star's
+  buttons and tiles.
+- **开始使用.** A new install's Panel at the top of the Overview, under the connection banner: eyebrow
+  开始使用 · 三步用上 winer, at the right 完整说明 ↗ (ghost, the quick start) and a ✕. Three `inset` cards
+  (radius 10, 14px padding, one column below 720px of page width): `01` in 11px mono `accent-text`
+  with the step's glyph, the 14px title, a 12.5px `fg-muted` sentence, then the step's state (a lamp
+  and the connection's word) or an outline button to its page. A `fg-subtle` line under them says it
+  goes after the first game; it does, and with its ✕, for good.
 
 Icons: one family, Lucide (24-unit grid, stroke 2), rendered at 14 / 16 / 20.
 

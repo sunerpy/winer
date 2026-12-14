@@ -1,0 +1,271 @@
+// The whole window's onboarding against the demo client: when the introduction and the Star prompts
+// show, what closes them, the title bar's note, 去看看's jump, 设置 › 关于's rows and the 开始使用 card.
+import type { Connection, Event, Phase } from "@winer/shared";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "../App";
+import type { Backend } from "../lib/backend";
+import { type DemoOnboarding, demoBackend } from "../lib/demo";
+import { zhCN } from "../lib/i18n/zh-CN";
+import { clearToasts } from "../ui";
+import { RELEASES } from "../whats-new/releases";
+import { noteShared } from "./prompts";
+
+const VERSION = RELEASES[0]?.version ?? "";
+const TITLE = `winer ${VERSION} 新功能`;
+const TOTAL = (RELEASES[0]?.highlights.length ?? 0) + 1;
+
+let rev = 10_000;
+
+/** The demo client with its events in the test's hand. */
+function demo(onboarding: Partial<DemoOnboarding> = {}) {
+  const base = demoBackend({ onboarding });
+  const call = vi.spyOn(base, "call");
+  const handlers = new Set<(event: Event) => void>();
+  const backend: Backend = {
+    ...base,
+    onEvent: (handler) => {
+      handlers.add(handler);
+      const off = base.onEvent(handler);
+      return () => {
+        handlers.delete(handler);
+        off();
+      };
+    },
+  };
+  const phase = (value: Phase) =>
+    act(async () => {
+      handlers.forEach((handler) =>
+        handler({ type: "update", data: { rev: ++rev, patch: { key: "phase", value } } }),
+      );
+    });
+  const connection = (value: Connection) =>
+    act(async () => {
+      handlers.forEach((handler) =>
+        handler({ type: "update", data: { rev: ++rev, patch: { key: "connection", value } } }),
+      );
+    });
+  return { backend, call, phase, connection };
+}
+
+async function start(onboarding: Partial<DemoOnboarding>, phase: Phase = "None") {
+  const client = demo(onboarding);
+  const user = userEvent.setup();
+  render(<App backend={client.backend} />);
+  await screen.findByRole("navigation", { name: zhCN["nav.label"] });
+  // The demo opens in champ select; the client goes idle.
+  await client.phase(phase);
+  return { ...client, user };
+}
+
+/** Lets the window's reads of the record answer and its effects run. */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+let focus: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+});
+afterEach(() => act(() => clearToasts()));
+
+describe("新功能介绍 by itself", () => {
+  it("shows once the client is idle, and counts as seen at once", async () => {
+    const { call } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    expect(within(dialog).getByText(`1 / ${TOTAL}`)).toBeVisible();
+    await waitFor(() => expect(call).toHaveBeenCalledWith("mark_whats_new_seen"));
+  });
+
+  it("waits through champ select, and for the window to come to the front", async () => {
+    const { phase } = await start({ whatsNew: [VERSION] }, "ChampSelect");
+    focus.mockReturnValue(false);
+    await phase("EndOfGame");
+    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
+    focus.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    expect(await screen.findByRole("dialog", { name: TITLE })).toBeVisible();
+  });
+
+  it("waits while winer cannot read the client's phase, or has not read it yet", async () => {
+    const { call, connection, phase } = await start({ whatsNew: [VERSION] }, "ChampSelect");
+    // An elevated client: the phase stays None, unread, and UAC may restart winer any moment.
+    await connection({ status: "accessDenied" });
+    await phase("None");
+    await settle();
+    expect(screen.queryByRole("dialog", { name: TITLE }), "access denied").toBeNull();
+    await connection({ status: "connecting", port: 1 });
+    await settle();
+    expect(screen.queryByRole("dialog", { name: TITLE }), "not answering yet").toBeNull();
+    expect(call).not.toHaveBeenCalledWith("mark_whats_new_seen");
+    await connection({ status: "connected", port: 1, platformId: "HN1" });
+    expect(await screen.findByRole("dialog", { name: TITLE })).toBeVisible();
+  });
+
+  it("waits for another dialog to close", async () => {
+    const { phase, user } = await start({ whatsNew: [VERSION] }, "ChampSelect");
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    const settings = screen.getByRole("dialog", { name: zhCN["settings.title"] });
+    await phase("None");
+    expect(screen.queryByRole("dialog", { name: TITLE }), "the settings are open").toBeNull();
+    await user.click(within(settings).getByRole("button", { name: zhCN["common.close"] }));
+    expect(await screen.findByRole("dialog", { name: TITLE })).toBeVisible();
+  });
+
+  it("leaves 还有 N 项新功能 in the title bar, which resumes after the page left", async () => {
+    const { user } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    const note = await screen.findByRole("button", {
+      name: new RegExp(`还有 ${TOTAL - 2} 项新功能`),
+    });
+    await user.click(note);
+    const again = await screen.findByRole("dialog", { name: TITLE });
+    expect(within(again).getByText(`3 / ${TOTAL}`)).toBeVisible();
+    await user.click(within(again).getByRole("button", { name: zhCN["common.close"] }));
+    await user.click(await screen.findByRole("button", { name: zhCN["whatsNew.remainingHide"] }));
+    expect(screen.queryByRole("button", { name: /项新功能/ })).toBeNull();
+  });
+
+  it("closes when champ select begins, hides its note there, and resumes on the page cut short", async () => {
+    const { phase, user } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
+    await phase("ReadyCheck");
+    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
+    expect(screen.queryByRole("button", { name: /项新功能/ })).toBeNull();
+    await phase("ChampSelect");
+    expect(screen.queryByRole("dialog", { name: TITLE }), "never again by itself").toBeNull();
+    await phase("Lobby");
+    await user.click(
+      await screen.findByRole("button", { name: new RegExp(`还有 ${TOTAL - 1} 项新功能`) }),
+    );
+    expect(
+      within(await screen.findByRole("dialog", { name: TITLE })).getByText(`2 / ${TOTAL}`),
+    ).toBeVisible();
+  });
+
+  it("goes to a setting and lights its row up", async () => {
+    const { user } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
+    const settings = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    expect(within(settings).getByRole("tab", { name: zhCN["settings.general"] })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const row = within(settings).getByRole("group", { name: zhCN["details.hotkey"] });
+    await waitFor(() => expect(row).toHaveAttribute("data-spotlit", "on"));
+    expect(await screen.findByRole("button", { name: /项新功能/ })).toBeVisible();
+  });
+
+  it("goes to a page and lights its target up", async () => {
+    const { user } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    // 选人标签和信息卡 → 客户端增强 › 选人阶段队友面板.
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
+    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
+    const toggle = await screen.findByRole("switch", { name: zhCN["plugin.teamPanel"] });
+    await waitFor(() =>
+      expect(toggle.closest("[data-spot]")).toHaveAttribute("data-spotlit", "on"),
+    );
+  });
+});
+
+describe("the Star invitation by itself", () => {
+  it("asks after a share card, once its dialog has closed", async () => {
+    const { call } = await start({ starMoments: ["shared"] });
+    act(() => noteShared());
+    expect(await screen.findByText(zhCN["star.sharedTitle"])).toBeVisible();
+    expect(call).toHaveBeenCalledWith("record_star_prompt", { moment: "shared" });
+  });
+
+  it("does not ask in the run the introduction showed", async () => {
+    const { call, user } = await start({ whatsNew: [VERSION], starMoments: ["shared"] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    act(() => noteShared());
+    await act(async () => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    expect(screen.queryByText(zhCN["star.sharedTitle"])).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_star_prompt", expect.anything());
+  });
+
+  it("asks after the first game at the end of game, and goes when the next queue starts", async () => {
+    const { phase } = await start({ starMoments: ["firstSuccess"] }, "EndOfGame");
+    expect(await screen.findByText(zhCN["star.firstTitle"])).toBeVisible();
+    await phase("Matchmaking");
+    await waitFor(() => expect(screen.queryByText(zhCN["star.firstTitle"])).toBeNull());
+  });
+
+  it("asks by its dialog when idle a minute after the start, its focus on 以后再说", async () => {
+    const now = Date.now();
+    await start({ starMoments: ["longUse"], days: 9, games: 23 });
+    expect(screen.queryByRole("dialog", { name: zhCN["star.dialogTitle"] })).toBeNull();
+    vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    await act(async () => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    const dialog = await screen.findByRole("dialog", { name: zhCN["star.dialogTitle"] });
+    expect(within(dialog).getByRole("button", { name: zhCN["star.later"] })).toHaveFocus();
+  });
+});
+
+describe("设置 › 关于", () => {
+  it("opens the introduction again, with no note left when it closes", async () => {
+    const { user } = await start({});
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    const settings = screen.getByRole("dialog", { name: zhCN["settings.title"] });
+    await user.click(within(settings).getByRole("tab", { name: zhCN["settings.about"] }));
+    await user.click(
+      await within(settings).findByRole("button", { name: zhCN["settings.whatsNew"] }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
+    expect(within(dialog).queryByText(zhCN["whatsNew.again"])).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    expect(screen.queryByRole("button", { name: /项新功能/ })).toBeNull();
+  });
+
+  it("keeps 支持 winer, which thanks the user once GitHub opened", async () => {
+    const { call, user } = await start({});
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    const settings = screen.getByRole("dialog", { name: zhCN["settings.title"] });
+    await user.click(within(settings).getByRole("tab", { name: zhCN["settings.about"] }));
+    expect(await within(settings).findByText(zhCN["settings.supportHint"])).toBeVisible();
+    await user.click(within(settings).getByRole("button", { name: zhCN["settings.supportStar"] }));
+    expect(call).toHaveBeenCalledWith("open_repo");
+    expect(await within(settings).findByText(zhCN["settings.supportThanks"])).toBeVisible();
+  });
+});
+
+describe("开始使用", () => {
+  it("shows a new install's three steps, which lead to their pages", async () => {
+    const { user } = await start({ welcome: true });
+    const heading = await screen.findByRole("heading", { name: zhCN["welcome.eyebrow"] });
+    const card = heading.closest("section, div.rounded-10") as HTMLElement;
+    for (const step of ["welcome.step1", "welcome.step2", "welcome.step3"] as const)
+      expect(within(card).getByRole("heading", { name: zhCN[step] })).toBeVisible();
+    expect(within(card).getByText(zhCN["connection.connected"])).toBeVisible();
+    await user.click(within(card).getByRole("button", { name: zhCN["welcome.step3Go"] }));
+    expect(await screen.findByRole("switch", { name: zhCN["plugin.teamPanel"] })).toBeVisible();
+  });
+
+  it("goes for good with its ✕", async () => {
+    const { call, user } = await start({ welcome: true });
+    await user.click(await screen.findByRole("button", { name: zhCN["welcome.hide"] }));
+    expect(screen.queryByRole("heading", { name: zhCN["welcome.eyebrow"] })).toBeNull();
+    expect(call).toHaveBeenCalledWith("dismiss_welcome");
+  });
+
+  it("is not there for an update", async () => {
+    await start({});
+    await screen.findByRole("heading", { name: zhCN["overview.me"] });
+    expect(screen.queryByRole("heading", { name: zhCN["welcome.eyebrow"] })).toBeNull();
+  });
+});

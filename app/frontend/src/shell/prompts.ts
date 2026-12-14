@@ -1,0 +1,103 @@
+// The schedule of winer's two interruptions, the new-features introduction (新功能介绍) and the GitHub
+// Star invitation: at most one shows by itself in a run, the introduction first, only while the
+// window is in front, nothing else is open or being typed in, and the client is idle, in a lobby
+// or at the end of a game. The core keeps the caps (crates/core/src/onboarding.rs); this decides
+// the moment.
+import type { Phase, Snapshot, StarMoment } from "@winer/shared";
+
+import { Observable } from "../lib/observable";
+
+/** 用了一段时间's dialog waits this long after the window started. */
+export const LONG_USE_UPTIME_MS = 60_000;
+/** The Star toasts stay this long, held while the pointer is over them. */
+export const STAR_TOAST_MS = 20_000;
+
+/** Where a prompt may come: no client or idle, a lobby, the end of a game. */
+export function quietPhase(phase: Phase): boolean {
+  return phase === "None" || phase === "Lobby" || phase === "EndOfGame";
+}
+
+/** Whether the phase is the client's own: no client is running, or a live connection has read it.
+ *  Otherwise it reads `None` without meaning idle: a client winer cannot read (`accessDenied`, when
+ *  UAC may restart winer any moment), one not answering yet (the core reads the phase before it
+ *  says `connected`), and a connection just lost, whose player goes before its phase. */
+export function phaseKnown(snapshot: Pick<Snapshot, "connection" | "me">): boolean {
+  const { status } = snapshot.connection;
+  return status === "searching" || (status === "connected" && snapshot.me !== null);
+}
+
+/** Where an open prompt closes by itself, and the title bar's note hides: from the queue on, the
+ *  ready check, champ select, the game and a reconnect. */
+export function interrupts(phase: Phase): boolean {
+  return !quietPhase(phase);
+}
+
+export interface PromptState {
+  phase: Phase;
+  /** `phase` is the client's own (`phaseKnown`). */
+  known: boolean;
+  /** The window is shown and has the focus. */
+  focused: boolean;
+  /** Another dialog is open, or the focus is in a text field. */
+  busy: boolean;
+  /** Since the window started. */
+  uptimeMs: number;
+  /** A prompt has shown by itself in this run already. */
+  shownThisRun: boolean;
+  /** The core has versions to introduce. */
+  whatsNewDue: boolean;
+  /** The Star moments the core's caps allow now. */
+  starMoments: readonly StarMoment[];
+  /** A share card went out (copied, saved, or copied for WeChat or QQ) and has not been answered. */
+  shared: boolean;
+}
+
+export type Prompt =
+  | { kind: "whatsNew" }
+  | { kind: "star"; moment: StarMoment; form: "toast" | "dialog" };
+
+/** What may show now, if anything. */
+export function nextPrompt(state: PromptState): Prompt | null {
+  if (state.shownThisRun || !state.focused || state.busy) return null;
+  if (!state.known || !quietPhase(state.phase)) return null;
+  if (state.whatsNewDue) return { kind: "whatsNew" };
+  const allowed = (moment: StarMoment) => state.starMoments.includes(moment);
+  // The two toasts come while the user looks at what just happened: a card sent, a first game.
+  if (state.shared && allowed("shared")) return { kind: "star", moment: "shared", form: "toast" };
+  if (allowed("firstSuccess")) return { kind: "star", moment: "firstSuccess", form: "toast" };
+  // The dialog, the one that asks properly, only at rest: idle, and not as winer starts.
+  if (allowed("longUse") && state.phase === "None" && state.uptimeMs >= LONG_USE_UPTIME_MS)
+    return { kind: "star", moment: "longUse", form: "dialog" };
+  return null;
+}
+
+/** How the introduction was left. */
+export type Leave = "done" | "close" | "go" | "interrupted";
+
+/** The page the title bar's 还有 N 项新功能 resumes from, the introduction having been left on page
+ *  `at` of `total`, or `null` for no note: read to its end, or left on its last page. Champ select
+ *  cuts the page short, so it resumes there; any other way out resumes after it. */
+export function resumeAt(at: number, total: number, leave: Leave): number | null {
+  if (leave === "done") return null;
+  const next = leave === "interrupted" ? at : at + 1;
+  return next < total ? next : null;
+}
+
+/** Counts the share cards that went out (`noteShared`): the Star invitation's 分享战报后. */
+export const shares = new Observable(0);
+
+/** A share card went out: copied as an image, saved, or copied for WeChat or QQ. */
+export function noteShared(): void {
+  shares.update((count) => count + 1);
+}
+
+/** The focus is in somewhere one types. */
+export function typing(element: Element | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.isContentEditable) return true;
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) return true;
+  if (!(element instanceof HTMLInputElement)) return false;
+  return !["button", "checkbox", "radio", "range", "submit", "reset", "color", "file"].includes(
+    element.type,
+  );
+}

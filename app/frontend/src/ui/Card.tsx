@@ -83,6 +83,7 @@ export function Row({
   htmlFor,
   className,
   group = false,
+  spot,
 }: {
   label: ReactNode;
   help?: ReactNode;
@@ -91,10 +92,14 @@ export function Row({
   className?: string;
   /** The row is a group named by its label: for a row of several controls and no single input. */
   group?: boolean;
+  /** Where 新功能介绍's 去看看 lights it up (`shell/spotlight.ts`). */
+  spot?: string;
 }) {
   const labelId = useId();
   return (
     <div
+      data-spot={spot}
+      data-spot-row={spot === undefined ? undefined : ""}
       role={group ? "group" : undefined}
       aria-labelledby={group ? labelId : undefined}
       className={cx(

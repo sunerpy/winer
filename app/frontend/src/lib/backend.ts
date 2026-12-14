@@ -24,6 +24,7 @@ import type {
   ExportFormat,
   NoteEntry,
   NoteTag,
+  OnboardingView,
   Event,
   GameData,
   General,
@@ -35,6 +36,7 @@ import type {
   LoadoutDone,
   LoadoutSummary,
   LoadoutTarget,
+  ManifestEntry,
   MatchDetail,
   MatchPage,
   Mode,
@@ -56,6 +58,7 @@ import type {
   SetupUpdate,
   SkinChoice,
   Snapshot,
+  StarMoment,
   StorageReport,
   UpdateStatus,
 } from "@winer/shared";
@@ -115,7 +118,20 @@ export interface Commands {
   open_releases: Command<undefined, null>;
   /** Opens winer's QQ group (交流群); the shell holds the address, the window never passes one. */
   open_community: Command<undefined, null>;
-  open_docs: Command<{ page: "home" | "rating" }, null>;
+  open_docs: Command<{ page: "home" | "rating" | "quickStart" }, null>;
+  // The new-features introduction, the 开始使用 card and the Star invitation
+  // (crates/core/src/onboarding.rs); nothing of it goes on the network.
+  /** The record for the running version, the window bundling `manifests`. */
+  get_onboarding: Command<{ manifests: ManifestEntry[] }, OnboardingView>;
+  /** The automatic introduction of the running version opened: it is seen. */
+  mark_whats_new_seen: Command<undefined, null>;
+  dismiss_welcome: Command<undefined, null>;
+  /** A Star prompt is about to show: whether the caps allow it, recorded as shown when they do. */
+  record_star_prompt: Command<{ moment: StarMoment }, boolean>;
+  star_never: Command<undefined, null>;
+  /** Opens winer's repository in the browser (the shell holds the address) and, opened, counts the
+   *  Star as clicked: no prompt comes again. */
+  open_repo: Command<undefined, null>;
   // The profile tools on the Tools page.
   get_skins: Command<undefined, SkinChoice[]>;
   get_profile_background: Command<undefined, number | null>;

@@ -453,6 +453,42 @@ updatedAt: number, };
 
 export type NoteEntry = { puuid: string, note: PlayerNote, };
 
+export type StarMoment = "firstSuccess" | "longUse" | "shared";
+
+export type ManifestEntry = { version: string, highlights: boolean, };
+
+export type WhatsNewDue = { 
+/**
+ * The versions to introduce, newest first; empty when nothing is due.
+ */
+versions: Array<string>, 
+/**
+ * The version seen last, when more than one is introduced: 自 0.0.25 以来的新功能.
+ */
+since: string | null, 
+/**
+ * Versions with features may lie before those listed: 更早的版本见完整更新说明.
+ */
+earlier: boolean, };
+
+export type OnboardingView = { whatsNew: WhatsNewDue, 
+/**
+ * The overview's 开始使用 card: a new install, before its first game and its ✕.
+ */
+welcome: boolean, days: number, games: number, 
+/**
+ * 前往 GitHub Star was clicked (设置 › 关于 then thanks).
+ */
+starOpened: boolean, 
+/**
+ * 不再提示, or the Star was opened: no prompt ever again.
+ */
+starStopped: boolean, 
+/**
+ * The moments the caps allow now; the window adds the phase, the focus and the run.
+ */
+starMoments: Array<StarMoment>, };
+
 export type Recommendation = { championId: number, 
 /**
  * -1 to 1.

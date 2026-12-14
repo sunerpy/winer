@@ -17,6 +17,7 @@ use winer_core::{
         SavedSetup, SetupUpdate,
     },
     notes::{NoteEntry, NoteTag, PlayerNote},
+    onboarding::{ManifestEntry, OnboardingView, StarMoment},
     plugin::PluginStatus,
     profile::{ChallengeProfile, Crest, CrestChange, IconChange, SkinChoice},
     rating::Role,
@@ -31,7 +32,7 @@ use winer_core::{
 };
 
 use crate::{
-    COMMUNITY_URL, Paths, RELEASES_URL, VERSION,
+    COMMUNITY_URL, Paths, RELEASES_URL, REPO_URL, VERSION,
     chat_apps::{self, ChatApp, ChatFocus},
     diagnostics, elevation, hotkey, plugin_host,
     storage::Storage,
@@ -80,6 +81,13 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         open_docs,
         // The QQ group, from Settings › About.
         open_community,
+        // The new-features introduction, the 开始使用 card and the Star invitation.
+        get_onboarding,
+        mark_whats_new_seen,
+        dismiss_welcome,
+        record_star_prompt,
+        star_never,
+        open_repo,
         // The profile tools on the Tools page.
         get_skins,
         get_profile_background,
@@ -505,12 +513,80 @@ async fn open_community<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     open_fixed(&app, COMMUNITY_URL)
 }
 
+/// The onboarding record as the window shows it, for this version and the manifests the window
+/// bundles (`winer_core::onboarding`). A new install's version, and a version of fixes alone, are
+/// recorded as seen here.
+#[tauri::command]
+async fn get_onboarding<R: Runtime>(
+    app: AppHandle<R>,
+    manifests: Vec<ManifestEntry>,
+) -> Result<OnboardingView> {
+    let service = service(&app);
+    blocking(move || Ok(service.onboarding(VERSION, &manifests))).await
+}
+
+/// The automatic introduction of this version opened: it is seen.
+#[tauri::command]
+async fn mark_whats_new_seen<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.mark_whats_new_seen(VERSION);
+        Ok(())
+    })
+    .await
+}
+
+/// The overview's 开始使用 card closed with its ✕.
+#[tauri::command]
+async fn dismiss_welcome<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.dismiss_welcome();
+        Ok(())
+    })
+    .await
+}
+
+/// A Star prompt for `moment` is about to show: whether its caps allow it now (it is then recorded
+/// as shown, whatever the answer).
+#[tauri::command]
+async fn record_star_prompt<R: Runtime>(app: AppHandle<R>, moment: StarMoment) -> Result<bool> {
+    let service = service(&app);
+    blocking(move || Ok(service.ask_star(moment))).await
+}
+
+/// 不再提示: no Star prompt ever again.
+#[tauri::command]
+async fn star_never<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.star_never();
+        Ok(())
+    })
+    .await
+}
+
+/// Opens winer's repository for a Star, as the release page opens: the URL is fixed here. Opened,
+/// it counts as clicked and no prompt comes again; a browser that did not open counts nothing.
+#[tauri::command]
+async fn open_repo<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    open_fixed(&app, REPO_URL)?;
+    let service = service(&app);
+    blocking(move || {
+        service.star_opened();
+        Ok(())
+    })
+    .await
+}
+
 /// A page of the documentation the window may open; it names a page, never a URL.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum DocsPage {
     Home,
     Rating,
+    /// The overview's 开始使用 card: the quick start.
+    QuickStart,
 }
 
 impl DocsPage {
@@ -524,6 +600,7 @@ impl DocsPage {
         match self {
             Self::Home => root,
             Self::Rating => format!("{root}rating"),
+            Self::QuickStart => format!("{root}guide/quick-start"),
         }
     }
 }
@@ -923,6 +1000,54 @@ mod tests {
             DocsPage::Home.url(Language::En),
             "https://firlab.app/winer/en/"
         );
+        assert_eq!(
+            DocsPage::QuickStart.url(Language::ZhCn),
+            "https://firlab.app/winer/guide/quick-start"
+        );
+    }
+
+    // ---- Onboarding ----
+
+    #[test]
+    fn the_star_page_counts_as_opened_only_once_the_browser_opened_it() {
+        let (app, _dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let manifests = vec![ManifestEntry {
+                version: VERSION.into(),
+                highlights: true,
+            }];
+            let view = get_onboarding(handle.clone(), manifests.clone())
+                .await
+                .unwrap();
+            assert!(view.welcome, "a new install's directory");
+            assert!(view.whats_new.versions.is_empty());
+            assert!(
+                !record_star_prompt(handle.clone(), StarMoment::Shared)
+                    .await
+                    .unwrap(),
+                "never connected: never asked"
+            );
+            // The mock app has no opener: the page did not open, so nothing is recorded.
+            assert!(open_repo(handle.clone()).await.is_err());
+            assert!(
+                !get_onboarding(handle.clone(), manifests.clone())
+                    .await
+                    .unwrap()
+                    .star_opened
+            );
+            star_never(handle.clone()).await.unwrap();
+            dismiss_welcome(handle.clone()).await.unwrap();
+            mark_whats_new_seen(handle.clone()).await.unwrap();
+            let view = get_onboarding(handle, manifests).await.unwrap();
+            assert!(view.star_stopped && !view.star_opened && !view.welcome);
+        });
+    }
+
+    #[test]
+    fn the_repository_is_winers_own() {
+        assert_eq!(REPO_URL, "https://github.com/sunerpy/winer");
+        assert!(RELEASES_URL.starts_with(REPO_URL));
     }
 
     // ---- Storage ----

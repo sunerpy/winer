@@ -6,8 +6,10 @@ import type {
   ChampionInfo,
   GameData,
   HotkeyStatus,
+  ManifestEntry,
   Mode,
   Notice,
+  OnboardingView,
   Patch,
   QueueInfo,
   Settings,
@@ -115,6 +117,8 @@ export class AppStore {
   readonly setupsChanged = new Observable<number>(0);
   /** History: what the History page has shown, for the signed-in account (`historyCache.ts`). */
   readonly history = new HistoryCache();
+  /** The onboarding record (新功能介绍, 开始使用, the Star invitation); `null` until read. */
+  readonly onboarding = new Observable<OnboardingView | null>(null);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
@@ -274,6 +278,18 @@ export class AppStore {
     return read;
   }
 
+  /** Reads the onboarding record again, the window bundling `manifests`; a failure keeps what was
+   *  read before (a prompt then waits for the next read). */
+  async loadOnboarding(manifests: ManifestEntry[]): Promise<OnboardingView | null> {
+    try {
+      const view = await this.backend.call("get_onboarding", { manifests });
+      this.onboarding.set(view);
+      return view;
+    } catch {
+      return this.onboarding.get();
+    }
+  }
+
   pushNotice(notice: Notice): void {
     const entry = { ...notice, id: ++this.#noticeId };
     this.notices.update((list) => [entry, ...list].slice(0, 30));
@@ -313,6 +329,11 @@ export function useNotices(): readonly NoticeEntry[] {
 
 export function useHotkeyStatus(): HotkeyStatus | null {
   return useObservable(useStore().hotkey);
+}
+
+/** The onboarding record as last read (`AppStore.loadOnboarding`). */
+export function useOnboarding(): OnboardingView | null {
+  return useObservable(useStore().onboarding);
 }
 
 /** How many changes 设置 › 我的方案 has made (`AppStore.setupsChanged`). */

@@ -33,6 +33,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## GitHub mark
+
+The window draws GitHub's mark (`app/frontend/src/ui/GitHubMark.tsx`) from the path of Octicons'
+`mark-github` ([primer/octicons](https://github.com/primer/octicons), MIT, Copyright (c) GitHub
+Inc.). The mark is GitHub's trademark; winer shows it, unchanged and in one colour, only to link to
+its own repository, as GitHub's logo guidelines allow.
+
 ## Libraries
 
 The Rust crates and npm packages winer is built from are listed with their versions in
