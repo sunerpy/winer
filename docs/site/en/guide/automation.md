@@ -325,14 +325,18 @@ A live preview shows what one press types, with your own recent form.
   coming meanwhile takes its place, and when someone else takes it, the next goes at once. The
   **Wishlist** holds up to 20 champions, the earlier the better; while you hold a champion that is
   not on it, any wishlist champion is better.
-  - Cooldowns: a champion just put on the bench or swapped off it, and you after a swap of your own,
-    wait 3 s; with champion cards, a teammate's card stays theirs while the cards are revealed, and
-    the bench is held 3 s more after that (Riot's rules, not measured on the Chinese servers).
-    Meanwhile the client answers OK and moves nothing, so winer times its requests: one a second
-    before, every 0.15 s for 1.5 s as the cooldown ends, then every half second; a swap counts once
-    the session shows the champion in your hand. At most 40 requests a champion and 100 a champ
-    select, none as the phase ends.
+  - Cooldowns: a champion that just came onto the bench (rerolled or swapped there), and you after a
+    swap of your own, wait 3 s; with champion cards, a teammate's card stays theirs while the cards
+    are revealed, and the bench is held 3 s more after that (Riot's rules, not measured on the
+    Chinese servers). Meanwhile the client answers OK and moves nothing, so winer times its
+    requests: one a second before, every 0.15 s for 1.5 s as the cooldown ends, then every half
+    second; a swap counts once the session shows the champion in your hand. At most 40 requests a
+    champion and 100 a champ select, none in the last second of a phase.
+  - While the cards are revealed, a champion still not taken after 3 requests past its cooldown
+    (perhaps a teammate's card) waits while the next on the wishlist is tried, and is tried again
+    once finalization begins.
   - Your choice wins: nothing is taken before you are dealt a champion; once you change the one you
     hold yourself (a reroll, a bench click in winer or the client, a trade), winer takes no more
-    wishlist champions for the rest of that champ select. With champion cards, switching between
-    your own cards while they are revealed does not count.
+    wishlist champions for the rest of that champ select. With champion cards, picking one of your
+    own cards while they are revealed does not count, and a card higher on the wishlist is still
+    taken.

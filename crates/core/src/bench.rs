@@ -3,12 +3,14 @@
 //! sessions and the time, and asks it when the next request is due.
 //!
 //! Riot's rules (patch 14.13 notes, the League wiki, not measured on the Chinese servers): a
-//! champion that comes onto the bench, or is swapped off it, is held for 3 s; with champion cards
+//! champion that comes onto the bench (rerolled or swapped there) is held for 3 s; with champion cards
 //! (`allowSubsetChampionPicks`) a teammate's card stays theirs while the cards are revealed, and
 //! the bench is held for 3 s once finalization begins; a player who swapped waits 3 s to swap
 //! again. A request sent while a champion is held answers OK and moves nothing (the owner's PC,
 //! 2026-12-11). So the requests go thick around the moment the champion should come free, and
-//! thin before and after it, within a budget for each champion and for the champ select.
+//! thin before and after it, within a budget for each champion and for the champ select. While
+//! the cards are revealed, a champion still held after a few requests may be a teammate's card:
+//! the next wish is tried meanwhile, and the first comes back with finalization.
 
 use std::collections::{HashMap, HashSet};
 
@@ -33,6 +35,12 @@ pub const PER_CHAMPION: u32 = 40;
 pub const PER_SELECT: u32 = 100;
 /// Nothing is asked this close to the end of the phase.
 pub const END_MARGIN: Duration = Duration::from_secs(1);
+/// While the cards are revealed, a champion asked for this often past its own hold rests until the
+/// phase changes, so the next wish is tried.
+pub const REVEAL_TRIES: u32 = 3;
+/// A champion winer asked for that comes into hand this soon after the request is winer's swap,
+/// even when another request has taken its place meanwhile.
+pub const ASKED_WINDOW: Duration = Duration::from_secs(3);
 
 const FINALIZATION: &str = "FINALIZATION";
 
@@ -53,6 +61,8 @@ pub enum Due {
     Spent,
     /// The phase ends too soon for a request.
     Ended,
+    /// While the cards are revealed: asked for enough; the next wish goes meanwhile.
+    Resting,
 }
 
 /// One champ select's bench, as winer has watched it.
@@ -73,10 +83,19 @@ pub struct BenchWatch {
     landed: Option<Instant>,
     /// Champions winer stopped asking for while they stay on the bench.
     given_up: HashSet<i64>,
+    /// Each champion's requests this phase past its own hold, while the cards are revealed.
+    reveal_tries: HashMap<i64, u32>,
+    /// When each champion was last asked for this champ select, kept after it leaves the bench.
+    asked: HashMap<i64, Instant>,
+    /// The timer snapshot last seen (`internalNowInEpochMs`) and when winer first saw it.
+    stamp: Option<(i64, Instant)>,
 }
 
 impl BenchWatch {
     /// Takes in `session`, received at `now`; returns what changed. A new champ select starts over.
+    /// The timer is the client's snapshot at `internalNowInEpochMs`, which a later session may
+    /// repeat unchanged: its age counts from when winer first saw it, on winer's own clock, so a
+    /// PC clock set wrong changes nothing.
     pub fn observe(&mut self, session: &ChampSelectSession, now: Instant) -> Vec<Seen> {
         if self.game_id != Some(session.game_id) {
             *self = Self {
@@ -92,14 +111,28 @@ impl BenchWatch {
             .phase
             .as_ref()
             .is_none_or(|(phase, _, _)| *phase != timer.phase);
-        let left =
-            Duration::from_millis(u64::try_from(timer.adjusted_time_left_in_phase).unwrap_or(0));
-        let ends = (!timer.is_infinite && !left.is_zero()).then(|| now + left);
+        let age = match self.stamp {
+            Some((stamp, first))
+                if timer.internal_now_in_epoch_ms > 0
+                    && stamp == timer.internal_now_in_epoch_ms =>
+            {
+                i64::try_from(millis(now.saturating_duration_since(first))).unwrap_or(i64::MAX)
+            }
+            _ => {
+                self.stamp = Some((timer.internal_now_in_epoch_ms, now));
+                0
+            }
+        };
+        let left_ms = (timer.adjusted_time_left_in_phase - age).max(0);
+        let left = Duration::from_millis(u64::try_from(left_ms).unwrap_or(0));
+        // No timer at all (nothing set yet) is no end; a timer run out is the end.
+        let unset = timer.total_time_in_phase <= 0 && timer.adjusted_time_left_in_phase <= 0;
+        let ends = (!timer.is_infinite && !unset).then(|| now + left);
         if changed {
-            let into = u64::try_from(timer.total_time_in_phase - timer.adjusted_time_left_in_phase)
-                .unwrap_or(0);
+            let into = u64::try_from(timer.total_time_in_phase - left_ms).unwrap_or(0);
             let began = now.checked_sub(Duration::from_millis(into)).unwrap_or(now);
             self.phase = Some((timer.phase.clone(), began, ends));
+            self.reveal_tries.clear();
             seen.push(Seen::Phase {
                 phase: timer.phase.clone(),
                 t: self.since_open(now),
@@ -139,6 +172,7 @@ impl BenchWatch {
         new.sort_unstable();
         for champion in new {
             self.seen.insert(champion, now);
+            self.given_up.remove(&champion);
             seen.push(Seen::Appeared {
                 champion,
                 t: self.since_open(now),
@@ -147,11 +181,15 @@ impl BenchWatch {
         seen
     }
 
-    /// When the next request for `champion` goes, as of `now`.
-    pub fn due(&self, champion: i64, now: Instant) -> Due {
+    /// When the next request for `champion` goes, as of `now`. The player's own click (`player`)
+    /// is followed up past the champ select's budget and through the reveal.
+    pub fn due(&self, champion: i64, now: Instant, player: bool) -> Due {
         let tries = self.tries.get(&champion).copied();
-        if tries.is_some_and(|(n, _)| n >= PER_CHAMPION) || self.spent >= PER_SELECT {
+        if tries.is_some_and(|(n, _)| n >= PER_CHAMPION) || (!player && self.spent >= PER_SELECT) {
             return Due::Spent;
+        }
+        if !player && self.resting(champion) {
+            return Due::Resting;
         }
         let Some((phase, began, ends)) = &self.phase else {
             return Due::At(now);
@@ -187,9 +225,21 @@ impl BenchWatch {
         Due::At(last + SLOW)
     }
 
-    /// A request for `champion` went at `now`; returns how many went for it this time.
-    pub fn tried(&mut self, champion: i64, now: Instant) -> u32 {
-        self.spent += 1;
+    /// A request for `champion` went at `now` (the player's own, `player`, outside the champ
+    /// select's budget); returns how many went for it this time.
+    pub fn tried(&mut self, champion: i64, now: Instant, player: bool) -> u32 {
+        if !player {
+            self.spent += 1;
+        }
+        self.asked.insert(champion, now);
+        if self.revealing()
+            && self
+                .seen
+                .get(&champion)
+                .is_some_and(|seen| now >= *seen + COOLDOWN)
+        {
+            *self.reveal_tries.entry(champion).or_insert(0) += 1;
+        }
         let entry = self.tries.entry(champion).or_insert((0, now));
         entry.0 += 1;
         entry.1 = now;
@@ -208,6 +258,27 @@ impl BenchWatch {
 
     pub fn given_up(&self, champion: i64) -> bool {
         self.given_up.contains(&champion)
+    }
+
+    /// Whether the cards are being revealed: cards dealt, finalization not begun.
+    fn revealing(&self) -> bool {
+        self.cards
+            && self
+                .phase
+                .as_ref()
+                .is_some_and(|(phase, _, _)| phase != FINALIZATION)
+    }
+
+    /// While the cards are revealed: asked for enough past its hold, so the next wish goes.
+    pub fn resting(&self, champion: i64) -> bool {
+        self.revealing() && self.reveal_tries.get(&champion).copied().unwrap_or(0) >= REVEAL_TRIES
+    }
+
+    /// Whether winer asked for `champion` within `ASKED_WINDOW` before `now`.
+    pub fn asked_lately(&self, champion: i64, now: Instant) -> bool {
+        self.asked
+            .get(&champion)
+            .is_some_and(|at| now.saturating_duration_since(*at) <= ASKED_WINDOW)
     }
 
     /// The milliseconds since champ select opened, for the log.
@@ -229,7 +300,7 @@ fn millis(duration: Duration) -> u64 {
 }
 
 /// The bench champion to take: the one highest on the wishlist that ranks above what the player
-/// holds, leaving out those winer gave up on.
+/// holds, leaving out those winer gave up on and, while the cards are revealed, those resting.
 pub fn pick(session: &ChampSelectSession, wishlist: &[i64], watch: &BenchWatch) -> Option<i64> {
     if !session.bench_enabled {
         return None;
@@ -242,7 +313,7 @@ pub fn pick(session: &ChampSelectSession, wishlist: &[i64], watch: &BenchWatch) 
     session
         .bench_champions
         .iter()
-        .filter(|bench| !watch.given_up(bench.champion_id))
+        .filter(|bench| !watch.given_up(bench.champion_id) && !watch.resting(bench.champion_id))
         .filter_map(|bench| Some((rank(bench.champion_id)?, bench.champion_id)))
         .filter(|&(place, _)| place < held)
         .min()
@@ -295,23 +366,27 @@ mod tests {
             seen.contains(&Seen::Appeared { champion: 10, t: 0 }),
             "{seen:?}"
         );
-        assert_eq!(watch.due(10, t0), Due::At(t0), "the first at once");
-        watch.tried(10, t0);
-        assert_eq!(watch.due(10, t0), Due::At(t0 + PROBE), "then one a second");
-        watch.tried(10, t0 + PROBE);
-        watch.tried(10, t0 + PROBE * 2);
+        assert_eq!(watch.due(10, t0, false), Due::At(t0), "the first at once");
+        watch.tried(10, t0, false);
         assert_eq!(
-            watch.due(10, t0 + PROBE * 2),
+            watch.due(10, t0, false),
+            Due::At(t0 + PROBE),
+            "then one a second"
+        );
+        watch.tried(10, t0 + PROBE, false);
+        watch.tried(10, t0 + PROBE * 2, false);
+        assert_eq!(
+            watch.due(10, t0 + PROBE * 2, false),
             Due::At(t0 + COOLDOWN - LEAD),
             "the thick requests start just before the hold ends"
         );
         let open = t0 + COOLDOWN - LEAD;
-        watch.tried(10, open);
-        assert_eq!(watch.due(10, open), Due::At(open + FAST));
+        watch.tried(10, open, false);
+        assert_eq!(watch.due(10, open, false), Due::At(open + FAST));
         let late = t0 + COOLDOWN + BURST + ms(10);
-        watch.tried(10, late);
+        watch.tried(10, late, false);
         assert_eq!(
-            watch.due(10, late),
+            watch.due(10, late, false),
             Due::At(late + SLOW),
             "thin again after the burst"
         );
@@ -324,9 +399,12 @@ mod tests {
         watch.observe(&session(7, "BAN_PICK", 15_000, true, 99, &[10]), t0);
         // While the cards are revealed: a request a second from its own hold's end, in case the
         // card is the player's own.
-        assert_eq!(watch.due(10, t0), Due::At(t0 + COOLDOWN));
-        watch.tried(10, t0 + COOLDOWN);
-        assert_eq!(watch.due(10, t0 + COOLDOWN), Due::At(t0 + COOLDOWN + PROBE));
+        assert_eq!(watch.due(10, t0, false), Due::At(t0 + COOLDOWN));
+        watch.tried(10, t0 + COOLDOWN, false);
+        assert_eq!(
+            watch.due(10, t0 + COOLDOWN, false),
+            Due::At(t0 + COOLDOWN + PROBE)
+        );
         // Finalization: the bench is held 3 s for everyone, then the thick requests.
         let fin = t0 + ms(15_000);
         let seen = watch.observe(&session(7, "FINALIZATION", 45_000, true, 99, &[10]), fin);
@@ -334,14 +412,14 @@ mod tests {
             seen.iter()
                 .any(|seen| matches!(seen, Seen::Phase { phase, .. } if phase == "FINALIZATION"))
         );
-        watch.tried(10, fin);
+        watch.tried(10, fin, false);
         assert_eq!(
-            watch.due(10, fin),
+            watch.due(10, fin, false),
             Due::At(fin + PROBE.min(COOLDOWN - LEAD))
         );
         let open = fin + COOLDOWN - LEAD;
-        watch.tried(10, open);
-        assert_eq!(watch.due(10, open), Due::At(open + FAST));
+        watch.tried(10, open, false);
+        assert_eq!(watch.due(10, open, false), Due::At(open + FAST));
     }
 
     #[test]
@@ -351,11 +429,15 @@ mod tests {
         watch.observe(&session(7, "FINALIZATION", 60_000, false, 99, &[20]), t0);
         let landed = t0 + ms(10_000);
         watch.landed(landed);
-        watch.tried(20, landed);
-        assert_eq!(watch.due(20, landed), Due::At(landed + PROBE), "held: thin");
-        watch.tried(20, landed + ms(2_000));
+        watch.tried(20, landed, false);
         assert_eq!(
-            watch.due(20, landed + ms(2_000)),
+            watch.due(20, landed, false),
+            Due::At(landed + PROBE),
+            "held: thin"
+        );
+        watch.tried(20, landed + ms(2_000), false);
+        assert_eq!(
+            watch.due(20, landed + ms(2_000), false),
             Due::At(landed + COOLDOWN - LEAD),
             "thick from the end of the player's own hold"
         );
@@ -366,7 +448,7 @@ mod tests {
         let t0 = Instant::now();
         let mut watch = BenchWatch::default();
         watch.observe(&session(7, "FINALIZATION", 60_000, false, 99, &[10]), t0);
-        watch.tried(10, t0);
+        watch.tried(10, t0, false);
         watch.give_up(10);
         assert!(watch.given_up(10));
         let gone = t0 + ms(2_000);
@@ -383,7 +465,7 @@ mod tests {
         let back = t0 + ms(4_000);
         watch.observe(&session(7, "FINALIZATION", 56_000, false, 99, &[10]), back);
         assert_eq!(
-            watch.due(10, back),
+            watch.due(10, back, false),
             Due::At(back),
             "asked for at once again"
         );
@@ -400,29 +482,29 @@ mod tests {
             t0,
         );
         for n in 0..PER_CHAMPION {
-            watch.tried(10, t0 + ms(u64::from(n)));
+            watch.tried(10, t0 + ms(u64::from(n)), false);
         }
-        assert_eq!(watch.due(10, t0 + ms(100)), Due::Spent, "its own");
+        assert_eq!(watch.due(10, t0 + ms(100), false), Due::Spent, "its own");
         assert!(
-            matches!(watch.due(20, t0 + ms(100)), Due::At(_)),
+            matches!(watch.due(20, t0 + ms(100), false), Due::At(_)),
             "another's are not"
         );
         for n in 0..PER_CHAMPION {
-            watch.tried(20, t0 + ms(u64::from(n)));
+            watch.tried(20, t0 + ms(u64::from(n)), false);
         }
         for n in 0..(PER_SELECT - 2 * PER_CHAMPION) {
-            watch.tried(30, t0 + ms(u64::from(n)));
+            watch.tried(30, t0 + ms(u64::from(n)), false);
         }
         assert_eq!(
-            watch.due(40, t0 + ms(100)),
+            watch.due(40, t0 + ms(100), false),
             Due::Spent,
             "the champ select's"
         );
 
         let mut ending = BenchWatch::default();
         ending.observe(&session(8, "FINALIZATION", 5_000, false, 99, &[10]), t0);
-        assert!(matches!(ending.due(10, t0 + ms(3_000)), Due::At(_)));
-        assert_eq!(ending.due(10, t0 + ms(4_100)), Due::Ended);
+        assert!(matches!(ending.due(10, t0 + ms(3_000), false), Due::At(_)));
+        assert_eq!(ending.due(10, t0 + ms(4_100), false), Due::Ended);
     }
 
     #[test]
@@ -438,7 +520,140 @@ mod tests {
             "{seen:?}"
         );
         assert!(!watch.given_up(10));
-        assert_eq!(watch.due(10, next), Due::At(next));
+        assert_eq!(watch.due(10, next, false), Due::At(next));
+    }
+
+    #[test]
+    fn while_the_cards_are_revealed_a_champion_held_past_its_requests_rests_until_finalization() {
+        let t0 = Instant::now();
+        let mut watch = BenchWatch::default();
+        let reveal = session(7, "BAN_PICK", 15_000, true, 99, &[10, 20]);
+        watch.observe(&reveal, t0);
+        for n in 0..REVEAL_TRIES {
+            assert!(!watch.resting(10));
+            watch.tried(10, t0 + COOLDOWN + PROBE * n, false);
+        }
+        let later = t0 + COOLDOWN + PROBE * REVEAL_TRIES;
+        assert!(watch.resting(10), "perhaps a teammate's card");
+        assert_eq!(watch.due(10, later, false), Due::Resting);
+        assert!(
+            matches!(watch.due(10, later, true), Due::At(_)),
+            "the player's own click goes on"
+        );
+        assert_eq!(
+            pick(&reveal, &[10, 20], &watch),
+            Some(20),
+            "the next wish meanwhile"
+        );
+        let fin = t0 + ms(15_000);
+        let open = session(7, "FINALIZATION", 30_000, true, 99, &[10, 20]);
+        watch.observe(&open, fin);
+        assert!(!watch.resting(10));
+        assert_eq!(
+            pick(&open, &[10, 20], &watch),
+            Some(10),
+            "back with finalization"
+        );
+    }
+
+    #[test]
+    fn requests_before_a_champions_own_hold_ends_do_not_count_towards_its_rest() {
+        let t0 = Instant::now();
+        let mut watch = BenchWatch::default();
+        watch.observe(&session(7, "BAN_PICK", 15_000, true, 99, &[10]), t0);
+        for n in 0..REVEAL_TRIES + 2 {
+            watch.tried(10, t0 + ms(500) * n, false);
+        }
+        assert!(!watch.resting(10));
+    }
+
+    #[test]
+    fn a_timer_repeated_from_an_older_snapshot_still_ends_the_phase_on_time() {
+        let t0 = Instant::now();
+        let stamped = |left: i64| {
+            let mut session = session(7, "FINALIZATION", left, false, 99, &[10]);
+            session.timer.total_time_in_phase = 60_000;
+            session.timer.internal_now_in_epoch_ms = 1_000_000;
+            session
+        };
+        let mut watch = BenchWatch::default();
+        watch.observe(&stamped(60_000), t0);
+        // 50 s later the same snapshot comes again: 10 s are left, not 60.
+        watch.observe(&stamped(60_000), t0 + ms(50_000));
+        assert!(matches!(watch.due(10, t0 + ms(58_000), false), Due::At(_)));
+        assert_eq!(watch.due(10, t0 + ms(59_100), false), Due::Ended);
+
+        // A timer run out is the end, not an endless phase.
+        let mut out = BenchWatch::default();
+        out.observe(&stamped(60_000), t0);
+        let mut run_out = stamped(0);
+        run_out.timer.internal_now_in_epoch_ms = 1_060_000;
+        out.observe(&run_out, t0 + ms(1_000));
+        assert_eq!(out.due(10, t0 + ms(1_000), false), Due::Ended);
+
+        // A phase that began before winer saw it: its start from the snapshot.
+        let mut late = BenchWatch::default();
+        let seen = late.observe(&stamped(40_000), t0);
+        assert!(seen.contains(&Seen::Phase {
+            phase: "FINALIZATION".into(),
+            t: 0,
+            left_ms: 40_000
+        }));
+        assert_eq!(
+            late.phase.as_ref().map(|(_, began, _)| *began),
+            t0.checked_sub(ms(20_000))
+        );
+    }
+
+    #[test]
+    fn the_players_own_requests_are_outside_the_champ_selects_budget() {
+        let t0 = Instant::now();
+        let mut watch = BenchWatch::default();
+        watch.observe(
+            &session(7, "FINALIZATION", 60_000, false, 99, &[10, 20]),
+            t0,
+        );
+        for n in 0..PER_SELECT {
+            watch.tried(20 + i64::from(n % 2) * 1_000, t0, false);
+        }
+        assert_eq!(watch.due(10, t0, false), Due::Spent);
+        assert!(matches!(watch.due(10, t0, true), Due::At(_)));
+        watch.tried(10, t0, true);
+        assert_eq!(watch.spent, PER_SELECT, "not counted");
+    }
+
+    #[test]
+    fn a_champion_given_up_while_off_the_bench_is_asked_for_again_when_it_comes_back() {
+        let t0 = Instant::now();
+        let mut watch = BenchWatch::default();
+        watch.observe(&session(7, "FINALIZATION", 60_000, false, 99, &[10]), t0);
+        watch.observe(
+            &session(7, "FINALIZATION", 59_000, false, 10, &[99]),
+            t0 + ms(1_000),
+        );
+        // The swap's task saw it land after the bench showed it gone.
+        watch.give_up(10);
+        watch.observe(
+            &session(7, "FINALIZATION", 50_000, false, 20, &[10]),
+            t0 + ms(10_000),
+        );
+        assert!(!watch.given_up(10));
+    }
+
+    #[test]
+    fn a_request_is_remembered_after_its_champion_leaves_the_bench() {
+        let t0 = Instant::now();
+        let mut watch = BenchWatch::default();
+        watch.observe(&session(7, "FINALIZATION", 60_000, false, 99, &[10]), t0);
+        watch.tried(10, t0, false);
+        watch.observe(
+            &session(7, "FINALIZATION", 59_000, false, 10, &[99]),
+            t0 + ms(500),
+        );
+        assert!(watch.asked_lately(10, t0 + ms(500)));
+        assert!(watch.asked_lately(10, t0 + ASKED_WINDOW));
+        assert!(!watch.asked_lately(10, t0 + ASKED_WINDOW + ms(1)));
+        assert!(!watch.asked_lately(99, t0 + ms(500)));
     }
 
     #[test]

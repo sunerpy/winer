@@ -663,8 +663,8 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   time the owner's own click on the same champion, 0.7 s after winer gave up, took it at once. It
   fits the bench's cooldown (above) holding the swap back on the server. How long the cooldown
   lasts is not measured; the owner's clicks on a champion often came several in a row
-  (2026-12-09). Riot's rules (patch 14.13 notes, the League wiki): a champion new on the bench or
-  swapped off it is held 3 s; with champion cards (`allowSubsetChampionPicks`) a teammate's card
+  (2026-12-09). Riot's rules (patch 14.13 notes, the League wiki): a champion that comes onto the
+  bench (rerolled or swapped there) is held 3 s; with champion cards (`allowSubsetChampionPicks`) a teammate's card
   stays theirs while the cards are revealed and the whole bench is held 3 s once finalization
   begins; a player who swapped waits 3 s. `crates/core/src/bench.rs` times its requests on those
   rules, and its log lines (`bench: phase`, `bench: on`, `bench: try ok`, `bench: swap landed`,

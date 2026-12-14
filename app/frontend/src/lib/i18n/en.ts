@@ -657,7 +657,7 @@ export const en: Record<MessageKey, string> = {
   "plugin.teamPanelHint":
     "In every mode's champ select: each teammate's rank, win rate and recent form, and your side; a click on a teammate's line shows their history.",
   "plugin.hidePromotions": "Hide home-page promotions",
-  "plugin.benchNoCooldown": "Instant bench swaps in the client",
+  "plugin.benchNoCooldown": "Bench clicks at any time in the client",
   "plugin.benchNoCooldownHint":
     "ARAM and Hextech ARAM only, the modes with a bench: a click on a bench champion in the client swaps it in; still on its cooldown, winer keeps trying until it comes free. winer must be running.",
   "plugin.hidePromotionsHint":

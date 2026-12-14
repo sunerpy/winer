@@ -340,6 +340,15 @@ struct Client {
     live: Arc<Mutex<Live>>,
 }
 
+/// A swap winer confirmed by reading the session back before the event stream showed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BenchLanded {
+    champion: i64,
+    /// The champion in hand as the event stream last showed it, before the swap.
+    held_before: i64,
+    at: tokio::time::Instant,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct BenchPending {
     game_id: i64,
@@ -386,9 +395,10 @@ struct Live {
     /// The champion in hand as the last session showed it: a change outside a pending swap is the
     /// player's (a reroll, a bench click, a trade), from the first change on.
     bench_held: Option<i64>,
-    /// The last swap winer confirmed by reading the session back, until the event stream shows it:
-    /// a session sent before it landed may still come, the champion given away in hand.
-    bench_landed: Option<BenchPending>,
+    /// The last swap winer confirmed by reading the session back, until the event stream shows it
+    /// or the player's own hold has passed: a session sent before it landed may still come, the
+    /// champion given away in hand.
+    bench_landed: Option<BenchLanded>,
     /// Invalidates an older asynchronous swap after a manual choice or champ-select reset.
     bench_generation: u64,
     /// What winer keeps in the chat presence: the disguised rank and the remembered status.
@@ -449,10 +459,12 @@ impl Live {
         self.loadout.reset_champ_select();
     }
 
-    /// Follows the held champion across ARAM bench events. A change made by our pending request is
-    /// remembered as automatic; any other change after an automatic swap is the player's (or a
-    /// trade's), and wishlist automation leaves it alone for the rest of this champ select.
-    fn observe_bench(&mut self, session: &ChampSelectSession) {
+    /// Follows the held champion across ARAM bench events. A champion winer asked for coming into
+    /// hand is winer's swap, even when a better wish took the place of its request meanwhile; any
+    /// other change of the champion in hand is the player's (or a trade's), and wishlist automation
+    /// leaves it alone for the rest of this champ select. Returns a champion winer's swap put in
+    /// hand that no swap task is there to tell.
+    fn observe_bench(&mut self, session: &ChampSelectSession) -> Option<i64> {
         if self.bench_game_id != Some(session.game_id) {
             self.bench_pending = None;
             self.automatic_bench = None;
@@ -479,50 +491,68 @@ impl Live {
             }
         }
         if self.bench_yielded {
-            return;
+            return None;
         }
         let held = session
             .local_player()
             .map_or(0, |player| player.champion_id);
         if held <= 0 {
-            return;
+            return None;
+        }
+        if let Some(landed) = self.bench_landed {
+            if now.saturating_duration_since(landed.at) > bench::COOLDOWN {
+                self.bench_landed = None;
+            } else if held == landed.held_before {
+                // Sent before the swap winer confirmed landed: nothing the player did.
+                return None;
+            } else if held == landed.champion {
+                self.bench_landed = None;
+            }
+        }
+        // Against the hand last shown, and the champion winer's last swap put there.
+        let changed = self.bench_held.is_some_and(|before| before != held)
+            || self
+                .automatic_bench
+                .is_some_and(|automatic| automatic != held);
+        self.bench_held = Some(held);
+        let pending = self.bench_pending.filter(|pending| !pending.player);
+        if self.automatic_bench == Some(held) {
+            return None;
+        }
+        if pending.is_some_and(|pending| pending.champion == held) {
+            // Its task tells it as it sees it.
+            self.automatic_bench = Some(held);
+            return None;
+        }
+        if self.bench.asked_lately(held, now) {
+            // A request a better wish replaced, landed all the same: winer's swap, and the
+            // player's own hold starts.
+            info!(
+                held,
+                pending = ?pending.map(|pending| pending.champion),
+                "bench: an earlier request landed"
+            );
+            self.automatic_bench = Some(held);
+            self.bench.landed(now);
+            return Some(held);
         }
         // With champion cards, a player's switch between their own cards while they are revealed
         // is their deal, not a choice against the wishlist: a change counts from finalization on.
-        if session.allow_subset_champion_picks && session.timer.phase != "FINALIZATION" {
-            self.bench_held = Some(held);
-            return;
+        if !changed
+            || (session.allow_subset_champion_picks && session.timer.phase != "FINALIZATION")
+        {
+            return None;
         }
-        let manual = match (self.bench_pending, self.bench_landed) {
-            (Some(pending), _) if held == pending.champion => {
-                self.automatic_bench = Some(held);
-                false
-            }
-            (Some(pending), _) => held != pending.held_before,
-            // Sent before the swap winer confirmed landed: nothing the player did.
-            (None, Some(landed)) if held == landed.held_before => return,
-            (None, Some(landed)) if held == landed.champion => {
-                self.automatic_bench = Some(held);
-                self.bench_landed = None;
-                false
-            }
-            (None, _) => match self.automatic_bench {
-                Some(automatic) => held != automatic,
-                None => self.bench_held.is_some_and(|before| before != held),
-            },
-        };
-        self.bench_held = Some(held);
-        if manual {
-            info!(
-                held,
-                automatic = ?self.automatic_bench,
-                pending = ?self.bench_pending.map(|pending| pending.champion),
-                "the champion in hand changed by hand: no more wishlist swaps this champ select"
-            );
-            self.bench_yielded = true;
-            self.bench_pending = None;
-            self.bench_generation = self.bench_generation.wrapping_add(1);
-        }
+        info!(
+            held,
+            automatic = ?self.automatic_bench,
+            pending = ?self.bench_pending.map(|pending| pending.champion),
+            "the champion in hand changed by hand: no more wishlist swaps this champ select"
+        );
+        self.bench_yielded = true;
+        self.bench_pending = None;
+        self.bench_generation = self.bench_generation.wrapping_add(1);
+        None
     }
 
     /// Keeps champion lists that answer the request still awaited; an answer for an earlier
@@ -1125,7 +1155,8 @@ impl Service {
             live.bench_yielded = true;
             live.bench_generation = pending.generation;
             live.bench_pending = Some(pending);
-            live.bench.tried(champion_id, tokio::time::Instant::now());
+            live.bench
+                .tried(champion_id, tokio::time::Instant::now(), true);
             pending
         };
         let first = client
@@ -1816,7 +1847,7 @@ impl Service {
             self.patch(Patch::ChampSelect(None));
             return;
         };
-        {
+        let swapped = {
             let mut live = lock(&client.live);
             let previous = live.champ_select.as_ref().map(|previous| previous.game_id);
             if previous.is_some_and(|game_id| game_id != session.game_id) {
@@ -1828,8 +1859,12 @@ impl Service {
             // Each session as it becomes the client's: a change of spells in it may be the
             // player's own, which the rule then leaves (`loadout`).
             self.loadout_session(&session, live.joined_champ_select);
-            live.observe_bench(&session);
+            let swapped = live.observe_bench(&session);
             live.champ_select = Some(session.clone());
+            swapped
+        };
+        if let Some(champion_id) = swapped {
+            self.notice(NoticeKind::Swapped { champion_id });
         }
         let focus = queue_focus(lock(&client.data).as_deref(), session.queue_id, "");
         for puuid in live::champ_select_puuids(&session) {
@@ -2505,18 +2540,27 @@ impl Service {
             if held_before <= 0 {
                 return;
             }
+            let now = tokio::time::Instant::now();
+            // The session kept is older than a swap winer read back as landed: the hand it shows
+            // is gone already, and so is the reason to swap.
+            if live.bench_landed.is_some_and(|landed| {
+                landed.held_before == held_before
+                    && now.saturating_duration_since(landed.at) <= bench::COOLDOWN
+            }) {
+                return;
+            }
             let Some(champion) = bench::pick(session, wishlist, &live.bench) else {
                 return;
             };
             if let Some(current) = live.bench_pending
-                && (current.player || current.champion == champion)
+                && (current.player
+                    || current.champion == champion
+                    // In hand already: its task tells it, then the next wish goes.
+                    || current.champion == held_before)
             {
                 return;
             }
-            if !matches!(
-                live.bench.due(champion, tokio::time::Instant::now()),
-                bench::Due::At(_)
-            ) {
+            if !matches!(live.bench.due(champion, now, false), bench::Due::At(_)) {
                 return;
             }
             let pending = BenchPending {
@@ -2528,7 +2572,6 @@ impl Service {
             };
             live.bench_generation = pending.generation;
             live.bench_pending = Some(pending);
-            live.bench_landed = None;
             pending
         };
         let (service, client) = (self.clone(), client.clone());
@@ -2537,7 +2580,7 @@ impl Service {
 
     /// Asks for `pending`'s champion as the bench watch says, until the session shows it in hand,
     /// it leaves the bench, its requests are spent, the phase ends, or another swap takes its
-    /// place. An automatic swap that ends without the champion lets the next wish go at once.
+    /// place. An automatic swap that ends, landed or not, lets the next wish go at once.
     async fn swap_until_landed(&self, client: Client, pending: BenchPending) {
         enum Step {
             Wait(tokio::time::Instant),
@@ -2549,6 +2592,7 @@ impl Service {
         }
         let champion = pending.champion;
         let mut last_read: Option<tokio::time::Instant> = None;
+        let mut last_sent: Option<tokio::time::Instant> = None;
         let mut last_error: Option<String> = None;
         loop {
             let now = tokio::time::Instant::now();
@@ -2573,11 +2617,14 @@ impl Service {
                         });
                     match status {
                         Some((held, _)) if held == champion => Step::Landed,
-                        Some((_, true)) => match live.bench.due(champion, now) {
+                        Some((_, true)) => match live.bench.due(champion, now, pending.player) {
                             bench::Due::At(at) if at > now => Step::Wait(at),
-                            bench::Due::At(_) => Step::Ask(live.bench.tried(champion, now)),
+                            bench::Due::At(_) => {
+                                Step::Ask(live.bench.tried(champion, now, pending.player))
+                            }
                             bench::Due::Spent => Step::Stop("spent"),
                             bench::Due::Ended => Step::Stop("phase ending"),
+                            bench::Due::Resting => Step::Stop("resting"),
                         },
                         _ => Step::Gone,
                     }
@@ -2590,16 +2637,25 @@ impl Service {
                     continue;
                 }
                 Step::Landed => {
-                    self.bench_landed(&client, pending, now);
+                    self.bench_landed(&client, pending, now, false);
                     return;
                 }
                 Step::Gone | Step::Stop(_) => {
+                    // The last request may have landed without a read since: read once before
+                    // telling it failed.
+                    if matches!(step, Step::Stop(_))
+                        && last_sent.is_some_and(|sent| last_read.is_none_or(|read| read < sent))
+                        && self.read_back_landed(&client, pending).await
+                    {
+                        self.bench_landed(&client, pending, tokio::time::Instant::now(), true);
+                        return;
+                    }
                     let ended = {
                         let mut live = lock(&client.live);
                         let current = live.bench_pending == Some(pending);
                         if current {
                             live.bench_pending = None;
-                            if matches!(step, Step::Stop(_)) {
+                            if matches!(step, Step::Stop("spent")) {
                                 live.bench.give_up(champion);
                             }
                         }
@@ -2639,6 +2695,7 @@ impl Service {
             }
             let Step::Ask(n) = step else { return };
             let sent = tokio::time::Instant::now();
+            last_sent = Some(sent);
             let result = client
                 .lcu
                 .post(
@@ -2672,27 +2729,38 @@ impl Service {
             // The event stream says when it lands; a read now and then, in case it is slow.
             if result.is_ok() && last_read.is_none_or(|read| read.elapsed() >= BENCH_READBACK) {
                 last_read = Some(tokio::time::Instant::now());
-                if let Ok(Some(session)) = client
-                    .lcu
-                    .get_optional::<ChampSelectSession>(CHAMP_SELECT)
-                    .await
-                    && session.game_id == pending.game_id
-                {
-                    let held = session
-                        .local_player()
-                        .map_or(0, |player| player.champion_id);
-                    if held == champion {
-                        self.bench_landed(&client, pending, tokio::time::Instant::now());
-                        return;
-                    }
+                if self.read_back_landed(&client, pending).await {
+                    self.bench_landed(&client, pending, tokio::time::Instant::now(), true);
+                    return;
                 }
             }
         }
     }
 
-    /// `pending`'s champion is in hand: the player's own hold starts, and a session sent before it
-    /// landed is not taken for the player's choice.
-    fn bench_landed(&self, client: &Client, pending: BenchPending, now: tokio::time::Instant) {
+    /// Reads the session from the client: whether `pending`'s champion is in hand.
+    async fn read_back_landed(&self, client: &Client, pending: BenchPending) -> bool {
+        matches!(
+            client
+                .lcu
+                .get_optional::<ChampSelectSession>(CHAMP_SELECT)
+                .await,
+            Ok(Some(session)) if session.game_id == pending.game_id
+                && session
+                    .local_player()
+                    .is_some_and(|player| player.champion_id == pending.champion)
+        )
+    }
+
+    /// `pending`'s champion is in hand: the player's own hold starts. Found by reading the session
+    /// back (`read_back`) before the event stream showed it, a session sent before it landed may
+    /// still come and is not taken for the player's choice.
+    fn bench_landed(
+        &self,
+        client: &Client,
+        pending: BenchPending,
+        now: tokio::time::Instant,
+        read_back: bool,
+    ) {
         let t = {
             let mut live = lock(&client.live);
             if live.bench_pending != Some(pending) {
@@ -2700,12 +2768,25 @@ impl Service {
             }
             live.bench_pending = None;
             live.bench.landed(now);
-            // A session sent before it landed may still show it on the bench: not asked for again
-            // (the watch lets it go as the bench shows it gone).
-            live.bench.give_up(pending.champion);
             if !pending.player {
                 live.automatic_bench = Some(pending.champion);
-                live.bench_landed = Some(pending);
+            }
+            let shown = live
+                .champ_select
+                .as_ref()
+                .and_then(ChampSelectSession::local_player)
+                .map(|player| player.champion_id);
+            if read_back && shown != Some(pending.champion) {
+                // The session kept still shows it on the bench: not asked for again from it (the
+                // watch lets it go as the bench shows it gone).
+                live.bench.give_up(pending.champion);
+                if !pending.player {
+                    live.bench_landed = Some(BenchLanded {
+                        champion: pending.champion,
+                        held_before: live.bench_held.unwrap_or(pending.held_before),
+                        at: now,
+                    });
+                }
             }
             live.bench.since_open(now)
         };
@@ -2713,12 +2794,15 @@ impl Service {
             champion = pending.champion,
             t,
             player = pending.player,
+            read_back,
             "bench: swap landed"
         );
         if !pending.player {
             self.notice(NoticeKind::Swapped {
                 champion_id: pending.champion,
             });
+            // A better wish already on the bench goes now, as the player's hold allows.
+            self.automate(client);
         }
     }
 
@@ -5090,6 +5174,17 @@ mod tests {
         before: String,
         after: String,
     ) -> (Credentials, Arc<Mutex<(usize, usize)>>) {
+        bench_stand_in_counting(reads, before, after, false)
+    }
+
+    /// `bench_stand_in`; with `session_only`, only reads of the session count, and any other path
+    /// answers `{}`.
+    fn bench_stand_in_counting(
+        reads: usize,
+        before: String,
+        after: String,
+        session_only: bool,
+    ) -> (Credentials, Arc<Mutex<(usize, usize)>>) {
         use std::io::{BufRead as _, Write as _};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
@@ -5111,6 +5206,8 @@ mod tests {
                 let path = request.split_whitespace().nth(1).unwrap_or_default();
                 let body = if path.contains("/bench/swap/") {
                     lock(&seen).1 += 1;
+                    "{}".to_owned()
+                } else if session_only && path != CHAMP_SELECT {
                     "{}".to_owned()
                 } else {
                     let mut seen = lock(&seen);
@@ -5168,32 +5265,37 @@ mod tests {
                 "/lol-champ-select/v1/session/bench/swap/10".into(),
                 "{}".into(),
             ),
-            (CHAMP_SELECT.into(), aram_bench_json(10, &[99]).to_string()),
+            (
+                CHAMP_SELECT.into(),
+                aram_bench_json(10, &[99, 20]).to_string(),
+            ),
         ]);
         let dir = tempfile::tempdir().unwrap();
         let service = Service::new(dir.path().join("settings.json"), Handle::current());
-        wishlist(&service, &[10]);
-        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        // A second wish on the bench: the session kept, older than the swap read back, must not
+        // send winer after it.
+        wishlist(&service, &[10, 20]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10, 20]));
         let mut events = service.subscribe();
 
         // As the client sends it: the champ select's first session.
-        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        service.on_champ_select(&client, Some(aram_bench(99, &[10, 20])));
         let swapped = next_notice(&mut events).await;
         assert!(
             matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
             "{swapped:?}"
         );
         // The stream then brings a session sent before the swap landed: 99 still in hand.
-        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        service.on_champ_select(&client, Some(aram_bench(99, &[10, 20])));
         {
             let live = lock(&client.live);
             assert!(!live.bench_yielded, "the player did nothing");
-            assert_eq!(live.bench_pending, None, "and 10 is not asked for again");
+            assert_eq!(live.bench_pending, None, "neither 10 again nor 20");
         }
-        service.on_champ_select(&client, Some(aram_bench(10, &[99])));
+        service.on_champ_select(&client, Some(aram_bench(10, &[99, 20])));
         assert!(!lock(&client.live).bench_yielded);
         // Then the player takes 42 themselves.
-        service.on_champ_select(&client, Some(aram_bench(42, &[10, 99])));
+        service.on_champ_select(&client, Some(aram_bench(42, &[10, 99, 20])));
         let live = lock(&client.live);
         assert!(live.bench_yielded, "now the change is the player's");
         assert_eq!(live.bench_pending, None);
@@ -5258,6 +5360,202 @@ mod tests {
             lock(&client.live).bench_yielded,
             "a change once the bench is open is the player's"
         );
+    }
+
+    /// `cards_bench` with `left_ms` left in the phase.
+    fn cards_bench_left(held: i64, bench: &[i64], phase: &str, left_ms: i64) -> ChampSelectSession {
+        let mut session = cards_bench(held, bench, phase);
+        session.timer.adjusted_time_left_in_phase = left_ms;
+        session.timer.total_time_in_phase = left_ms;
+        session
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_reveal_ending_gives_up_no_wish_and_finalization_asks_for_it_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let reveal = cards_bench_left(99, &[10], "BAN_PICK", 5_000);
+        let client = bench_client(reveal.clone());
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(reveal));
+        let ended = tokio::time::timeout(Duration::from_secs(30), async {
+            while lock(&client.live).bench_pending.is_some() {
+                sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await;
+        assert!(ended.is_ok(), "the reveal's last second ends the requests");
+        assert!(!lock(&client.live).bench.given_up(10));
+        assert!(
+            !matches!(events.try_recv(), Ok(Event::Notice(_))),
+            "no failure told"
+        );
+        let open = cards_bench_left(99, &[10], "FINALIZATION", 30_000);
+        service.on_champ_select(&client, Some(open));
+        assert_eq!(
+            lock(&client.live)
+                .bench_pending
+                .map(|pending| pending.champion),
+            Some(10)
+        );
+    }
+
+    #[test]
+    fn an_earlier_request_landing_after_a_better_wish_took_its_place_is_winers_swap() {
+        let mut live = Live::default();
+        live.observe_bench(&aram_bench(99, &[20]));
+        live.bench.tried(20, tokio::time::Instant::now(), false);
+        let better = BenchPending {
+            game_id: 7,
+            champion: 10,
+            held_before: 99,
+            generation: live.bench_generation.wrapping_add(1),
+            player: false,
+        };
+        live.bench_generation = better.generation;
+        live.bench_pending = Some(better);
+
+        let told = live.observe_bench(&aram_bench(20, &[10, 99]));
+
+        assert_eq!(told, Some(20), "told, since no task will");
+        assert!(!live.bench_yielded);
+        assert_eq!(live.automatic_bench, Some(20));
+        assert_eq!(live.bench_pending, Some(better), "10 is still asked for");
+        assert_eq!(live.observe_bench(&aram_bench(20, &[10, 99])), None);
+        assert!(!live.bench_yielded, "nor the sessions after it");
+    }
+
+    #[tokio::test]
+    async fn a_swap_the_event_stream_shows_first_leaves_the_players_swap_back_theirs() {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            // The read back is slower than the stream here.
+            (CHAMP_SELECT.into(), aram_bench_json(99, &[10]).to_string()),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        let asked_once = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/10"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(asked_once.is_ok());
+        service.on_champ_select(&client, Some(aram_bench(10, &[99])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        assert_eq!(
+            lock(&client.live).bench_landed,
+            None,
+            "the stream showed it"
+        );
+        // The player takes 99 back once their own hold has passed.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        assert!(lock(&client.live).bench_yielded, "their choice");
+    }
+
+    #[tokio::test]
+    async fn the_last_request_allowed_landing_is_no_failure() {
+        // The first read of the session says not yet; every read after it shows 10 in hand.
+        let (credentials, counts) = bench_stand_in_counting(
+            1,
+            aram_bench_json(99, &[10]).to_string(),
+            aram_bench_json(10, &[99]).to_string(),
+            true,
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let session = aram_bench(99, &[10]);
+        let client = bench_client_on(credentials, true, session.clone());
+        let mut events = service.subscribe();
+        {
+            // 10 came 3 s ago, its thick requests are under way, and two are left this champ
+            // select.
+            let mut live = lock(&client.live);
+            let now = tokio::time::Instant::now();
+            let came = now.checked_sub(bench::COOLDOWN).unwrap();
+            live.bench.observe(&session, came);
+            for _ in 0..bench::PER_SELECT - 3 {
+                live.bench.tried(50, came, false);
+            }
+            live.bench.tried(
+                10,
+                now.checked_sub(Duration::from_millis(100)).unwrap(),
+                false,
+            );
+        }
+        service.on_champ_select(&client, Some(session));
+        let told = next_notice(&mut events).await;
+        assert!(
+            matches!(told, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{told:?}"
+        );
+        assert_eq!(lock(&counts).1, 2, "the two requests left");
+        assert!(!lock(&client.live).bench_yielded);
+    }
+
+    #[tokio::test]
+    async fn a_session_showing_the_swap_landed_and_a_better_wish_lets_the_swap_be_told_first() {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/20".into(),
+                "{}".into(),
+            ),
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            (CHAMP_SELECT.into(), aram_bench_json(99, &[20]).to_string()),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[20]));
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(aram_bench(99, &[20])));
+        let asked_once = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/20"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(asked_once.is_ok());
+        // 20 landed, and a teammate's reroll put 10 on the bench.
+        service.on_champ_select(&client, Some(aram_bench(20, &[10, 99])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 20 })),
+            "{swapped:?}"
+        );
+        let next = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/10"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(next.is_ok(), "then 10 goes at once");
+        assert!(!lock(&client.live).bench_yielded);
     }
 
     #[tokio::test]

@@ -630,7 +630,7 @@ export const zhCN = {
   "plugin.teamPanelHint":
     "所有模式的英雄选择界面里，显示每位队友的段位、胜率、近期战绩和自己所在的红蓝方；点队友的这一行可以查看他的战绩。",
   "plugin.hidePromotions": "隐藏首页推广",
-  "plugin.benchNoCooldown": "在客户端里秒换备选席英雄",
+  "plugin.benchNoCooldown": "在客户端里随时点换备选席英雄",
   "plugin.benchNoCooldownHint":
     "只在极地大乱斗和海克斯大乱斗（有备选席的模式）里起作用：在客户端里点备选席的英雄就会换上，还在冷却时 winer 接着试，冷却一过就换过来。需要 winer 在运行。",
   "plugin.hidePromotionsHint":
