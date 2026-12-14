@@ -83,8 +83,16 @@ pub fn run() {
         .invoke_handler(commands::handler())
         .on_window_event(window::on_event)
         .setup(move |app| setup(app, start_hidden))
-        .run(context)
-        .expect("winer failed to start");
+        .build(context)
+        .expect("winer failed to start")
+        .run(|app, event| {
+            // The history cache marks a clean end, so the next start does not look it over.
+            if let tauri::RunEvent::Exit = event
+                && let Some(service) = app.try_state::<Service>()
+            {
+                service.close_history_store();
+            }
+        });
 }
 
 fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
@@ -117,6 +125,9 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
         tauri::async_runtime::handle().inner().clone(),
     );
     service.set_backup_dir(local.join(storage::BACKUPS));
+    // The history cache (战绩缓存), on by default, in the local data with the backups: a copy of
+    // the shard's data, never roamed.
+    service.set_history_store(local.join(storage::HISTORY));
     // Before any WeGame window: the folders of logins that ended while WebView2 still held them
     // go, and with the experimental WeGame source off, its login too.
     wegame::at_start(&local, service.settings().experimental.wegame);

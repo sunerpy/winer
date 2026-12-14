@@ -1225,6 +1225,8 @@ pub struct HistorySettings {
     pub hide_custom_games: bool,
     /// Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
     pub share: ShareDefaults,
+    /// The history kept on this machine (设置 › 关于 › 存储空间 › 战绩缓存, `history_store`).
+    pub store: HistoryStoreSettings,
 }
 
 impl Default for HistorySettings {
@@ -1232,6 +1234,51 @@ impl Default for HistorySettings {
         Self {
             hide_custom_games: true,
             share: ShareDefaults::default(),
+            store: HistoryStoreSettings::default(),
+        }
+    }
+}
+
+/// 战绩缓存: the games of one's own, of the players looked at and of those met in a game, kept on
+/// this machine so a history read once opens at once, offline too, and is not read again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HistoryStoreSettings {
+    /// 在本机保存战绩. On by default (the owner's choice, 2026-12-14); off, the file is removed.
+    pub enabled: bool,
+    /// 上限, in MB: one of [`HistoryStoreSettings::CAPS`].
+    pub cap_mb: u32,
+}
+
+impl HistoryStoreSettings {
+    /// 128 MB, 256 MB, 512 MB, 1 GB and 2 GB. A game takes about 5.5 KB, so 256 MB holds some
+    /// 46,000 games; the owner's whole history of 1,500 games about 8 MB.
+    pub const CAPS: [u32; 5] = [128, 256, 512, 1024, 2048];
+    pub const DEFAULT_CAP: u32 = 256;
+
+    pub fn cap_bytes(&self) -> u64 {
+        u64::from(self.cap_mb) * 1024 * 1024
+    }
+
+    /// The cap as one of the choices: another value takes the nearest choice below it, or the
+    /// smallest.
+    fn normalize(&mut self) {
+        if !Self::CAPS.contains(&self.cap_mb) {
+            self.cap_mb = Self::CAPS
+                .iter()
+                .rev()
+                .copied()
+                .find(|&cap| cap <= self.cap_mb)
+                .unwrap_or(Self::CAPS[0]);
+        }
+    }
+}
+
+impl Default for HistoryStoreSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            cap_mb: Self::DEFAULT_CAP,
         }
     }
 }
@@ -1293,6 +1340,7 @@ pub enum ModeSource {
 impl Settings {
     /// Clamps every value into range. Applied to anything read from disk or sent by the window.
     pub fn normalized(mut self) -> Self {
+        self.history.store.normalize();
         let appearance = &mut self.appearance;
         appearance.font_size = appearance.font_size.clamp(12, 16);
         let automation = &mut self.automation;
@@ -2912,7 +2960,47 @@ mod tests {
                     other_names: true,
                     card: ShareGameCard::Personal,
                 },
+                store: HistoryStoreSettings::default(),
             }
+        );
+    }
+
+    /// 战绩缓存 is on and holds 256 MB by default, older files included; a cap that is not a
+    /// choice becomes the nearest choice below it.
+    #[test]
+    fn the_history_cache_is_on_with_a_cap_among_the_choices() {
+        let store = Settings::default().history.store;
+        assert!(store.enabled);
+        assert_eq!((store.cap_mb, store.cap_bytes()), (256, 256 * 1024 * 1024));
+        let older: Settings =
+            serde_json::from_str(r#"{"history":{"hideCustomGames":false}}"#).unwrap();
+        assert_eq!(older.normalized().history.store, store);
+        for (asked, kept) in [
+            (128, 128),
+            (1024, 1024),
+            (2048, 2048),
+            (300, 256),
+            (5000, 2048),
+            (0, 128),
+            (100, 128),
+        ] {
+            let mut settings = Settings::default();
+            settings.history.store.cap_mb = asked;
+            assert_eq!(settings.normalized().history.store.cap_mb, kept, "{asked}");
+        }
+        let off: Settings =
+            serde_json::from_str(r#"{"history":{"store":{"enabled":false}}}"#).unwrap();
+        assert_eq!(
+            off.normalized().history.store,
+            HistoryStoreSettings {
+                enabled: false,
+                cap_mb: 256
+            }
+        );
+        let written = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            written["history"]["store"],
+            serde_json::json!({ "enabled": true, "capMb": 256 })
         );
     }
 

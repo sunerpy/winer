@@ -5,9 +5,9 @@
 //! memory (`winer_core`'s `service/caches.rs`).
 //!
 //! A cleanup removes only what is safe to: caches, old logs and spent installers, never a backup,
-//! the settings or the user's own setups (我的方案). The WebView's caches are in use while its
-//! window is open, so a cleanup marks them, and they go when winer next starts, before the WebView
-//! does.
+//! the history cache (`winer_core::history_store`, which has its own cap and 清除战绩缓存), the
+//! settings or the user's own setups (我的方案). The WebView's caches are in use while its window
+//! is open, so a cleanup marks them, and they go when winer next starts, before the WebView does.
 
 use std::{
     fs, io,
@@ -29,6 +29,8 @@ use crate::{
 /// Pengu Loader winer manages (`plugin_host`).
 pub(crate) const BACKUPS: &str = "game-settings";
 pub(crate) const PENGU: &str = "pengu";
+/// The history cache's folder (`history.db` and its WAL): the core's, which reports and bounds it.
+pub(crate) const HISTORY: &str = "history";
 /// The WebView's folder, which WebView2 makes under the app's local data.
 const WEBVIEW: &str = "EBWebView";
 /// The caches in it, which Chromium rebuilds as it needs them: pages, compiled scripts and the
@@ -116,6 +118,7 @@ impl Storage {
                 .iter()
                 .fold(DiskUse::default(), |sum, (_, size)| add(sum, *size)),
             wegame: usage(&self.local.join(wegame::ROOT)),
+            history: service.history_store_report(),
             memory: service.memory_use(),
             limits: StorageLimits {
                 log_days: logging::KEEP_DAYS,

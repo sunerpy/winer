@@ -1,9 +1,11 @@
 // The History page's 64px player strip (DESIGN.md › Player header): the way back to the game a
 // teammate was opened from, the profile, both ranks, recent form and 近期战力 with the rules behind
 // them; at the right end the note and 我的战绩 on someone else's history, and the search, a field
-// from 1200px of content width, a 查询 button with a popover below that.
-import { type PlayerNote, riotId } from "@winer/shared";
-import { ArrowLeft, NotebookPen, RefreshCw, Search, UserRound } from "lucide-react";
+// from 1200px of content width, a 查询 button with a popover below that. With what the history
+// cache keeps shown (no client, or the server's newest games not read), 截至 says as of when; with
+// no client the search lists the players the cache kept (本机保存的玩家).
+import { type PlayerNote, type StoredPlayer, riotId } from "@winer/shared";
+import { ArrowLeft, Clock, NotebookPen, RefreshCw, Search, UserRound } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { FormLabel, StandingRule } from "../../game/FormRules";
@@ -16,7 +18,18 @@ import { useCached } from "../../lib/historyCache";
 import { useT } from "../../lib/i18n";
 import { useSettings, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
-import { Button, Card, ErrorNote, IconButton, Input, Popover, Skeleton, toast } from "../../ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorNote,
+  IconButton,
+  Input,
+  Popover,
+  Skeleton,
+  toast,
+} from "../../ui";
+import { clock } from "./clock";
 import { historyFailure } from "./failure";
 import { HISTORY_REGIONS, regionArgs, regionName } from "./regions";
 
@@ -69,16 +82,84 @@ function AlsoIn({
   );
 }
 
+/** The players the history cache kept, most recently shown first: a press opens one. */
+function StoredList({
+  players,
+  onPick,
+}: {
+  players: StoredPlayer[];
+  onPick: (player: StoredPlayer) => void;
+}) {
+  const t = useT();
+  const now = Date.now();
+  return (
+    <div className="flex flex-col">
+      <p className="mx-1 mt-2 mb-0.5 text-[11px] font-medium tracking-wide text-fg-subtle">
+        {t("history.storedPlayers")}
+      </p>
+      <ul className="flex flex-col">
+        {players.map((player) => {
+          const name = player.name?.gameName ?? t("common.hidden");
+          return (
+            <li key={`${player.platformId ?? ""}:${player.puuid}`}>
+              <button
+                type="button"
+                onClick={() => onPick(player)}
+                className="flex h-11 w-full items-center gap-2.5 rounded-6 px-2 text-left hover-wash"
+              >
+                <span
+                  aria-hidden
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-inset2 text-[11px] text-fg-muted"
+                >
+                  {Array.from(name)[0]}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[13px] text-fg">
+                    {name}
+                    {player.name && (
+                      <span className="mono text-[11px] text-fg-subtle">
+                        #{player.name.tagLine}
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate text-[11px] text-fg-subtle">
+                    {player.kind === "me"
+                      ? t("history.stored.me")
+                      : t(player.kind === "met" ? "history.stored.met" : "history.stored.viewed", {
+                          time: clock(player.usedAt, now),
+                        })}
+                    {player.platformId && ` · ${regionName(t, player.platformId)}`}
+                  </span>
+                </span>
+                <span className="mono shrink-0 text-right text-[11px] leading-4 text-fg-muted">
+                  {t("history.stored.games", { n: player.games })}
+                  <span className="block text-fg-subtle">
+                    {t(player.complete ? "history.stored.all" : "history.stored.recent")}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /** The search, as a field or behind a 查询 button. A player found or cached is `onFound`'s; one
- *  not found says why in a toast. */
+ *  not found says why in a toast. With no client it finds the players the history cache kept, and
+ *  its popover lists the most recently shown of them. */
 function SearchBox({
   viewer,
   connected,
+  stored,
   inline,
   onFound,
 }: {
   viewer: string;
   connected: boolean;
+  /** With no client: the players the history cache kept, when it keeps any. */
+  stored?: StoredPlayer[];
   inline: boolean;
   onFound: (found: Found) => void;
 }) {
@@ -112,8 +193,17 @@ function SearchBox({
     try {
       if (!connected) {
         const kept = cached();
-        if (!kept) throw new Error(t("history.offlineMissing"));
-        found(kept);
+        if (kept) {
+          found(kept);
+          return;
+        }
+        // The history cache: the Riot ID as it was last read.
+        const player = stored
+          ? await store.backend.call("find_stored_player", { riotId: query }).catch(() => null)
+          : null;
+        if (!player)
+          throw new Error(t(stored ? "history.offlineMissingStored" : "history.offlineMissing"));
+        found({ puuid: player.puuid, platformId: player.platformId ?? undefined });
         return;
       }
       // No region asked for: the connected one first, then wherever the account plays.
@@ -135,7 +225,7 @@ function SearchBox({
       setInvalid(true);
       toast(
         !connected
-          ? t("history.offlineMissing")
+          ? t(stored ? "history.offlineMissingStored" : "history.offlineMissing")
           : errorCode(error) === "notFound"
             ? t(asked ? "history.notFoundAnywhere" : "history.notFound")
             : errorMessage(error),
@@ -200,7 +290,19 @@ function SearchBox({
       >
         <div className="flex flex-col gap-2 p-1">
           {form}
-          {!connected && <p className="text-[11px] text-fg-subtle">{t("history.offline")}</p>}
+          {!connected && (
+            <p className="text-[11px] leading-4 text-fg-subtle">
+              {t(stored ? "history.offlineStore" : "history.offline")}
+            </p>
+          )}
+          {!connected && stored && stored.length > 0 && (
+            <StoredList
+              players={stored}
+              onPick={(player) =>
+                found({ puuid: player.puuid, platformId: player.platformId ?? undefined })
+              }
+            />
+          )}
         </div>
       </Popover>
     </div>
@@ -270,6 +372,8 @@ export function PlayerStrip({
   puuid,
   viewer,
   connected,
+  stored,
+  asOf = null,
   platformId,
   current,
   regions,
@@ -287,6 +391,10 @@ export function PlayerStrip({
   /** The signed-in account, whose cache this is. */
   viewer: string;
   connected: boolean;
+  /** With no client: the players the history cache kept, when it keeps the account's history. */
+  stored?: StoredPlayer[];
+  /** The list shows the history cache's copy, its newest games unconfirmed: when they last were. */
+  asOf?: number | null;
   platformId?: string;
   /** The connected client's own region, empty when it is not known. */
   current: string;
@@ -311,15 +419,17 @@ export function PlayerStrip({
   const store = useStore();
   const settings = useSettings();
   const shown = puuid ?? "";
+  // With no client the history cache answers for the players it keeps.
+  const reachable = connected || stored !== undefined;
   // Drawn at once on a revisit, then read again: a game may have ended since.
   const summary = useCached(
     puuid ? store.history.summary(viewer, puuid, platformId) : undefined,
     () => store.backend.call("get_player_summary", { puuid: shown, ...regionArgs(platformId) }),
     (value) => store.history.putSummary(viewer, value, platformId),
     {
-      refresh: connected,
-      deps: [puuid, platformId, refresh?.refreshes ?? 0],
-      enabled: connected && Boolean(puuid),
+      refresh: reachable,
+      deps: [puuid, platformId, refresh?.refreshes ?? 0, connected],
+      enabled: reachable && Boolean(puuid),
     },
   );
   // The tier and its words follow the rating settings; asked again once each new answer for the
@@ -329,12 +439,14 @@ export function PlayerStrip({
   const standing = useAsync(
     () => store.backend.call("get_player_standing", { puuid: shown, ...regionArgs(platformId) }),
     [puuid, platformId, tiers, customTiers.join("\n"), language, titles, summary.data],
-    connected && Boolean(puuid) && summary.data !== undefined,
+    reachable && Boolean(puuid) && summary.data !== undefined,
   );
   const player = summary.data;
   const rating = standing.data?.rating ?? null;
   const name = player?.name ?? null;
   const failed = Boolean(puuid) && !player && !summary.loading && summary.error !== undefined;
+  // 截至: the list's copy not confirmed now, else the summary's.
+  const kept = asOf ?? player?.asOf ?? null;
   return (
     <Card
       padding="sm"
@@ -433,6 +545,16 @@ export function PlayerStrip({
         </span>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-2">
+        {puuid && player && kept !== null && (
+          <Badge
+            title={t("history.asOfTitle", { time: clock(kept, Date.now()) })}
+            className="font-medium"
+          >
+            <Clock size={12} strokeWidth={2} aria-hidden />
+            {connected ? t("history.asOf") : t("history.asOfOffline")}{" "}
+            <span className="mono text-[11px]">{clock(kept, Date.now())}</span>
+          </Badge>
+        )}
         {puuid && refresh && (
           <IconButton
             icon={RefreshCw}
@@ -455,7 +577,14 @@ export function PlayerStrip({
             {t("history.mine")}
           </Button>
         )}
-        <SearchBox viewer={viewer} connected={connected} inline={inlineSearch} onFound={onFound} />
+        <SearchBox
+          viewer={viewer}
+          connected={connected}
+          stored={stored}
+          // With no client the popover lists the players kept: the search sits behind 查询.
+          inline={inlineSearch && (connected || !stored || stored.length === 0)}
+          onFound={onFound}
+        />
       </span>
     </Card>
   );

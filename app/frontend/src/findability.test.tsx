@@ -155,7 +155,7 @@ describe("the settings search (Ctrl K)", () => {
     const fix = within(attention).getByRole("option", { name: /^配装推荐/ });
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 104 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 106 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");

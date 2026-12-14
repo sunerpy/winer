@@ -293,18 +293,36 @@ watched), or after your first game or a share card, winer may ask once whether y
 twice at most in all, at least 5 days apart, never in the queue, champ select or a game. Once you
 press **Star it on GitHub** or **Don't ask again**, it never asks again.
 
-**Storage** lists what winer keeps on your PC, how large each is and its limit: the logs, the
-window's WebView data, the game settings backups, the in-client components, the settings and your
-setups of runes and spells, update installers, the WeGame login and the cache in memory. Where each lives is in
-[Data and privacy](/en/privacy).
+**Storage** lists what winer keeps on your PC, how large each is and its limit: the history cache,
+the logs, the window's WebView data, the game settings backups, the in-client components, the
+settings and your setups of runes and spells, update installers, the WeGame login and the cache in
+memory. Where each lives is in [Data and privacy](/en/privacy).
 
+- **History cache**: your history and the players you viewed open without the client too, and
+  opened again, only the newest games are checked with the match-history server (see
+  [History](/en/guide/history#history-cache)).
+  - **Save history on this PC** is on by default. Turning it off asks first, then deletes every game
+    saved here, your own included.
+  - The bar is split in three colours: my history, players viewed and players met in games, each
+    with its size and its games or players beside it.
+  - **Limit**: 128 MB, 256 MB (the default), 512 MB, 1 GB or 2 GB. Past the limit, players met in
+    games go first, then the players viewed longest ago, your own games last, until it is down to
+    nine tenths of the limit; a player on screen stays. A lower limit takes effect at once in that
+    order, with a line saying what went; a higher one removes nothing. 256 MB holds about 46,000
+    games.
+  - **Clear history cache** turns into "Confirm" on the first click and deletes only on a second
+    within 4 seconds, your own games included; the client then reads them again.
+  - A damaged file (after winer did not exit cleanly, say) is renamed `history.db.corrupt` and made
+    again, with a line here saying so; with the disk full, nothing more is saved during that run and
+    history comes from the server as before.
 - **Clear cache**: removes the old logs (not the one being written), the installers an update left
   behind and the caches in memory; the WebView's cache is in use while the window is open, so it goes
-  the next time winer starts. The game settings backups, the settings, your own setups of runes
-  and spells and the WeGame login stay. Afterwards a line under the list says what went, and how large it was.
-- Without a cleanup nothing grows past its limit either: logs keep the last 7 days and 50 MB in all,
-  the caches in memory let go of what expires, the WebView's page cache holds 32 MB at most, and
-  update installers go at the next start.
+  the next time winer starts. The history cache, the game settings backups, the settings, your own
+  setups of runes and spells and the WeGame login stay. Afterwards a line under the list says what
+  went, and how large it was.
+- Without a cleanup nothing grows past its limit either: the history cache stays within the limit
+  you chose, logs keep the last 7 days and 50 MB in all, the caches in memory let go of what
+  expires, the WebView's page cache holds 32 MB at most, and update installers go at the next start.
 
 **Diagnostics** checks what winer relies on: the client and its version, whether every client route
 winer uses is still there, the match-history server, the data sources the settings use, the

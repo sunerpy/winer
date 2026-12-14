@@ -1177,6 +1177,7 @@ mod tests {
     /// A rated seat in the three-horse set: tier 0 上等马, 1 中等马, 2 下等马.
     fn seat(name: &str, champion_id: i64, is_self: bool, rating: Option<(f64, u8)>) -> Seat {
         let summary = PlayerSummary {
+            as_of: None,
             puuid: name.into(),
             name: RiotId::new(name, "1"),
             level: 30,
@@ -1837,6 +1838,7 @@ mod tests {
         let stats = |puuid: &str| {
             let wins = 6 + 2 * puuid[1..].parse::<u32>().unwrap();
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: RiotId::new(&puuid.to_uppercase(), "1"),
                 level: 30,
@@ -1923,6 +1925,7 @@ mod tests {
         };
         let stats = |puuid: &str| {
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: None,
                 level: 30,

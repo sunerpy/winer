@@ -4,10 +4,12 @@
 // whole pages (it answers short ones), reading stops once the games read fill the page in view,
 // whatever the filters leave of them: a sparse filter (五杀, MVP) would otherwise read the whole
 // history a game at a time, against champ select's requests to the same server. 继续读取 then
-// reads one more batch a press.
+// reads one more batch a press. A player the history cache keeps (战绩缓存) is drawn from it first,
+// at once, and read on as a list from the cache is; with no client, what it keeps is all there is.
 import type { HistorySource, MatchPage, MatchSummary } from "@winer/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { errorCode } from "../../lib/backend";
 import type { HistoryList } from "../../lib/historyCache";
 import type { AppStore } from "../../lib/store";
 
@@ -28,6 +30,16 @@ export interface Loaded {
   /** The last page held fewer games than asked while more remain: the server is too busy for
    *  whole pages. */
   short: boolean;
+  /** The newest page came from the history cache: when its top was last confirmed. */
+  checkedAt: number | null;
+  /** The newest page's top could not be confirmed now (no client, or a busy server). */
+  unconfirmed: boolean;
+  /** With no client, the cache's list ended before the history does. */
+  partial: boolean;
+  /** Nothing more can come: no client, and the cache does not keep the player. */
+  halted: boolean;
+  /** The first sight drawn from the cache: how long it took, in ms. */
+  local: number | null;
 }
 
 const NOTHING_YET: Loaded = {
@@ -39,7 +51,17 @@ const NOTHING_YET: Loaded = {
   source: null,
   stale: false,
   short: false,
+  checkedAt: null,
+  unconfirmed: false,
+  partial: false,
+  halted: false,
+  local: null,
 };
+
+/** What a page says of the history cache, for the list's head and the strip's 截至. */
+function keptOf(page: MatchPage): Pick<Loaded, "checkedAt" | "unconfirmed" | "partial"> {
+  return { checkedAt: page.checkedAt, unconfirmed: page.unconfirmed, partial: page.partial };
+}
 
 /** The newest page, read again over a list from the cache, when it reaches back into the list
  *  unchanged: the list with the new games on top (every later page has moved down by as many
@@ -76,6 +98,7 @@ export function mayRead({
   due,
   inFlight,
 }: {
+  /** Connected, or the history cache answers with no client. */
   connected: boolean;
   /** The last request's failure, as this render shows it. */
   error: unknown;
@@ -110,6 +133,7 @@ export function useReading({
   puuid,
   platformId,
   connected,
+  stored = false,
   kept,
   wanted,
 }: {
@@ -117,6 +141,8 @@ export function useReading({
   puuid: string;
   platformId?: string;
   connected: boolean;
+  /** With no client, the history cache has something of the account's to show. */
+  stored?: boolean;
   /** The list as the page left it on the last visit. */
   kept: HistoryList | undefined;
   /** How many games, filtered or not, the view needs read before a busy server's pages stop:
@@ -151,14 +177,73 @@ export function useReading({
   }, []);
 
   const paused = loaded.short && loaded.more && loaded.games.length >= wanted;
-  const due = loaded.stale || (loaded.more && (!paused || extra > 0));
+  const due = !loaded.halted && (loaded.stale || (loaded.more && (!paused || extra > 0)));
+  const reachable = connected || stored;
+  // The first sight of a player with nothing drawn: the history cache's newest page, at once,
+  // then read again as a list from the cache is. Asked once; nothing kept, the reading goes on.
+  // Another region's player is read as it always is (`get_stored_history` keeps to this one's).
+  const [first, setFirst] = useState<"ask" | "asking" | "done">(() =>
+    kept || !connected || platformId ? "done" : "ask",
+  );
+  useEffect(() => {
+    if (first !== "ask") return;
+    setFirst("asking");
+    const started = performance.now();
+    store.backend
+      .call("get_stored_history", { puuid })
+      .then(
+        (page) => {
+          if (!mounted.current || !page) return;
+          if (page.checkedAt !== null && page.games.length > 0)
+            setLoaded((previous) =>
+              previous.games.length > 0
+                ? previous
+                : {
+                    ...NOTHING_YET,
+                    games: page.games,
+                    next: page.next,
+                    more: page.hasMore,
+                    source: page.source,
+                    ...keptOf(page),
+                    // Read again from the top: the core confirms it with the server.
+                    stale: true,
+                    local: Math.round(performance.now() - started),
+                  },
+            );
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        if (mounted.current) setFirst("done");
+      });
+  }, [first, store, puuid]);
+
+  // The client connected: a list read from the history cache with none is confirmed now, and a
+  // player it did not keep is read.
+  const wasConnected = useRef(connected);
+  useEffect(() => {
+    const came = connected && !wasConnected.current;
+    wasConnected.current = connected;
+    if (!came) return;
+    setLoaded((previous) =>
+      previous.halted || previous.unconfirmed
+        ? {
+            ...previous,
+            halted: false,
+            error: null,
+            stale: previous.games.length > 0,
+          }
+        : previous,
+    );
+  }, [connected]);
 
   // One request at a time. The same newest games keep a cached list as it was; new ones go on top
   // of it, or start it over from them when the page does not reach back into it.
   useEffect(() => {
     if (
+      first !== "done" ||
       !mayRead({
-        connected,
+        connected: reachable,
         error: loaded.error,
         loading: loaded.loading,
         due,
@@ -193,12 +278,16 @@ export function useReading({
               loading: false,
               error: null,
               stale: asks.current !== asked,
+              ...keptOf(result),
+              // The cache's list ends within its newest page, with no client to read on from.
+              more: result.partial ? false : previous.more,
             }));
             if (merged.added.length > 0) setFresh((before) => [...merged.added, ...before]);
             return;
           }
           const seen = new Set(before.games.map((game) => game.gameId));
           setLoaded({
+            ...NOTHING_YET,
             games: result.games,
             next: result.next,
             more: result.hasMore,
@@ -207,6 +296,7 @@ export function useReading({
             source: result.source,
             stale: asks.current !== asked,
             short,
+            ...keptOf(result),
           });
           setFresh(
             result.games.filter((game) => !seen.has(game.gameId)).map((game) => game.gameId),
@@ -216,6 +306,7 @@ export function useReading({
         setLoaded((previous) => {
           const seen = new Set(previous.games.map((game) => game.gameId));
           return {
+            ...previous,
             games: [...previous.games, ...result.games.filter((game) => !seen.has(game.gameId))],
             next: result.next,
             more: result.hasMore,
@@ -225,17 +316,25 @@ export function useReading({
             // A refresh asked for meanwhile still comes.
             stale: previous.stale,
             short,
+            // The newest page says whether the top was confirmed; a later one only where it ends.
+            ...(begin === 0 ? keptOf(result) : { partial: result.partial }),
           };
         });
       })
       .catch((error: unknown) => {
-        if (mounted.current) setLoaded((previous) => ({ ...previous, loading: false, error }));
+        if (!mounted.current) return;
+        // No client, and the cache does not keep the player: what is drawn is all there is.
+        if (!connected && errorCode(error) === "notConnected")
+          setLoaded((previous) => ({ ...previous, loading: false, stale: false, halted: true }));
+        else setLoaded((previous) => ({ ...previous, loading: false, error }));
       })
       .finally(() => {
         inFlight.current = false;
       });
   }, [
     connected,
+    reachable,
+    first,
     due,
     paused,
     loaded.error,
@@ -270,7 +369,7 @@ export function useReading({
   }, []);
   return {
     loaded,
-    filling: connected && !loaded.error && due,
+    filling: reachable && !loaded.error && (due || first !== "done"),
     paused,
     fresh,
     readMore,

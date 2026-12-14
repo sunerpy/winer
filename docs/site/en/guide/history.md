@@ -7,9 +7,8 @@ in the search box at the right end of the profile strip to look up anyone; in a 
 box is behind a **Search** button. Choosing a name in the game analysis or on a scoreboard opens
 that player's history too; opened from a scoreboard, the strip gains a back arrow at its left end,
 which returns to that game in the history you came from. A new lookup needs the active client's
-sign-in credentials. After the client closes, players and games already read during this app run
-remain searchable and pageable in memory; winer does not persist the login token or that history
-cache to disk.
+sign-in credentials, and the login token is never written to disk. Without the client, the history
+saved on this PC can still be searched, paged and opened (see [Offline](#offline) below).
 
 A `name#tag` is unique across every region, so there is no region to choose: winer looks on the
 region you are signed in to first and, when the player is not there, on every other Tencent region
@@ -213,9 +212,34 @@ page reads the newest games by itself too.
 Histories seen a moment ago stay in memory for this app run: going back to a player shows their
 profile and games at once, with the filters and the selected game as you left them, while winer
 checks for new games in the background, and a game opened before opens without being read again.
-They remain readable after the client closes, and are cleared when winer exits or another account
-signs in. The newest page is kept for a minute and a half at most, and after one of your games ends
-it is read again when next shown.
+The newest page is kept for a minute and a half at most, and after one of your games ends it is
+read again when next shown.
+
+### History cache
+
+By default winer saves the history it reads on this PC (the **history cache**): your own, the
+players you viewed, and the players whose history champ select, the game or the lobby read. A
+finished game never changes, so a game saved is never read from the match-history server again;
+opening a player again draws the list from this PC at once and checks only the newest 10 games with
+the server, putting any new ones on top. When the server is too busy for the newest games (the
+evening peak), the list's head says **Newest games not read · Retry** over the games saved here,
+and **As of** at the right end of the profile strip gives the time of the last check that worked.
+Scores, MVP, recent form and recent strength are not saved: they are worked out from the games each
+time.
+
+### Offline
+
+Without the client (winer started with Windows before the client, say), the **History** page shows
+the account last connected: your own history, the players viewed and those met in games can be
+paged, filtered and opened to their full scoreboard, with **Offline · as of** and the time at the
+right end of the profile strip. For a player saved only in part, the list's head says "Only the
+newest N games are saved on this PC". The search finds only players saved here (by exact
+`name#tag`), and its popover lists the most recently viewed with where they came from and how many
+games are saved. Refreshing and the **Ability** view need the client; offline, champion and item
+icons are not shown. Another account's history is never shown.
+
+The history cache's limit, switch and clearing are in **Settings › About › Storage**; see
+[Settings](/en/guide/settings).
 
 ## The selected game
 

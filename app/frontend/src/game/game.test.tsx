@@ -691,6 +691,7 @@ function rated(puuid: string, matches: RecentMatch[], isSelf = false): Seat {
     rating: null,
     stats: {
       state: "ready",
+      asOf: null,
       puuid,
       name: { gameName: puuid, tagLine: "1" },
       level: 30,

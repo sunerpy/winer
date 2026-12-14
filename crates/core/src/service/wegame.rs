@@ -187,6 +187,7 @@ mod tests {
             autofilled: false,
             stats: match record {
                 Some(name) => PlayerStats::Ready(Box::new(PlayerSummary {
+                    as_of: None,
                     puuid: puuid.unwrap_or_default().into(),
                     name: Some(name),
                     level: 30,

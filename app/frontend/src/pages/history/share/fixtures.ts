@@ -406,6 +406,7 @@ export function clientPicks(scored: readonly number[] = []): MatchSummary[] {
 }
 
 export const SUMMARY: PlayerSummary = {
+  asOf: null,
   puuid: ME,
   name: { gameName: MY_NAME, tagLine: MY_TAG },
   level: 101,

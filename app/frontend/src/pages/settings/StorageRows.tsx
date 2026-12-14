@@ -1,4 +1,5 @@
-// Settings › About: what winer keeps on disk and in memory, the limit of each, and the cleanup.
+// Settings › About: what winer keeps on disk and in memory, the limit of each, and the cleanup; the
+// history cache (战绩缓存) first, which the cleanup leaves alone (HistoryStoreBlock).
 import type { DiskUse, StorageReport } from "@winer/shared";
 import { BrushCleaning } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
@@ -8,6 +9,7 @@ import { type Translate, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { Button, ErrorNote, Lamp, Skeleton, toast } from "../../ui";
+import { HistoryStoreBlock } from "./HistoryStoreBlock";
 import { cleanupLines, formatSize, sizeParts } from "./storage";
 
 /** A size, its figure in mono and its unit in `fg-subtle`. */
@@ -139,6 +141,7 @@ export function StorageRows() {
           {t("storage.clear")}
         </Button>
       </div>
+      <HistoryStoreBlock report={report.data?.history} onChanged={report.reload} />
       {report.data ? (
         <dl className="mt-3 flex flex-col rounded-6 bg-inset px-3.5 py-0.5 hairline">
           {linesOf(report.data, t).map((line) => (

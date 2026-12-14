@@ -25,9 +25,10 @@ use winer_core::{
     settings::{Audience, CalloutRule, General, Language, Mode},
     view::{
         AppInfo, AugmentDetail, CleanupReport, ComebackLibrary, ComebackLibraryLines,
-        ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HotkeyStatus, IpcError,
-        MatchDetail, MatchPage, PlayerProfile, PlayerStanding, PlayerSummary, Position, Presence,
-        RiotId, Snapshot, StorageReport, UpdateStatus,
+        ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HistorySource,
+        HistoryStoreReport, HistoryTrim, HotkeyStatus, IpcError, MatchDetail, MatchPage,
+        OfflineHistory, PlayerProfile, PlayerStanding, PlayerSummary, Position, Presence, RiotId,
+        Snapshot, StorageReport, StoredPlayer, UpdateStatus,
     },
 };
 
@@ -48,6 +49,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         set_settings,
         get_game_data,
         get_match_history,
+        get_stored_history,
         get_match_detail,
         get_augment_details,
         find_player,
@@ -72,6 +74,11 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         // Storage: what winer keeps, and the cleanup.
         get_storage,
         clear_caches,
+        // The history cache (战绩缓存): within a lower cap, cleared, and what it shows offline.
+        trim_history_store,
+        clear_history_store,
+        get_offline_history,
+        find_stored_player,
         get_autostart,
         set_autostart,
         get_update_status,
@@ -216,6 +223,32 @@ async fn get_match_history<R: Runtime>(
                 .await?
         }
         None => service.match_history(&puuid, begin, count).await?,
+    })
+}
+
+/// The newest page of a player the history cache keeps, from it alone and at once: the History
+/// page's first sight of them, read again after as any list drawn from a cache is. `checkedAt` is
+/// null for a player not kept, and for another region's, which is read as it always is.
+#[tauri::command]
+async fn get_stored_history<R: Runtime>(
+    app: AppHandle<R>,
+    puuid: String,
+    platform_id: Option<String>,
+) -> Result<MatchPage> {
+    let service = service(&app);
+    Ok(match service.other_region(platform_id.as_deref()).await {
+        Some(_) => MatchPage {
+            puuid,
+            begin: 0,
+            next: 0,
+            games: Vec::new(),
+            has_more: true,
+            source: HistorySource::Server,
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
+        },
+        None => service.match_history_as(&puuid, 0, 50, true).await?,
     })
 }
 
@@ -440,6 +473,41 @@ async fn get_storage<R: Runtime>(app: AppHandle<R>) -> Result<StorageReport> {
 async fn clear_caches<R: Runtime>(app: AppHandle<R>) -> Result<CleanupReport> {
     let (storage, service) = (app.state::<Storage>().inner().clone(), service(&app));
     blocking(move || Ok(storage.clean(&service)?)).await
+}
+
+/// Brings the history cache within the cap the settings hold now, a lower one just chosen. Returns
+/// what went.
+#[tauri::command]
+async fn trim_history_store<R: Runtime>(app: AppHandle<R>) -> Result<HistoryTrim> {
+    let service = service(&app);
+    blocking(move || Ok(service.trim_history_store())).await
+}
+
+/// 清除战绩缓存: everything the history cache holds, one's own games too.
+#[tauri::command]
+async fn clear_history_store<R: Runtime>(app: AppHandle<R>) -> Result<HistoryStoreReport> {
+    let service = service(&app);
+    blocking(move || {
+        service.clear_history_store();
+        Ok(service.history_store_report())
+    })
+    .await
+}
+
+/// With no client: the account last connected and the players the history cache kept most
+/// recently shown; `null` while a client is connected or nothing is kept.
+#[tauri::command]
+async fn get_offline_history<R: Runtime>(app: AppHandle<R>) -> Result<Option<OfflineHistory>> {
+    Ok(service(&app).offline_overview().await)
+}
+
+/// With no client: the player kept under `riotId`, as last read.
+#[tauri::command]
+async fn find_stored_player<R: Runtime>(
+    app: AppHandle<R>,
+    riot_id: String,
+) -> Result<StoredPlayer> {
+    Ok(service(&app).find_stored_player(&riot_id).await?)
 }
 
 /// 登录 WeGame: WeGame's 战绩 page in winer's own window, for the user to log in with QQ's or
@@ -1062,16 +1130,36 @@ mod tests {
             dir.path().join("config"),
             dir.path().join("temp"),
         ));
+        app.state::<Service>()
+            .set_history_store(dir.path().join("local").join(crate::storage::HISTORY));
         let handle = app.handle().clone();
+        let history = dir.path().join("local/history/history.db");
         tauri::async_runtime::block_on(async move {
             let report = get_storage(handle.clone()).await.unwrap();
             assert_eq!((report.limits.log_days, report.limits.backups), (7, 10));
             assert!(!report.webview_clear_pending);
+            // The history cache, on by default, under the local data, 256 MB at most.
+            assert!(report.history.enabled && report.history.bytes > 0);
+            assert_eq!(report.history.cap_bytes, 256 * 1024 * 1024);
+            assert!(history.exists());
             assert_eq!(
-                clear_caches(handle).await.unwrap(),
+                clear_caches(handle.clone()).await.unwrap(),
                 CleanupReport::default(),
                 "nothing kept, nothing removed"
             );
+            assert!(
+                history.exists(),
+                "the cleanup leaves the history cache alone"
+            );
+            assert_eq!(
+                trim_history_store(handle.clone()).await.unwrap(),
+                HistoryTrim::default()
+            );
+            let cleared = clear_history_store(handle.clone()).await.unwrap();
+            assert!(cleared.enabled && cleared.me.games == 0);
+            // No client, nothing kept: nothing to show, nobody to find.
+            assert_eq!(get_offline_history(handle.clone()).await.unwrap(), None);
+            assert!(find_stored_player(handle, "名字#1".into()).await.is_err());
         });
     }
 

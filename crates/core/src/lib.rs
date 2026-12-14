@@ -18,6 +18,7 @@ pub mod diagnose;
 pub mod export;
 pub mod friends;
 pub mod history;
+pub mod history_store;
 pub mod live;
 pub mod loadout;
 pub mod model;

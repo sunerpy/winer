@@ -2708,6 +2708,7 @@ describe("history", () => {
           history: {
             hideCustomGames: false,
             share: { ownName: true, otherNames: false, card: "personal" },
+            store: { enabled: true, capMb: 256 },
           },
         }),
       }),

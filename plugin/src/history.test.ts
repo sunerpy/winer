@@ -32,6 +32,7 @@ const HOUR = 3_600_000;
 
 function summary(puuid: string, wins: number, games: number): PlayerSummary {
   return {
+    asOf: null,
     puuid,
     name: { gameName: puuid, tagLine: "1" },
     level: 30,

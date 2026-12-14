@@ -394,7 +394,25 @@ export const zhCN = {
   "history.offline": "未连接客户端时可查看本次运行已缓存的战绩；查询新玩家仍需客户端登录凭证。",
   "history.offlineEmpty": "未连接客户端，当前没有可显示的战绩缓存。",
   "history.offlineMissing": "该玩家没有本次运行的缓存；连接客户端后才能查询。",
+  "history.offlineMissingStored": "本机没有保存该玩家的战绩；连接客户端后才能查询。",
   "history.offlinePartial": "缓存尚未包含全部战绩，连接客户端后继续读取。",
+  // History: the history kept on this machine (战绩缓存).
+  "history.offlineStore":
+    "未连接客户端：只能打开本机保存过的玩家；查询新玩家需要客户端的登录凭证。",
+  "history.offlineKept": "本机只存了最近 {n} 场，连接客户端后继续读取。",
+  "history.staleTopKept": "没有读到最新的对局，下面是本机保存的，截至 {time}。",
+  "history.asOf": "截至",
+  "history.asOfOffline": "离线 · 截至",
+  "history.asOfTitle": "最后一次和战绩服务器核对是 {time}；之后的对局还没读到。",
+  "history.local": "本机",
+  "history.localTitle": "这些对局读自本机：{n} 场，用时 {ms} ms。正在核对最新的 {check} 场。",
+  "history.storedPlayers": "本机保存的玩家",
+  "history.stored.me": "我自己",
+  "history.stored.viewed": "查看过 · {time}",
+  "history.stored.met": "对局中遇到 · {time}",
+  "history.stored.games": "{n} 场",
+  "history.stored.all": "全部",
+  "history.stored.recent": "最近",
   // History: what the numbers count, custom games, a player rated alone.
   "history.formLabel": "近 {n} 场 · 所有模式",
   "history.formHint": "这些数字怎么算",
@@ -911,6 +929,8 @@ export const zhCN = {
   "history.notice.staleTop": "没读到最新对局",
   "history.notice.clientOnly": "只有客户端缓存的 20 场",
   "history.notice.offline": "未连接客户端，显示缓存",
+  "history.notice.offlineStored": "未连接客户端，显示本机战绩",
+  "history.notice.offlineKept": "本机只存了最近 {n} 场",
   "history.notice.newGames": "有 {n} 场新对局",
   "history.notice.view": "查看",
   "history.newGame": "新对局",
@@ -998,7 +1018,45 @@ export const zhCN = {
   // Storage: what winer keeps on disk and in memory, and the cleanup (Settings › About).
   "storage.title": "存储空间",
   "storage.hint":
-    "winer 在本机保存的内容和各自的上限。清理缓存只删除缓存、旧日志和用过的更新安装包，不会删除游戏设置备份、设置和我的方案。",
+    "winer 在本机保存的内容和各自的上限。清理缓存只删除缓存、旧日志和用过的更新安装包，不会删除战绩缓存、游戏设置备份、设置和我的方案。",
+  // Storage: the history cache (战绩缓存), its switch, cap and clearing.
+  "storage.history.title": "战绩缓存",
+  "storage.history.hint": "离线时也能查看你和看过的玩家；再次打开时只向战绩服务器核对最新的几场。",
+  "storage.history.switch": "在本机保存战绩",
+  "storage.history.offAsk":
+    "关掉后会删除本机保存的全部战绩，包括你自己的；以后读到的战绩也不再保存。",
+  "storage.history.offConfirm": "关掉并删除",
+  "storage.history.off": "关着：战绩不保存在本机，没连客户端时只能看本次运行读过的。",
+  "storage.history.meter": "已用 {used} / {cap}",
+  "storage.history.me": "我的战绩",
+  "storage.history.viewed": "查看过的玩家",
+  "storage.history.met": "对局中遇到的玩家",
+  "storage.history.games": "{n} 场",
+  "storage.history.recentGames": "最近 {n} 场",
+  "storage.history.players": "{n} 位",
+  "storage.history.cap": "上限",
+  "storage.history.capLabel": "战绩缓存上限",
+  "storage.history.clear": "清除战绩缓存",
+  "storage.history.confirmClear": "确认清除 {size}",
+  "storage.history.confirmClearHint":
+    "再点一次删除本机保存的全部战绩，包括你自己的；4 秒内不点就取消。删除后要连上客户端重新读取。",
+  "storage.history.rule":
+    "超出上限时先删对局中遇到的玩家，再删最久没查看的玩家，你自己的战绩最后删；删到上限的九成为止。已结束的对局不会变，存下后不再向服务器重读。",
+  "storage.history.trimmed":
+    "已按新上限删除 {players} 位玩家的 {games} 场对局，释放 {size}；你自己的战绩都在。",
+  "storage.history.trimmedOwn":
+    "已按新上限删除 {players} 位玩家的 {games} 场对局，释放 {size}；你自己最早的一些对局也删了。",
+  "storage.history.cleared": "已清除本机保存的战绩。",
+  "storage.history.problem.rebuilt":
+    "上次没有正常退出，检查时发现战绩缓存文件损坏，已重新建立；损坏的文件改名为 history.db.corrupt，下次启动时删除。",
+  "storage.history.problem.newer":
+    "战绩缓存文件来自更新版本的 winer，已改名为 history.db.newer 并重新建立；改名的文件下次启动时删除。",
+  "storage.history.problem.damaged":
+    "战绩缓存文件在使用中损坏，本次运行不再读写它，战绩照常从服务器读；下次启动时检查并重新建立。",
+  "storage.history.problem.full":
+    "磁盘已满，本次运行不再保存战绩；已保存的照常可看，战绩照常从服务器读。",
+  "storage.history.problem.failed":
+    "战绩缓存文件无法读写，本次运行不再使用它，战绩照常从服务器读。",
   "storage.clear": "清理缓存",
   "storage.loadFailed": "读取存储空间失败",
   "storage.files": "{n} 个文件",
@@ -1772,6 +1830,8 @@ export const zhCN = {
   "ability.noGamesHint": "重开局和挂机的局不计入。换个模式看看。",
   "ability.noServer": "这个大区读不到战绩服务器",
   "ability.noServerHint": "能力评价只在腾讯大区可用。",
+  "ability.offline": "连接客户端后可用",
+  "ability.offlineHint": "能力评价要按模式向战绩服务器读取对局，本机保存的战绩不够用。",
   "ability.noRole": "这些对局读不出职责，画不出能力图",
   "ability.tooFew": "{scope}只有 {n} 局，满 {min} 局才画能力图",
   "ability.noSample": "这个模式还没有样本数据，画不出对比",
@@ -1934,6 +1994,7 @@ export const zhCN = {
   "search.syn.titles": "称号 毒舌 骂人",
   "search.syn.relaunch": "管理员 权限 提权 wegame",
   "search.syn.cache": "缓存 清理 空间 磁盘",
+  "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
   // 正在生效 on the overview.
   "active.title": "正在生效",

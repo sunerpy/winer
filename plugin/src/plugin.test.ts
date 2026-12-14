@@ -10,6 +10,7 @@ import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatCard } f
 
 function summary(wins: number, games: number, streak: number): PlayerSummary {
   return {
+    asOf: null,
     puuid: "p",
     name: { gameName: "Ann", tagLine: "1" },
     level: 30,

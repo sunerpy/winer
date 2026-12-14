@@ -11,6 +11,9 @@ const page = (ids: number[], next = ids.length): MatchPage => ({
   games: games(...ids),
   hasMore: true,
   source: "server",
+  checkedAt: null,
+  unconfirmed: false,
+  partial: false,
 });
 
 /** A row as the core scored it. */

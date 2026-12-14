@@ -524,6 +524,10 @@ pub struct PlayerSummary {
     pub private: bool,
     pub ranked: Ranked,
     pub recent: RecentForm,
+    /// Worked out from what this machine kept (`history_store`) without the server confirming the
+    /// newest games now (no client, or the server too busy): when they were last confirmed, epoch
+    /// milliseconds. `None` while it is up to date.
+    pub as_of: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
@@ -641,6 +645,16 @@ pub struct MatchPage {
     /// The page came back as full as it was asked of its source, so there may be more.
     pub has_more: bool,
     pub source: HistorySource,
+    /// Some of the page came from the history kept on this machine (`history_store`): when the
+    /// player's newest games were last confirmed with the server, epoch milliseconds. `None` for a
+    /// page read just now, all of it, from the server or the client.
+    pub checked_at: Option<i64>,
+    /// The newest games could not be confirmed now (no client, or the server too busy for them):
+    /// newer games than those kept may exist.
+    pub unconfirmed: bool,
+    /// The places kept on this machine end here before the history does, and there is no client
+    /// to read on from: `next` is how many there are.
+    pub partial: bool,
 }
 
 /// Where a page of history came from.
@@ -1306,6 +1320,105 @@ pub struct StorageLimits {
     pub image_bytes: u64,
 }
 
+/// Whose games a player's list on this machine is kept as (`history_store`), which decides what
+/// goes first past the cap: those met in a game, then those looked at, one's own last.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum StoredKind {
+    /// The signed-in account's own.
+    Me,
+    /// Opened on the History page.
+    #[default]
+    Viewed,
+    /// Read for champ select, the game or the lobby, and not opened.
+    Met,
+}
+
+/// One kind's part of the history cache.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredShare {
+    /// Its part of the file, the games it alone keeps and its share of the rest.
+    pub bytes: u64,
+    pub players: u32,
+    /// Places kept in its players' lists.
+    pub games: u32,
+    /// Every list of the kind goes back to the start of its player's history.
+    pub complete: bool,
+}
+
+/// Why the history cache says something in 设置 › 关于 › 存储空间.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum HistoryStoreProblem {
+    /// Found damaged after a run that did not end cleanly: renamed `history.db.corrupt` (removed at
+    /// the next start) and made again, empty.
+    Rebuilt,
+    /// Made by a newer winer: set aside as `history.db.newer` and made again, empty.
+    Newer,
+    /// Found damaged while in use: nothing more is written or read this run.
+    Damaged,
+    /// The disk is full: nothing more is written this run.
+    Full,
+    /// The file could not be read or written: nothing more is kept this run.
+    Failed,
+}
+
+/// The history cache, for 设置 › 关于 › 存储空间.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryStoreReport {
+    /// 在本机保存战绩.
+    pub enabled: bool,
+    /// The pages of the file in use, as SQLite counts them.
+    pub bytes: u64,
+    /// The cap the user chose.
+    pub cap_bytes: u64,
+    pub me: StoredShare,
+    pub viewed: StoredShare,
+    pub met: StoredShare,
+    pub problem: Option<HistoryStoreProblem>,
+}
+
+/// What keeping the history cache within its cap removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryTrim {
+    pub players: u32,
+    pub games: u32,
+    pub bytes: u64,
+    /// Some of the user's own oldest games went too.
+    pub own: bool,
+}
+
+/// A player kept on this machine, as the search lists them while no client is connected.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredPlayer {
+    pub puuid: String,
+    /// The region the player was kept for, where it is not the account's own.
+    pub platform_id: Option<String>,
+    pub name: Option<RiotId>,
+    pub icon_id: i64,
+    pub kind: StoredKind,
+    /// Places kept.
+    pub games: u32,
+    /// The list goes back to the start of the player's history.
+    pub complete: bool,
+    /// When the player was last shown, epoch milliseconds.
+    pub used_at: i64,
+}
+
+/// What can be shown with no client: the account last connected, its region, and the players
+/// kept most recently shown (the search's 本机保存的玩家).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OfflineHistory {
+    pub viewer: String,
+    pub platform_id: String,
+    pub players: Vec<StoredPlayer>,
+}
+
 /// What winer keeps, for 设置 › 关于.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1326,6 +1439,8 @@ pub struct StorageReport {
     pub updates: DiskUse,
     /// The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
     pub wegame: DiskUse,
+    /// The history cache (`history_store`), which a cleanup leaves alone.
+    pub history: HistoryStoreReport,
     pub memory: MemoryUse,
     pub limits: StorageLimits,
 }

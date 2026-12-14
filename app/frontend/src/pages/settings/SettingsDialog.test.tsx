@@ -145,7 +145,9 @@ describe("settings › 通用 › 分享图", () => {
     const saved = (share: object) =>
       waitFor(() =>
         expect(call).toHaveBeenCalledWith("set_settings", {
-          settings: expect.objectContaining({ history: { hideCustomGames: true, share } }),
+          settings: expect.objectContaining({
+            history: { hideCustomGames: true, share, store: { enabled: true, capMb: 256 } },
+          }),
         }),
       );
     await user.click(others);

@@ -60,11 +60,59 @@ pub fn user_agent(game_version: &str) -> String {
     format!("LeagueOfLegendsClient/{version} (rcp-be-lol-match-history)")
 }
 
+/// The version of [`trim`]'s rules, kept beside every game the history cache stores
+/// (`history_store`): a game kept under an older one lacks what a newer rule keeps.
+pub const TRIM_VERSION: i64 = 1;
+
 /// One page as the server sent it, turned into the LCU's shape: an entry per place in the history,
 /// `None` where the server listed a game it never recorded. A short page is the last.
 #[derive(Debug, Default, PartialEq)]
 pub struct Page {
     pub entries: Vec<Option<Game>>,
+    /// Beside each entry, the game's JSON as the server sent it less what winer never reads
+    /// ([`trim`]), for the history cache to keep; empty unless the page was read to be kept
+    /// ([`history`] with `keep`).
+    pub kept: Vec<Option<Vec<u8>>>,
+}
+
+impl Page {
+    /// The entries, each with what is kept of its game, if anything.
+    pub fn into_places(self) -> impl Iterator<Item = (Option<Game>, Option<Vec<u8>>)> {
+        let mut kept = self.kept.into_iter();
+        self.entries
+            .into_iter()
+            .map(move |entry| (entry, kept.next().flatten()))
+    }
+}
+
+/// What the history cache keeps of a game the server sent (its `json`): everything but what winer
+/// never reads, each participant's `missions`, every `*Pings` count and `PlayerScore0`–`11`, and
+/// every challenge but `immobilizeAndKillWithAlly`. A game of Hextech ARAM drops from 131 KB to
+/// 35 KB (5 KB deflated); read back through [`kept_game`], it is the same game.
+pub fn trim(game: &mut serde_json::Value) {
+    let participants = game
+        .get_mut("participants")
+        .and_then(serde_json::Value::as_array_mut);
+    for participant in participants.into_iter().flatten() {
+        let Some(participant) = participant.as_object_mut() else {
+            continue;
+        };
+        participant.retain(|key, _| {
+            key != "missions" && !key.ends_with("Pings") && !key.starts_with("PlayerScore")
+        });
+        if let Some(challenges) = participant
+            .get_mut("challenges")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            challenges.retain(|key, _| key == "immobilizeAndKillWithAlly");
+        }
+    }
+}
+
+/// A game the history cache kept ([`trim`]'s JSON), in the LCU's shape, as a page read from the
+/// server turns it; `None` for anything else.
+pub fn kept_game(json: &[u8]) -> Option<Game> {
+    serde_json::from_slice::<SgpGame>(json).ok()?.into_game()
 }
 
 /// Why a page did not come.
@@ -102,7 +150,9 @@ fn failure(error: reqwest::Error) -> Failure {
 
 /// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token: of
 /// every queue, or of `queue` alone, which the server keeps apart with `tag=q_<queue>` (one tag a
-/// request; two return nothing, `docs/platform-notes.md`).
+/// request; two return nothing, `docs/platform-notes.md`). With `keep`, each game also comes as
+/// the history cache keeps it ([`Page::kept`]), and is read from that, as a kept one is.
+#[allow(clippy::too_many_arguments)]
 pub async fn history(
     base: &str,
     token: &str,
@@ -111,6 +161,7 @@ pub async fn history(
     queue: Option<i64>,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Result<Page, Failure> {
     let response = request(base, token, user_agent, puuid, queue, begin, count)
         .map_err(Failure::Other)?
@@ -122,9 +173,44 @@ pub async fn history(
         .bytes()
         .await
         .map_err(|error| Failure::Other(error.to_string()))?;
+    if keep {
+        return kept_page(&body).map_err(|error| Failure::Other(error.to_string()));
+    }
     let history: History =
         serde_json::from_slice(&body).map_err(|error| Failure::Other(error.to_string()))?;
     Ok(history.into_page())
+}
+
+/// A page's games trimmed for the history cache ([`trim`]), and each read from what is kept of it,
+/// so a game read now and one read back from the cache are the same game.
+pub(crate) fn kept_page(body: &[u8]) -> serde_json::Result<Page> {
+    #[derive(Deserialize)]
+    struct Raw {
+        #[serde(default)]
+        games: Vec<RawEntry>,
+    }
+    #[derive(Deserialize)]
+    struct RawEntry {
+        #[serde(default)]
+        json: serde_json::Value,
+    }
+    let raw: Raw = serde_json::from_slice(body)?;
+    let mut page = Page::default();
+    for mut entry in raw.games {
+        trim(&mut entry.json);
+        let json = serde_json::to_vec(&entry.json)?;
+        match kept_game(&json) {
+            Some(game) => {
+                page.entries.push(Some(game));
+                page.kept.push(Some(json));
+            }
+            None => {
+                page.entries.push(None);
+                page.kept.push(None);
+            }
+        }
+    }
+    Ok(page)
 }
 
 /// A summoner on the explicitly selected shard, using its league-session bearer.
@@ -297,6 +383,7 @@ impl History {
                 .into_iter()
                 .map(|entry| entry.json.into_game())
                 .collect(),
+            kept: Vec::new(),
         }
     }
 }
@@ -648,7 +735,7 @@ mod tests {
             stream.write_all(body.as_bytes()).unwrap();
         });
         let base = format!("http://127.0.0.1:{port}");
-        let answer = history(&base, "token", "agent", "PUUID", None, 0, 50).await;
+        let answer = history(&base, "token", "agent", "PUUID", None, 0, 50, false).await;
         server.join().unwrap();
         answer
     }
@@ -786,6 +873,83 @@ mod tests {
             (game.teams[0].win.as_str(), game.teams[0].tower_kills),
             ("Win", 3)
         );
+    }
+
+    /// The history cache keeps each game trimmed (`history_store`): read back, it is the game the
+    /// whole answer describes, every field winer reads included, at a quarter of the size or less.
+    #[test]
+    fn a_trimmed_game_reads_back_as_the_whole_answer_does() {
+        for path in [
+            "live/responses/sgp-match-history-summary.json",
+            "live/responses/sgp-match-history-healing.json",
+        ] {
+            let body = std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../fixtures")
+                    .join(path),
+            )
+            .unwrap();
+            let whole = serde_json::from_slice::<History>(&body)
+                .unwrap()
+                .into_page();
+            let kept = kept_page(&body).unwrap();
+            assert_eq!(kept.entries, whole.entries, "{path}");
+            assert_eq!(kept.kept.len(), kept.entries.len());
+            let json = kept.kept[0].as_deref().unwrap();
+            assert_eq!(kept_game(json).as_ref(), whole.entries[0].as_ref());
+            let raw: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let sent = serde_json::to_vec(&raw["games"][0]["json"]).unwrap();
+            // The summary's game carries its missions and every challenge: a quarter is left.
+            let most = if path.ends_with("summary.json") {
+                sent.len() / 3
+            } else {
+                sent.len()
+            };
+            assert!(
+                json.len() < most,
+                "{path}: {} of {}",
+                json.len(),
+                sent.len()
+            );
+            let trimmed: serde_json::Value = serde_json::from_slice(json).unwrap();
+            let row = trimmed["participants"][0].as_object().unwrap();
+            assert!(!row.contains_key("missions") && !row.contains_key("PlayerScore0"));
+            assert!(!row.keys().any(|key| key.ends_with("Pings")));
+            assert!(row.contains_key("totalHealsOnTeammates") && row.contains_key("perks"));
+            if let Some(challenges) = row.get("challenges").and_then(|value| value.as_object()) {
+                assert_eq!(
+                    challenges.keys().collect::<Vec<_>>(),
+                    ["immobilizeAndKillWithAlly"]
+                );
+            } else {
+                assert!(
+                    path.ends_with("healing.json"),
+                    "{path}: the summary has challenges"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_kept_page_keeps_a_place_without_a_game_as_an_empty_one() {
+        let body = serde_json::to_vec(&serde_json::json!({
+            "games": [
+                {"json": {"gameId": 0, "participants": []}},
+                {"json": {"gameId": 9, "participants": [{"puuid": "a", "allInPings": 3}]}}
+            ]
+        }))
+        .unwrap();
+        let page = kept_page(&body).unwrap();
+        assert!(page.entries[0].is_none() && page.kept[0].is_none());
+        assert_eq!(page.entries[1].as_ref().map(|game| game.game_id), Some(9));
+        let places: Vec<_> = page.into_places().collect();
+        assert!(
+            places[1]
+                .1
+                .as_deref()
+                .is_some_and(|json| !json.windows(5).any(|w| w == b"Pings"))
+        );
+        assert_eq!(kept_game(b"not json"), None);
     }
 
     fn reply_once(status: &str, body: &str) -> (String, std::thread::JoinHandle<String>) {
@@ -942,7 +1106,7 @@ mod tests {
                 {"participantId":1,"puuid":"p","physicalDamageDealtToChampions":40608,
                  "magicDamageDealtToChampions":80084,"trueDamageDealtToChampions":1958}]}}]}"#,
         );
-        let page = history(&base, "t", "u", "p", Some(2400), 50, 50)
+        let page = history(&base, "t", "u", "p", Some(2400), 50, 50, false)
             .await
             .unwrap();
         let request = server.join().unwrap();
@@ -966,7 +1130,9 @@ mod tests {
         );
 
         let (base, server) = reply_once("200 OK", r#"{"games":[]}"#);
-        history(&base, "t", "u", "p", None, 0, 20).await.unwrap();
+        history(&base, "t", "u", "p", None, 0, 20, false)
+            .await
+            .unwrap();
         let request = server.join().unwrap();
         assert!(
             request.starts_with(

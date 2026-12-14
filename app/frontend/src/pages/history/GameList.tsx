@@ -14,6 +14,7 @@ import {
   CircleAlert,
   Download,
   Info,
+  HardDrive,
   ListChecks,
   Share2,
   TriangleAlert,
@@ -664,6 +665,7 @@ export function GameList({
   filling,
   waiting,
   range,
+  local = null,
   rangeTitle,
   notice,
   totals,
@@ -703,6 +705,9 @@ export function GameList({
   /** Nothing to show yet, the first games on their way: skeleton rows. */
   waiting: boolean;
   range: string;
+  /** The games shown came from the history cache and are being confirmed with the server: the
+   *  本机 mark's tooltip, how many and how fast; `null` otherwise. */
+  local?: string | null;
   rangeTitle: string;
   notice: ListNotice | null;
   totals: Sums;
@@ -915,6 +920,16 @@ export function GameList({
             >
               {filling && <Lamp tone="accent" size={6} pulse />}
               {range}
+              {local && (
+                <span
+                  title={local}
+                  aria-label={t("history.local")}
+                  role="img"
+                  className="inline-flex h-[18px] shrink-0 items-center rounded-4 bg-fg/8 px-1 text-fg-subtle"
+                >
+                  <HardDrive size={11} strokeWidth={2} aria-hidden />
+                </span>
+              )}
             </span>
           )}
           <span className="flex shrink-0 items-center">

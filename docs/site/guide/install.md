@@ -56,5 +56,6 @@ winer 不会自己重启。也可以在 **设置 › 关于** 里手动检查。
 ## 卸载
 
 先在 **客户端增强** 页点 **停用客户端增强**，winer 会移除插件和它创建的 `version.dll` 链接；然后在 Windows 的
-**设置 › 应用 › 已安装的应用** 里卸载 winer。设置文件保存在 `%APPDATA%\app.winer.desktop\settings.json`，日志和
-自带的 Pengu Loader 在 `%LOCALAPPDATA%\app.winer.desktop`，卸载后不再需要时可以手动删除。
+**设置 › 应用 › 已安装的应用** 里卸载 winer。设置文件保存在 `%APPDATA%\app.winer.desktop\settings.json`，日志、
+战绩缓存和自带的 Pengu Loader 在 `%LOCALAPPDATA%\app.winer.desktop`。卸载时勾选「删除应用程序数据」会把这两个文件夹
+一起删除；没勾选的话，不再需要时可以手动删除。

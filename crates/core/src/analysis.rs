@@ -176,6 +176,7 @@ pub fn summary(
 ) -> PlayerSummary {
     let profile = profile(summoner, ranked_stats);
     PlayerSummary {
+        as_of: None,
         recent: recent_form(&summoner.puuid, games, catalog, focus),
         puuid: profile.puuid,
         name: profile.name,

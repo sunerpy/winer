@@ -8,6 +8,7 @@ mod cross_region;
 mod loadout;
 mod onboarding;
 mod rewards;
+mod stored;
 mod ux;
 mod wegame;
 
@@ -56,15 +57,16 @@ use crate::{
     },
     recommend,
     settings::{
-        self, Audience, CalloutDelivery, CalloutRule, General, Language, Mode, ModeSource,
-        PresenceRule, ProfileSettings, RiftSource, Scoped, Settings, SettingsStore,
+        self, Audience, CalloutDelivery, CalloutRule, General, HistoryStoreSettings, Language,
+        Mode, ModeSource, PresenceRule, ProfileSettings, RiftSource, Scoped, Settings,
+        SettingsStore,
     },
     sgp,
     view::{
         AugmentDetail, Check, CheckFailure, CheckId, CheckReason, Connection, ErrorCode, Event,
         GameData, GameKind, HistorySource, IpcError, Mastery, MatchDetail, MatchPage, Me, Notice,
         NoticeKind, Patch, Phase, PlayerProfile, PlayerStanding, PlayerStats, PlayerSummary,
-        Position, Presence, QueueInfo, Recommendation, RiotId, Seat, Snapshot, Update,
+        Position, Presence, QueueInfo, Recommendation, RiotId, Seat, Snapshot, StoredKind, Update,
     },
 };
 
@@ -269,6 +271,15 @@ struct Inner {
     /// The experimental WeGame source: its login, what it knows of each player, its queue and its
     /// budget (`crate::wegame`, `service/wegame.rs`).
     wegame: crate::wegame::State,
+    /// The history kept on this machine (`history_store`, `service/stored.rs`); the shell names
+    /// its folder (`set_history_store`).
+    store: OnceLock<Arc<crate::history_store::HistoryStore>>,
+    /// The catalog kept with it, built once for a view with no client.
+    offline_data: Mutex<Option<Arc<GameData>>>,
+    /// The player the History page showed last, by shard, which the cache's cap leaves alone.
+    shown_history: Mutex<Option<(String, String)>>,
+    /// Confirmations of a kept list's top, one at a time a player (`service/stored.rs`).
+    checks: Arc<Flights>,
 }
 
 /// Augment descriptions per language, with when they were fetched.
@@ -689,6 +700,9 @@ struct PlayerRecord {
     focus: Option<analysis::Focus>,
     /// The games are all there are: the history ended, or the client's own list stood in.
     complete: bool,
+    /// The games came from the history cache without the server confirming the newest now: when
+    /// it last did (`PlayerSummary::as_of`).
+    as_of: Option<i64>,
 }
 
 impl PlayerRecord {
@@ -702,6 +716,20 @@ impl PlayerRecord {
 }
 
 impl PlayerEntry {
+    /// A record read at `now`. One the history cache could not confirm with the server
+    /// (`PlayerRecord::as_of`: busy, or no token) is aged so it is asked for again
+    /// [`FAILED_PLAYER_TTL`] later, as a failure is: champ select and the lobby do not say 截至, so
+    /// it is not shown as current for [`PLAYER_TTL`].
+    fn loaded(record: Arc<PlayerRecord>, now: Instant) -> Self {
+        let at = if record.as_of.is_some() {
+            now.checked_sub(PLAYER_TTL - FAILED_PLAYER_TTL)
+                .unwrap_or(now)
+        } else {
+            now
+        };
+        Self::Ready(record, Some(at))
+    }
+
     /// A record fetched within `max_age`, and no game of the player's has ended since.
     fn fresh(&self, max_age: Duration) -> Option<&Arc<PlayerRecord>> {
         match self {
@@ -783,6 +811,10 @@ impl Service {
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
                 wegame: crate::wegame::State::default(),
+                store: OnceLock::new(),
+                offline_data: Mutex::new(None),
+                shown_history: Mutex::new(None),
+                checks: Arc::default(),
             }),
         }
     }
@@ -807,8 +839,11 @@ impl Service {
     }
 
     pub fn set_settings(&self, settings: Settings) -> Result<Settings, CoreError> {
-        let before = self.settings().profile;
+        let previous = self.settings();
+        let before = previous.profile;
         let saved = self.inner.settings.set(settings)?;
+        // 在本机保存战绩: on opens the history cache, off removes it.
+        self.follow_history_store(previous.history.store, saved.history.store);
         let _ = self
             .inner
             .events
@@ -821,8 +856,13 @@ impl Service {
         Ok(saved)
     }
 
+    /// The connected client's catalog; with no client, the one kept with the history cache, so
+    /// what it keeps is named and scored.
     pub fn game_data(&self) -> Option<Arc<GameData>> {
-        lock(&self.client().ok()?.data).clone()
+        match self.client() {
+            Ok(client) => lock(&client.data).clone(),
+            Err(_) => self.offline_data(),
+        }
     }
 
     /// The connected client's install directory (`…\LeagueClient`).
@@ -834,18 +874,77 @@ impl Service {
     /// match-history server, in fewer games a page while it is too busy for that many; the client's
     /// own history only stands in for the first page, because it answers every page with the same
     /// newest twenty (`sgp`). Pages are kept for a while (`history`), so going back to a player,
-    /// paging back and the overview's short list ask for nothing again.
+    /// paging back and the overview's short list ask for nothing again. A player the history cache
+    /// keeps is read from it, the newest games confirmed with the server first (`service/stored.rs`);
+    /// with no client, what it keeps is the history.
     pub async fn match_history(
         &self,
         puuid: &str,
         begin: u32,
         count: u32,
     ) -> Result<MatchPage, CoreError> {
+        self.match_history_as(puuid, begin, count, false).await
+    }
+
+    /// [`match_history`](Self::match_history), with `stored` from the history cache alone,
+    /// nothing confirmed or read from the server: the History page's first sight of a player, drawn
+    /// at once (`MatchPage::checked_at` is `None` for a player not kept).
+    pub async fn match_history_as(
+        &self,
+        puuid: &str,
+        begin: u32,
+        count: u32,
+        stored: bool,
+    ) -> Result<MatchPage, CoreError> {
         segment(puuid)?;
         let count = count.clamp(1, HISTORY_PAGE);
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_history(None, puuid, begin, count).await,
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            puuid,
+            StoredKind::Viewed,
+            self.shown_kept(&client),
+        );
+        if keeping.is_some() {
+            self.note_history_shown(&client.platform_id, puuid);
+        }
+        let history_server = &self.inner.history_server;
+        // A player the cache keeps: read from it alone, one read of a page at a time.
+        if let Some(keeping) = &keeping {
+            let _read = self.inner.reads.hold(format!("s/{puuid}@{begin}")).await;
+            let cell = tokio::sync::OnceCell::new();
+            let mut fetch = stored::kept_fetch(history_server, &cell, &client, puuid);
+            let reach = if stored {
+                stored::Reach::Stored
+            } else {
+                stored::Reach::Server
+            };
+            if let Some(read) = stored::kept_page(keeping, begin, count, reach, &mut fetch).await {
+                let read = read?;
+                self.same_account(&client, &me)?;
+                let data = lock(&client.data).clone().unwrap_or_default();
+                return Ok(stored::match_page(puuid, begin, read, &data));
+            }
+        }
+        if stored {
+            return Ok(MatchPage {
+                checked_at: None,
+                unconfirmed: false,
+                partial: false,
+                puuid: puuid.to_owned(),
+                begin,
+                next: begin,
+                games: Vec::new(),
+                has_more: true,
+                source: HistorySource::Server,
+            });
+        }
         let look = || lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
         // A page kept is taken at once; else one read of it at a time (`Flights`), the next one
         // finding what that kept.
@@ -864,14 +963,21 @@ impl Service {
             Some(page) => page,
             None => {
                 let started = Instant::now();
-                let history_server = &self.inner.history_server;
                 let server = match shard(&client).await {
                     None => None,
                     Some(Err(error)) => Some(Err(error)),
                     Some(Ok(shard)) => Some(
                         history_page(
                             |begin, count| {
-                                shard_page(history_server, &shard, puuid, None, begin, count)
+                                shard_page(
+                                    history_server,
+                                    &shard,
+                                    puuid,
+                                    None,
+                                    begin,
+                                    count,
+                                    keeping.is_some(),
+                                )
                             },
                             history_server,
                             begin,
@@ -879,6 +985,17 @@ impl Service {
                         )
                         .await,
                     ),
+                };
+                // The newest page of a player not kept yet starts their list in the cache.
+                let server = match (server, &keeping) {
+                    (Some(Ok((mut page, more))), Some(keeping)) => {
+                        if begin == 0 {
+                            keeping.keep_read(0, &mut page, more).await;
+                        }
+                        page.kept = Vec::new();
+                        Some(Ok((page, more)))
+                    }
+                    (server, _) => server,
                 };
                 let (page, keep) = fetch_history(&client, server, puuid, &me, begin, count).await?;
                 if keep {
@@ -897,6 +1014,9 @@ impl Service {
         self.same_account(&client, &me)?;
         let data = lock(&client.data).clone().unwrap_or_default();
         Ok(MatchPage {
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
             puuid: puuid.to_owned(),
             begin,
             next: begin + page.entries.len() as u32,
@@ -913,15 +1033,21 @@ impl Service {
 
     /// One game's scoreboard, scored from the copy of the game its history page was, so that it
     /// names the score, grade and award the list did. A game a kept page of the shard's server
-    /// holds is drawn from that page (`history`); any other is read from that server where the
-    /// shard has one, and from the client where it has none or the server cannot answer
-    /// (`fetch_game`). What is read is kept, but for the client's copy of a game on a shard with a
-    /// server: the next look asks the server again.
+    /// holds is drawn from that page (`history`), or from the history cache; any other is read from
+    /// that server where the shard has one, and from the client where it has none or the server
+    /// cannot answer (`fetch_game`). What is read is kept, but for the client's copy of a game on a
+    /// shard with a server: the next look asks the server again. With no client, the cache's copy.
     pub async fn match_detail(&self, game_id: i64) -> Result<MatchDetail, CoreError> {
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_detail(None, game_id).await,
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        let kept = lock(&self.inner.history).game(&me, game_id);
+        let mut kept = lock(&self.inner.history).game(&me, game_id);
+        if kept.is_none() {
+            kept = self.kept_game(&me, &client.platform_id, game_id).await;
+        }
         let game = match kept {
             Some(game) => game,
             None => {
@@ -993,6 +1119,17 @@ impl Service {
 
     pub async fn player_summary(&self, puuid: &str) -> Result<PlayerSummary, CoreError> {
         let record = self.player_record(puuid).await?;
+        Ok(self.summarize(&record, None))
+    }
+
+    /// With no client, the record the history cache keeps on `platform` (the account's own where
+    /// `None`), as of its top's last confirmation.
+    pub async fn offline_summary(
+        &self,
+        platform: Option<&str>,
+        puuid: &str,
+    ) -> Result<PlayerSummary, CoreError> {
+        let record = self.offline_record(platform, puuid).await?;
         Ok(self.summarize(&record, None))
     }
 
@@ -1651,6 +1788,8 @@ impl Service {
             .flatten();
         lock(&client.live).me = summoner.puuid.clone();
         self.scope_account(&summoner.puuid);
+        self.remember_history_viewer(&summoner.puuid, &client.platform_id)
+            .await;
         self.patch(Patch::Me(Some(Me {
             name: analysis::riot_id(&summoner),
             puuid: summoner.puuid,
@@ -1667,9 +1806,14 @@ impl Service {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             for attempt in 1..=5 {
-                let data = catalog::load(&client.lcu).await;
+                let (data, documents) = catalog::load_documents(&client.lcu).await;
                 let complete =
                     !data.champions.is_empty() && !data.queues.is_empty() && !data.items.is_empty();
+                // Kept with the history cache, whole, for the games it keeps to be named and
+                // scored with no client.
+                if complete {
+                    service.keep_catalog(&client, documents).await;
+                }
                 // 设置 › 我的方案 goes by the spells it lists after this client has gone.
                 service.keep_offered_spells(&data);
                 *lock(&client.data) = Some(Arc::new(data));
@@ -2399,13 +2543,20 @@ impl Service {
             }
             caches::trim_players(&mut players, &shown, Instant::now());
         }
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            &puuid,
+            StoredKind::Met,
+            self.shown_kept(client),
+        );
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             let entry = {
                 let _slot = service.inner.player_slots.acquire().await;
                 let server = &service.inner.history_server;
-                match load_record(&client, server, &puuid, &me, focus).await {
-                    Ok(record) => PlayerEntry::Ready(Arc::new(record), Some(Instant::now())),
+                match load_record(&client, server, &puuid, &me, focus, keeping.as_ref()).await {
+                    Ok(record) => PlayerEntry::loaded(Arc::new(record), Instant::now()),
                     Err(error) => {
                         debug!(%error, "player stats unavailable");
                         PlayerEntry::Failed(error.to_string(), Instant::now())
@@ -3702,7 +3853,21 @@ impl Service {
     /// rating settings (`history::rate_alone`).
     pub async fn player_standing(&self, puuid: &str) -> Result<PlayerStanding, CoreError> {
         let record = self.player_record(puuid).await?;
-        let summary = self.summarize(&record, None);
+        self.standing_of(&record)
+    }
+
+    /// With no client, the standing of the record the history cache keeps on `platform`.
+    pub async fn offline_standing(
+        &self,
+        platform: Option<&str>,
+        puuid: &str,
+    ) -> Result<PlayerStanding, CoreError> {
+        let record = self.offline_record(platform, puuid).await?;
+        self.standing_of(&record)
+    }
+
+    fn standing_of(&self, record: &PlayerRecord) -> Result<PlayerStanding, CoreError> {
+        let summary = self.summarize(record, None);
         let data = self.game_data().unwrap_or_default();
         let settings = self.settings();
         let rated = rate_alone(
@@ -3725,7 +3890,10 @@ impl Service {
     /// so the form above a list never lags the list.
     async fn player_record(&self, puuid: &str) -> Result<Arc<PlayerRecord>, CoreError> {
         segment(puuid)?;
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_record(None, puuid).await.map(Arc::new),
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
         let kinds = catalog_kinds(&client);
@@ -3737,13 +3905,21 @@ impl Service {
             return Ok(record.clone());
         }
         let server = &self.inner.history_server;
-        let record = Arc::new(load_record(&client, server, puuid, &me, None).await?);
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            puuid,
+            StoredKind::Viewed,
+            self.shown_kept(&client),
+        );
+        let record =
+            Arc::new(load_record(&client, server, puuid, &me, None, keeping.as_ref()).await?);
         self.same_account(&client, &me)?;
         let shown = caches::players_shown(&client);
         let mut players = lock(&self.inner.players);
         players.insert(
             puuid.to_owned(),
-            PlayerEntry::Ready(record.clone(), Some(Instant::now())),
+            PlayerEntry::loaded(record.clone(), Instant::now()),
         );
         caches::trim_players(&mut players, &shown, Instant::now());
         Ok(record)
@@ -3752,16 +3928,19 @@ impl Service {
     /// A record's summary under the catalog as it is now, the form read within `focus`.
     fn summarize(&self, record: &PlayerRecord, focus: Option<&analysis::Focus>) -> PlayerSummary {
         let data = self.game_data().unwrap_or_default();
-        analysis::summary(
-            &record.summoner,
-            record.ranked.as_ref(),
-            &record.games,
-            &analysis::Catalog {
-                kinds: &data.kinds,
-                roles: &data.roles,
-            },
-            focus,
-        )
+        PlayerSummary {
+            as_of: record.as_of,
+            ..analysis::summary(
+                &record.summoner,
+                record.ranked.as_ref(),
+                &record.games,
+                &analysis::Catalog {
+                    kinds: &data.kinds,
+                    roles: &data.roles,
+                },
+                focus,
+            )
+        }
     }
 
     /// Makes every cache the signed-in account's: another account's pages, games, lookups and
@@ -3814,6 +3993,7 @@ impl Service {
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
         lock(&self.inner.history).expire_newest([puuid], Instant::now());
+        self.expire_kept(&me, &client.platform_id, [puuid]);
         self.expire_abilities(&[puuid]);
         // Aged just past the window's freshness, not cleared as after a game: champ select and the
         // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
@@ -3830,6 +4010,10 @@ impl Service {
     /// view or request that shows them; a view keeps the record it has until the new one arrives.
     fn expire_players(&self, puuids: &[impl AsRef<str>]) {
         lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref), Instant::now());
+        if let Ok(client) = self.client() {
+            let me = lock(&client.live).me.clone();
+            self.expire_kept(&me, &client.platform_id, puuids.iter().map(AsRef::as_ref));
+        }
         self.expire_abilities(puuids);
         let mut players = lock(&self.inner.players);
         for puuid in puuids {
@@ -4162,29 +4346,42 @@ where
     }
     let places = begin..begin + count.min(SINGLE_PAGE);
     let (places, failure) = read_places(|place| fetch(place, 1), places, server).await;
-    let mut entries = Vec::new();
-    let mut ended = false;
-    for place in places {
-        match place {
-            Place::Entry(entry) => entries.push(entry),
-            Place::End => {
-                ended = true;
-                break;
-            }
-            Place::Lost => break,
-        }
-    }
+    let (page, ended) = places_page(places);
     match failure {
-        Some(failure) if entries.is_empty() && !ended => Err(failure),
-        _ => Ok((sgp::Page { entries }, !ended)),
+        Some(failure) if page.entries.is_empty() && !ended => Err(failure),
+        _ => Ok((page, !ended)),
     }
 }
 
+/// The places read one by one as a page, as far as they came in order, and whether the history
+/// ended there.
+fn places_page(places: Vec<Place>) -> (sgp::Page, bool) {
+    let mut page = sgp::Page::default();
+    for place in places {
+        match place {
+            Place::Entry(entry, kept) => {
+                page.entries.push(entry);
+                page.kept.push(kept);
+            }
+            Place::End => return (page, true),
+            Place::Lost => break,
+        }
+    }
+    // Nothing was kept of any game: the page was not read to be kept.
+    if page.kept.iter().all(Option::is_none) {
+        page.kept.clear();
+    }
+    (page, false)
+}
+
 /// What reading one place of a player's history on its own came to.
-#[derive(Debug, PartialEq)]
+// A place lives only while its page is put together, a few dozen at most.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Debug, PartialEq)]
 enum Place {
-    /// The server's entry there: a game, or `None` for one it listed but never recorded.
-    Entry(Option<Game>),
+    /// The server's entry there: a game, or `None` for one it listed but never recorded; and what
+    /// the history cache keeps of the game, where it was read to be kept.
+    Entry(Option<Game>, Option<Vec<u8>>),
     /// Past the end of the history.
     End,
     /// Never read: refused as too busy every time ([`SINGLE_TRIES`]), or failing otherwise.
@@ -4219,10 +4416,9 @@ where
             match answer {
                 Ok(page) => {
                     outcome[(place - first) as usize] = page
-                        .entries
-                        .into_iter()
+                        .into_places()
                         .next()
-                        .map_or(Place::End, Place::Entry);
+                        .map_or(Place::End, |(entry, kept)| Place::Entry(entry, kept));
                 }
                 Err(error @ CoreError::Unavailable(_)) => {
                     refused.push(place);
@@ -4244,16 +4440,17 @@ async fn server_history(
     puuid: &str,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Option<Result<sgp::Page, CoreError>> {
     let shard = match shard(client).await? {
         Ok(shard) => shard,
         Err(error) => return Some(Err(error)),
     };
-    Some(shard_page(server, &shard, puuid, None, begin, count).await)
+    Some(shard_page(server, &shard, puuid, None, begin, count, keep).await)
 }
 
 /// One page from `shard`'s server, of every queue or of `queue` alone, once one of the server's
-/// slots is free.
+/// slots is free; with `keep`, each game also as the history cache keeps it (`sgp::history`).
 async fn shard_page(
     server: &HistoryServer,
     shard: &Shard,
@@ -4261,6 +4458,7 @@ async fn shard_page(
     queue: Option<i64>,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Result<sgp::Page, CoreError> {
     let _slot = server.slots.acquire().await;
     sgp::history(
@@ -4271,6 +4469,7 @@ async fn shard_page(
         queue,
         begin,
         count,
+        keep,
     )
     .await
     .map_err(server_failure)
@@ -4469,6 +4668,7 @@ async fn load_record(
     puuid: &str,
     me: &str,
     focus: Option<analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
 ) -> Result<PlayerRecord, CoreError> {
     let lcu = &client.lcu;
     let summoner_path = format!("/lol-summoner/v2/summoners/puuid/{}", segment(puuid)?);
@@ -4476,18 +4676,49 @@ async fn load_record(
     let (summoner, ranked, games) = tokio::join!(
         lcu.get::<Summoner>(&summoner_path),
         lcu.get_optional::<RankedStats>(&ranked_path),
-        record_games(client, server, puuid, me, focus.as_ref()),
+        kept_record_games(client, server, puuid, me, focus.as_ref(), keeping),
     );
     let summoner = summoner?;
-    let (games, complete) = games?;
+    let (games, complete, as_of) = games?;
     // A private profile refuses history and rank; the identity alone is still worth showing.
+    let ranked = ranked.ok().flatten();
+    if let Some(keeping) = keeping {
+        keeping.put_profile(summoner.clone(), ranked.clone()).await;
+    }
     Ok(PlayerRecord {
         summoner,
-        ranked: ranked.ok().flatten(),
+        ranked,
         games,
         focus,
         complete,
+        as_of,
     })
+}
+
+/// A record's games as the history cache keeps them, where it keeps the player
+/// (`stored::kept_record`: the top confirmed, the rest from the file); else as [`record_games`]
+/// reads them, kept as they come. The games, whether they are all there are, and when the top was
+/// last confirmed where it could not be now.
+async fn kept_record_games(
+    client: &Client,
+    server: &HistoryServer,
+    puuid: &str,
+    me: &str,
+    focus: Option<&analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
+) -> Result<(Vec<Game>, bool, Option<i64>), CoreError> {
+    if let Some(keeping) = keeping {
+        let kinds = catalog_kinds(client);
+        let cell = tokio::sync::OnceCell::new();
+        let mut fetch = stored::kept_fetch(server, &cell, client, puuid);
+        if let Some(read) =
+            stored::kept_record(keeping, &kinds, focus, stored::Reach::Server, &mut fetch).await
+        {
+            return read;
+        }
+    }
+    let (games, complete) = record_games(client, server, puuid, me, focus, keeping).await?;
+    Ok((games, complete, None))
 }
 
 /// The games of a player's record, and whether they are all there are: the shard server's pages
@@ -4502,15 +4733,22 @@ async fn record_games(
     puuid: &str,
     me: &str,
     focus: Option<&analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
 ) -> Result<(Vec<Game>, bool), CoreError> {
     let kinds = catalog_kinds(client);
     let mut busy = server.busy(Instant::now());
     if !busy {
         let paged = page_through(
             |begin, count| async move {
-                let answer = server_history(client, server, puuid, begin, count).await;
+                let mut answer =
+                    server_history(client, server, puuid, begin, count, keeping.is_some()).await;
                 if let Some(answer) = &answer {
                     server.note(answer, Instant::now());
+                }
+                // Kept as it comes: the next record of the player reads its top alone.
+                if let (Some(keeping), Some(Ok(page))) = (keeping, answer.as_mut()) {
+                    let more = page.entries.len() as u32 >= count;
+                    keeping.keep_read(begin, page, more).await;
                 }
                 answer
             },
@@ -4527,8 +4765,18 @@ async fn record_games(
         match shard(client).await {
             Some(Ok(shard)) => {
                 let places = 0..analysis::RECENT_GAMES as u32;
-                let fetch = |place| shard_page(server, &shard, puuid, None, place, 1);
-                match record_places(read_places(fetch, places, server).await) {
+                let keep = keeping.is_some();
+                let fetch = |place| shard_page(server, &shard, puuid, None, place, 1, keep);
+                let (places, failure) = read_places(fetch, places, server).await;
+                // The places that came in order from the newest, kept: the next record reads its
+                // top alone, though the server stays busy.
+                if let Some(keeping) = keeping {
+                    let (mut page, ended) = places_page(places.clone());
+                    if !page.entries.is_empty() {
+                        keeping.keep_read(0, &mut page, !ended).await;
+                    }
+                }
+                match record_places((places, failure)) {
                     Ok((games, ended)) if ended || !games.is_empty() => return Ok((games, ended)),
                     Ok(_) => {}
                     Err(error) => debug!(%error, "no single game came either"),
@@ -4575,7 +4823,7 @@ fn record_places(
     let mut games: Vec<Game> = places
         .into_iter()
         .filter_map(|place| match place {
-            Place::Entry(game) => game,
+            Place::Entry(game, _) => game,
             Place::End | Place::Lost => None,
         })
         .collect();
@@ -5864,6 +6112,7 @@ mod tests {
     fn fetched(focus: Option<analysis::Focus>) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner::default(),
                 ranked: None,
                 games: Vec::new(),
@@ -5938,6 +6187,49 @@ mod tests {
             players.get("p"),
             Some(PlayerEntry::Ready(record, _)) if record.focus == aram
         ));
+    }
+
+    /// A record the history cache could not confirm with the server (busy, or no token) is shown
+    /// with what is kept, and asked for again as soon as a failure is; a confirmed one is kept for
+    /// [`PLAYER_TTL`].
+    #[test]
+    fn a_record_the_server_did_not_confirm_is_asked_for_again_as_a_failure_is() {
+        let kinds = analysis::QueueKinds::default();
+        let record = |as_of| {
+            Arc::new(PlayerRecord {
+                as_of,
+                summoner: Summoner::default(),
+                ranked: None,
+                games: Vec::new(),
+                focus: None,
+                complete: true,
+            })
+        };
+        let now = Instant::now();
+        let then = now.checked_sub(FAILED_PLAYER_TTL).unwrap();
+        let mut players = HashMap::from([
+            (
+                "confirmed".to_owned(),
+                PlayerEntry::loaded(record(None), then),
+            ),
+            (
+                "kept".to_owned(),
+                PlayerEntry::loaded(record(Some(1_000)), then),
+            ),
+            (
+                "just".to_owned(),
+                PlayerEntry::loaded(record(Some(1_000)), now),
+            ),
+        ]);
+        assert!(!begin_load(&mut players, "confirmed", None, &kinds, 1));
+        assert!(
+            begin_load(&mut players, "kept", None, &kinds, 2),
+            "unconfirmed, asked again"
+        );
+        assert!(
+            !begin_load(&mut players, "just", None, &kinds, 3),
+            "not before a failure would be"
+        );
     }
 
     /// An answer for an account signed out since removes only its own request's mark.
@@ -6388,6 +6680,7 @@ mod tests {
                 puuid.into(),
                 PlayerEntry::Ready(
                     Arc::new(PlayerRecord {
+                        as_of: None,
                         summoner: Summoner {
                             puuid: puuid.into(),
                             summoner_level: 30,
@@ -6495,6 +6788,7 @@ mod tests {
     fn record(puuid: &str) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner {
                     puuid: puuid.into(),
                     ..Summoner::default()
@@ -6520,6 +6814,7 @@ mod tests {
                     })
                 })
                 .collect(),
+            ..sgp::Page::default()
         }
     }
 
@@ -6827,7 +7122,7 @@ mod tests {
         // The client is not there: its list fails, and the shard's server cannot be found.
         let client = quiet_client(Phase::ChampSelect);
         let server = HistoryServer::new();
-        let refused_list = record_games(&client, &server, "p", "me", None).await;
+        let refused_list = record_games(&client, &server, "p", "me", None, None).await;
         assert!(
             matches!(&refused_list, Ok((games, true)) if games.is_empty()),
             "a list the client refuses leaves the identity alone: {refused_list:?}"
@@ -6835,7 +7130,7 @@ mod tests {
         // The server said it was too busy a moment ago: no page is asked for, and with nothing
         // read the record is an error, so it is asked for again soon.
         server.note(&Err::<(), _>(refused()), Instant::now());
-        let busy = record_games(&client, &server, "p", "me", None).await;
+        let busy = record_games(&client, &server, "p", "me", None, None).await;
         assert!(matches!(&busy, Err(CoreError::Unavailable(_))), "{busy:?}");
         assert_eq!(
             IpcError::from(busy.unwrap_err()).code,
@@ -6877,6 +7172,7 @@ mod tests {
     fn a_record_serves_the_form_it_was_fetched_for_or_one_it_holds_anyway() {
         let kinds = analysis::QueueKinds::new();
         let record = |focus, complete, games: Vec<Game>| PlayerRecord {
+            as_of: None,
             summoner: Summoner::default(),
             ranked: None,
             games,

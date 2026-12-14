@@ -406,7 +406,30 @@ export const en: Record<MessageKey, string> = {
   "history.offlineEmpty": "The client is offline and there is no history cached in this run.",
   "history.offlineMissing":
     "That player is not cached in this run. Connect the client to look them up.",
+  "history.offlineMissingStored":
+    "That player is not saved on this PC. Connect the client to look them up.",
   "history.offlinePartial": "This cache is incomplete. Connect the client to finish reading it.",
+  // History: the history kept on this machine (战绩缓存).
+  "history.offlineStore":
+    "The client is not connected: only players saved on this PC can be opened; looking up a new player needs the client's sign-in credentials.",
+  "history.offlineKept":
+    "Only the newest {n} games are saved on this PC. Connect the client to read on.",
+  "history.staleTopKept":
+    "Could not read the newest games; these are the ones saved on this PC, as of {time}.",
+  "history.asOf": "As of",
+  "history.asOfOffline": "Offline · as of",
+  "history.asOfTitle":
+    "Last checked with the match-history server at {time}; games played since have not been read.",
+  "history.local": "This PC",
+  "history.localTitle":
+    "These games were read from this PC: {n} games in {ms} ms. Checking the newest {check} now.",
+  "history.storedPlayers": "Players saved on this PC",
+  "history.stored.me": "Me",
+  "history.stored.viewed": "Viewed · {time}",
+  "history.stored.met": "Met in a game · {time}",
+  "history.stored.games": "{n} games",
+  "history.stored.all": "all",
+  "history.stored.recent": "newest",
   // History: what the numbers count, custom games, a player rated alone.
   "history.formLabel": "Last {n} · all modes",
   "history.formHint": "How these numbers are counted",
@@ -942,6 +965,8 @@ export const en: Record<MessageKey, string> = {
   "history.notice.staleTop": "Newest games not read",
   "history.notice.clientOnly": "Only the client's 20 cached games",
   "history.notice.offline": "Client not connected, showing the cache",
+  "history.notice.offlineStored": "Client not connected, showing the games saved on this PC",
+  "history.notice.offlineKept": "Only the newest {n} games are saved on this PC",
   "history.notice.newGames": "New games: {n}",
   "history.notice.view": "Show",
   "history.newGame": "New game",
@@ -1032,7 +1057,47 @@ export const en: Record<MessageKey, string> = {
   // Storage: what winer keeps on disk and in memory, and the cleanup (Settings › About).
   "storage.title": "Storage",
   "storage.hint":
-    "What winer keeps on this PC, and the limit of each. Clear cache removes caches, old logs and spent update installers only, never the game settings backups, the settings or your own setups.",
+    "What winer keeps on this PC, and the limit of each. Clear cache removes caches, old logs and spent update installers only, never the history cache, the game settings backups, the settings or your own setups.",
+  // Storage: the history cache (战绩缓存), its switch, cap and clearing.
+  "storage.history.title": "History cache",
+  "storage.history.hint":
+    "Your history and the players you viewed open without the client too; opened again, only the newest games are checked with the match-history server.",
+  "storage.history.switch": "Save history on this PC",
+  "storage.history.offAsk":
+    "Turning it off deletes every game saved on this PC, your own included, and saves none from now on.",
+  "storage.history.offConfirm": "Turn off and delete",
+  "storage.history.off":
+    "Off: no history is saved on this PC; without the client, only what this run read can be shown.",
+  "storage.history.meter": "{used} of {cap} used",
+  "storage.history.me": "My history",
+  "storage.history.viewed": "Players viewed",
+  "storage.history.met": "Players met in games",
+  "storage.history.games": "{n} games",
+  "storage.history.recentGames": "newest {n} games",
+  "storage.history.players": "{n} players",
+  "storage.history.cap": "Limit",
+  "storage.history.capLabel": "History cache limit",
+  "storage.history.clear": "Clear history cache",
+  "storage.history.confirmClear": "Confirm: clear {size}",
+  "storage.history.confirmClearHint":
+    "Click again to delete every game saved on this PC, your own included; it cancels after 4 seconds. Afterwards the client has to read them again.",
+  "storage.history.rule":
+    "Past the limit, players met in games go first, then the players viewed longest ago, your own games last, until it is down to nine tenths of the limit. A finished game never changes, so one saved is never read from the server again.",
+  "storage.history.trimmed":
+    "Deleted {games} games of {players} players for the new limit, freeing {size}; all your own games are still there.",
+  "storage.history.trimmedOwn":
+    "Deleted {games} games of {players} players for the new limit, freeing {size}; some of your own oldest games went too.",
+  "storage.history.cleared": "The history saved on this PC was cleared.",
+  "storage.history.problem.rebuilt":
+    "winer did not exit cleanly last time and the history cache was found damaged, so it was made again; the damaged file was renamed history.db.corrupt and goes at the next start.",
+  "storage.history.problem.newer":
+    "The history cache came from a newer winer: it was renamed history.db.newer and made again; the renamed file goes at the next start.",
+  "storage.history.problem.damaged":
+    "The history cache was damaged while in use: it is not read or written for the rest of this run, and history comes from the server as before. It is checked and made again at the next start.",
+  "storage.history.problem.full":
+    "The disk is full: no more history is saved during this run. What is saved can still be viewed, and history comes from the server as before.",
+  "storage.history.problem.failed":
+    "The history cache file cannot be read or written: it is not used for the rest of this run, and history comes from the server as before.",
   "storage.clear": "Clear cache",
   "storage.loadFailed": "Could not read what winer keeps",
   "storage.files": "{n} files",
@@ -1839,6 +1904,9 @@ export const en: Record<MessageKey, string> = {
   "ability.noGamesHint": "Remakes and games the player was away in do not count. Try another mode.",
   "ability.noServer": "This region has no match-history server winer can read",
   "ability.noServerHint": "The ability card is for Tencent's regions only.",
+  "ability.offline": "Available once the client is connected",
+  "ability.offlineHint":
+    "The ability card reads games from the match-history server one mode at a time; the history saved on this PC is not enough.",
   "ability.noRole": "No role can be read from these games, so there is no chart",
   "ability.tooFew": "{scope}: only {n} games; the chart needs {min}",
   "ability.noSample": "No sample for this mode yet, so there is nothing to compare with",
@@ -2006,6 +2074,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.titles": "titles roast",
   "search.syn.relaunch": "administrator elevated rights wegame",
   "search.syn.cache": "cache clean disk space",
+  "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
   "active.title": "In effect",
   "active.count": "{n} items",

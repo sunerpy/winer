@@ -288,6 +288,7 @@ mod tests {
     fn ready(puuid: &str, at: Option<Instant>) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner {
                     puuid: puuid.into(),
                     ..Summoner::default()

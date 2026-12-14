@@ -32,6 +32,7 @@ const NOW = 1_800_000_000_000;
 
 function summary(puuid: string, wins: number, games: number): PlayerSummary {
   return {
+    asOf: null,
     puuid,
     name: { gameName: puuid, tagLine: "1" },
     level: 30,

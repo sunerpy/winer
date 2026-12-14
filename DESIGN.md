@@ -195,7 +195,20 @@ ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ 
 and 复制群号), under it 支持 winer (a line of help and a ghost GitHub Star ↗ with the GitHub mark, as
 plain as 发布页: no badge, no colour; once the page was opened the help thanks instead), and 诊断: 立即检查 lists
 one line a check (a lamp by status, the check's name, why, and in mono the routes a client lost), and
-复制 copies the report as text, falling back to a read-only text box when the clipboard refuses. 评级
+复制 copies the report as text, falling back to a read-only text box when the clipboard refuses.
+关于's 存储空间 opens with the 战绩缓存 block, under its hint and above the list of what is kept, in an
+`inset` hairline card (radius 6, 12 × 14px padding, 10px between rows): the 13px title over its
+11.5px `fg-subtle` hint with 在本机保存战绩 and its Toggle at the right; then the space used (16px mono)
+over / the cap (`fg-subtle`) and the share in 11px mono at the right; a 6px meter in three parts
+(我的战绩 the accent, 查看过的玩家 the accent at 50%, 对局中遇到的玩家 `fg-subtle` at 55%, all over
+`inset2`), its legend naming each with its size in mono and its games or players, so no colour stands
+alone; 上限 and a small mono Segmented (128 MB · 256 MB · 512 MB · 1 GB · 2 GB) with 清除战绩缓存 at the
+right as a ghost in `danger`, which turns solid 确认清除 <size> for four seconds over a line saying
+what it removes, as 我的方案's delete does; and the eviction rule in 11.5px `fg-subtle`. Turning the
+switch off asks in a line first (取消 · 关掉并删除, danger); a lower cap removes at once and says
+what went in a status line with an `ok` lamp; a file made again, a newer winer's set aside or a
+failure during the run is one line with a `warn` lamp at the block's top. 清理缓存 never touches it,
+and its hint says so. 评级
 holds the rating scheme as radio cards (name, one-line hint, the tiers best to worst; two columns
 from 520px), the custom names as five inputs while 自定义 is chosen, the titles switch, and 评价依据
 in an inset block whose 完整说明 opens the site's rating page (`docs/site/rating.md`). 自动化 › 喊话 shows the scheme by
@@ -369,10 +382,24 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   A teammate's line opens their history with a way back to this game; the overview's recent games
   open on the game clicked. 刷新战绩 (RefreshCw) in the player strip lets the core's copies of the
   player's newest games and record go, then reads them again; it turns while it reads, a read with
-  nothing new says 已是最新. Without a client, the page can search and show players cached during
-  this process, but says plainly that a new lookup needs the client's sign-in credentials. A player
-  seen a moment ago is drawn at once from what was shown, with the filters and the game left
-  selected, and checked for new games behind it.
+  nothing new says 已是最新. A player seen a moment ago is drawn at once from what was shown, with the
+  filters and the game left selected, and checked for new games behind it.
+- **History cache (战绩缓存).** A player the core keeps on disk (`history_store`) is drawn from it at
+  once on first sight too, then confirmed by the newest ten: while that read is out, the list head's
+  pulse lamp is joined by a `本机` mark (HardDrive 11px on `fg/8`, 18px tall), whose tooltip gives the
+  games and the milliseconds. The list head keeps its one-notice rule: a top that could not be
+  confirmed is 没读到最新对局 · 重试 (warning), its tooltip naming 截至 and the time; with no client,
+  未连接客户端，显示本机战绩 (info), or 本机只存了最近 N 场 where the list kept ends before the
+  history. The player strip's right end then carries a neutral Badge before the refresh button:
+  Clock 12px, 截至 (or 离线 · 截至 without a client) and the time in mono (`12-14 21:40`), the
+  rule as its tooltip; it is gone once the top is confirmed. Without a client the page shows the
+  account last connected, nobody else's; refresh is disabled (连接客户端后才能刷新), the ability view
+  is an EmptyState 连接客户端后可用, champions keep their initials and items stay empty. The search
+  then sits behind 查询 whatever the width, and its popover lists 本机保存的玩家 under the field: up
+  to five 44px rows, the 28px initial, the name with its #tag in mono, where it came from (我自己 ·
+  查看过 · 对局中遇到, with the time) in 11px `fg-subtle`, and the games kept with 全部 or 最近 at
+  the right in 11px mono. With a client the list is not shown. A player the cache does not keep
+  says 本机没有保存该玩家的战绩.
 - **Share cards.** 分享这一局 and 分享近期战绩 open one Dialog (lg) whose preview is the PNG itself, with
   the card's options, the text and 复制文字 · 保存图片 · 复制图片 (primary). Three cards, drawn with
   Canvas 2D at 540 logical px and saved at twice that: 个人 (1080×1440), 全场 (1080×1920) and 近期战绩

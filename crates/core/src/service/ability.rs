@@ -147,7 +147,7 @@ pub(super) async fn queue_page(
     count: u32,
 ) -> Result<HistoryPage, CoreError> {
     let (page, more) = history_page(
-        |begin, count| shard_page(server, shard, puuid, Some(queue), begin, count),
+        |begin, count| shard_page(server, shard, puuid, Some(queue), begin, count, false),
         server,
         begin,
         count,

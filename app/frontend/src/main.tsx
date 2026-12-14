@@ -25,6 +25,12 @@ async function backend(): Promise<Backend> {
       // The onboarding prompts show only at rest (`?idle` alone shows the idle overview).
       idle: !details && (Object.keys(onboarding).length > 0 || location.search.includes("idle")),
       setups: true,
+      // `?offline`: no client, the history cache showing what it kept; `?kept`: the cache keeps
+      // the user's history, drawn from it at once and confirmed behind it.
+      offline: new URLSearchParams(window.location.search).has("offline"),
+      kept: ["offline", "kept"].some((flag) =>
+        new URLSearchParams(window.location.search).has(flag),
+      ),
       onboarding,
     });
   }

@@ -107,6 +107,7 @@ const SETTINGS = {
   history: {
     hideCustomGames: true,
     share: { ownName: true, otherNames: false, card: "personal" },
+    store: { enabled: true, capMb: 256 },
   },
   comeback: {
     lines: [],

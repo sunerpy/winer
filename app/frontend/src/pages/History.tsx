@@ -2,8 +2,9 @@
 // filter bar over the list of games beside the selected one. From 932px of content width the page
 // fills the window's height and the two panes scroll on their own; below, one column, where
 // choosing a game swaps the list for it. What was shown is kept for the next visit (historyCache),
-// the filters and the game selected with it.
-import { type ExportFormat, riotId } from "@winer/shared";
+// the filters and the game selected with it. A player the history cache keeps (战绩缓存) is drawn
+// from it at once, and with no client it is what the page shows, as of its last confirmation.
+import { type ExportFormat, type StoredPlayer, riotId } from "@winer/shared";
 import { ChevronLeft, ListFilter } from "lucide-react";
 import {
   type RefObject,
@@ -20,6 +21,7 @@ import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useCatalog, useLive, useSettings, useStore } from "../lib/store";
+import { useAsync } from "../lib/useAsync";
 import { useNow } from "../lib/useNow";
 import { type HistoryOrigin, useShell } from "../shell/navigation";
 import { Button, Card, EmptyState, ErrorNote, Skeleton, Spinner, toast } from "../ui";
@@ -57,6 +59,7 @@ import {
 } from "./history/paging";
 import { PICK_LIMIT, keepShown, pickPage, pickedGames, togglePick } from "./history/picking";
 import { type Found, PlayerStrip } from "./history/PlayerStrip";
+import { clock } from "./history/clock";
 import { regionArgs } from "./history/regions";
 import { useReading } from "./history/reading";
 import { type ExportWords, championRows, exportStem, gamesCsv, gamesJson } from "./history/records";
@@ -97,6 +100,8 @@ interface ViewProps {
   routed?: string;
   viewer: string;
   connected: boolean;
+  /** With no client: the history cache has the account's history, and these players kept. */
+  stored?: StoredPlayer[];
   platformId?: string;
   current: string;
   regions?: string[];
@@ -117,6 +122,7 @@ function HistoryView({
   routed,
   viewer,
   connected,
+  stored,
   platformId,
   current,
   regions,
@@ -180,7 +186,15 @@ function HistoryView({
   const passing = useMemo(() => matcher(filters, scope), [filters, scope]);
 
   const [wanted, setWanted] = useState(perPage);
-  const reading = useReading({ store, puuid, platformId, connected, kept, wanted });
+  const reading = useReading({
+    store,
+    puuid,
+    platformId,
+    connected,
+    stored: stored !== undefined,
+    kept,
+    wanted,
+  });
   const { loaded } = reading;
   const games = loaded.games;
   const shown = useMemo(() => games.filter(passing), [games, passing]);
@@ -486,6 +500,24 @@ function HistoryView({
     .join("；");
 
   const failure = loaded.error ? historyFailure(loaded.error, t) : null;
+  // The history cache's copy: when its top was last confirmed, said where it could not be now.
+  const asOf =
+    loaded.checkedAt !== null && loaded.unconfirmed && (!connected || !loaded.stale)
+      ? clock(loaded.checkedAt, Date.now())
+      : null;
+  const offlineNotice: ListNotice = loaded.partial
+    ? {
+        tone: "info",
+        text: t("history.notice.offlineKept", { n: games.length }),
+        title: t("history.offlineKept", { n: games.length }),
+      }
+    : loaded.checkedAt !== null
+      ? {
+          tone: "info",
+          text: t("history.notice.offlineStored"),
+          title: asOf ? `${t("history.asOfOffline")} ${asOf}` : t("history.offlineStore"),
+        }
+      : { tone: "info", text: t("history.notice.offline"), title: t("history.offline") };
   const notice: ListNotice | null =
     failure && games.length > 0 && !loaded.stale
       ? {
@@ -508,23 +540,34 @@ function HistoryView({
               title: t("history.refreshFailed"),
               action: { label: t("common.retry"), onClick: reading.retry },
             }
-          : loaded.source === "client"
-            ? { tone: "info", text: t("history.notice.clientOnly"), title: t("history.clientOnly") }
-            : !connected
-              ? { tone: "info", text: t("history.notice.offline"), title: t("history.offline") }
-              : marked.size > 0
-                ? {
-                    tone: "info",
-                    text: t("history.notice.newGames", { n: marked.size }),
-                    action: {
-                      label: t("history.notice.view"),
-                      onClick: () => {
-                        setSeen(new Set(fresh));
-                        if (fresh[0] !== undefined) select(fresh[0]);
+          : connected && asOf !== null && games.length > 0
+            ? {
+                tone: "warning",
+                text: t("history.notice.staleTop"),
+                title: t("history.staleTopKept", { time: asOf }),
+                action: { label: t("common.retry"), onClick: refresh },
+              }
+            : loaded.source === "client"
+              ? {
+                  tone: "info",
+                  text: t("history.notice.clientOnly"),
+                  title: t("history.clientOnly"),
+                }
+              : !connected
+                ? offlineNotice
+                : marked.size > 0
+                  ? {
+                      tone: "info",
+                      text: t("history.notice.newGames", { n: marked.size }),
+                      action: {
+                        label: t("history.notice.view"),
+                        onClick: () => {
+                          setSeen(new Set(fresh));
+                          if (fresh[0] !== undefined) select(fresh[0]);
+                        },
                       },
-                    },
-                  }
-                : null;
+                    }
+                  : null;
 
   // The games as the filters leave them into a file in Downloads, the player's own lines.
   const exportGames = async (format: ExportFormat) => {
@@ -598,6 +641,13 @@ function HistoryView({
     [shown.length, games, filters, scope],
   );
   const empty = (() => {
+    // No client, and the history cache does not keep this player.
+    if (!connected && loaded.halted && games.length === 0)
+      return (
+        <EmptyState compact title={t("history.offlineEmpty")}>
+          {stored ? t("history.offlineStore") : t("history.offline")}
+        </EmptyState>
+      );
     if (failure && games.length === 0)
       return <ErrorNote {...failure} retryLabel={t("common.retry")} onRetry={reading.retry} />;
     if (loaded.more && (reading.filling || loaded.loading))
@@ -687,6 +737,12 @@ function HistoryView({
       filling={reading.filling}
       waiting={waiting}
       range={range}
+      local={
+        // While a list drawn from the history cache is confirmed with the server.
+        reading.filling && loaded.stale && loaded.local !== null && connected
+          ? t("history.localTitle", { n: games.length, ms: loaded.local, check: 10 })
+          : null
+      }
       rangeTitle={rangeTitle}
       notice={notice}
       totals={totals}
@@ -721,6 +777,7 @@ function HistoryView({
       viewer={viewer}
       puuid={puuid}
       connected={connected}
+      stored={stored !== undefined}
       platformId={platformId}
       flow={!split}
       shareId={shareId}
@@ -802,6 +859,8 @@ function HistoryView({
         puuid={puuid}
         viewer={viewer}
         connected={connected}
+        stored={stored}
+        asOf={asOf === null ? null : loaded.checkedAt}
         platformId={platformId}
         current={current}
         regions={regions}
@@ -922,8 +981,19 @@ export function HistoryPage({
   const width = useContentWidth(frame);
   const split = width >= SIDE_BY_SIDE;
   const wide = width >= WIDE;
+  // With no client: the account the history cache shows, the last one connected, and the players
+  // it kept most recently shown (the search's 本机保存的玩家).
+  const offline = useAsync(
+    () => store.backend.call("get_offline_history"),
+    [store, connected],
+    !connected,
+  );
+  const kept = connected ? null : (offline.data ?? null);
+  useEffect(() => {
+    if (kept) store.history.adopt(kept.viewer);
+  }, [store, kept]);
   // History: what is drawn belongs to the signed-in account; another one starts the page over.
-  const viewer = me ?? store.history.viewer ?? "";
+  const viewer = me ?? store.history.viewer ?? kept?.viewer ?? "";
   const puuid = requested ?? me ?? (viewer || undefined);
   const cached = Boolean(
     puuid &&
@@ -949,7 +1019,7 @@ export function HistoryPage({
     };
   }, [store, connected, puuid, riotId, platformId, searched, current, asking]);
   const regions = searched ?? (elsewhere?.key === asking ? elsewhere.regions : undefined);
-  const shown = puuid && (connected || cached) ? puuid : undefined;
+  const shown = puuid && (connected || cached || kept) ? puuid : undefined;
   return (
     <div
       ref={frame}
@@ -965,6 +1035,7 @@ export function HistoryPage({
           routed={requested}
           viewer={viewer}
           connected={connected}
+          stored={kept?.players}
           platformId={platformId}
           current={current}
           regions={regions}
@@ -981,6 +1052,7 @@ export function HistoryPage({
           <PlayerStrip
             viewer={viewer}
             connected={connected}
+            stored={kept?.players}
             current={current}
             isMe
             inlineSearch={wide}

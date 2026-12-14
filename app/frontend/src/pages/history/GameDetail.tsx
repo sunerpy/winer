@@ -15,6 +15,7 @@ import { useLanguage, useT } from "../../lib/i18n";
 import { queueShort } from "../../lib/queues";
 import { useCatalog, useSettings, useStore } from "../../lib/store";
 import { Badge, Button, Card, EmptyState, ErrorNote, IconButton, Skeleton, toast } from "../../ui";
+import { clock } from "./clock";
 import { historyFailure } from "./failure";
 import { outcome } from "./look";
 import { Performance } from "./Performance";
@@ -35,14 +36,6 @@ function useSettled<T>(value: T, ms: number): T {
     return () => window.clearTimeout(timer);
   }, [value, ms, settled]);
   return settled;
-}
-
-/** `11-28 21:43`, the year in front for another year's game. */
-function clock(at: number, now: number): string {
-  const date = new Date(at);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const year = date.getFullYear() === new Date(now).getFullYear() ? "" : `${date.getFullYear()}-`;
-  return `${year}${date.getMonth() + 1}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** The meta line's separator: a narrow dot in the UI face. */
@@ -195,6 +188,7 @@ export function GameDetail({
   viewer,
   puuid,
   connected,
+  stored = false,
   platformId,
   flow,
   shareId,
@@ -212,6 +206,8 @@ export function GameDetail({
   /** Whose history: the line picked out and 本局表现's. */
   puuid: string;
   connected: boolean;
+  /** With no client, the history cache keeps whole games: their scoreboards come from it. */
+  stored?: boolean;
   platformId?: string;
   /** One column: the card grows with its content and the page scrolls. */
   flow: boolean;
@@ -231,11 +227,12 @@ export function GameDetail({
   // A finished game never changes: once read, it opens from the cache, at once.
   const settled = useSettled(selected, SETTLE_MS);
   const asked = settled ?? 0;
+  const reachable = connected || stored;
   const detail = useCached(
     settled !== null ? store.history.detail(viewer, settled, platformId) : undefined,
     () => store.backend.call("get_match_detail", { gameId: asked, ...regionArgs(platformId) }),
     (value) => store.history.putDetail(viewer, value, platformId),
-    { refresh: false, deps: [settled, platformId], enabled: connected && settled !== null },
+    { refresh: false, deps: [settled, platformId], enabled: reachable && settled !== null },
   );
   const current =
     selected === null
@@ -278,7 +275,7 @@ export function GameDetail({
     ? "remake"
     : current
       ? "ready"
-      : failed || !connected
+      : failed || !reachable
         ? "unavailable"
         : "waiting";
   const board = (view: MatchDetail) => (
@@ -330,7 +327,7 @@ export function GameDetail({
           <div aria-hidden inert className="pointer-events-none opacity-60">
             {board(previous)}
           </div>
-        ) : !connected ? (
+        ) : !reachable || (failed && !connected) ? (
           <EmptyState compact icon={PlugZap} title={t("history.detailUncached")} />
         ) : failed ? (
           <ErrorNote

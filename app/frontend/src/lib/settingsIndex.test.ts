@@ -40,14 +40,14 @@ describe("settings registry", () => {
       // A row that may be missing says why a jump landed above it.
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
-    // 38 on 自动化, 9 on 工具, 11 on 客户端增强, 19 on 快捷喊话, 1 on 战绩, 26 in the dialog.
+    // 38 on 自动化, 9 on 工具, 11 on 客户端增强, 19 on 快捷喊话, 1 on 战绩, 28 in the dialog.
     expect(Object.fromEntries(countsByPage())).toEqual({
       automation: 38,
       tools: 9,
       plugin: 11,
       comeback: 19,
       history: 1,
-      settings: 26,
+      settings: 28,
     });
   });
 

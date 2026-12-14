@@ -1,7 +1,7 @@
 # Third-party notices
 
-winer is MIT licensed (`LICENSE`). It ships the following third-party component in its binaries,
-under that component's own licence.
+winer is MIT licensed (`LICENSE`). It ships the following third-party components in its binaries,
+each under its own licence.
 
 ## Pengu Loader
 
@@ -31,6 +31,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## SQLite and rusqlite
+
+The history cache (`crates/core/src/history_store.rs`) keeps its file with
+[SQLite](https://sqlite.org/) 3.55.0, compiled into winer from the amalgamation that
+[`libsqlite3-sys`](https://crates.io/crates/libsqlite3-sys) 0.41.0 bundles, through
+[`rusqlite`](https://crates.io/crates/rusqlite) 0.44.0. SQLite is in the public domain
+(<https://sqlite.org/copyright.html>). `rusqlite` and `libsqlite3-sys` are MIT licensed:
+
+```text
+Copyright (c) 2014 The rusqlite developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 ## GitHub mark

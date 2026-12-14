@@ -203,6 +203,13 @@ pub fn typescript() -> String {
         view::StorageLimits,
         view::StorageReport,
         view::CleanupReport,
+        view::StoredKind,
+        view::StoredShare,
+        view::HistoryStoreProblem,
+        view::HistoryStoreReport,
+        view::HistoryTrim,
+        view::StoredPlayer,
+        view::OfflineHistory,
     );
     // The history panel in the client.
     declare!(bridge::PanelHistory, bridge::PanelGame);
@@ -220,6 +227,7 @@ pub fn typescript() -> String {
         view::FormScope,
         view::PlayerStanding,
         settings::HistorySettings,
+        settings::HistoryStoreSettings,
         // Where the share dialog starts.
         settings::ShareDefaults,
         settings::ShareGameCard,

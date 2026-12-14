@@ -12,24 +12,68 @@ use crate::{
     },
 };
 
+/// The client's documents the catalog is built from, each by the name [`from_documents`] reads
+/// it under.
+const DOCUMENTS: [(&str, &str); 7] = [
+    (
+        "champions",
+        "/lol-game-data/assets/v1/champion-summary.json",
+    ),
+    ("items", "/lol-game-data/assets/v1/items.json"),
+    ("spells", "/lol-game-data/assets/v1/summoner-spells.json"),
+    ("perks", "/lol-game-data/assets/v1/perks.json"),
+    ("styles", "/lol-game-data/assets/v1/perkstyles.json"),
+    ("queues", "/lol-game-queues/v1/queues"),
+    ("augments", "/lol-game-data/assets/v1/cherry-augments.json"),
+];
+
 pub async fn load(lcu: &Lcu) -> GameData {
-    async fn fetch<T: DeserializeOwned + Default>(lcu: &Lcu, path: &str) -> T {
+    load_documents(lcu).await.0
+}
+
+/// The catalog and the documents it was built from, as one JSON object: the history cache keeps
+/// them (`history_store`), so the games it holds are named and scored with no client.
+pub async fn load_documents(lcu: &Lcu) -> (GameData, serde_json::Value) {
+    async fn fetch(lcu: &Lcu, path: &str) -> serde_json::Value {
         lcu.get(path).await.unwrap_or_else(|error| {
             tracing::warn!(%error, "game data unavailable");
-            T::default()
+            serde_json::Value::Null
         })
     }
-    let (champions, items, spells, perks, styles, queues, augments) = tokio::join!(
-        fetch::<Vec<ChampionSummary>>(lcu, "/lol-game-data/assets/v1/champion-summary.json"),
-        fetch::<Vec<Item>>(lcu, "/lol-game-data/assets/v1/items.json"),
-        fetch::<Vec<SummonerSpell>>(lcu, "/lol-game-data/assets/v1/summoner-spells.json"),
-        fetch::<Vec<Perk>>(lcu, "/lol-game-data/assets/v1/perks.json"),
-        fetch::<PerkStyles>(lcu, "/lol-game-data/assets/v1/perkstyles.json"),
-        fetch::<Vec<Queue>>(lcu, "/lol-game-queues/v1/queues"),
-        fetch::<Vec<ClientAugment>>(lcu, "/lol-game-data/assets/v1/cherry-augments.json"),
+    let fetched =
+        futures_util::future::join_all(DOCUMENTS.iter().map(|(_, path)| fetch(lcu, path))).await;
+    let documents: serde_json::Map<String, serde_json::Value> = DOCUMENTS
+        .iter()
+        .zip(fetched)
+        .map(|((name, _), value)| ((*name).to_owned(), value))
+        .collect();
+    let documents = serde_json::Value::Object(documents);
+    (from_documents(&documents), documents)
+}
+
+/// The catalog from documents [`load_documents`] read; one missing or not as expected counts as
+/// empty.
+pub fn from_documents(documents: &serde_json::Value) -> GameData {
+    fn read<T: DeserializeOwned + Default>(documents: &serde_json::Value, name: &str) -> T {
+        documents
+            .get(name)
+            .filter(|value| !value.is_null())
+            .and_then(|value| {
+                T::deserialize(value)
+                    .map_err(|error| tracing::warn!(%error, name, "game data unreadable"))
+                    .ok()
+            })
+            .unwrap_or_default()
+    }
+    let mut data = build(
+        read::<Vec<ChampionSummary>>(documents, "champions"),
+        read::<Vec<Item>>(documents, "items"),
+        read::<Vec<SummonerSpell>>(documents, "spells"),
+        read::<Vec<Perk>>(documents, "perks"),
+        read::<PerkStyles>(documents, "styles"),
+        read::<Vec<Queue>>(documents, "queues"),
     );
-    let mut data = build(champions, items, spells, perks, styles, queues);
-    data.augments = augments_of(augments);
+    data.augments = augments_of(read::<Vec<ClientAugment>>(documents, "augments"));
     data
 }
 
@@ -172,6 +216,25 @@ pub fn queue_kind(queue: &Queue) -> GameKind {
 mod tests {
     use super::*;
     use crate::test_support::fixture;
+
+    /// The history cache keeps the documents the catalog is built from: built again from them,
+    /// it is the same catalog, and a document missing leaves its part empty.
+    #[test]
+    fn a_catalog_built_again_from_its_documents_is_the_same() {
+        let documents = serde_json::json!({
+            "champions": fixture::<serde_json::Value>("live/static/champion-summary.json"),
+            "items": fixture::<serde_json::Value>("live/static/items.json"),
+            "queues": fixture::<serde_json::Value>("live/ranked/queues.json"),
+        });
+        let kept: serde_json::Value =
+            serde_json::from_slice(&serde_json::to_vec(&documents).unwrap()).unwrap();
+        let data = from_documents(&kept);
+        assert!(!data.champions.is_empty() && !data.items.is_empty() && !data.queues.is_empty());
+        assert_eq!(data, from_documents(&documents));
+        assert!(data.perks.is_empty() && data.augments.is_empty());
+        let none = from_documents(&serde_json::Value::Null);
+        assert!(none.champions.is_empty() && none.items.is_empty() && none.queues.is_empty());
+    }
 
     #[test]
     fn the_live_catalog_names_champions_the_way_the_client_does() {

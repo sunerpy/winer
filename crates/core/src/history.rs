@@ -1042,6 +1042,7 @@ mod tests {
     /// `games` counted games, `wins` of them won, at a strength of `score`.
     fn summary(games: u32, wins: u32, score: f64) -> PlayerSummary {
         PlayerSummary {
+            as_of: None,
             puuid: "p".into(),
             name: None,
             level: 30,

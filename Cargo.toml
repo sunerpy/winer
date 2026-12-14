@@ -18,6 +18,8 @@ lcu = { path = "crates/lcu" }
 winer-core = { path = "crates/core" }
 
 base64 = "=0.22.1"
+# The history cache (`crates/core/src/history_store.rs`) deflates each game it keeps.
+flate2 = "=1.1.10"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "=0.4.3"
 # `system-proxy` lets a client read the proxy set in Windows' settings, which a GUI app otherwise
@@ -30,6 +32,9 @@ reqwest = { version = "=0.13.4", default-features = false, features = [
   "rustls-no-provider",
   "system-proxy",
 ] }
+# The history cache's file. `bundled` compiles SQLite into winer, so nothing is needed on the
+# user's machine and every install runs the same SQLite; `cache` keeps its prepared statements.
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled", "cache"] }
 rustls = { version = "=0.23.32", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "=0.7.0"
 serde = { version = "=1.0.229", features = ["derive"] }

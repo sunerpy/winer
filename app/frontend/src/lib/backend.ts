@@ -29,6 +29,8 @@ import type {
   GameData,
   General,
   GrantChoice,
+  HistoryStoreReport,
+  HistoryTrim,
   HotkeyStatus,
   IconChange,
   IpcError,
@@ -40,6 +42,7 @@ import type {
   MatchDetail,
   MatchPage,
   Mode,
+  OfflineHistory,
   PageOutcome,
   PlayerProfile,
   PlayerStanding,
@@ -60,6 +63,7 @@ import type {
   Snapshot,
   StarMoment,
   StorageReport,
+  StoredPlayer,
   UpdateStatus,
 } from "@winer/shared";
 
@@ -76,10 +80,14 @@ export interface Commands {
   get_settings: Command<undefined, Settings>;
   set_settings: Command<{ settings: Settings }, Settings>;
   get_game_data: Command<undefined, GameData | null>;
+  /** With no client, what the history cache keeps is the history. */
   get_match_history: Command<
     { puuid: string; begin: number; count: number; platformId?: string },
     MatchPage
   >;
+  /** The newest page of a player the history cache keeps, from it alone and at once (`checkedAt`
+   *  null where it does not keep them): the History page's first sight, read again after. */
+  get_stored_history: Command<{ puuid: string; platformId?: string }, MatchPage>;
   get_match_detail: Command<{ gameId: number; platformId?: string }, MatchDetail>;
   get_augment_details: Command<undefined, AugmentDetail[]>;
   find_player: Command<{ riotId: string; platformId?: string }, PlayerProfile>;
@@ -110,6 +118,16 @@ export interface Commands {
   /** Removes old logs, spent update installers and the caches in memory now, and the WebView's
    *  caches at the next start. */
   clear_caches: Command<undefined, CleanupReport>;
+  // The history cache (战绩缓存).
+  /** Within the cap the settings hold now (a lower one just chosen); answers what went. */
+  trim_history_store: Command<undefined, HistoryTrim>;
+  /** 清除战绩缓存: everything it holds, one's own games too; answers its figures after. */
+  clear_history_store: Command<undefined, HistoryStoreReport>;
+  /** With no client: the account last connected and the players kept most recently shown;
+   *  `null` while a client is connected or nothing is kept. */
+  get_offline_history: Command<undefined, OfflineHistory | null>;
+  /** With no client: the player kept under a Riot ID, as last read. */
+  find_stored_player: Command<{ riotId: string }, StoredPlayer>;
   get_autostart: Command<undefined, boolean>;
   set_autostart: Command<{ enabled: boolean }, boolean>;
   get_update_status: Command<undefined, UpdateStatus>;

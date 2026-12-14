@@ -29,7 +29,7 @@ import {
 import { errorCode } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
-import { type Catalog, useCatalog, useStore } from "../../lib/store";
+import { type Catalog, useCatalog, useLive, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { EmptyState, ErrorNote, Panel, Segmented, Skeleton, onRadioKeys } from "../../ui";
 import { historyFailure } from "../history/failure";
@@ -419,6 +419,8 @@ export function AbilityCard({
   const t = useT();
   const store = useStore();
   const catalog = useCatalog();
+  // It reads the server a mode at a time: what the history cache keeps is not enough for it.
+  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
   // `null` until the core has opened the card on the tab of the player's newest game.
   const [mode, setMode] = useState<AbilityMode | null>(null);
   // `null` for the role the core opens a tab on: the one played most there.
@@ -441,7 +443,7 @@ export function AbilityCard({
         })
         .then((view) => ({ read, view })),
     [store, puuid, platformId, mode, role, read],
-    puuid !== undefined && read !== null && cached === undefined,
+    connected && puuid !== undefined && read !== null && cached === undefined,
   );
   // A late answer for another read, tab or chip than the one now is not this one's: one read
   // before the catalog came again is not kept as one read after.
@@ -504,7 +506,11 @@ export function AbilityCard({
           />
           <RoleChips view={last} role={chip} onRole={setRole} />
         </div>
-        {unsupported ? (
+        {!connected && !drawn ? (
+          <EmptyState compact title={t("ability.offline")}>
+            {t("ability.offlineHint")}
+          </EmptyState>
+        ) : unsupported ? (
           <EmptyState compact title={t("ability.noServer")}>
             {t("ability.noServerHint")}
           </EmptyState>

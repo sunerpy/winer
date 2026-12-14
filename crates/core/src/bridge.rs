@@ -826,6 +826,9 @@ mod tests {
             })
             .collect();
         let page = MatchPage {
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
             puuid: "PUUID-0010".into(),
             begin: 0,
             next: 12,
@@ -907,6 +910,9 @@ mod tests {
             })
             .collect();
         let page = MatchPage {
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
             puuid: "PUUID-0010".into(),
             begin: 0,
             next: 20,

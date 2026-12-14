@@ -92,6 +92,11 @@ const pool = (get: (settings: Settings) => Settings["automation"]["pick"]["champ
   count((settings) => new Set(Object.values(get(settings)).flat()).size);
 
 const whenOn = (parent: MessageKey) => (t: Translate) => t("search.whenOn", { parent: t(parent) });
+
+/** A cap of the history cache as 设置 › 关于 writes it: `256 MB`, `1 GB`. */
+export function capText(capMb: number): string {
+  return capMb >= 1024 ? `${capMb / 1024} GB` : `${capMb} MB`;
+}
 const whenChoice = (parent: MessageKey, choice: MessageKey) => (t: Translate) =>
   t("search.whenChoice", { parent: t(parent), choice: t(choice) });
 
@@ -1044,6 +1049,42 @@ const SPECS = {
     help: "storage.hint",
     synonyms: "search.syn.cache",
     kind: "action",
+  },
+  // 设置 › 关于 › 存储空间 › 战绩缓存
+  "history.store": {
+    label: "storage.history.switch",
+    place: ABOUT,
+    section: "settings.about",
+    group: "storage.history.title",
+    help: "storage.history.hint",
+    synonyms: "search.syn.historyStore",
+    kind: "switch",
+    value: on((settings) => settings.history.store.enabled),
+  },
+  "history.storeCap": {
+    label: "storage.history.capLabel",
+    place: ABOUT,
+    section: "settings.about",
+    group: "storage.history.title",
+    help: "storage.history.rule",
+    synonyms: "search.syn.historyStore",
+    kind: "choice",
+    value: text((settings) => capText(settings.history.store.capMb)),
+    parent: "history.store",
+    shown: (settings) => settings.history.store.enabled,
+    when: whenOn("storage.history.switch"),
+  },
+  "action.clearHistoryStore": {
+    label: "storage.history.clear",
+    place: ABOUT,
+    section: "settings.about",
+    group: "storage.history.title",
+    help: "storage.history.confirmClearHint",
+    synonyms: "search.syn.historyStore",
+    kind: "action",
+    parent: "history.store",
+    shown: (settings) => settings.history.store.enabled,
+    when: whenOn("storage.history.switch"),
   },
   "action.checkUpdate": {
     label: "settings.checkUpdate",

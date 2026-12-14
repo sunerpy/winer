@@ -218,7 +218,13 @@ export type PlayerSummary = { puuid: string, name: RiotId | null, level: number,
 /**
  * The profile is private: rank and history are not shown to others.
  */
-private: boolean, ranked: Ranked, recent: RecentForm, };
+private: boolean, ranked: Ranked, recent: RecentForm, 
+/**
+ * Worked out from what this machine kept (`history_store`) without the server confirming the
+ * newest games now (no client, or the server too busy): when they were last confirmed, epoch
+ * milliseconds. `None` while it is up to date.
+ */
+asOf: number | null, };
 
 export type RecentForm = { 
 /**
@@ -286,7 +292,23 @@ next: number, games: Array<MatchSummary>,
 /**
  * The page came back as full as it was asked of its source, so there may be more.
  */
-hasMore: boolean, source: HistorySource, };
+hasMore: boolean, source: HistorySource, 
+/**
+ * Some of the page came from the history kept on this machine (`history_store`): when the
+ * player's newest games were last confirmed with the server, epoch milliseconds. `None` for a
+ * page read just now, all of it, from the server or the client.
+ */
+checkedAt: number | null, 
+/**
+ * The newest games could not be confirmed now (no client, or the server too busy for them):
+ * newer games than those kept may exist.
+ */
+unconfirmed: boolean, 
+/**
+ * The places kept on this machine end here before the history does, and there is no client
+ * to read on from: `next` is how many there are.
+ */
+partial: boolean, };
 
 export type HistorySource = "server" | "client";
 
@@ -1489,7 +1511,11 @@ updates: DiskUse,
 /**
  * The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
  */
-wegame: DiskUse, memory: MemoryUse, limits: StorageLimits, };
+wegame: DiskUse, 
+/**
+ * The history cache (`history_store`), which a cleanup leaves alone.
+ */
+history: HistoryStoreReport, memory: MemoryUse, limits: StorageLimits, };
 
 export type CleanupReport = { 
 /**
@@ -1501,6 +1527,64 @@ logs: DiskUse, updates: DiskUse,
  * start.
  */
 webviewCache: DiskUse, memory: MemoryUse, };
+
+export type StoredKind = "me" | "viewed" | "met";
+
+export type StoredShare = { 
+/**
+ * Its part of the file, the games it alone keeps and its share of the rest.
+ */
+bytes: number, players: number, 
+/**
+ * Places kept in its players' lists.
+ */
+games: number, 
+/**
+ * Every list of the kind goes back to the start of its player's history.
+ */
+complete: boolean, };
+
+export type HistoryStoreProblem = "rebuilt" | "newer" | "damaged" | "full" | "failed";
+
+export type HistoryStoreReport = { 
+/**
+ * 在本机保存战绩.
+ */
+enabled: boolean, 
+/**
+ * The pages of the file in use, as SQLite counts them.
+ */
+bytes: number, 
+/**
+ * The cap the user chose.
+ */
+capBytes: number, me: StoredShare, viewed: StoredShare, met: StoredShare, problem: HistoryStoreProblem | null, };
+
+export type HistoryTrim = { players: number, games: number, bytes: number, 
+/**
+ * Some of the user's own oldest games went too.
+ */
+own: boolean, };
+
+export type StoredPlayer = { puuid: string, 
+/**
+ * The region the player was kept for, where it is not the account's own.
+ */
+platformId: string | null, name: RiotId | null, iconId: number, kind: StoredKind, 
+/**
+ * Places kept.
+ */
+games: number, 
+/**
+ * The list goes back to the start of the player's history.
+ */
+complete: boolean, 
+/**
+ * When the player was last shown, epoch milliseconds.
+ */
+usedAt: number, };
+
+export type OfflineHistory = { viewer: string, platformId: string, players: Array<StoredPlayer>, };
 
 export type PanelHistory = { puuid: string, 
 /**
@@ -1585,7 +1669,21 @@ hideCustomGames: boolean,
 /**
  * Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
  */
-share: ShareDefaults, };
+share: ShareDefaults, 
+/**
+ * The history kept on this machine (设置 › 关于 › 存储空间 › 战绩缓存, `history_store`).
+ */
+store: HistoryStoreSettings, };
+
+export type HistoryStoreSettings = { 
+/**
+ * 在本机保存战绩. On by default (the owner's choice, 2026-12-14); off, the file is removed.
+ */
+enabled: boolean, 
+/**
+ * 上限, in MB: one of [`HistoryStoreSettings::CAPS`].
+ */
+capMb: number, };
 
 export type ShareDefaults = { 
 /**

@@ -53,17 +53,30 @@ card or export.
 | The window's WebView data                                           | `%LOCALAPPDATA%\app.winer.desktop\EBWebView`                                          | its page cache 32 MB at most; the rest are components WebView2 downloads and updates itself                                                                                                                                                                                                                                                                                                                         |
 | The WeGame login window's web data (its login cookies included)     | `%LOCALAPPDATA%\app.winer.desktop\wegame`                                             | only once the experimental WeGame career figures are on; its login cookies kept 30 days from WeGame's last renewal; kept until you log out or turn the feature off, then deleted (when its files are in use, at winer's next start, and never used again before that); **Clear cache** leaves it                                                                                                                    |
 | Update installers                                                   | folders starting `winer-` and containing `-updater-` in the system's temporary folder | removed when winer next starts after the update                                                                                                                                                                                                                                                                                                                                                                     |
+| History cache                                                       | `%LOCALAPPDATA%\app.winer.desktop\history`                                            | on by default, 256 MB at most by default (128 MB to 2 GB to choose from); past that the players met in games go first, then those viewed longest ago, your own last; change the limit, turn it off (which deletes it) or clear it in **Settings › About › Storage**; **Clear cache** leaves it                                                                                                                      |
 
 Logs are kept by day (UTC dates). winer checks them when it starts and once a day while it runs, and
 removes the files past those limits.
 
+The **history cache** holds the games of yours, of the players you viewed and of the players you
+met in the same game (those whose history champ select, the game or the lobby read): each game with
+its ten players' Riot IDs, champions and figures, plus those players' profiles and ranks, and the
+client's tables of champion, item and queue names. It lets history open without the client and
+spares reading a game from the match-history server twice. It holds no sign-in credentials or
+tokens and is uploaded nowhere; it is kept apart by signed-in account, and another account never
+sees it. Anyone else using the PC can read those Riot IDs and games in that folder; if you would
+rather not keep them, turn it off, which deletes the file at once. Uninstalling winer with "Delete
+the application data" ticked removes the whole `%LOCALAPPDATA%\app.winer.desktop` with it.
+
 While it runs, winer also caches icons, match history, players and builds in memory: pictures 32 MB
 at most, everything else a number of entries at most. What goes unused for a while is let go on a
-schedule, and all of it goes when winer quits.
+schedule. Those caches in memory all go when winer quits; the history cache above is on disk and
+stays.
 
 **Storage** in **Settings › About** lists how large each of these is and its limit. **Clear cache**
 removes old logs, update installers and the caches in memory, and clears the WebView's cache the next
-time winer starts; the settings, your own setups, the game settings backups and the WeGame login stay.
+time winer starts; the history cache, the settings, your own setups, the game settings backups and
+the WeGame login stay. The history cache has its own **Clear history cache** beside it.
 
 The new-features introduction's words and pictures come with winer: opening it reads nothing from
 the network. **GitHub Star** in **Settings › About** and **Star it on GitHub** in the Star invitation

@@ -66,6 +66,7 @@ against the public key built into it.
 
 First choose **Turn off the in-client features** on the **In-client** page, which removes the plugin
 and the `version.dll` link winer created; then uninstall winer from Windows **Settings › Apps ›
-Installed apps**. Settings live in `%APPDATA%\app.winer.desktop\settings.json`, and the logs and the
-Pengu Loader winer ships in `%LOCALAPPDATA%\app.winer.desktop`; delete them by hand if you no longer
-need them.
+Installed apps**. Settings live in `%APPDATA%\app.winer.desktop\settings.json`, and the logs, the
+history cache and the Pengu Loader winer ships in `%LOCALAPPDATA%\app.winer.desktop`. Ticking "Delete
+the application data" while uninstalling removes both folders; otherwise delete them by hand if you
+no longer need them.

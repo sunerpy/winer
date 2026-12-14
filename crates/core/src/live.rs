@@ -726,6 +726,7 @@ mod tests {
                 ..RecentForm::default()
             };
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: None,
                 level: 1,
@@ -797,6 +798,7 @@ mod tests {
         // "worst"; graded, both earn the same grade.
         let stats = |puuid: &str| {
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: None,
                 level: 1,
@@ -843,6 +845,7 @@ mod tests {
 
     fn ready(puuid: &str, wins: u32) -> PlayerStats {
         PlayerStats::Ready(Box::new(PlayerSummary {
+            as_of: None,
             puuid: puuid.into(),
             name: Some(RiotId {
                 game_name: format!("{puuid}-summoner"),
@@ -1073,6 +1076,7 @@ mod tests {
             .collect();
         move |puuid: &str| {
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: None,
                 level: 1,
