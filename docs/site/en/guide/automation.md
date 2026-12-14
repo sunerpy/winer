@@ -320,11 +320,19 @@ A live preview shows what one press types, with your own recent form.
 
 ## Bench
 
-- **Take wishlist champions**: in ARAM and Hextech ARAM, takes a bench champion that ranks above the
-  one you hold on the wishlist, at once and without the cooldown. The **Wishlist** holds up to 20
-  champions, the earlier the better; while you hold a champion that is not on it, any wishlist
-  champion is better. A swap counts only once the session shows the champion in your hand; until
-  then it is tried again, a few times at once and then every half second, for 12 seconds at most:
-  while a bench champion is on its cooldown, the client answers OK and moves nothing. Nothing is taken before you are
-  dealt a champion; once you change the one you hold yourself (a reroll, a bench click in winer or
-  the client, a trade), winer takes no more wishlist champions for the rest of that champ select.
+- **Take wishlist champions**: in ARAM and Hextech ARAM, winer watches the bench from the start of
+  champ select and takes a champion that ranks above the one you hold on the wishlist; a better one
+  coming meanwhile takes its place, and when someone else takes it, the next goes at once. The
+  **Wishlist** holds up to 20 champions, the earlier the better; while you hold a champion that is
+  not on it, any wishlist champion is better.
+  - Cooldowns: a champion just put on the bench or swapped off it, and you after a swap of your own,
+    wait 3 s; with champion cards, a teammate's card stays theirs while the cards are revealed, and
+    the bench is held 3 s more after that (Riot's rules, not measured on the Chinese servers).
+    Meanwhile the client answers OK and moves nothing, so winer times its requests: one a second
+    before, every 0.15 s for 1.5 s as the cooldown ends, then every half second; a swap counts once
+    the session shows the champion in your hand. At most 40 requests a champion and 100 a champ
+    select, none as the phase ends.
+  - Your choice wins: nothing is taken before you are dealt a champion; once you change the one you
+    hold yourself (a reroll, a bench click in winer or the client, a trade), winer takes no more
+    wishlist champions for the rest of that champ select. With champion cards, switching between
+    your own cards while they are revealed does not count.

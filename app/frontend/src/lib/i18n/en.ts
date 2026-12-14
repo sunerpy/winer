@@ -147,7 +147,7 @@ export const en: Record<MessageKey, string> = {
   "auto.section.bench": "Bench",
   "auto.bench": "Take wishlist champions",
   "auto.benchHint":
-    "Swaps the moment a champion higher on the wishlist reaches the bench, without the cooldown.",
+    "Watches the bench from the start of champ select and takes a champion higher on the wishlist as its cooldown ends.",
   "auto.wishlist": "Wishlist",
   "auto.wishlistHint": "Higher comes first; anything on the list beats a champion that is not.",
   "auto.poolAny": "Any",
@@ -229,7 +229,7 @@ export const en: Record<MessageKey, string> = {
     "Read from recent games: at least two lately on one team together. It can be wrong.",
   "live.statsFailed": "Stats unavailable",
   "live.bench": "Bench",
-  "live.benchHint": "Click to swap at once; no cooldown.",
+  "live.benchHint": "Click to swap; still on its cooldown, winer keeps trying until it comes free.",
   "live.swap": "Take {champion}",
   "live.reroll": "Reroll ({n} left)",
   "live.wished": "On the wishlist",
@@ -659,7 +659,7 @@ export const en: Record<MessageKey, string> = {
   "plugin.hidePromotions": "Hide home-page promotions",
   "plugin.benchNoCooldown": "Instant bench swaps in the client",
   "plugin.benchNoCooldownHint":
-    "ARAM and Hextech ARAM only, the modes with a bench: a click on a bench champion in the client swaps it in at once, without the cooldown. winer must be running.",
+    "ARAM and Hextech ARAM only, the modes with a bench: a click on a bench champion in the client swaps it in; still on its cooldown, winer keeps trying until it comes free. winer must be running.",
   "plugin.hidePromotionsHint":
     "Hides the esports pop-up and puts a short note in place of the news and events on the client's home page; “Show for now” on the note brings them back until the client restarts.",
   "plugin.dir": "Pengu Loader folder",

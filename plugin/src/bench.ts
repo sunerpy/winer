@@ -1,7 +1,8 @@
 // ARAM's bench in the client's champ select: the client greys a bench champion out for a few
 // seconds after it lands there and ignores clicks meanwhile. With the setting on, the cooldown
 // class and mask come off, and a click on a bench champion is carried out by winer at once
-// (`POST /lol-champ-select/v1/session/bench/swap/{id}`, which does not wait out the cooldown).
+// (`POST /lol-champ-select/v1/session/bench/swap/{id}`). The client answers it OK and moves nothing
+// while the champion is held, so winer follows the request up until it lands (`crates/core/src/bench.rs`).
 // Selectors are the client's own class names and change between patches: a miss leaves the
 // client's own behaviour alone.
 export const BENCH_SELECTOR = ".bench-container";

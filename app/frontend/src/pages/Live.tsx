@@ -112,7 +112,7 @@ function BanRow({ label, ids }: { label: string; ids: number[] }) {
   );
 }
 
-/** ARAM's bench: every champion is a button that swaps at once, cooldown or not. */
+/** ARAM's bench: every champion is a button; winer keeps asking for it until its cooldown lets it go. */
 function Bench({ view }: { view: ChampSelectView }) {
   const t = useT();
   const store = useStore();

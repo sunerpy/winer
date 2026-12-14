@@ -6,6 +6,7 @@ pub mod analysis;
 pub mod augments;
 pub mod automation;
 pub mod backup;
+pub mod bench;
 pub mod bindings;
 pub mod bridge;
 pub mod builds;

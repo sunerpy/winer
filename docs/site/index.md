@@ -61,7 +61,7 @@ home:
             status: experimental
             link: /guide/live#选人快捷语
           - title: 大乱斗备选席
-            body: 点一下立刻换成备选席上的英雄，不等冷却；设好心愿英雄后自动换。
+            body: 点一下换成备选席上的英雄，冷却一过就换上；设好心愿英雄后自动换。
             status: available
             link: /guide/live#大乱斗的备选席
           - title: 配装推荐

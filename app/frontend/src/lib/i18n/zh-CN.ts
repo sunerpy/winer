@@ -142,7 +142,7 @@ export const zhCN = {
   "auto.reset": "恢复默认",
   "auto.section.bench": "备选席",
   "auto.bench": "自动换心愿英雄",
-  "auto.benchHint": "备选席出现比手上更靠前的心愿英雄时立刻换，不等冷却。",
+  "auto.benchHint": "从进入英雄选择起盯着备选席，出现比手上更靠前的心愿英雄，冷却一过就换过来。",
   "auto.wishlist": "心愿英雄",
   "auto.wishlistHint": "越靠前越优先；手上的英雄不在名单里时，名单上的都算更好。",
   "auto.poolAny": "通用",
@@ -222,7 +222,7 @@ export const zhCN = {
   "live.premadeInferredHint": "根据近期战绩推断：两人最近一起同队至少 2 局，可能不准",
   "live.statsFailed": "战绩读取失败",
   "live.bench": "备选席",
-  "live.benchHint": "点一下就换，不用等冷却。",
+  "live.benchHint": "点一下就换；还在冷却时 winer 接着试，冷却一过就换上。",
   "live.swap": "换成 {champion}",
   "live.reroll": "重随（剩 {n} 次）",
   "live.wished": "心愿英雄",
@@ -632,7 +632,7 @@ export const zhCN = {
   "plugin.hidePromotions": "隐藏首页推广",
   "plugin.benchNoCooldown": "在客户端里秒换备选席英雄",
   "plugin.benchNoCooldownHint":
-    "只在极地大乱斗和海克斯大乱斗（有备选席的模式）里起作用：在客户端里点备选席的英雄会立刻换上，不用等冷却。需要 winer 在运行。",
+    "只在极地大乱斗和海克斯大乱斗（有备选席的模式）里起作用：在客户端里点备选席的英雄就会换上，还在冷却时 winer 接着试，冷却一过就换过来。需要 winer 在运行。",
   "plugin.hidePromotionsHint":
     "隐藏赛事弹窗，并把客户端首页的资讯和活动换成一张说明卡片；点卡片上的“暂时显示”可以恢复显示，客户端重启后再次隐藏。",
   "plugin.dir": "Pengu Loader 目录",

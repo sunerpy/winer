@@ -269,7 +269,7 @@ position swaps, send nothing.
 ## ARAM bench
 
 In ARAM and Hextech ARAM the champions on the bench are listed at the top of the page: choose one
-and you swap at once, without the client's cooldown. While rerolls remain, **Reroll** sits on the
+and you swap; while it is still on its cooldown, winer keeps trying until it comes free. While rerolls remain, **Reroll** sits on the
 right. With a wishlist set in **Automation › Bench**, a wishlist champion that ranks above the one
 you hold is taken by itself, until you change your champion yourself; wishlist champions carry a
 star.

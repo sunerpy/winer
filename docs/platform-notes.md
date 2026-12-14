@@ -661,9 +661,15 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   8 and 9 s into champ select, winer's automatic swap answered OK four times over 2 s and the
   session read back showed the champion still on the bench and the old one in hand; the second
   time the owner's own click on the same champion, 0.7 s after winer gave up, took it at once. It
-  fits the bench's cooldown (above) holding the swap back on the server. From the next build an
-  automatic swap keeps trying every half second for 12 s. How long the cooldown lasts is not
-  measured; the owner's clicks on a champion often came several in a row (2026-12-09).
+  fits the bench's cooldown (above) holding the swap back on the server. How long the cooldown
+  lasts is not measured; the owner's clicks on a champion often came several in a row
+  (2026-12-09). Riot's rules (patch 14.13 notes, the League wiki): a champion new on the bench or
+  swapped off it is held 3 s; with champion cards (`allowSubsetChampionPicks`) a teammate's card
+  stays theirs while the cards are revealed and the whole bench is held 3 s once finalization
+  begins; a player who swapped waits 3 s. `crates/core/src/bench.rs` times its requests on those
+  rules, and its log lines (`bench: phase`, `bench: on`, `bench: try ok`, `bench: swap landed`,
+  with the milliseconds since champ select opened and since the champion came) are there to
+  measure them on the Chinese servers.
 - **Pengu Loader 1.2.0-dev (`+dab9d75`) activates through IFEO**, measured on windows-local
   (elevated) on 2026-10-07: `Pengu Loader.exe --install` exits 0 and writes
   `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\LeagueClientUx.exe`

@@ -128,6 +128,9 @@ pub struct ChampSelectSession {
     pub timer: Timer,
     pub bench_enabled: bool,
     pub bench_champions: Vec<BenchChampion>,
+    /// Champion cards (ARAM since Riot's 25.13): each player picks one of their own cards while
+    /// they are revealed, the others going to the bench (`bench`).
+    pub allow_subset_champion_picks: bool,
     pub allow_rerolling: bool,
     pub rerolls_remaining: i64,
     /// Champion trades (交换) with the teammates: one for each teammate's cell, its id changing as
