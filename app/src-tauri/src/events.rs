@@ -21,6 +21,9 @@ pub(crate) const RESYNC: &str = "winer://resync";
 pub(crate) const UPDATE: &str = "winer://update";
 /// A new [`winer_core::view::HotkeyStatus`].
 pub(crate) const HOTKEY: &str = "winer://hotkey";
+/// The [`winer_core::plugin::PluginStatus`] once the set-up on a client's connection is done: the
+/// window read it as the connection came, possibly before the set-up ended.
+pub(crate) const PLUGIN: &str = "winer://plugin";
 
 /// Whether this run has told the window that another program launches the client.
 static FOREIGN_TOLD: AtomicBool = AtomicBool::new(false);
@@ -157,7 +160,13 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
                 let outcome = {
                     let (app, service, bridge) = (app.clone(), service.clone(), bridge.clone());
                     tauri::async_runtime::spawn_blocking(move || {
-                        plugin_host::refresh(&service, &bridge, &app.state::<plugin_host::Host>())
+                        let host = app.state::<plugin_host::Host>();
+                        let outcome = plugin_host::refresh(&service, &bridge, &host);
+                        let status = plugin_host::status(&service, &bridge, &host);
+                        if let Err(error) = app.emit(PLUGIN, &status) {
+                            warn!(%error, "the plugin's status did not reach the window");
+                        }
+                        outcome
                     })
                     .await
                     .unwrap_or_default()

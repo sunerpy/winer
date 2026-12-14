@@ -8,6 +8,7 @@ import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Badge, Button, Card, Input, Lamp, Panel, Row, Skeleton, Toggle, toast } from "../ui";
 import { PageBody, useRelaunch } from "./common";
+import { RelatedLine } from "./related";
 
 /** Only an administrator can link the loader into the client: why, and the restart that does it. */
 function ElevationNote() {
@@ -156,7 +157,7 @@ function StatusPanel({
             : t("plugin.disconnected")}
         </span>
       </Row>
-      <div className="flex flex-wrap items-center gap-2 pt-3">
+      <div data-setting="plugin.auto" className="flex flex-wrap items-center gap-2 pt-3">
         {auto ? (
           <>
             <Button
@@ -204,28 +205,50 @@ function FeaturesPanel() {
 
   return (
     <Panel eyebrow={t("plugin.features")} className="col-span-12">
-      <Row label={t("plugin.teamPanel")} help={t("plugin.teamPanelHint")} spot="plugin.teamPanel">
+      <Row
+        label={t("plugin.teamPanel")}
+        help={t("plugin.teamPanelHint")}
+        spot="plugin.teamPanel"
+        setting="plugin.teamPanel"
+      >
         <Toggle
           checked={plugin.teamPanel}
           onChange={(teamPanel) => save((value) => ({ ...value, teamPanel }))}
           label={t("plugin.teamPanel")}
         />
       </Row>
-      <Row label={t("plugin.benchNoCooldown")} help={t("plugin.benchNoCooldownHint")}>
+      <Row
+        setting="plugin.benchNoCooldown"
+        label={t("plugin.benchNoCooldown")}
+        help={
+          <>
+            {t("plugin.benchNoCooldownHint")}
+            <RelatedLine lead="related.benchWishlist" target="automation.bench" className="mt-1" />
+          </>
+        }
+      >
         <Toggle
           checked={plugin.benchNoCooldown}
           onChange={(benchNoCooldown) => save((value) => ({ ...value, benchNoCooldown }))}
           label={t("plugin.benchNoCooldown")}
         />
       </Row>
-      <Row label={t("social.pluginFriends")} help={t("social.pluginFriendsHint")}>
+      <Row
+        setting="plugin.friendStatus"
+        label={t("social.pluginFriends")}
+        help={t("social.pluginFriendsHint")}
+      >
         <Toggle
           checked={plugin.friendStatus}
           onChange={(friendStatus) => save((value) => ({ ...value, friendStatus }))}
           label={t("social.pluginFriends")}
         />
       </Row>
-      <Row label={t("social.pluginLobby")} help={t("social.pluginLobbyHint")}>
+      <Row
+        setting="plugin.lobbyPanel"
+        label={t("social.pluginLobby")}
+        help={t("social.pluginLobbyHint")}
+      >
         <Toggle
           checked={plugin.lobbyPanel}
           onChange={(lobbyPanel) => save((value) => ({ ...value, lobbyPanel }))}
@@ -233,14 +256,22 @@ function FeaturesPanel() {
         />
       </Row>
       {/* The history panel in the client. */}
-      <Row label={t("overlay.historyInClient")} help={t("overlay.historyInClientHint")}>
+      <Row
+        setting="plugin.historyInClient"
+        label={t("overlay.historyInClient")}
+        help={t("overlay.historyInClientHint")}
+      >
         <Toggle
           checked={plugin.historyInClient}
           onChange={(historyInClient) => save((value) => ({ ...value, historyInClient }))}
           label={t("overlay.historyInClient")}
         />
       </Row>
-      <Row label={t("overlay.loadoutPanel")} help={t("overlay.loadoutPanelHint")}>
+      <Row
+        setting="plugin.loadoutPanel"
+        label={t("overlay.loadoutPanel")}
+        help={t("overlay.loadoutPanelHint")}
+      >
         <Toggle
           checked={plugin.loadoutPanel}
           onChange={(loadoutPanel) => save((value) => ({ ...value, loadoutPanel }))}
@@ -249,6 +280,7 @@ function FeaturesPanel() {
       </Row>
       {/* The panel's own: off with it. */}
       <Row
+        setting="plugin.loadoutPanelOpen"
         label={t("overlay.loadoutPanelOpen")}
         help={t("overlay.loadoutPanelOpenHint")}
         className="pl-6"
@@ -260,7 +292,11 @@ function FeaturesPanel() {
           label={t("overlay.loadoutPanelOpen")}
         />
       </Row>
-      <Row label={t("plugin.hidePromotions")} help={t("plugin.hidePromotionsHint")}>
+      <Row
+        setting="plugin.hidePromotions"
+        label={t("plugin.hidePromotions")}
+        help={t("plugin.hidePromotionsHint")}
+      >
         <Toggle
           checked={plugin.hidePromotions}
           onChange={(hidePromotions) => save((value) => ({ ...value, hidePromotions }))}
@@ -268,6 +304,7 @@ function FeaturesPanel() {
         />
       </Row>
       <Row
+        setting="plugin.penguIfeo"
         label={
           <span className="inline-flex items-center gap-2">
             {t("plugin.penguIfeo")}
@@ -282,7 +319,12 @@ function FeaturesPanel() {
           label={t("plugin.penguIfeo")}
         />
       </Row>
-      <Row label={t("plugin.dir")} help={t("plugin.dirHint")} htmlFor="loader-dir">
+      <Row
+        setting="plugin.loaderDir"
+        label={t("plugin.dir")}
+        help={t("plugin.dirHint")}
+        htmlFor="loader-dir"
+      >
         <Input
           id="loader-dir"
           value={dir}

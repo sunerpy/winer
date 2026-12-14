@@ -1,7 +1,44 @@
-// The 28px line under the content: where the client connection stands, and the shortcuts.
+// The 28px line under the content: where the client connection stands, how many features are in
+// effect and how many need attention (a way back to 概览 › 正在生效), and the shortcuts.
+import { TriangleAlert, Zap } from "lucide-react";
+
+import { inEffectRows, needingAttention, useActiveFeatures } from "../lib/activeFeatures";
 import { useT } from "../lib/i18n";
 import { useLive } from "../lib/store";
 import { Lamp } from "../ui";
+import { useShell } from "./navigation";
+
+/** 「N 项生效 · M 项需处理」, the second part in the warning tone; N counts 正在生效's rows (the
+ *  features acting for the player), not its shortcut and online chips. Nothing while neither has
+ *  anything to say. */
+function ActiveReadout() {
+  const t = useT();
+  const { navigate } = useShell();
+  const features = useActiveFeatures();
+  const active = inEffectRows(features).length;
+  const attention = needingAttention(features).length;
+  if (active === 0 && attention === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => navigate({ page: "overview" }, "overview.active")}
+      title={t("status.activeTitle")}
+      className="mono inline-flex h-5 shrink-0 items-center gap-1.5 rounded-4 px-1.5 text-[11px] text-fg-muted transition-colors duration-150 hover-wash"
+    >
+      <Zap size={11} strokeWidth={2} aria-hidden />
+      {active > 0 && t("status.active", { n: active })}
+      {attention > 0 && (
+        <>
+          {active > 0 && <span aria-hidden>·</span>}
+          <span className="inline-flex items-center gap-[3px] text-warning">
+            <TriangleAlert size={11} strokeWidth={2} aria-hidden />
+            {t("status.attention", { n: attention })}
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
 
 export function StatusBar() {
   const t = useT();
@@ -30,7 +67,16 @@ export function StatusBar() {
           <span>{t(`phase.${phase}`)}</span>
         </>
       )}
-      <span className="ml-auto hidden lg:inline">{t("status.shortcuts")}</span>
+      {/* The readout stays whole; the shortcuts give way first, cut short with an ellipsis, and
+          Ctrl K's note shows only from xl (the title bar says it at every width). */}
+      <span className="ml-auto flex min-w-0 items-center gap-2">
+        <ActiveReadout />
+        <span className="hidden shrink-0 xl:inline">{t("status.search")}</span>
+        <span aria-hidden className="hidden shrink-0 xl:inline">
+          ·
+        </span>
+        <span className="hidden min-w-0 truncate lg:inline">{t("status.shortcuts")}</span>
+      </span>
     </footer>
   );
 }

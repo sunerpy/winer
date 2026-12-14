@@ -65,6 +65,8 @@ function Shell({
         setRoute(next);
       },
       openSettings: () => undefined,
+      reveal: () => undefined,
+      openSearch: () => undefined,
     }),
     [route, routes],
   );

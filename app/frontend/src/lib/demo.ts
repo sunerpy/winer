@@ -1013,7 +1013,7 @@ export function demoLobby(): LobbyView {
   };
 }
 
-const DEFAULT_SETTINGS: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: "hextech",
     accent: "default",
@@ -1813,5 +1813,7 @@ export function demoBackend({
       hotkeyListeners.add(handler);
       return () => hotkeyListeners.delete(handler);
     },
+    // The demo's loader is set up already: nothing to announce.
+    onPlugin: () => () => undefined,
   };
 }

@@ -11,6 +11,7 @@ import {
 import { createContext, useContext } from "react";
 
 import type { MessageKey } from "../lib/i18n";
+import type { SettingId } from "../lib/settingsIndex";
 
 export type Page = "overview" | "live" | "history" | "automation" | "tools" | "plugin" | "comeback";
 
@@ -31,8 +32,9 @@ export interface HistoryOrigin {
 }
 
 /** Where the window is. History can be opened on someone else's games; the Quick chat page on
- *  one of its tabs. */
-export type Route =
+ *  one of its tabs. `jump` counts the jumps to a setting (`ShellApi.reveal`): a page already open
+ *  puts back what hides its rows (自动化's 按模式查看, the Quick chat page's tab) when it changes. */
+export type Route = (
   | { page: Exclude<Page, "history" | "comeback"> }
   | { page: "comeback"; tab?: ComebackTab }
   | {
@@ -49,7 +51,12 @@ export type Route =
       gameId?: number;
       /** Opened from a scoreboard: the history to go back to. Only that way in sets it. */
       from?: HistoryOrigin;
-    };
+    }
+) & { jump?: number };
+
+/** Where a link to a setting goes: its row (`lib/settingsIndex.ts`), or a whole page when no one
+ *  row is the answer. */
+export type JumpTarget = SettingId | Page;
 
 export type SettingsSection =
   | "appearance"
@@ -98,6 +105,13 @@ export interface ShellApi {
    *  (`spotlight.ts`). */
   navigate: (route: Route, spot?: string) => void;
   openSettings: (section?: SettingsSection, spot?: string) => void;
+  /** Goes to a setting's row and lights it up, the focus on its control (never changing it): the
+   *  page or the settings section first, what hides the row put back, a parent row where the row
+   *  itself is not drawn, and the page alone (with a word why) where the client must be connected.
+   *  A whole page just opens. */
+  reveal: (target: JumpTarget) => void;
+  /** Opens the settings search (Ctrl K). */
+  openSearch: () => void;
 }
 
 export const ShellContext = createContext<ShellApi | null>(null);

@@ -142,6 +142,7 @@ function fakeBackend(answers: Partial<Record<string, unknown>> = {}) {
     onResync: () => () => undefined,
     onUpdate: () => () => undefined,
     onHotkey: () => () => undefined,
+    onPlugin: () => () => undefined,
   };
   return { backend, calls, emit: (event: Event) => emit(event) };
 }

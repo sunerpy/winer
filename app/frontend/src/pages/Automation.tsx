@@ -9,7 +9,7 @@ import type {
   Scopes,
 } from "@winer/shared";
 import { TriangleAlert } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { ChampionList, ChampionPoolEditor } from "../game/ChampionPoolEditor";
 import { errorMessage } from "../lib/backend";
@@ -34,6 +34,7 @@ import {
 } from "../ui";
 import { ItemSetsPanel, LoadoutPanel } from "./automation/LoadoutRules";
 import { GameRightsNote, PageBody } from "./common";
+import { RelatedLine } from "./related";
 import { CalloutHotkeyRow } from "./settings/HotkeyRow";
 
 const WISHLIST_LIMIT = 20;
@@ -93,7 +94,7 @@ function ScopeRow({
       ? t("auto.scopeNone")
       : t("auto.scopeSome");
   return (
-    <Row label={t("auto.scope")} help={help}>
+    <Row label={t("auto.scope")} help={help} setting={`automation.${rule}.modes`}>
       <div role="group" aria-label={t("auto.scope")} className="flex flex-wrap justify-end gap-1">
         {APPLICABLE[rule].map((mode) => {
           const on = modes.includes(mode);
@@ -223,6 +224,7 @@ function GameCallout({
         {t("callout.gameSection")}
       </h3>
       <Row
+        setting="automation.callout.inGame"
         label={t("callout.inGame")}
         help={
           <>
@@ -231,6 +233,7 @@ function GameCallout({
               <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
               {t("callout.inGameRisk")}
             </span>
+            <RelatedLine lead="related.comebackInGame" target="comeback.inGame" className="mt-1" />
           </>
         }
       >
@@ -241,7 +244,11 @@ function GameCallout({
         />
       </Row>
       <GameRightsNote />
-      <Row label={t("callout.gameTeams")} help={t("callout.gameTeamsHint", { n: GAME_LINE_LIMIT })}>
+      <Row
+        setting="automation.callout.gameTeams"
+        label={t("callout.gameTeams")}
+        help={t("callout.gameTeamsHint", { n: GAME_LINE_LIMIT })}
+      >
         <Segmented<GameTeams>
           size="sm"
           label={t("callout.gameTeams")}
@@ -250,56 +257,62 @@ function GameCallout({
           onChange={(gameTeams) => onChange((value) => ({ ...value, gameTeams }))}
         />
       </Row>
-      <div className="flex flex-col gap-2 py-3">
-        <label htmlFor="callout-watch" className="text-[14px] font-medium text-fg">
-          {t("callout.watch")}
-        </label>
-        <CommitInput
-          id="callout-watch"
-          value={rule.watchTemplate}
-          maxLength={200}
-          placeholder={DEFAULT_WATCH[language]}
-          onCommit={(watchTemplate) => onChange((value) => ({ ...value, watchTemplate }))}
-          className="min-w-0"
-        />
-        <label htmlFor="callout-target" className="mt-1 text-[14px] font-medium text-fg">
-          {t("callout.target")}
-        </label>
-        <CommitInput
-          id="callout-target"
-          value={rule.targetTemplate}
-          maxLength={200}
-          placeholder={DEFAULT_TARGET[language]}
-          onCommit={(targetTemplate) => onChange((value) => ({ ...value, targetTemplate }))}
-          className="min-w-0"
-        />
-        <label htmlFor="callout-ally" className="mt-1 text-[14px] font-medium text-fg">
-          {t("callout.ally")}
-        </label>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 py-3">
+        <div data-setting="automation.callout.watch" className="flex flex-col gap-2">
+          <label htmlFor="callout-watch" className="text-[14px] font-medium text-fg">
+            {t("callout.watch")}
+          </label>
           <CommitInput
-            id="callout-ally"
-            value={rule.allyTemplate}
+            id="callout-watch"
+            value={rule.watchTemplate}
             maxLength={200}
-            placeholder={DEFAULT_ALLY[rule.style][language]}
-            onCommit={(allyTemplate) => onChange((value) => ({ ...value, allyTemplate }))}
-            className="min-w-0 flex-1"
+            placeholder={DEFAULT_WATCH[language]}
+            onCommit={(watchTemplate) => onChange((value) => ({ ...value, watchTemplate }))}
+            className="min-w-0"
           />
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!rule.watchTemplate && !rule.targetTemplate && !rule.allyTemplate}
-            onClick={() =>
-              onChange((value) => ({
-                ...value,
-                watchTemplate: "",
-                targetTemplate: "",
-                allyTemplate: "",
-              }))
-            }
-          >
-            {t("auto.reset")}
-          </Button>
+        </div>
+        <div data-setting="automation.callout.target" className="flex flex-col gap-2">
+          <label htmlFor="callout-target" className="text-[14px] font-medium text-fg">
+            {t("callout.target")}
+          </label>
+          <CommitInput
+            id="callout-target"
+            value={rule.targetTemplate}
+            maxLength={200}
+            placeholder={DEFAULT_TARGET[language]}
+            onCommit={(targetTemplate) => onChange((value) => ({ ...value, targetTemplate }))}
+            className="min-w-0"
+          />
+        </div>
+        <div data-setting="automation.callout.ally" className="flex flex-col gap-2">
+          <label htmlFor="callout-ally" className="text-[14px] font-medium text-fg">
+            {t("callout.ally")}
+          </label>
+          <div className="flex items-center gap-2">
+            <CommitInput
+              id="callout-ally"
+              value={rule.allyTemplate}
+              maxLength={200}
+              placeholder={DEFAULT_ALLY[rule.style][language]}
+              onCommit={(allyTemplate) => onChange((value) => ({ ...value, allyTemplate }))}
+              className="min-w-0 flex-1"
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!rule.watchTemplate && !rule.targetTemplate && !rule.allyTemplate}
+              onClick={() =>
+                onChange((value) => ({
+                  ...value,
+                  watchTemplate: "",
+                  targetTemplate: "",
+                  allyTemplate: "",
+                }))
+              }
+            >
+              {t("auto.reset")}
+            </Button>
+          </div>
         </div>
         <p className="text-[12px] leading-4 text-fg-muted">{t("callout.linesHint")}</p>
       </div>
@@ -327,7 +340,11 @@ function CalloutPanel({
   const { openSettings } = useShell();
   return (
     <Panel eyebrow={t("auto.section.callout")} className="col-span-12">
-      <Row label={t("auto.calloutAuto")} help={t("auto.calloutAutoHint")}>
+      <Row
+        setting="automation.callout"
+        label={t("auto.calloutAuto")}
+        help={t("auto.calloutAutoHint")}
+      >
         <Toggle
           checked={rule.auto}
           onChange={(auto) => onChange((value) => ({ ...value, auto }))}
@@ -335,7 +352,11 @@ function CalloutPanel({
         />
       </Row>
       {scope}
-      <Row label={t("auto.calloutDelay")} help={t("auto.calloutDelayHint")}>
+      <Row
+        setting="automation.callout.delay"
+        label={t("auto.calloutDelay")}
+        help={t("auto.calloutDelayHint")}
+      >
         <Toggle
           checked={rule.delay}
           onChange={(delay) => onChange((value) => ({ ...value, delay }))}
@@ -343,7 +364,7 @@ function CalloutPanel({
         />
       </Row>
       {rule.delay && (
-        <Row label={t("auto.calloutDelayTime")}>
+        <Row setting="automation.callout.delayMs" label={t("auto.calloutDelayTime")}>
           <Slider
             label={t("auto.calloutDelayTime")}
             min={500}
@@ -355,7 +376,7 @@ function CalloutPanel({
           />
         </Row>
       )}
-      <Row label={t("auto.calloutAudience")}>
+      <Row setting="automation.callout.audience" label={t("auto.calloutAudience")}>
         <Segmented<Audience>
           size="sm"
           label={t("auto.calloutAudience")}
@@ -368,7 +389,11 @@ function CalloutPanel({
         />
       </Row>
       {rule.audience === "team" && (
-        <Row label={t("auto.calloutDelivery")} help={t("auto.calloutDeliveryHint")}>
+        <Row
+          setting="automation.callout.delivery"
+          label={t("auto.calloutDelivery")}
+          help={t("auto.calloutDeliveryHint")}
+        >
           <Segmented<CalloutDelivery>
             size="sm"
             label={t("auto.calloutDelivery")}
@@ -381,14 +406,18 @@ function CalloutPanel({
           />
         </Row>
       )}
-      <Row label={t("auto.calloutSelf")}>
+      <Row setting="automation.callout.includeSelf" label={t("auto.calloutSelf")}>
         <Toggle
           checked={rule.includeSelf}
           onChange={(includeSelf) => onChange((value) => ({ ...value, includeSelf }))}
           label={t("auto.calloutSelf")}
         />
       </Row>
-      <Row label={t("auto.calloutStyle")} help={t("auto.calloutStyleHint")}>
+      <Row
+        setting="automation.callout.style"
+        label={t("auto.calloutStyle")}
+        help={t("auto.calloutStyleHint")}
+      >
         <Segmented<CalloutStyle>
           size="sm"
           label={t("auto.calloutStyle")}
@@ -408,7 +437,12 @@ function CalloutPanel({
           </Button>
         </span>
       </Row>
-      <Row label={t("auto.header")} help={t("auto.headerHint")} htmlFor="callout-header">
+      <Row
+        setting="automation.callout.header"
+        label={t("auto.header")}
+        help={t("auto.headerHint")}
+        htmlFor="callout-header"
+      >
         <CommitInput
           id="callout-header"
           value={rule.header}
@@ -417,7 +451,7 @@ function CalloutPanel({
           className="w-[280px]"
         />
       </Row>
-      <div className="flex flex-col gap-2 py-3">
+      <div data-setting="automation.callout.template" className="flex flex-col gap-2 py-3">
         <label htmlFor="callout-template" className="text-[14px] font-medium text-fg">
           {t("auto.template")}
         </label>
@@ -452,6 +486,11 @@ export function AutomationPage() {
   const store = useStore();
   const automation = useSettings().automation;
   const [focus, setFocus] = useState<Mode | null>(null);
+  // A jump to one of the page's settings shows every mode's sections again, so its row is drawn.
+  const { route } = useShell();
+  useEffect(() => {
+    if (route.jump) setFocus(null);
+  }, [route.jump]);
   const save = (change: (automation: Automation) => Automation) =>
     void store
       .updateSettings((settings) => ({ ...settings, automation: change(settings.automation) }))
@@ -493,7 +532,7 @@ export function AutomationPage() {
 
       {shown("accept") && (
         <Panel eyebrow={t("auto.section.match")} className="col-span-12 @[900px]:col-span-6">
-          <Row label={t("auto.accept")} help={t("auto.acceptHint")}>
+          <Row setting="automation.accept" label={t("auto.accept")} help={t("auto.acceptHint")}>
             <Toggle
               checked={automation.accept.enabled}
               onChange={(enabled) =>
@@ -503,7 +542,7 @@ export function AutomationPage() {
             />
           </Row>
           {scope("accept")}
-          <Row label={t("auto.acceptDelay")}>
+          <Row setting="automation.accept.delay" label={t("auto.acceptDelay")}>
             <Slider
               label={t("auto.acceptDelay")}
               min={0}
@@ -521,7 +560,11 @@ export function AutomationPage() {
 
       {shown("playAgain") && (
         <Panel eyebrow={t("auto.section.postGame")} className="col-span-12 @[900px]:col-span-6">
-          <Row label={t("auto.playAgain")} help={t("auto.playAgainHint")}>
+          <Row
+            setting="automation.playAgain"
+            label={t("auto.playAgain")}
+            help={t("auto.playAgainHint")}
+          >
             <Toggle
               checked={automation.playAgain}
               onChange={(playAgain) => save((value) => ({ ...value, playAgain }))}
@@ -534,7 +577,7 @@ export function AutomationPage() {
 
       {shown("pick") && (
         <Panel eyebrow={eyebrow(t("auto.section.pick"), "pick")} className="col-span-12">
-          <Row label={t("auto.pick")} help={t("auto.pickHint")}>
+          <Row setting="automation.pick" label={t("auto.pick")} help={t("auto.pickHint")}>
             <Toggle
               checked={automation.pick.enabled}
               onChange={(enabled) =>
@@ -544,7 +587,7 @@ export function AutomationPage() {
             />
           </Row>
           {scope("pick")}
-          <Row label={t("auto.lockIn")}>
+          <Row setting="automation.pick.lockIn" label={t("auto.lockIn")}>
             <Segmented
               size="sm"
               label={t("auto.lockIn")}
@@ -558,7 +601,11 @@ export function AutomationPage() {
               }
             />
           </Row>
-          <Row label={t("auto.declare")} help={t("auto.declareHint")}>
+          <Row
+            setting="automation.pick.declare"
+            label={t("auto.declare")}
+            help={t("auto.declareHint")}
+          >
             <Toggle
               checked={automation.pick.declareIntent}
               onChange={(declareIntent) =>
@@ -567,7 +614,11 @@ export function AutomationPage() {
               label={t("auto.declare")}
             />
           </Row>
-          <Row label={t("auto.skipWhenFilled")} help={t("auto.skipWhenFilledHint")}>
+          <Row
+            setting="automation.pick.skipWhenFilled"
+            label={t("auto.skipWhenFilled")}
+            help={t("auto.skipWhenFilledHint")}
+          >
             <Toggle
               checked={automation.pick.skipWhenFilled}
               onChange={(skipWhenFilled) =>
@@ -576,7 +627,7 @@ export function AutomationPage() {
               label={t("auto.skipWhenFilled")}
             />
           </Row>
-          <Card padding="sm" className="mt-3 bg-inset/50">
+          <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.pick.champions">
             <ChampionPoolEditor
               label={t("auto.pool")}
               pool={automation.pick.champions}
@@ -590,7 +641,7 @@ export function AutomationPage() {
 
       {shown("ban") && (
         <Panel eyebrow={eyebrow(t("auto.section.ban"), "ban")} className="col-span-12">
-          <Row label={t("auto.ban")} help={t("auto.banHint")}>
+          <Row setting="automation.ban" label={t("auto.ban")} help={t("auto.banHint")}>
             <Toggle
               checked={automation.ban.enabled}
               onChange={(enabled) =>
@@ -600,7 +651,7 @@ export function AutomationPage() {
             />
           </Row>
           {scope("ban")}
-          <Card padding="sm" className="mt-3 bg-inset/50">
+          <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.ban.champions">
             <ChampionPoolEditor
               label={t("auto.pool")}
               pool={automation.ban.champions}
@@ -638,7 +689,12 @@ export function AutomationPage() {
 
       {shown("bench") && (
         <Panel eyebrow={eyebrow(t("auto.section.bench"), "bench")} className="col-span-12">
-          <Row label={t("auto.bench")} help={t("auto.benchHint")} spot="automation.bench">
+          <Row
+            label={t("auto.bench")}
+            help={t("auto.benchHint")}
+            spot="automation.bench"
+            setting="automation.bench"
+          >
             <Toggle
               checked={automation.bench.enabled}
               onChange={(enabled) =>
@@ -648,7 +704,7 @@ export function AutomationPage() {
             />
           </Row>
           {scope("bench")}
-          <Card padding="sm" className="mt-3 bg-inset/50">
+          <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.bench.champions">
             <ChampionList
               list={automation.bench.champions}
               limit={WISHLIST_LIMIT}
@@ -661,6 +717,11 @@ export function AutomationPage() {
               }
             />
           </Card>
+          <RelatedLine
+            lead="related.benchClient"
+            target="plugin.benchNoCooldown"
+            className="mt-3 border-t border-border pt-2.5"
+          />
         </Panel>
       )}
     </PageBody>

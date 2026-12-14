@@ -13,6 +13,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/backend";
 import { DETAILS_HOTKEY, keycaps, record } from "../../lib/hotkey";
 import { type Translate, useT } from "../../lib/i18n";
+import type { SettingId } from "../../lib/settingsIndex";
 import { useHotkeyStatus, useSettings, useStore } from "../../lib/store";
 import { Button, IconButton, Kbd, Lamp, Row, Segmented, toast } from "../../ui";
 import { GameRightsNote } from "../common";
@@ -61,6 +62,7 @@ function ShortcutRow({
   suggested,
   onSave,
   spot,
+  setting,
 }: {
   label: string;
   hint: ReactNode;
@@ -74,6 +76,8 @@ function ShortcutRow({
   onSave: (combo: string | null) => Promise<void>;
   /** Where 新功能介绍's 去看看 lights the row up. */
   spot?: string;
+  /** The setting it records (`lib/settingsIndex.ts`). */
+  setting: SettingId;
 }) {
   const t = useT();
   const store = useStore();
@@ -159,6 +163,7 @@ function ShortcutRow({
     <Row
       group
       spot={spot}
+      setting={setting}
       label={label}
       help={
         <>
@@ -235,6 +240,7 @@ export function HotkeyRow() {
   const settled = status && !status.suspended && status.shortcut === hotkey ? status : null;
   return (
     <ShortcutRow
+      setting="general.hotkey"
       label={t("social.hotkey")}
       hint={t("social.hotkeyHint")}
       combo={hotkey}
@@ -267,6 +273,7 @@ export function CalloutHotkeyRow() {
     status && !status.suspended && status.callout.shortcut === combo ? status.callout : null;
   return (
     <ShortcutRow
+      setting="automation.callout.hotkey"
       label={t("callout.hotkey")}
       hint={t("callout.hotkeyHint")}
       combo={combo}
@@ -342,6 +349,7 @@ export function ComebackHotkeyRow({ all }: { all: boolean }) {
   const settled = status && !status.suspended && slot?.shortcut === combo ? slot : null;
   return (
     <ShortcutRow
+      setting={all ? "comeback.allHotkey" : "comeback.hotkey"}
       label={t(all ? "comeback.allHotkey" : "comeback.hotkey")}
       hint={t(all ? "comeback.allHotkeyHint" : "comeback.hotkeyHint")}
       combo={combo}
@@ -371,6 +379,7 @@ export function PhraseHotkeyRow() {
     status && !status.suspended && status.phrase.shortcut === combo ? status.phrase : null;
   return (
     <ShortcutRow
+      setting="comeback.phraseHotkey"
       label={t("phrase.hotkey")}
       hint={t("phrase.hotkeyHint")}
       combo={combo}
@@ -398,6 +407,7 @@ export function QuickMessageHotkeyRow({ index }: { index: number }) {
   const settled = status && !status.suspended && slot && slot.shortcut === combo ? slot : null;
   return (
     <ShortcutRow
+      setting="comeback.messages.hotkey"
       label={t("comeback.quickHotkey")}
       hint={t("comeback.quickHotkeyHint")}
       combo={combo}
@@ -430,6 +440,7 @@ export function PostGameHotkeyRow() {
     status && !status.suspended && status.postGame.shortcut === combo ? status.postGame : null;
   return (
     <ShortcutRow
+      setting="comeback.postGame.hotkey"
       label={t("postGame.hotkey")}
       hint={t("postGame.hotkeyHint")}
       combo={combo}
@@ -466,6 +477,7 @@ export function DetailsHotkeyRows() {
     <>
       <ShortcutRow
         spot="general.detailsHotkey"
+        setting="general.detailsHotkey"
         label={t("details.hotkey")}
         hint={t("details.hotkeyHint")}
         combo={detailsHotkey}
@@ -481,7 +493,7 @@ export function DetailsHotkeyRows() {
       />
       {detailsHotkey && (
         <>
-          <Row label={t("details.mode")}>
+          <Row setting="general.detailsMode" label={t("details.mode")}>
             <Segmented
               size="sm"
               label={t("details.mode")}

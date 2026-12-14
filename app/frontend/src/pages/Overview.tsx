@@ -1,17 +1,42 @@
-import { averageLine, duration, riotId, type FriendView, type Settings } from "@winer/shared";
-import { ArrowRight, Bot, ExternalLink, Eye, Plug, Puzzle, Swords, X } from "lucide-react";
-import { useMemo } from "react";
+import { averageLine, duration, riotId, type FriendView } from "@winer/shared";
+import {
+  ArrowRight,
+  Bot,
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  Gamepad2,
+  Globe,
+  Keyboard,
+  type LucideIcon,
+  Plug,
+  Puzzle,
+  Search,
+  ShieldAlert,
+  Swords,
+  TriangleAlert,
+  UserRound,
+  X,
+} from "lucide-react";
+import { useMemo, useRef } from "react";
 
 import { FormLabel } from "../game/FormRules";
 import { GroupBadge, groupStripe } from "../game/groups";
 import { MatchRow, MatchRowSkeleton } from "../game/MatchRow";
 import { ChampionIcon, ProfileIcon } from "../game/icons";
 import { FormLine, KdaValue, RankBadge, ResultStrip, StreakBadge, WinRate } from "../game/stats";
+import {
+  FEATURE_GROUPS,
+  type Feature,
+  type FeatureGroup,
+  inEffectRows,
+  needingAttention,
+  useActiveFeatures,
+} from "../lib/activeFeatures";
 import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
 import { useCached } from "../lib/historyCache";
 import { useLanguage, useT } from "../lib/i18n";
-import { MODES, MODE_LABEL, type ScopedRule } from "../lib/modes";
 import {
   useCatalog,
   useLive,
@@ -22,14 +47,16 @@ import {
 } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { useNow } from "../lib/useNow";
-import { useShell } from "../shell/navigation";
-import { isFailure, noticeText } from "../shell/notices";
+import { type JumpTarget, useShell } from "../shell/navigation";
+import { type NoticeFix, fixLabel, targetPath } from "../shell/noticeSource";
+import { isFailure, linkTitle, noticeLinks, noticeText } from "../shell/notices";
 import {
   Button,
   Card,
   EmptyState,
   ErrorNote,
   IconButton,
+  Kbd,
   Lamp,
   Panel,
   Skeleton,
@@ -37,7 +64,8 @@ import {
   toast,
 } from "../ui";
 import { AbilityCard } from "./ability/AbilityCard";
-import { ConnectionBanner, PageBody } from "./common";
+import { ConnectionBanner, PageBody, useRelaunch } from "./common";
+import { Keycaps } from "./settings/HotkeyRow";
 import { historyFailure } from "./history/failure";
 
 function MeCard() {
@@ -308,150 +336,405 @@ function AbilityPanel() {
   );
 }
 
-function AutomationCard() {
+const GROUP_ICON: Record<FeatureGroup, LucideIcon> = {
+  match: Swords,
+  game: Gamepad2,
+  client: UserRound,
+  hotkeys: Keyboard,
+  network: Globe,
+};
+
+const LAMP_TONE = { ok: "ok", warn: "warn", idle: "idle", off: "off" } as const;
+
+/** A feature's lamp: off once switched off here, warn while blocked, a ring while it waits for
+ *  the client, else ok. */
+function lampOf(feature: Feature): keyof typeof LAMP_TONE {
+  if (!feature.on) return "off";
+  if (feature.block) return "warn";
+  if (feature.waiting) return "idle";
+  return "ok";
+}
+
+/** A link to where something is set: its path in `fg-subtle`, the accent on hover. */
+function PathLink({ target, label }: { target: JumpTarget; label?: string }) {
+  const t = useT();
+  const { reveal } = useShell();
+  const path = label ?? targetPath(target, t, false);
+  return (
+    <button
+      type="button"
+      onClick={() => reveal(target)}
+      title={t("source.go", { path })}
+      className="inline-flex min-w-0 shrink-0 items-center gap-0.5 text-[11.5px] whitespace-nowrap text-fg-subtle transition-colors duration-150 hover:text-accent-text"
+    >
+      <span className="truncate">{path}</span>
+      <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+    </button>
+  );
+}
+
+/** What fixes a blocked feature: a link to the row, or the restart itself. */
+function FixLink({ fix }: { fix: NoticeFix }) {
+  const t = useT();
+  const { reveal } = useShell();
+  const relaunch = useRelaunch();
+  if (fix.kind === "relaunch")
+    return (
+      <button
+        type="button"
+        onClick={relaunch}
+        className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium whitespace-nowrap text-accent-text hover:brightness-110"
+      >
+        <ShieldAlert size={12} strokeWidth={2} aria-hidden />
+        {t("connection.relaunch")}
+      </button>
+    );
+  const label = fixLabel(fix, t);
+  return (
+    <button
+      type="button"
+      onClick={() => reveal(fix.target)}
+      title={t("source.go", { path: targetPath(fix.target, t) })}
+      className="inline-flex min-w-0 shrink-0 items-center gap-0.5 text-[11.5px] font-medium whitespace-nowrap text-accent-text hover:brightness-110"
+    >
+      <span className="truncate">{label}</span>
+      <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+    </button>
+  );
+}
+
+function FeatureRow({
+  feature,
+  onSwitch,
+}: {
+  feature: Feature;
+  /** The row was switched from here, on or off. */
+  onSwitch: (key: string, on: boolean) => void;
+}) {
   const t = useT();
   const store = useStore();
-  const automation = useSettings().automation;
-  const { navigate } = useShell();
-  const save = (change: (automation: Settings["automation"]) => Settings["automation"]) =>
-    void store
-      .updateSettings((settings) => ({ ...settings, automation: change(settings.automation) }))
-      .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  const catalog = useCatalog();
+  const language = useLanguage();
+  const lamp = lampOf(feature);
+  const last = feature.last;
+  const toggle = feature.toggle;
+  return (
+    <li
+      data-feature={feature.key}
+      className="flex min-h-[42px] items-start gap-2.5 border-b border-border pt-1 pb-[5px]"
+    >
+      <Lamp
+        tone={LAMP_TONE[lamp]}
+        size={6}
+        label={t(`active.state.${lamp}`)}
+        className="mt-[7px]"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="text-[13px] whitespace-nowrap text-fg">{feature.label}</span>
+          {feature.combo && (
+            <span className="shrink-0">
+              <Keycaps combo={feature.combo} />
+            </span>
+          )}
+          {feature.meta && (
+            <span className="truncate text-[11px] text-fg-subtle">{feature.meta}</span>
+          )}
+        </div>
+        <div className="mt-px flex min-w-0 items-center justify-between gap-3">
+          {feature.on && feature.block ? (
+            <>
+              <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] text-warning">
+                <TriangleAlert size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+                <span className="truncate">
+                  {t(feature.block.reason.key, feature.block.reason.params)}
+                </span>
+              </span>
+              <FixLink fix={feature.block.fix} />
+            </>
+          ) : (
+            <>
+              <PathLink target={feature.id} />
+              <span className="min-w-0 truncate text-[11.5px] text-fg-muted">
+                {!feature.on ? (
+                  t("active.offHere")
+                ) : last ? (
+                  <>
+                    <span className="mono mr-1.5 text-[11px] text-fg-subtle">
+                      {new Date(last.at).toLocaleTimeString(language, { hour12: false })}
+                    </span>
+                    <span className={isFailure(last.kind) ? "text-danger" : undefined}>
+                      {noticeText(last.kind, t, catalog)}
+                    </span>
+                  </>
+                ) : feature.status ? (
+                  feature.status
+                ) : feature.waiting ? (
+                  t("active.waiting")
+                ) : (
+                  t("active.none")
+                )}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+      {toggle && (
+        <span className="self-center">
+          <Toggle
+            checked={feature.on}
+            label={feature.label}
+            onChange={(on) => {
+              onSwitch(feature.key, on);
+              void store
+                .updateSettings((settings) => toggle(settings, on))
+                .catch((error: unknown) => toast(errorMessage(error), "danger"));
+            }}
+          />
+        </span>
+      )}
+    </li>
+  );
+}
 
-  /** Where a switch acts, in a few words: every mode, the modes picked, or none. */
-  const modes = (rule: ScopedRule) => {
-    const picked = automation.scopes[rule];
-    if (picked.length === 0) return t("auto.scopeNoneShort");
-    if (picked.length === MODES.length) return t("auto.scopeAll");
-    return picked.map((mode) => t(MODE_LABEL[mode])).join(" · ");
+/** A shortcut or a network feature: one chip, linked to its row. */
+function FeatureChip({ feature }: { feature: Feature }) {
+  const t = useT();
+  const { reveal } = useShell();
+  const lamp = lampOf(feature);
+  const reason = feature.block ? t(feature.block.reason.key, feature.block.reason.params) : null;
+  return (
+    <button
+      type="button"
+      data-feature={feature.key}
+      onClick={() =>
+        reveal(feature.block?.fix.kind === "setting" ? feature.block.fix.target : feature.id)
+      }
+      title={reason ?? t("source.go", { path: targetPath(feature.id, t) })}
+      className="inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-6 bg-inset px-2 text-[12px] whitespace-nowrap text-fg transition-colors duration-150 hairline hover:border-border-strong"
+    >
+      {feature.group === "hotkeys" && (
+        <Lamp
+          tone={feature.block ? "warn" : feature.active ? "ok" : "idle"}
+          size={6}
+          label={t(`active.state.${feature.block ? "warn" : lamp === "off" ? "off" : "ok"}`)}
+        />
+      )}
+      <span className="truncate">{feature.label}</span>
+      {feature.combo && <Keycaps combo={feature.combo} />}
+      {feature.host && <span className="text-[11px] text-fg-subtle">{feature.host}</span>}
+      {reason && <span className="sr-only">{reason}</span>}
+    </button>
+  );
+}
+
+/** The groups drawn as rows; the others are chips. */
+const ROW_GROUPS: readonly FeatureGroup[] = ["match", "game", "client"];
+
+/** 正在生效: what winer does on its own right now, grouped, each with where it is set and this
+ *  run's last result; a blocked one in the warning tone with what fixes it. A row switched off
+ *  here stays until the overview is left, to switch it back; one that goes off any other way
+ *  goes. Shortcuts and network features are chips. Switched-off features are found with Ctrl K,
+ *  and with no row, 去配置 leads to the Automation page. */
+function ActiveCard() {
+  const t = useT();
+  const { openSearch, navigate } = useShell();
+  const features = useActiveFeatures();
+  // The rows switched off from this card: only those stay while off.
+  const switchedOff = useRef(new Set<string>());
+  const onSwitch = (key: string, on: boolean) => {
+    if (on) switchedOff.current.delete(key);
+    else switchedOff.current.add(key);
   };
-  const rows: {
-    rule: ScopedRule;
-    label: string;
-    readout?: string;
-    checked: boolean;
-    onChange: (on: boolean) => void;
-  }[] = [
-    {
-      rule: "accept",
-      label: t("auto.accept"),
-      readout: automation.accept.enabled
-        ? t("common.seconds", { n: (automation.accept.delayMs / 1000).toFixed(1) })
-        : undefined,
-      checked: automation.accept.enabled,
-      onChange: (enabled: boolean) =>
-        save((value) => ({ ...value, accept: { ...value.accept, enabled } })),
-    },
-    {
-      rule: "pick",
-      label: t("auto.pick"),
-      readout: automation.pick.enabled
-        ? automation.pick.lockIn
-          ? t("auto.lockInLock")
-          : t("auto.lockInHover")
-        : undefined,
-      checked: automation.pick.enabled,
-      onChange: (enabled: boolean) =>
-        save((value) => ({ ...value, pick: { ...value.pick, enabled } })),
-    },
-    {
-      rule: "ban",
-      label: t("auto.ban"),
-      checked: automation.ban.enabled,
-      onChange: (enabled: boolean) =>
-        save((value) => ({ ...value, ban: { ...value.ban, enabled } })),
-    },
-    {
-      rule: "playAgain",
-      label: t("auto.playAgain"),
-      checked: automation.playAgain,
-      onChange: (playAgain: boolean) => save((value) => ({ ...value, playAgain })),
-    },
-    {
-      rule: "callout",
-      label: t("auto.calloutAuto"),
-      readout: automation.callout.auto
-        ? automation.callout.audience === "team"
-          ? t("auto.audience.team")
-          : t("auto.audience.me")
-        : undefined,
-      checked: automation.callout.auto,
-      onChange: (auto: boolean) =>
-        save((value) => ({ ...value, callout: { ...value.callout, auto } })),
-    },
-    {
-      rule: "bench",
-      label: t("auto.bench"),
-      readout: automation.bench.enabled
-        ? t("common.count", { n: automation.bench.champions.length })
-        : undefined,
-      checked: automation.bench.enabled,
-      onChange: (enabled: boolean) =>
-        save((value) => ({ ...value, bench: { ...value.bench, enabled } })),
-    },
-  ];
-
+  const shown = features.filter((feature) => feature.on || switchedOff.current.has(feature.key));
+  const active = inEffectRows(features).length;
+  const attention = needingAttention(features).length;
+  const groups = FEATURE_GROUPS.map((group) => ({
+    group,
+    features: shown.filter((feature) => feature.group === group),
+  })).filter((entry) => entry.features.length > 0);
+  const noRows = !groups.some((entry) => ROW_GROUPS.includes(entry.group));
   return (
     <Panel
-      eyebrow={t("overview.automation")}
+      eyebrow={t("active.title")}
+      data-spot="overview.active"
+      title={
+        active > 0 || attention > 0 ? (
+          <>
+            {active > 0 && t("active.count", { n: active })}
+            {attention > 0 && (
+              <span className="text-warning">
+                {active > 0 && t("active.listSep")}
+                {t("active.attention", { n: attention })}
+              </span>
+            )}
+          </>
+        ) : undefined
+      }
       right={
-        <Button variant="link" size="sm" onClick={() => navigate({ page: "automation" })}>
-          {t("overview.configure")}
+        <Button variant="link" size="sm" icon={Search} onClick={openSearch}>
+          {t("active.searchAll")}
+          <span className="ml-1 inline-flex items-center gap-1" aria-hidden>
+            <Kbd>Ctrl</Kbd>
+            <Kbd>K</Kbd>
+          </span>
         </Button>
       }
-      className="col-span-12 @[900px]:col-span-5"
+      className="col-span-12 @[900px]:col-span-7"
     >
-      <ul className="flex flex-col">
-        {rows.map((row) => (
-          <li
-            key={row.rule}
-            className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1 last:border-b-0"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[13px] text-fg">{row.label}</span>
-              <span className="truncate text-[11px] text-fg-subtle">{modes(row.rule)}</span>
-            </span>
-            <span className="flex items-center gap-3">
-              {row.readout && (
-                <span className="mono text-[11px] text-fg-subtle">{row.readout}</span>
-              )}
-              <Toggle checked={row.checked} onChange={row.onChange} label={row.label} />
-            </span>
-          </li>
-        ))}
-      </ul>
+      {noRows && (
+        <EmptyState
+          compact
+          title={t(groups.length === 0 ? "active.empty" : "active.noRows")}
+          actions={
+            <Button variant="link" size="sm" onClick={() => navigate({ page: "automation" })}>
+              {t("overview.configure")}
+            </Button>
+          }
+        />
+      )}
+      {groups.length > 0 && (
+        <div className="flex flex-col">
+          {groups.map(({ group, features: list }) => {
+            const Icon = GROUP_ICON[group];
+            const head = (
+              <h3 className="flex items-center gap-1.5 text-[11px] font-normal text-fg-subtle">
+                <Icon size={12} strokeWidth={2} aria-hidden />
+                {t(`active.group.${group}`)}
+              </h3>
+            );
+            if (group === "hotkeys" || group === "network")
+              return (
+                <section
+                  key={group}
+                  aria-label={t(`active.group.${group}`)}
+                  className="mt-2.5 first:mt-0"
+                >
+                  <div className="flex items-center gap-1.5">
+                    {head}
+                    {group === "hotkeys" && (
+                      <span className="ml-auto text-[11px] text-fg-subtle">
+                        {t("active.hotkeysNote")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 border-b border-border pt-1.5 pb-2">
+                    {list.map((feature) => (
+                      <FeatureChip key={feature.key} feature={feature} />
+                    ))}
+                  </div>
+                </section>
+              );
+            return (
+              <section
+                key={group}
+                aria-label={t(`active.group.${group}`)}
+                className="mt-2.5 first:mt-0"
+              >
+                {head}
+                <ul className="flex flex-col">
+                  {list.map((feature) => (
+                    <FeatureRow key={feature.key} feature={feature} onSwitch={onSwitch} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-fg-subtle">
+        {t("active.footLead")}
+        <span className="inline-flex items-center gap-1" aria-hidden>
+          <Kbd>Ctrl</Kbd>
+          <Kbd>K</Kbd>
+        </span>
+        {t("active.footTail")}
+      </p>
     </Panel>
   );
 }
 
+/** 动态: what winer did this run, each line with where it was set, or for a failure a setting
+ *  fixes, the way to that setting (or the restart itself). */
 function ActivityCard() {
   const t = useT();
   const catalog = useCatalog();
   const language = useLanguage();
   const notices = useNotices();
+  const settings = useSettings();
+  const { reveal } = useShell();
+  const relaunch = useRelaunch();
   return (
     <Panel
       eyebrow={t("overview.activity")}
-      className="col-span-12 @[900px]:col-span-7"
-      bodyClassName="max-h-[180px] overflow-y-auto"
+      right={<span className="text-[11px] text-fg-subtle">{t("overview.activityScope")}</span>}
+      className="col-span-12 @[900px]:col-span-5"
+      bodyClassName="max-h-[440px] overflow-y-auto"
     >
       {notices.length === 0 ? (
         <EmptyState compact title={t("overview.activityEmpty")} />
       ) : (
         <ol className="flex flex-col">
-          {notices.map((notice) => (
-            <li
-              key={notice.id}
-              className="flex h-8 items-center gap-3 border-b border-border text-[12.5px] last:border-b-0"
-            >
-              <span className="mono w-16 shrink-0 text-[11px] text-fg-subtle">
-                {new Date(notice.at).toLocaleTimeString(language, { hour12: false })}
-              </span>
-              <span className={isFailure(notice.kind) ? "text-danger" : "text-fg"}>
-                {noticeText(notice.kind, t, catalog)}
-              </span>
-            </li>
-          ))}
+          {notices.map((notice) => {
+            const failure = isFailure(notice.kind);
+            const links = noticeLinks(notice.kind, settings, t);
+            const link = links.link;
+            return (
+              <li
+                key={notice.id}
+                className="flex gap-2.5 border-b border-border pt-1.5 pb-[7px] last:border-b-0"
+              >
+                <span className="mono w-14 shrink-0 pt-px text-[11px] text-fg-subtle">
+                  {new Date(notice.at).toLocaleTimeString(language, { hour12: false })}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cx(
+                      "text-[12.5px] leading-[18px] break-words",
+                      failure ? "text-danger" : "text-fg",
+                    )}
+                  >
+                    {noticeText(notice.kind, t, catalog)}
+                  </p>
+                  {(link || links.relaunch) && (
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      {link && (
+                        <button
+                          type="button"
+                          onClick={() => reveal(link.target)}
+                          title={linkTitle(link.target, "overview", t)}
+                          className={cx(
+                            "inline-flex max-w-full items-center gap-0.5 text-left text-[11.5px] transition-colors duration-150",
+                            link.tone === "fix"
+                              ? "font-medium text-accent-text hover:brightness-110"
+                              : "text-fg-subtle hover:text-accent-text",
+                          )}
+                        >
+                          <span className="min-w-0 truncate">{link.label}</span>
+                          <ChevronRight
+                            size={12}
+                            strokeWidth={2}
+                            aria-hidden
+                            className="shrink-0"
+                          />
+                        </button>
+                      )}
+                      {links.relaunch && (
+                        <button
+                          type="button"
+                          onClick={relaunch}
+                          className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent-text hover:brightness-110"
+                        >
+                          <ShieldAlert size={12} strokeWidth={2} aria-hidden />
+                          {t("connection.relaunch")}
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       )}
     </Panel>
@@ -655,15 +938,15 @@ export function OverviewPage() {
         <div className="grid grid-cols-12 gap-3">
           <MeCard />
           <FormCard />
-          <AbilityPanel />
-          <AutomationCard />
+          <ActiveCard />
           <ActivityCard />
+          <AbilityPanel />
           <FriendsCard />
           <RecentMatches />
         </div>
       ) : (
         <div className="grid grid-cols-12 gap-3">
-          <AutomationCard />
+          <ActiveCard />
           <ActivityCard />
           <Card className="col-span-12">
             <EmptyState compact title={t("connection.searchingHint")} />

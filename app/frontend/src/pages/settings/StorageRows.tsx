@@ -122,7 +122,12 @@ export function StorageRows() {
   };
 
   return (
-    <section aria-labelledby={title} className="border-b border-border py-3">
+    <section
+      aria-labelledby={title}
+      data-setting="action.clearCache"
+      data-spot-row=""
+      className="border-b border-border py-3"
+    >
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0 flex-1">
           <h3 id={title} className="text-[14px] font-medium text-fg">

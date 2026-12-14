@@ -51,6 +51,7 @@ function PhrasesPanel() {
     <Panel
       eyebrow={t("phrase.list")}
       className="col-span-12"
+      data-setting="comeback.phrases"
       right={
         <>
           <Count n={own.length} max={PHRASE_LIMIT} />
@@ -130,21 +131,29 @@ function TradePanel() {
   return (
     <Panel eyebrow={t("phrase.trade")} className="col-span-12">
       <PhraseHotkeyRow />
-      <Row label={t("phrase.tradeAsk")} help={t("phrase.tradeAskHint", { s: spacing })}>
+      <Row
+        setting="comeback.trade.onAsk"
+        label={t("phrase.tradeAsk")}
+        help={t("phrase.tradeAskHint", { s: spacing })}
+      >
         <Toggle
           checked={trade.onAsk}
           onChange={(onAsk) => saveTrade({ onAsk })}
           label={t("phrase.tradeAsk")}
         />
       </Row>
-      <Row label={t("phrase.tradeDone")} help={t("phrase.tradeDoneHint")}>
+      <Row
+        setting="comeback.trade.onDone"
+        label={t("phrase.tradeDone")}
+        help={t("phrase.tradeDoneHint")}
+      >
         <Toggle
           checked={trade.onDone}
           onChange={(onDone) => saveTrade({ onDone })}
           label={t("phrase.tradeDone")}
         />
       </Row>
-      <div className="flex flex-col gap-2 py-3">
+      <div data-setting="comeback.trade.thanks" className="flex flex-col gap-2 py-3">
         <label htmlFor="phrase-thanks" className="text-[14px] font-medium text-fg">
           {t("phrase.thanks")}
         </label>

@@ -10,5 +10,12 @@ export { type PageItem, Pager, pageItems } from "./Pager";
 export { Popover, type Placement, placePanel, useDismiss } from "./Popover";
 export { Segmented, type SegmentedOption, onRadioKeys } from "./Segmented";
 export { Spinner } from "./Spinner";
-export { type ToastAction, Toaster, clearToasts, dismissToast, toast } from "./Toast";
+export {
+  type ToastAction,
+  type ToastLink,
+  Toaster,
+  clearToasts,
+  dismissToast,
+  toast,
+} from "./Toast";
 export { Toggle } from "./Toggle";

@@ -6,6 +6,7 @@ import { errorMessage } from "../../lib/backend";
 import { useT } from "../../lib/i18n";
 import { useSettings, useStore } from "../../lib/store";
 import { Row, Segmented, Toggle, toast } from "../../ui";
+import { BlocksLine } from "../related";
 
 export function BuildSettingsRows() {
   const t = useT();
@@ -28,14 +29,27 @@ export function BuildSettingsRows() {
   ];
   return (
     <>
-      <Row label={t("loadout.builds")} help={t("loadout.buildsHint")}>
+      <Row
+        setting="general.builds"
+        label={t("loadout.builds")}
+        help={
+          <>
+            {t("loadout.buildsHint")}
+            <BlocksLine id="general.builds" />
+          </>
+        }
+      >
         <Toggle
           checked={builds.enabled}
           onChange={(enabled) => set({ enabled })}
           label={t("loadout.builds")}
         />
       </Row>
-      <Row label={t("loadout.recommend")} help={t("loadout.recommendHint")}>
+      <Row
+        setting="general.recommend"
+        label={t("loadout.recommend")}
+        help={t("loadout.recommendHint")}
+      >
         <Toggle
           checked={builds.recommend}
           disabled={off}
@@ -44,7 +58,11 @@ export function BuildSettingsRows() {
         />
       </Row>
       <h3 className="eyebrow pt-5 pb-1">{t("loadout.sources")}</h3>
-      <Row label={t("loadout.riftSource")} help={t("loadout.riftSourceHint")}>
+      <Row
+        setting="general.riftSource"
+        label={t("loadout.riftSource")}
+        help={t("loadout.riftSourceHint")}
+      >
         <Segmented<RiftSource>
           size="sm"
           label={t("loadout.riftSource")}
@@ -56,7 +74,11 @@ export function BuildSettingsRows() {
           onChange={(riftSource) => set({ riftSource })}
         />
       </Row>
-      <Row label={t("loadout.aramSource")} help={t("loadout.opggSourceHint")}>
+      <Row
+        setting="general.aramSource"
+        label={t("loadout.aramSource")}
+        help={t("loadout.opggSourceHint")}
+      >
         <Segmented<ModeSource>
           size="sm"
           label={t("loadout.aramSource")}
@@ -65,7 +87,11 @@ export function BuildSettingsRows() {
           onChange={(aramSource) => set({ aramSource })}
         />
       </Row>
-      <Row label={t("loadout.arenaSource")} help={t("loadout.opggSourceHint")}>
+      <Row
+        setting="general.arenaSource"
+        label={t("loadout.arenaSource")}
+        help={t("loadout.opggSourceHint")}
+      >
         <Segmented<ModeSource>
           size="sm"
           label={t("loadout.arenaSource")}
@@ -74,7 +100,11 @@ export function BuildSettingsRows() {
           onChange={(arenaSource) => set({ arenaSource })}
         />
       </Row>
-      <Row label={t("loadout.hextechFallback")} help={t("loadout.hextechFallbackHint")}>
+      <Row
+        setting="general.hextechFallback"
+        label={t("loadout.hextechFallback")}
+        help={t("loadout.hextechFallbackHint")}
+      >
         <Toggle
           checked={builds.hextechFallback}
           disabled={off}
@@ -82,7 +112,11 @@ export function BuildSettingsRows() {
           label={t("loadout.hextechFallback")}
         />
       </Row>
-      <Row label={t("settings.augmentDetails")} help={t("settings.augmentDetailsHint")}>
+      <Row
+        setting="general.augmentDetails"
+        label={t("settings.augmentDetails")}
+        help={t("settings.augmentDetailsHint")}
+      >
         <Toggle
           checked={settings.general.augmentDetails}
           onChange={setAugmentDetails}

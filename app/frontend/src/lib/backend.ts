@@ -253,6 +253,8 @@ export interface Backend {
   onUpdate(handler: (status: UpdateStatus) => void): () => void;
   /** The global shortcut, as the shell holds it after each change. */
   onHotkey(handler: (status: HotkeyStatus) => void): () => void;
+  /** The plugin's state once the shell has set it up for a client that connected. */
+  onPlugin(handler: (status: PluginStatus) => void): () => void;
 }
 
 /** `UnlistenFn` is typed `() => void` but implemented async; a failure can arrive either way, and
@@ -286,6 +288,7 @@ export const tauriBackend: Backend = {
   onResync: (handler) => subscribe<null>("winer://resync", () => handler()),
   onUpdate: (handler) => subscribe<UpdateStatus>("winer://update", handler),
   onHotkey: (handler) => subscribe<HotkeyStatus>("winer://hotkey", handler),
+  onPlugin: (handler) => subscribe<PluginStatus>("winer://plugin", handler),
 };
 
 function isIpcError(error: unknown): error is IpcError {

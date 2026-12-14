@@ -1,7 +1,8 @@
 // Sidebar 224 + title bar 40 + content + status bar 28, plus the settings dialog, the update dialog,
-// the new-features introduction, the Star invitation and the toasts. Only <main> scrolls.
+// the settings search (Ctrl K), the new-features introduction, the Star invitation and the toasts.
+// Only <main> scrolls.
 import { riotId } from "@winer/shared";
-import { ArrowUpCircle } from "lucide-react";
+import { ArrowUpCircle, Search } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -16,6 +17,7 @@ import { errorMessage } from "../lib/backend";
 import { useT } from "../lib/i18n";
 import { useObservable } from "../lib/observable";
 import { useLive, useStore, useUpdateStatus } from "../lib/store";
+import { isSettingId, landingOf, settingEntry } from "../lib/settingsIndex";
 import { useWindowChrome } from "../lib/window";
 import { AutomationPage } from "../pages/Automation";
 import { ComebackPage } from "../pages/Comeback";
@@ -24,12 +26,14 @@ import { LivePage } from "../pages/Live";
 import { OverviewPage } from "../pages/Overview";
 import { PluginPage } from "../pages/Plugin";
 import { ToolsPage } from "../pages/Tools";
+import { useRelaunch } from "../pages/common";
 import { SettingsDialog } from "../pages/settings/SettingsDialog";
 import { UpdateDialog } from "../pages/settings/UpdateDialog";
-import { Lamp, Toaster, toast } from "../ui";
+import { Kbd, Lamp, Toaster, toast } from "../ui";
 import type { Target } from "../whats-new/releases";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
+  type JumpTarget,
   PAGE_ORDER,
   type Page,
   type Route,
@@ -38,7 +42,8 @@ import {
 } from "./navigation";
 import { useNoticeToasts } from "./notices";
 import { useOnboardingPrompts } from "./Onboarding";
-import { spotlight } from "./spotlight";
+import { SettingsSearch } from "./SettingsSearch";
+import { SETTING_SPOT_MS, type SpotlightOptions, spotlight } from "./spotlight";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -108,6 +113,34 @@ function UpdateBadge({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** The title bar's way into the settings search, beside the window controls. */
+function SearchButton({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t("search.open")}
+      aria-keyshortcuts="Control+K"
+      className="inline-flex h-7 items-center gap-1.5 rounded-6 bg-inset pr-1.5 pl-2 text-[12px] text-fg-muted transition-colors duration-150 hairline hover:border-border-strong hover:text-fg"
+    >
+      <Search size={14} strokeWidth={2} aria-hidden />
+      <span className="hidden lg:inline" aria-hidden>
+        {t("search.open")}
+      </span>
+      <span className="ml-1 inline-flex items-center gap-1" aria-hidden>
+        <Kbd>Ctrl</Kbd>
+        <Kbd>K</Kbd>
+      </span>
+    </button>
+  );
+}
+
+/** A page as a route, counted as the `jump`-th jump. */
+function routeTo(page: Page, jump: number): Route {
+  return { page, jump } as Route;
+}
+
 const TITLES: Record<Page, Parameters<ReturnType<typeof useT>>[0]> = {
   overview: "overview.title",
   live: "live.title",
@@ -140,7 +173,7 @@ function PageView({ route }: { route: Route }): ReactNode {
     case "plugin":
       return <PluginPage />;
     case "comeback":
-      return <ComebackPage tab={route.tab} />;
+      return <ComebackPage tab={route.tab} jump={route.jump} />;
   }
 }
 
@@ -151,9 +184,10 @@ export function Shell() {
   const [route, setRoute] = useState<Route>({ page: "overview" });
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const main = useRef<HTMLElement>(null);
-  useNoticeToasts();
+  const relaunch = useRelaunch();
 
   // A lobby member clicked in the client: the shell has raised the window, the history opens.
   const historyRequest = useObservable(store.historyRequest);
@@ -193,6 +227,10 @@ export function Shell() {
       } else if (event.key.toLowerCase() === "b") {
         event.preventDefault();
         toggleCollapsed();
+      } else if (event.key.toLowerCase() === "k") {
+        // A shortcut being recorded takes the keys before this listener hears them.
+        event.preventDefault();
+        setSearchOpen((open) => !open);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -202,24 +240,11 @@ export function Shell() {
   // A jump lights its target up once the page or the section is drawn; a second jump cancels the
   // first one's light.
   const unlight = useRef<(() => void) | null>(null);
-  const light = useCallback((spot?: string) => {
+  const light = useCallback((spot?: string | readonly string[], options?: SpotlightOptions) => {
     unlight.current?.();
-    unlight.current = spot ? spotlight(spot) : null;
+    unlight.current = spot && spot.length > 0 ? spotlight(spot, options) : null;
   }, []);
-  const shell = useMemo(
-    () => ({
-      route,
-      navigate: (next: Route, spot?: string) => {
-        setRoute(next);
-        light(spot);
-      },
-      openSettings: (section?: SettingsSection, spot?: string) => {
-        setSettings(section ?? "appearance");
-        light(spot);
-      },
-    }),
-    [route, light],
-  );
+
   // 新功能介绍's 去看看: the page or the settings section, its target lit up.
   const go = useCallback(
     (target: Target) => {
@@ -234,6 +259,96 @@ export function Shell() {
     [light],
   );
   const onboarding = useOnboardingPrompts({ go });
+  const closeOnboarding = onboarding.close;
+
+  // A jump to a setting: from the activity feed, a toast, 正在生效, the search or a related row.
+  // It closes what would hide the landing: the search, the update dialog, 新功能介绍 and the Star
+  // dialog (the settings dialog too, for a place on a page).
+  const jumps = useRef(0);
+  const reveal = useCallback(
+    (target: JumpTarget) => {
+      setSearchOpen(false);
+      setUpdateOpen(false);
+      closeOnboarding();
+      if (!isSettingId(target)) {
+        setSettings(null);
+        setRoute(routeTo(target, ++jumps.current));
+        light();
+        return;
+      }
+      const entry = settingEntry(target);
+      const place = entry.place;
+      if ("section" in place) {
+        setSettings(place.section);
+      } else {
+        setSettings(null);
+        setRoute(
+          place.page === "comeback"
+            ? { page: "comeback", tab: place.tab, jump: ++jumps.current }
+            : routeTo(place.page, ++jumps.current),
+        );
+        // The Tools page draws its rows once the client is connected: the page opens, and says so.
+        if (entry.needsClient && store.live.get().connection.status !== "connected") {
+          light();
+          toast(t("search.needsClient"), "info");
+          return;
+        }
+      }
+      const settingsNow = store.settings.get();
+      const chain = settingsNow ? landingOf(target, settingsNow) : [target];
+      // The row is not drawn: its parent is lit instead, and why is said. With nothing to land on
+      // the page stays as it opened, and says so too.
+      let said = false;
+      const say = () => {
+        const when = entry.when?.(t);
+        if (!when || said) return;
+        said = true;
+        toast(t("search.notShown", { label: t(entry.label), when }), "info");
+      };
+      const missing = () => {
+        if (said) return;
+        said = true;
+        const when = entry.when?.(t) ?? t("search.whenNotDrawn");
+        toast(t("search.notShown", { label: t(entry.label), when }), "info");
+      };
+      if (chain.length === 0) {
+        light();
+        missing();
+        return;
+      }
+      if (chain[0] !== target) say();
+      light(chain, {
+        focus: true,
+        duration: SETTING_SPOT_MS,
+        onFallback: say,
+        onMissing: missing,
+      });
+    },
+    [light, store, t, closeOnboarding],
+  );
+  const routeNow = useRef(route);
+  useEffect(() => {
+    routeNow.current = route;
+  }, [route]);
+  useNoticeToasts({ reveal, relaunch, page: () => routeNow.current.page });
+
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const shell = useMemo(
+    () => ({
+      route,
+      navigate: (next: Route, spot?: string) => {
+        setRoute(next);
+        light(spot);
+      },
+      openSettings: (section?: SettingsSection, spot?: string) => {
+        setSettings(section ?? "appearance");
+        light(spot);
+      },
+      reveal,
+      openSearch,
+    }),
+    [route, light, reveal, openSearch],
+  );
 
   return (
     <ShellContext value={shell}>
@@ -254,6 +369,7 @@ export function Shell() {
               <>
                 {onboarding.pill}
                 <UpdateBadge onOpen={() => setUpdateOpen(true)} />
+                <SearchButton onOpen={openSearch} />
               </>
             }
             chrome={chrome}
@@ -282,9 +398,15 @@ export function Shell() {
           setSettings(null);
           onboarding.openAll();
         }}
+        onSearch={openSearch}
+        onPage={(page) => {
+          setSettings(null);
+          setRoute({ page });
+        }}
       />
       <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} />
       {onboarding.layers}
+      <SettingsSearch open={searchOpen} onClose={() => setSearchOpen(false)} onPick={reveal} />
       <Toaster closeLabel={t("common.close")} />
     </ShellContext>
   );

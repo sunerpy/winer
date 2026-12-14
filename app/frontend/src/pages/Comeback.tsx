@@ -51,6 +51,7 @@ import {
 } from "../ui";
 import type { ComebackTab } from "../shell/navigation";
 import { GameRightsNote, PageBody } from "./common";
+import { RelatedLine } from "./related";
 import { LibraryEditor } from "./LibraryEditor";
 import { PhrasesTab } from "./Phrases";
 import { Count, TextList } from "./TextList";
@@ -103,6 +104,7 @@ function QuickMessagesPanel() {
     <Panel
       eyebrow={t("comeback.quick")}
       className="col-span-12"
+      data-setting="comeback.messages"
       right={<Count n={messages.length} max={QUICK_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("comeback.quickHint")}</p>
@@ -124,16 +126,21 @@ function QuickMessagesPanel() {
                   onCommit={(text) => change(index, { text })}
                   className="min-w-0 flex-1"
                 />
-                <Segmented<Target>
-                  size="sm"
-                  label={t("comeback.quickTarget", { n: index + 1 })}
-                  value={message.all ? "all" : "team"}
-                  options={TARGETS.map((target) => ({
-                    value: target,
-                    label: t(`comeback.target.${target}`),
-                  }))}
-                  onChange={(target) => change(index, { all: target === "all" })}
-                />
+                <span
+                  data-setting="comeback.messages.target"
+                  className="inline-flex shrink-0 rounded-6"
+                >
+                  <Segmented<Target>
+                    size="sm"
+                    label={t("comeback.quickTarget", { n: index + 1 })}
+                    value={message.all ? "all" : "team"}
+                    options={TARGETS.map((target) => ({
+                      value: target,
+                      label: t(`comeback.target.${target}`),
+                    }))}
+                    onChange={(target) => change(index, { all: target === "all" })}
+                  />
+                </span>
                 <IconButton
                   icon={Trash2}
                   tone="danger"
@@ -206,6 +213,7 @@ function PostGamePanel() {
       eyebrow={t("postGame.title")}
       className="col-span-12"
       data-spot="comeback.postGame"
+      data-setting="comeback.postGame.lines"
       right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
@@ -230,7 +238,11 @@ function PostGamePanel() {
         }
       />
       <PostGameHotkeyRow />
-      <Row label={t("postGame.interval")} help={t("postGame.intervalHint")}>
+      <Row
+        setting="comeback.postGame.interval"
+        label={t("postGame.interval")}
+        help={t("postGame.intervalHint")}
+      >
         <IntervalField
           ms={rule.intervalMs}
           label={t("postGame.interval")}
@@ -253,6 +265,7 @@ function LinesPanel() {
     <Panel
       eyebrow={t("comeback.lines")}
       className="col-span-12"
+      data-setting="comeback.lines"
       right={<Count n={lines.length} max={LINE_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("comeback.linesHint")}</p>
@@ -304,6 +317,7 @@ function GamePanel() {
     <Panel eyebrow={t("comeback.gameSection")} className="col-span-12">
       <Row
         spot="comeback.inGame"
+        setting="comeback.inGame"
         label={t("comeback.inGame")}
         help={
           <>
@@ -312,6 +326,11 @@ function GamePanel() {
               <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
               {t("comeback.inGameRisk")}
             </span>
+            <RelatedLine
+              lead="related.calloutInGame"
+              target="automation.callout.inGame"
+              className="mt-1"
+            />
           </>
         }
       >
@@ -402,7 +421,11 @@ function SpacingPanel() {
           {t("comeback.customSpacingRisk")}
         </p>
       </div>
-      <Row label={t("comeback.customSpacingOn")} help={t("comeback.customSpacingOnHint")}>
+      <Row
+        setting="comeback.spacing"
+        label={t("comeback.customSpacingOn")}
+        help={t("comeback.customSpacingOnHint")}
+      >
         <Toggle
           checked={spacing.on}
           onChange={(on) => change({ on })}
@@ -411,6 +434,7 @@ function SpacingPanel() {
       </Row>
       {spacing.on && (
         <Row
+          setting="comeback.spacing.interval"
           label={t("comeback.customSpacingInterval")}
           help={t("comeback.customSpacingIntervalHint")}
         >
@@ -496,6 +520,7 @@ function LibraryPanel() {
         />
       ) : (
         <Row
+          setting="action.libraryDownload"
           label={t("comeback.libraryState")}
           help={
             status === undefined ? (
@@ -554,6 +579,7 @@ function LibraryPanel() {
         </p>
       )}
       <Row
+        setting="comeback.library.use"
         label={t("comeback.libraryUse")}
         help={t(downloaded ? "comeback.libraryUseHint" : "comeback.libraryUseNeedsDownload")}
       >
@@ -567,7 +593,7 @@ function LibraryPanel() {
         />
       </Row>
       {downloaded && (
-        <Row label={t("comeback.libraryLevel")}>
+        <Row setting="comeback.library.level" label={t("comeback.libraryLevel")}>
           <Segmented<LibraryLevel>
             size="sm"
             label={t("comeback.libraryLevel")}
@@ -629,13 +655,13 @@ function LibraryPanel() {
 const TABS: readonly ComebackTab[] = ["quick", "phrases"];
 
 /** 快捷喊话: the user's own quick messages and lines, and on its second tab champ select's phrases
- *  (`tab`, from a link there). */
-export function ComebackPage({ tab }: { tab?: ComebackTab }) {
+ *  (`tab`, from a link there; each jump to a setting, counted by `jump`, opens its tab again). */
+export function ComebackPage({ tab, jump }: { tab?: ComebackTab; jump?: number }) {
   const t = useT();
   const [shown, setShown] = useState<ComebackTab>(tab ?? "quick");
   useEffect(() => {
     if (tab) setShown(tab);
-  }, [tab]);
+  }, [tab, jump]);
   return (
     <PageBody className="grid grid-cols-12 gap-3">
       <div className="col-span-12">

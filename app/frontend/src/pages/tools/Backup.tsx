@@ -195,6 +195,7 @@ export function BackupPanel() {
     <Panel
       eyebrow={t("profile.backup.title")}
       className="col-span-12"
+      data-setting="action.backup"
       right={
         <>
           <input

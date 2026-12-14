@@ -5,7 +5,39 @@ where it acts: Ranked, Normal, ARAM, Hextech ARAM, Arena and other modes. Only t
 act in are offered: the two ARAMs have no pick or ban phase, and only they have a bench.
 
 **By mode** at the top shows only what one mode can use and says in a sentence what will happen
-there. The automation switches on the overview list their modes too.
+there.
+
+## In effect
+
+**In effect** on the overview lists what is on now and acts for you or goes online, grouped under
+**Champ select and games**, **In game**, **Client and profile**, **Shortcuts** and **Online**: the
+automations, the two in-game typing switches, In-client, remembering the status, the rank
+disguise, claiming rewards, every shortcut set, and where builds, augment descriptions and update
+checks connect to. Each row gives its modes or parameters, where it is set (a click goes there and
+highlights that row) and its last result this run. Its switch only turns it off; a row turned off
+on the overview stays until you leave the overview, so it can be turned back on. **Use the
+recommendation without a setup of mine** (read together with Apply my setup automatically) and
+**Remember my status** (which also keeps the current status, on the Tools page) have no switch
+there. Switched-off features are not listed:
+`Ctrl` + `K` [finds them by name](/en/guide/settings#searching-the-settings); with none on, the
+panel offers **Configure**, which opens the Automation page.
+
+A feature that is on but cannot act gets a warning lamp, the reason and a link or action that fixes
+it: **Write item sets** on with **Settings › General › Builds** off, no **Modes** chosen, an empty
+champion order or wishlist, in-game typing on while winer is not an administrator (with **Restart
+as administrator** right there), a shortcut the system refused, the client changing the status
+back. The switch that blocks it says so under its own help too. The ARAM source switched off does
+not block it: ARAM then uses the client's own recommended pages. The status bar's "N in effect · M to
+fix" at the bottom right is the same judgement (N counts the feature rows, not the shortcut and
+online chips); a click on any page goes back to this panel.
+
+**Activity** beside it keeps the last 30 things winer did or could not do this run; under each,
+the setting that made winer do it, a click away. A failure that a setting would have prevented
+links in gold to that row instead ("Add", "Set", "Turn on", "View" and its place) or offers
+**Restart as administrator**; a reason of timing (too soon, the game's window not in front) names
+the source alone. The toasts carry the same links, stay while the pointer is over them, and close
+when a link is clicked. The last results and the activity live in memory only: they are gone when
+winer restarts, are never written to a file and go nowhere online.
 
 ## Match found
 

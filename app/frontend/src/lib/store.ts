@@ -1,5 +1,5 @@
 // The window's mirror of the core: the live snapshot (patched by revision), the settings, the
-// game-data catalog, the updater's and the hotkey's status and the recent notices.
+// game-data catalog, the updater's, the hotkey's and the plugin's status and the recent notices.
 import type {
   AugmentInfo,
   AssetInfo,
@@ -11,6 +11,7 @@ import type {
   Notice,
   OnboardingView,
   Patch,
+  PluginStatus,
   QueueInfo,
   Settings,
   Snapshot,
@@ -110,6 +111,9 @@ export class AppStore {
   readonly augmentDetails = new Observable<ReadonlyMap<number, string> | null>(null);
   /** The global shortcut as the shell holds it; `null` until it has said. */
   readonly hotkey = new Observable<HotkeyStatus | null>(null);
+  /** The loader and the plugin (`loadPlugin`), one read for 正在生效, the status bar and the
+   *  search; `null` until known. */
+  readonly plugin = new Observable<PluginStatus | null>(null);
   /** The latest history asked for from inside the client, which the shell's route follows. */
   readonly historyRequest = new Observable<HistoryRequest | null>(null);
   /** Counts the changes made in 设置 › 我的方案, so what counts the setups reads them again: outside
@@ -123,6 +127,9 @@ export class AppStore {
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
   #historyId = 0;
+  /** Counts the plugin's reads and announcements: an answer to an older read is dropped. */
+  #pluginRead = 0;
+  #started = false;
   /** Settings saves run one at a time, in the order they were made. */
   #queue: Promise<void> = Promise.resolve();
   #pending = 0;
@@ -157,6 +164,10 @@ export class AppStore {
     const offResync = this.backend.onResync(() => void this.resync());
     const offUpdate = this.backend.onUpdate((status) => this.update.set(status));
     const offHotkey = this.backend.onHotkey((status) => this.hotkey.set(status));
+    const offPlugin = this.backend.onPlugin((status) => {
+      this.#pluginRead += 1;
+      this.plugin.set(status);
+    });
 
     const [snapshot, settings, update] = await Promise.all([
       this.backend.call("get_snapshot"),
@@ -170,12 +181,27 @@ export class AppStore {
     this.update.set(update);
     void this.loadCatalog();
     void this.loadHotkey();
+    this.#started = true;
+    void this.loadPlugin();
     return () => {
       offEvent();
       offResync();
       offUpdate();
       offHotkey();
+      offPlugin();
     };
+  }
+
+  /** The plugin's state, read at start, as the connection comes or goes and as its settings
+   *  change; the shell announces it again once its set-up on a connection is done. */
+  async loadPlugin(): Promise<void> {
+    const id = ++this.#pluginRead;
+    try {
+      const status = await this.backend.call("get_plugin_status");
+      if (id === this.#pluginRead) this.plugin.set(status ?? null);
+    } catch {
+      // 正在生效 says nothing about the loader until the next read.
+    }
   }
 
   /** The shortcut's state once at start; the shell announces every change after it. */
@@ -202,8 +228,10 @@ export class AppStore {
   /** Every live state goes through here. History: the cache is the signed-in account's before
    *  anything is drawn for it. */
   #setLive(snapshot: Snapshot): void {
+    const before = this.live.get().connection.status;
     this.history.scope(snapshot.me?.puuid ?? null);
     this.live.set(snapshot);
+    if (this.#started && snapshot.connection.status !== before) void this.loadPlugin();
   }
 
   async loadCatalog(): Promise<void> {
@@ -254,8 +282,18 @@ export class AppStore {
       this.#augmentDetailsRead = null;
       this.augmentDetails.set(null);
     }
+    const plugin = this.#confirmed?.plugin;
     this.#confirmed = settings;
     if (this.#pending === 0) this.settings.set(settings);
+    // Where the loader is looked for, and whether winer sets it up.
+    if (
+      this.#started &&
+      plugin &&
+      (plugin.auto !== settings.plugin.auto ||
+        plugin.penguIfeo !== settings.plugin.penguIfeo ||
+        plugin.loaderDir !== settings.plugin.loaderDir)
+    )
+      void this.loadPlugin();
   }
 
   /** Reads the augment descriptions once, the first time an augment is drawn. A failure leaves the
@@ -329,6 +367,11 @@ export function useNotices(): readonly NoticeEntry[] {
 
 export function useHotkeyStatus(): HotkeyStatus | null {
   return useObservable(useStore().hotkey);
+}
+
+/** The plugin's state as last read or announced (`AppStore.loadPlugin`). */
+export function usePluginStatus(): PluginStatus | null {
+  return useObservable(useStore().plugin);
 }
 
 /** The onboarding record as last read (`AppStore.loadOnboarding`). */

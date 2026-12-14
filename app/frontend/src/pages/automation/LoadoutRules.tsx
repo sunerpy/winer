@@ -11,6 +11,7 @@ import { useLive, useSetupsChanged, useSettings, useStore } from "../../lib/stor
 import { useAsync } from "../../lib/useAsync";
 import { useShell } from "../../shell/navigation";
 import { Badge, Button, Panel, Row, Toggle, toast } from "../../ui";
+import { BlocksLine } from "../related";
 
 export function LoadoutPanel({
   eyebrow,
@@ -52,7 +53,16 @@ export function LoadoutPanel({
   };
   return (
     <Panel eyebrow={eyebrow} className="col-span-12">
-      <Row label={t("loadout.rule")} help={t("loadout.ruleHint")}>
+      <Row
+        setting="automation.loadout"
+        label={t("loadout.rule")}
+        help={
+          <>
+            {t("loadout.ruleHint")}
+            <BlocksLine id="automation.loadout" />
+          </>
+        }
+      >
         <Toggle
           checked={rule.applyMine}
           onChange={(applyMine) => onChange((value) => ({ ...value, applyMine }))}
@@ -60,14 +70,22 @@ export function LoadoutPanel({
         />
       </Row>
       {scope}
-      <Row label={t("loadout.recommended")} help={t("loadout.recommendedHint")}>
+      <Row
+        setting="automation.loadout.recommended"
+        label={t("loadout.recommended")}
+        help={t("loadout.recommendedHint")}
+      >
         <Toggle
           checked={rule.recommended}
           onChange={(recommended) => onChange((value) => ({ ...value, recommended }))}
           label={t("loadout.recommended")}
         />
       </Row>
-      <Row label={t("loadout.presets", { n: presets })} help={t("loadout.presetsHint")}>
+      <Row
+        setting="action.forgetSetups"
+        label={t("loadout.presets", { n: presets })}
+        help={t("loadout.presetsHint")}
+      >
         <Button size="sm" variant="ghost" icon={Bookmark} onClick={() => openSettings("setups")}>
           {t("loadout.presetsManage")}
         </Button>
@@ -84,6 +102,7 @@ export function LoadoutPanel({
       </Row>
       {legacy !== null && (
         <Row
+          setting="action.deleteLegacy"
           label={t("loadout.legacy")}
           help={legacy > 0 ? t("loadout.legacyCount", { n: legacy }) : t("loadout.legacyNone")}
         >
@@ -137,11 +156,16 @@ export function ItemSetsPanel({
       right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
       className="col-span-12"
     >
-      <Row label={t("loadout.itemSets")} help={t("loadout.itemSetsHint")}>
+      <Row
+        setting="automation.itemSets"
+        label={t("loadout.itemSets")}
+        help={t("loadout.itemSetsHint")}
+      >
         <Toggle checked={enabled} onChange={onChange} label={t("loadout.itemSets")} />
       </Row>
       {scope}
       <Row
+        setting="action.clearItemSets"
         label={t("loadout.clearItemSets")}
         help={builds ? t("loadout.itemSetsNote") : t("loadout.itemSetsNeedBuilds")}
       >

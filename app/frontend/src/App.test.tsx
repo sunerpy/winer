@@ -298,7 +298,15 @@ describe("App", () => {
     const user = userEvent.setup();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate: vi.fn(), openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate: vi.fn(),
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
@@ -1187,7 +1195,15 @@ describe("social", () => {
     const user = userEvent.setup();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate, openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate,
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
@@ -2032,7 +2048,15 @@ describe("callout", () => {
     const navigate = vi.fn();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate, openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate,
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
@@ -2770,7 +2794,9 @@ describe("history", () => {
       Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
     const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
     expect(follows(heading(zhCN["overview.form"]), card)).toBe(true);
-    expect(follows(card, heading(zhCN["overview.automation"]))).toBe(true);
+    // 正在生效 and 动态 come between them and the ability card, as the design places them.
+    expect(follows(heading(zhCN["overview.form"]), heading(zhCN["active.title"]))).toBe(true);
+    expect(follows(heading(zhCN["overview.activity"]), card)).toBe(true);
   });
 
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {

@@ -1,12 +1,16 @@
-import type { CalloutSkip, NoticeKind, PhraseTrigger } from "@winer/shared";
-import { useEffect, useRef } from "react";
+import type { CalloutSkip, NoticeKind, PhraseTrigger, Settings } from "@winer/shared";
+import { ShieldAlert } from "lucide-react";
+import { createElement, useEffect, useRef } from "react";
 
 import { SPACING_MS, secondsText } from "../lib/comeback";
 import type { MessageKey, Translate } from "../lib/i18n";
 import { useT } from "../lib/i18n";
 import { namedStatus } from "../lib/presence";
-import { type Catalog, useCatalog, useNotices } from "../lib/store";
-import { toast } from "../ui";
+import { isSettingId, pageOf, settingEntry } from "../lib/settingsIndex";
+import { type Catalog, useCatalog, useNotices, useStore } from "../lib/store";
+import { type ToastAction, type ToastLink, toast } from "../ui";
+import type { JumpTarget, Page } from "./navigation";
+import { FAILED_ACTIONS, fixLabel, noticeSource, targetPath } from "./noticeSource";
 
 /** What a quick phrase that went out says, by what sent it. */
 const PHRASE_SENT: Record<PhraseTrigger, MessageKey> = {
@@ -55,8 +59,13 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       });
     case "diagnosticsFailed":
       return t("diag.notice.failed", { version: kind.version, failed: kind.failed });
-    case "failed":
-      return t("notice.failed", { message: kind.message });
+    // The automation by name where the action is known: the core's message may be in English.
+    case "failed": {
+      const action = FAILED_ACTIONS[kind.action];
+      return action
+        ? t("notice.failedNamed", { feature: t(action.name), message: kind.message })
+        : t("notice.failed", { message: kind.message });
+    }
     case "detailsFullScreen":
       return t("details.notice.fullScreen");
     // Runes, spells and item sets.
@@ -196,18 +205,83 @@ export function isFailure(kind: NoticeKind): boolean {
   );
 }
 
-/** Every new notice also pops up as a toast. */
-export function useNoticeToasts(): void {
+/** Where a notice's link goes and how it reads: to what fixes a failure where something does,
+ *  else to the setting that did it. The restart as administrator is a button of its own. */
+export interface NoticeLinks {
+  link: { target: JumpTarget; label: string; tone: "path" | "fix" } | null;
+  relaunch: boolean;
+}
+
+export function noticeLinks(kind: NoticeKind, settings: Settings, t: Translate): NoticeLinks {
+  const { source, fix } = noticeSource(kind, settings);
+  if (fix?.kind === "setting")
+    return { link: { target: fix.target, label: fixLabel(fix, t), tone: "fix" }, relaunch: false };
+  return {
+    link: source === null ? null : { target: source, label: targetPath(source, t), tone: "path" },
+    relaunch: fix?.kind === "relaunch",
+  };
+}
+
+/** A link's tooltip: the place it goes to, and that it leaves the Live page when that is open and
+ *  the place is on a page (the settings dialog opens over the Live page). */
+export function linkTitle(target: JumpTarget, page: Page, t: Translate): string {
+  const inDialog = isSettingId(target) && pageOf(settingEntry(target)) === "settings";
+  return t(page === "live" && !inDialog ? "source.goLeavesLive" : "source.go", {
+    path: targetPath(target, t),
+  });
+}
+
+/** Every new notice also pops up as a toast, with its link: pressing it goes there and lights the
+ *  row up (`reveal`); a failure the rights explain offers the restart itself. */
+export function useNoticeToasts({
+  reveal,
+  relaunch,
+  page,
+}: {
+  reveal: (target: JumpTarget) => void;
+  relaunch: () => void;
+  /** The page open now, read when a toast goes up. */
+  page: () => Page;
+}): void {
   const t = useT();
+  const store = useStore();
   const catalog = useCatalog();
   const notices = useNotices();
   const seen = useRef(0);
+  const latest = useRef({ reveal, relaunch, page });
+  useEffect(() => {
+    latest.current = { reveal, relaunch, page };
+  });
   useEffect(() => {
     const fresh = notices.filter((notice) => notice.id > seen.current);
     if (fresh.length === 0) return;
     seen.current = Math.max(...fresh.map((notice) => notice.id));
+    const settings = store.settings.get();
     for (const notice of fresh.reverse()) {
-      toast(noticeText(notice.kind, t, catalog), isFailure(notice.kind) ? "danger" : "ok");
+      const links = settings ? noticeLinks(notice.kind, settings, t) : null;
+      const target = links?.link;
+      const link: ToastLink | undefined = target
+        ? {
+            label: target.label,
+            tone: target.tone,
+            title: linkTitle(target.target, latest.current.page(), t),
+            onClick: () => latest.current.reveal(target.target),
+          }
+        : undefined;
+      const actions: ToastAction[] | undefined = links?.relaunch
+        ? [
+            {
+              label: t("connection.relaunch"),
+              variant: "outline",
+              icon: createElement(ShieldAlert, { size: 13, strokeWidth: 2, "aria-hidden": true }),
+              onClick: () => latest.current.relaunch(),
+            },
+          ]
+        : undefined;
+      toast(noticeText(notice.kind, t, catalog), isFailure(notice.kind) ? "danger" : "ok", {
+        link,
+        actions,
+      });
     }
-  }, [notices, t, catalog]);
+  }, [notices, t, catalog, store]);
 }

@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { cx } from "../lib/cx";
@@ -15,12 +15,23 @@ export interface ToastAction {
   icon?: ReactNode;
 }
 
+/** A link under a toast's message: where what it reports was set (`path`, quiet), or what fixes it
+ *  (`fix`, in the accent). Pressing it also dismisses the toast. */
+export interface ToastLink {
+  label: string;
+  tone: "path" | "fix";
+  /** Its tooltip: where it goes, and what it leaves. */
+  title?: string;
+  onClick: () => void;
+}
+
 export interface ToastOptions {
   /** A bold first line over the message. */
   title?: string;
   /** In place of the tone's glyph (the Star invitation's GitHub tile). */
   icon?: ReactNode;
   actions?: ToastAction[];
+  link?: ToastLink;
   /** How long it stays, in ms; 4 s (7 s for danger) otherwise. The pointer over it holds it. */
   duration?: number;
   /** 372px instead of 340px, for a title and a row of buttons. */
@@ -121,6 +132,25 @@ function ToastItem({ entry, closeLabel }: { entry: ToastEntry; closeLabel: strin
           <p className="text-[13px] font-semibold text-fg">{entry.title}</p>
         )}
         <p className={entry.title !== undefined ? "text-fg-muted" : "text-fg"}>{entry.message}</p>
+        {entry.link && (
+          <button
+            type="button"
+            title={entry.link.title}
+            onClick={() => {
+              remove(entry.id);
+              entry.link?.onClick();
+            }}
+            className={cx(
+              "mt-0.5 inline-flex max-w-full items-center gap-0.5 text-left text-[11.5px] leading-4 transition-colors duration-150",
+              entry.link.tone === "fix"
+                ? "font-medium text-accent-text hover:brightness-110"
+                : "text-fg-subtle hover:text-accent-text",
+            )}
+          >
+            <span className="min-w-0 truncate">{entry.link.label}</span>
+            <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+          </button>
+        )}
         {entry.actions && entry.actions.length > 0 && (
           // Wraps where the labels are longer than the column (the Star toast in English): a quiet
           // last button then takes the far end of the next line.

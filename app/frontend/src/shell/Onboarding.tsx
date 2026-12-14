@@ -58,6 +58,9 @@ export interface OnboardingPrompts {
   layers: ReactNode;
   /** 设置 › 关于 › 新功能介绍: every bundled version, on the running one's first page. */
   openAll: () => void;
+  /** A jump elsewhere (the search, a toast's link): the introduction is left as by 去看看, its
+   *  note resuming after the page it was on, and the Star dialog closes. */
+  close: () => void;
 }
 
 export function useOnboardingPrompts({
@@ -226,6 +229,12 @@ export function useOnboardingPrompts({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `titleOf` follows `t`
   }, [onboarding, phase, known, tick, intro, starDialog, store, t, reload]);
 
+  const close = useCallback(() => {
+    const open = introNow.current;
+    if (open) leave(page.current, entriesOf(open.releases).length, "go");
+    setStarDialog(false);
+  }, [leave]);
+
   const openAll = useCallback(() => {
     const releases = RELEASES.slice(0, 5);
     const entries = entriesOf(releases);
@@ -314,5 +323,6 @@ export function useOnboardingPrompts({
       </>
     ),
     openAll,
+    close,
   };
 }

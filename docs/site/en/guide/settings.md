@@ -87,7 +87,36 @@ choose it there with **Import**.
 
 ## Settings
 
-Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar.
+Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar. The dialog holds only part
+of the settings; the rest are on the **Automation**, **Tools**, **In-client**, **Quick chat** and
+**History** pages. **Settings on other pages**, at the bottom of the dialog's left column, gives
+each page's count; a click closes the dialog and opens that page.
+
+### Searching the settings
+
+`Ctrl` + `K` anywhere in the window, **Search settings** at the right of the title bar, or the
+search box at the top of the dialog's left column all open the same search. It covers every
+setting on the pages and in the dialog, and a few one-off actions (restarting the client's
+interface, clearing the cache, checking for updates, restarting as administrator and others,
+tagged **Action**). Search by a setting's name, its section's name or a common word for it, such as
+**tray**, **invisible**, **swap** or **spam**. Results are grouped by page, each with its full place
+and its current value (on / off, a count, the shortcut or "Off"); `↑` `↓` select, and `Enter` or a
+click goes to that row and highlights it for about 2.4 seconds, with the focus on its switch or
+field, changing nothing. You change it in its own row, where its risk and its conditions are.
+
+Before going there, winer closes the update dialog, the new-features introduction and the Star
+invitation if one is open, then puts back what hides the row: **By mode** on the **Automation** page
+goes back to **All**, the **Quick chat** page opens the right tab, and the dialog opens on the right
+section; a setting on a page closes the dialog first. A row that shows only under a condition (such
+as **Wait after champ select opens**, which needs **Send after a delay**) lands on the row above it,
+with a word on when it shows; with no row to land on (**Hide custom games** with no client and no
+history seen yet, say) only the page opens, and says so. The **Tools** page shows its settings once the client is connected;
+without a client the search opens the page and says so.
+
+With the box empty it lists **Just happened** (the last three notices, each going to the setting
+behind it, or for a failure to the row that fixes it) and **Needs attention** (the same judgement as
+the warning lamps in **In effect** on the overview). The search runs locally and fetches nothing; it
+does not look up players, which the **History** page's search box does.
 
 ### Appearance
 
@@ -290,6 +319,7 @@ connects after an update, winer runs them by itself and sends a notice when one 
 | ---------------- | -------------------------------- |
 | `Ctrl` + `1`…`7` | switches pages                   |
 | `Ctrl` + `,`     | opens settings                   |
+| `Ctrl` + `K`     | searches the settings            |
 | `Ctrl` + `B`     | collapses or expands the sidebar |
 
 `Alt` + `` ` `` (changed in **Settings › General**) works everywhere, a game included: it

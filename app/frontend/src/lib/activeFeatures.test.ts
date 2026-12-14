@@ -1,0 +1,268 @@
+// 正在生效's judgement: which features are on, which need attention and why, and what fixes them.
+import type { HotkeyStatus, PluginStatus, Settings } from "@winer/shared";
+import { describe, expect, it } from "vitest";
+
+import {
+  type Facts,
+  activeFeatures,
+  inEffect,
+  inEffectRows,
+  needingAttention,
+} from "./activeFeatures";
+import { DEFAULT_SETTINGS } from "./demo";
+import { translate } from "./i18n";
+import type { NoticeEntry } from "./store";
+
+const zh = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
+  translate("zh-CN", key, params);
+
+/** Everything off and empty: the start every case switches on from. */
+function quiet(): Settings {
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  settings.automation.accept.enabled = false;
+  settings.automation.pick.enabled = false;
+  settings.automation.ban.enabled = false;
+  settings.automation.bench.enabled = false;
+  settings.automation.loadout = { applyMine: false, recommended: false };
+  settings.automation.itemSets = false;
+  settings.plugin.auto = false;
+  settings.plugin.teamPanel = false;
+  settings.plugin.benchNoCooldown = false;
+  settings.plugin.friendStatus = false;
+  settings.plugin.lobbyPanel = false;
+  settings.plugin.historyInClient = false;
+  settings.plugin.loadoutPanel = false;
+  settings.general.hotkey = null;
+  settings.general.augmentDetails = false;
+  settings.general.autoUpdate = false;
+  settings.builds.enabled = false;
+  return settings;
+}
+
+function facts(settings: Settings, more: Partial<Facts> = {}): Facts {
+  return {
+    settings,
+    notices: [],
+    elevated: true,
+    hotkeys: null,
+    plugin: null,
+    connected: true,
+    wegame: null,
+    ...more,
+  };
+}
+
+const judge = (input: Facts) => activeFeatures(input, zh);
+const byKey = (input: Facts, key: string) => judge(input).find((feature) => feature.key === key);
+
+describe("正在生效", () => {
+  it("lists nothing while nothing is on", () => {
+    expect(inEffect(judge(facts(quiet())))).toEqual([]);
+  });
+
+  it("lists what is on, with its parameters, where it is set and its group", () => {
+    const settings = quiet();
+    settings.automation.accept.enabled = true;
+    settings.automation.bench.enabled = true;
+    settings.general.autoUpdate = true;
+    const on = inEffect(judge(facts(settings)));
+    expect(on.map((feature) => [feature.id, feature.group])).toEqual([
+      ["automation.accept", "match"],
+      ["automation.bench", "match"],
+      ["about.autoUpdate", "network"],
+    ]);
+    expect(on[0]?.meta).toBe("等 1.5 秒 · 全部模式");
+    expect(on[1]?.meta).toBe("心愿 3 个 · 全部模式");
+    expect(on[2]?.host).toBe("GitHub");
+    expect(needingAttention(on)).toEqual([]);
+  });
+
+  it("says why an automation does nothing and where to fix it", () => {
+    const settings = quiet();
+    settings.automation.itemSets = true;
+    settings.automation.bench = { enabled: true, champions: [] };
+    settings.automation.accept.enabled = true;
+    settings.automation.scopes.accept = [];
+    settings.automation.loadout = { applyMine: false, recommended: true };
+    const attention = needingAttention(judge(facts(settings)));
+    expect(
+      attention.map((feature) => [feature.id, feature.block?.reason.key, feature.block?.fix]),
+    ).toEqual([
+      [
+        "automation.accept",
+        "active.block.noModes",
+        { kind: "setting", target: "automation.accept.modes", verb: "set" },
+      ],
+      [
+        "automation.loadout.recommended",
+        "active.block.applyMineOff",
+        { kind: "setting", target: "automation.loadout", verb: "open" },
+      ],
+      [
+        "automation.itemSets",
+        "active.block.buildsOff",
+        { kind: "setting", target: "general.builds", verb: "open" },
+      ],
+      [
+        "automation.bench",
+        "active.block.noWishlist",
+        { kind: "setting", target: "automation.bench.champions", verb: "add" },
+      ],
+    ]);
+  });
+
+  it("asks for the restart where typing into a game needs the rights, and for the shortcut first", () => {
+    const settings = quiet();
+    settings.automation.callout.inGame = true;
+    settings.comeback.inGame = true;
+    settings.general.detailsHotkey = "Control+Backquote";
+    const elevated = judge(facts(settings, { elevated: true }));
+    expect(needingAttention(elevated).map((feature) => feature.block?.reason.key)).toEqual([
+      "active.block.noCalloutHotkey",
+    ]);
+    settings.automation.callout.hotkey = "Control+Shift+KeyQ";
+    const not = needingAttention(judge(facts(settings, { elevated: false })));
+    expect(
+      not.map((feature) => [feature.id, feature.block?.reason.key, feature.block?.fix]),
+    ).toEqual([
+      ["automation.callout.inGame", "active.block.notElevated", { kind: "relaunch" }],
+      ["comeback.inGame", "active.block.notElevated", { kind: "relaunch" }],
+      ["general.detailsHotkey", "active.block.detailsNotElevated", { kind: "relaunch" }],
+    ]);
+    // Not known yet: nothing is said.
+    expect(needingAttention(judge(facts(settings, { elevated: null })))).toEqual([]);
+  });
+
+  it("says a shortcut the system refused, and random lines with nothing to send", () => {
+    const settings = quiet();
+    settings.comeback.hotkey = "Control+Shift+Digit1";
+    settings.general.hotkey = "Alt+Backquote";
+    const slot = { shortcut: null, active: false, error: null };
+    const hotkeys: HotkeyStatus = {
+      shortcut: "Alt+Backquote",
+      active: false,
+      suspended: false,
+      error: "taken",
+      callout: slot,
+      comeback: { shortcut: "Control+Shift+Digit1", active: true, error: null },
+      comebackAll: slot,
+      phrase: slot,
+      messages: [],
+      postGame: slot,
+    };
+    const features = judge(facts(settings, { hotkeys }));
+    expect(byKey(facts(settings, { hotkeys }), "general.hotkey")?.block?.reason.key).toBe(
+      "active.block.hotkeyRefused",
+    );
+    const random = features.find((feature) => feature.id === "comeback.hotkey");
+    expect(random?.active).toBe(true);
+    expect(random?.block).toEqual({
+      reason: { key: "active.block.noLines" },
+      fix: { kind: "setting", target: "comeback.lines", verb: "add" },
+    });
+    settings.comeback.lines = ["gg"];
+    expect(byKey(facts(settings, { hotkeys }), "comeback.hotkey")?.block).toBeNull();
+  });
+
+  it("says the in-client features do nothing while the loader is off or waits for the rights", () => {
+    const settings = quiet();
+    settings.plugin.teamPanel = true;
+    settings.plugin.benchNoCooldown = true;
+    const off = byKey(facts(settings), "plugin.features");
+    expect(off?.on).toBe(true);
+    expect(off?.block?.reason).toEqual({ key: "active.block.pluginOff", params: { n: 2 } });
+    expect(off?.meta).toBe("队友面板，随时换备选席");
+
+    settings.plugin.auto = true;
+    expect(byKey(facts(settings), "plugin.features")?.on).toBe(false);
+    const status = { active: false, needsElevation: true, connected: 0 } as PluginStatus;
+    const waiting = byKey(facts(settings, { plugin: status }), "plugin.auto");
+    expect(waiting?.block?.reason.key).toBe("plugin.loaderNeedsAdmin");
+    expect(waiting?.block?.fix).toEqual({ kind: "setting", target: "plugin.auto", verb: "view" });
+    const running = byKey(
+      facts(settings, { plugin: { ...status, active: true, connected: 2 } as PluginStatus }),
+      "plugin.auto",
+    );
+    expect(running?.block).toBeNull();
+    expect(running?.status).toBe("已连接 2 个客户端页面");
+  });
+
+  it("reads the last result from this run's notices, and says when the client keeps refusing", () => {
+    const settings = quiet();
+    settings.automation.bench.enabled = true;
+    settings.profile.presence.remember = true;
+    const notice = (id: number, kind: NoticeEntry["kind"]): NoticeEntry => ({ id, at: id, kind });
+    const notices = [
+      notice(4, { kind: "presenceRefused" }),
+      notice(3, { kind: "swapped", championId: 157 }),
+      notice(2, { kind: "presenceRestored", availability: "away" }),
+      notice(1, { kind: "swapped", championId: 99 }),
+    ];
+    const features = judge(facts(settings, { notices }));
+    const bench = features.find((feature) => feature.id === "automation.bench");
+    expect(bench?.last?.id).toBe(3);
+    const presence = features.find((feature) => feature.id === "tools.presence.remember");
+    expect(presence?.last?.id).toBe(4);
+    expect(presence?.block?.reason.key).toBe("active.block.refused");
+    // Put back since: fine again.
+    const restored = [notice(5, { kind: "presenceRestored", availability: "away" }), ...notices];
+    expect(
+      byKey(facts(settings, { notices: restored }), "tools.presence.remember")?.block,
+    ).toBeNull();
+  });
+
+  it("waits for the client while it is not connected, and says a WeGame login that lapsed", () => {
+    const settings = quiet();
+    settings.automation.accept.enabled = true;
+    settings.experimental.wegame = true;
+    const offline = judge(facts(settings, { connected: false, wegame: { state: "expired" } }));
+    expect(offline.find((feature) => feature.id === "automation.accept")?.waiting).toBe(true);
+    expect(offline.find((feature) => feature.id === "experimental.wegame")?.block?.reason.key).toBe(
+      "wegame.status.expired",
+    );
+    expect(
+      byKey(facts(settings, { wegame: { state: "loggedIn" } }), "experimental.wegame")?.block,
+    ).toBeNull();
+  });
+
+  it("switches a feature off and back on from its row, leaving the rest", () => {
+    const settings = quiet();
+    settings.automation.accept.enabled = true;
+    const accept = byKey(facts(settings), "automation.accept");
+    const off = accept?.toggle?.(settings, false);
+    expect(off?.automation.accept).toEqual({ ...settings.automation.accept, enabled: false });
+    expect(off?.automation.pick).toEqual(settings.automation.pick);
+    expect(byKey(facts(settings), "experimental.wegame")?.toggle).toBeUndefined();
+  });
+
+  it("offers no switch where its row's state is not one switch's", () => {
+    const settings = quiet();
+    // The recommendation without 我的方案: on is read from two switches.
+    settings.automation.loadout = { applyMine: false, recommended: true };
+    // Switched back on, the Tools page also keeps the status shown there.
+    settings.profile.presence.remember = true;
+    expect(byKey(facts(settings), "automation.loadout.recommended")?.toggle).toBeUndefined();
+    expect(byKey(facts(settings), "tools.presence.remember")?.toggle).toBeUndefined();
+  });
+
+  it("does not hold ARAM's source switched off against the recommendation: the client's pages stand in", () => {
+    const settings = quiet();
+    settings.automation.loadout = { applyMine: true, recommended: true };
+    settings.builds.aramSource = "off";
+    expect(settings.automation.scopes.loadout).toContain("aram");
+    expect(byKey(facts(settings), "automation.loadout")?.block).toBeNull();
+  });
+
+  it("counts the rows, not the shortcuts and online features beside them", () => {
+    const settings = quiet();
+    settings.automation.accept.enabled = true;
+    settings.general.hotkey = "Alt+Backquote";
+    settings.general.autoUpdate = true;
+    settings.builds.enabled = true;
+    const features = judge(facts(settings));
+    expect(inEffectRows(features).map((feature) => feature.id)).toEqual(["automation.accept"]);
+    // A fresh install's shortcut and online features alone count none.
+    settings.automation.accept.enabled = false;
+    expect(inEffectRows(judge(facts(settings)))).toEqual([]);
+  });
+});

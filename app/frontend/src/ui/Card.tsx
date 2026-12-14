@@ -1,6 +1,7 @@
 import { type HTMLAttributes, type ReactNode, useId } from "react";
 
 import { cx } from "../lib/cx";
+import type { SettingId } from "../lib/settingsIndex";
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: "none" | "sm" | "md";
@@ -84,6 +85,7 @@ export function Row({
   className,
   group = false,
   spot,
+  setting,
 }: {
   label: ReactNode;
   help?: ReactNode;
@@ -94,12 +96,15 @@ export function Row({
   group?: boolean;
   /** Where 新功能介绍's 去看看 lights it up (`shell/spotlight.ts`). */
   spot?: string;
+  /** The setting it holds (`lib/settingsIndex.ts`): where a jump to that setting lands. */
+  setting?: SettingId;
 }) {
   const labelId = useId();
   return (
     <div
       data-spot={spot}
-      data-spot-row={spot === undefined ? undefined : ""}
+      data-setting={setting}
+      data-spot-row={spot === undefined && setting === undefined ? undefined : ""}
       role={group ? "group" : undefined}
       aria-labelledby={group ? labelId : undefined}
       className={cx(

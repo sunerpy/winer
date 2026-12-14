@@ -174,6 +174,27 @@ describe("新功能介绍 by itself", () => {
       expect(toggle.closest("[data-spot]")).toHaveAttribute("data-spotlit", "on"),
     );
   });
+
+  it("closes for a jump from the search over it, which keeps its arrows to itself", async () => {
+    const { user } = await start({ whatsNew: [VERSION] });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const box = await screen.findByRole("combobox", { name: zhCN["search.open"] });
+    await user.type(box, "自动接受对局");
+    // ← and → move in the field, not through the introduction under it.
+    await user.keyboard("{ArrowLeft}{ArrowRight}{ArrowRight}");
+    expect(within(dialog).getByText(`1 / ${TOTAL}`)).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog", { name: zhCN["search.open"] })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
+    const row = document.querySelector('[data-setting="automation.accept"]');
+    await waitFor(() => expect(row).toHaveAttribute("data-spotlit", "on"));
+    // Left by the jump, it resumes after the page it was on.
+    expect(
+      await screen.findByRole("button", { name: new RegExp(`还有 ${TOTAL - 1} 项新功能`) }),
+    ).toBeVisible();
+  });
 });
 
 describe("the Star invitation by itself", () => {

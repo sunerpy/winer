@@ -259,7 +259,8 @@ function MoreFilters({
     });
   };
   return (
-    <div ref={anchor}>
+    // 隐藏自定义对局 is kept in the settings and lives in this popover: a jump to it lands here.
+    <div ref={anchor} data-setting="history.hideCustom" className="rounded-6">
       <Button
         size="sm"
         variant="outline"
