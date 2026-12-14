@@ -689,6 +689,42 @@ pub struct ComebackSettings {
     /// `holdRepeat` (长按连发, since dropped), so that name is read too.
     #[serde(alias = "holdRepeat")]
     pub spacing: CustomSpacing,
+    /// After the game (赛后喊话, the owner's request of 2026-12-14): the user's sentences, which one
+    /// press of its shortcut posts in the end-of-game screen's chat, each its own message.
+    pub post_game: PostGameRule,
+}
+
+/// 赛后喊话: up to [`Self::LIMIT`] sentences of [`ComebackSettings::LINE_LENGTH`] characters, none
+/// blank, posted in order in the end-of-game screen's chat by one press of [`Self::hotkey`],
+/// [`Self::interval_ms`] apart. winer ships none, and no shortcut.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PostGameRule {
+    pub lines: Vec<String>,
+    /// In [`normalize_hotkey`]'s form; never one the window, the callout or another chat shortcut
+    /// holds.
+    pub hotkey: Option<String>,
+    /// Between two sentences, within the custom spacing's bounds ([`CustomSpacing::MIN_MS`] to
+    /// [`CustomSpacing::MAX_MS`]); 0.1 s by default, the owner's ask (2026-12-14). Whether the chat
+    /// server keeps every sentence that close is not measured: a user who sees some missing
+    /// raises it.
+    pub interval_ms: u32,
+}
+
+impl Default for PostGameRule {
+    fn default() -> Self {
+        Self {
+            lines: Vec::new(),
+            hotkey: None,
+            interval_ms: Self::INTERVAL_MS,
+        }
+    }
+}
+
+impl PostGameRule {
+    /// As many as the callout posts one a message.
+    pub const LIMIT: usize = 6;
+    pub const INTERVAL_MS: u32 = 100;
 }
 
 /// The Quick chat page's experimental custom spacing (自定义发送间隔), the owner's request of
@@ -1340,7 +1376,9 @@ impl Settings {
                 .messages
                 .iter_mut()
                 .map(|message| &mut message.hotkey),
-        ) {
+        )
+        .chain(std::iter::once(&mut comeback.post_game.hotkey))
+        {
             *shortcut = shortcut
                 .as_deref()
                 .and_then(normalize_hotkey)
@@ -1365,6 +1403,15 @@ impl Settings {
             ComebackSettings::PHRASE_LIMIT,
             ComebackSettings::LINE_LENGTH,
         );
+        comeback.post_game.lines = comeback::clean_lines(
+            &comeback.post_game.lines,
+            PostGameRule::LIMIT,
+            ComebackSettings::LINE_LENGTH,
+        );
+        comeback.post_game.interval_ms = comeback
+            .post_game
+            .interval_ms
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
         comeback.trade.thanks = comeback::clean_lines(
             std::slice::from_ref(&comeback.trade.thanks),
             1,
@@ -2526,6 +2573,65 @@ mod tests {
             vec![message("集合", None, false)],
             "a message without a shortcut or a target goes to the team"
         );
+    }
+
+    #[test]
+    fn the_post_game_sentences_are_cleaned_and_their_shortcut_takes_no_combination_held_before() {
+        let mut settings = Settings::default();
+        settings.comeback.post_game = PostGameRule {
+            lines: ["  gg  ", "", "下把继续", "\u{7}", "1", "2", "3", "4", "5"]
+                .map(str::to_owned)
+                .to_vec(),
+            hotkey: Some("ctrl+alt+g".into()),
+            interval_ms: 20,
+        };
+        let rule = settings.normalized().comeback.post_game;
+        assert_eq!(
+            rule.interval_ms,
+            CustomSpacing::MIN_MS,
+            "0.1 s at the least"
+        );
+        assert_eq!(
+            rule.lines,
+            ["gg", "下把继续", "1", "2", "3", "4"],
+            "trimmed, blanks dropped, at most six"
+        );
+        assert_eq!(rule.hotkey.as_deref(), Some("Ctrl+Alt+G"));
+
+        let mut settings = Settings::default();
+        settings.comeback.messages = vec![QuickMessage {
+            text: "集合".into(),
+            hotkey: Some("Alt+6".into()),
+            all: false,
+        }];
+        settings.comeback.post_game.hotkey = Some("Alt+6".into());
+        settings.general.details_hotkey = Some("Alt+7".into());
+        settings.comeback.post_game.lines = vec!["gg".into()];
+        let normalized = settings.clone().normalized();
+        assert_eq!(
+            normalized.comeback.post_game.hotkey, None,
+            "the quick message had it first"
+        );
+        settings.comeback.post_game.hotkey = Some("Alt+7".into());
+        let normalized = settings.normalized();
+        assert_eq!(
+            normalized.comeback.post_game.hotkey.as_deref(),
+            Some("Alt+7")
+        );
+        assert_eq!(
+            normalized.general.details_hotkey, None,
+            "match details comes after every chat shortcut"
+        );
+
+        let old: Settings = serde_json::from_str(r#"{"comeback":{"lines":["hi"]}}"#).unwrap();
+        assert_eq!(old.comeback.post_game, PostGameRule::default());
+        assert_eq!(
+            old.comeback.post_game.interval_ms, 100,
+            "0.1 s apart by default"
+        );
+        let partial: Settings =
+            serde_json::from_str(r#"{"comeback":{"postGame":{"lines":["gg"]}}}"#).unwrap();
+        assert_eq!(partial.comeback.post_game.interval_ms, 100);
     }
 
     #[test]

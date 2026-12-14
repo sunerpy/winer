@@ -26,6 +26,7 @@ describe("the Phrases page's quick phrases", () => {
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
     spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   };
 
   it("offers the language's own phrase while the user has none, as the core numbers them", () => {
@@ -84,6 +85,7 @@ describe("the custom spacing (自定义发送间隔)", () => {
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
     spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   };
 
   it("spaces the lines at its interval while on and three seconds otherwise, as the core does", () => {

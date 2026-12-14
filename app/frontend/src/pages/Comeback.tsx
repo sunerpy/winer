@@ -1,5 +1,6 @@
 // The Quick chat page (快捷喊话, the Comebacks page up to 0.0.24): the user's quick messages, each
-// sent whole by a shortcut of its own (快捷消息); the user's random lines, which the page's two
+// sent whole by a shortcut of its own (快捷消息); the post-game sentences, posted all at once on the
+// end-of-game screen by one shortcut (赛后喊话); the user's random lines, which the page's two
 // shortcuts send one at a time at random; typing them into the game; the experimental custom
 // spacing (自定义发送间隔); and the library a user may download (在线语录), opted into twice: a
 // confirmation before the download and a switch after it. Champ select's quick phrases have their
@@ -7,6 +8,7 @@
 import type { ComebackLibrary, ComebackSettings, LibraryLevel } from "@winer/shared";
 import {
   Download,
+  Flag,
   MessageSquareQuote,
   MessagesSquare,
   PencilLine,
@@ -20,6 +22,7 @@ import { errorMessage } from "../lib/backend";
 import {
   LINE_LENGTH,
   LINE_LIMIT,
+  POST_GAME_LIMIT,
   QUICK_LIMIT,
   SPACING_MAX_MS,
   SPACING_MIN_MS,
@@ -51,7 +54,12 @@ import { GameRightsNote, PageBody } from "./common";
 import { LibraryEditor } from "./LibraryEditor";
 import { PhrasesTab } from "./Phrases";
 import { Count, TextList } from "./TextList";
-import { ComebackHotkeyRow, QuickMessageHotkeyRow, stopRecording } from "./settings/HotkeyRow";
+import {
+  ComebackHotkeyRow,
+  PostGameHotkeyRow,
+  QuickMessageHotkeyRow,
+  stopRecording,
+} from "./settings/HotkeyRow";
 
 const LEVELS: readonly LibraryLevel[] = ["mild", "strong", "both"];
 
@@ -182,6 +190,54 @@ function QuickMessagesPanel() {
           s: secondsText(spacingOf(rule)),
         })}
       </p>
+    </Panel>
+  );
+}
+
+/** 赛后喊话: the user's sentences, which one press of the shortcut posts in order on the end-of-game
+ *  screen, each its own message; winer ships none. */
+function PostGamePanel() {
+  const t = useT();
+  const save = useSave();
+  const rule = useSettings().comeback.postGame;
+  const lines = rule.lines;
+  return (
+    <Panel
+      eyebrow={t("postGame.title")}
+      className="col-span-12"
+      right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
+    >
+      <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
+      <TextList
+        items={lines}
+        limit={POST_GAME_LIMIT}
+        listLabel={t("postGame.title")}
+        label={(n) => t("postGame.line", { n })}
+        removeLabel={(n) => t("postGame.remove", { n })}
+        newLabel={t("postGame.new")}
+        placeholder={t("postGame.newPlaceholder")}
+        empty={
+          <EmptyState compact icon={Flag} title={t("postGame.empty")}>
+            {t("postGame.emptyHint")}
+          </EmptyState>
+        }
+        onChange={(change) =>
+          save((rule) => ({
+            ...rule,
+            postGame: { ...rule.postGame, lines: change(rule.postGame.lines) },
+          }))
+        }
+      />
+      <PostGameHotkeyRow />
+      <Row label={t("postGame.interval")} help={t("postGame.intervalHint")}>
+        <IntervalField
+          ms={rule.intervalMs}
+          label={t("postGame.interval")}
+          onCommit={(intervalMs) =>
+            save((rule) => ({ ...rule, postGame: { ...rule.postGame, intervalMs } }))
+          }
+        />
+      </Row>
     </Panel>
   );
 }
@@ -594,6 +650,7 @@ export function ComebackPage({ tab }: { tab?: ComebackTab }) {
       {shown === "quick" ? (
         <>
           <QuickMessagesPanel />
+          <PostGamePanel />
           <LinesPanel />
           <ShortcutsPanel />
           <GamePanel />

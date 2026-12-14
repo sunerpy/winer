@@ -289,7 +289,7 @@ export function CalloutHotkeyRow() {
 
 /** Which of the Quick chat and Phrases pages' shortcuts a row records: a random line's, the quick
  *  phrase's or quick message `message`'s (counted from 0). */
-type ChatShortcut = "team" | "all" | "phrase" | { message: number };
+type ChatShortcut = "team" | "all" | "phrase" | "postGame" | { message: number };
 
 /** The Quick chat and Phrases pages' combinations, which no other shortcut takes: the random
  *  lines' two, the quick phrase's and each quick message's, the row's own (`own`) left out. */
@@ -306,6 +306,8 @@ function chatTaken(settings: Settings, t: Translate, own?: ChatShortcut): Taken[
       message: t("comeback.hotkeyTakenByMessage", { n: index + 1 }),
     });
   });
+  if (own !== "postGame")
+    taken.push({ combo: rule.postGame.hotkey, message: t("postGame.hotkeyTaken") });
   return taken;
 }
 
@@ -406,6 +408,33 @@ export function QuickMessageHotkeyRow({ index }: { index: number }) {
               at === index ? { ...message, hotkey: next } : message,
             ),
           },
+        }))
+      }
+    />
+  );
+}
+
+/** The Quick chat page's 赛后喊话: the shortcut that posts every post-game sentence on the
+ *  end-of-game screen; off until a combination is set. */
+export function PostGameHotkeyRow() {
+  const t = useT();
+  const store = useStore();
+  const settings = useSettings();
+  const combo = settings.comeback.postGame.hotkey;
+  const status = useHotkeyStatus();
+  const settled =
+    status && !status.suspended && status.postGame.shortcut === combo ? status.postGame : null;
+  return (
+    <ShortcutRow
+      label={t("postGame.hotkey")}
+      hint={t("postGame.hotkeyHint")}
+      combo={combo}
+      held={settled}
+      taken={[...windowAndCallout(settings, t), ...chatTaken(settings, t, "postGame")]}
+      onSave={(next) =>
+        store.updateSettings((value) => ({
+          ...value,
+          comeback: { ...value.comeback, postGame: { ...value.comeback.postGame, hotkey: next } },
         }))
       }
     />

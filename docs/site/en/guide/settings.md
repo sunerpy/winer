@@ -279,7 +279,7 @@ connects after an update, winer runs them by itself and sends a notice when one 
 shows or hides winer. The others work inside winer's window only. The shortcut to send the callout
 has no combination by default; it is set in **Automation › Callout**, works everywhere as well, and
 is described in [Automation](/en/guide/automation#callout). So do each quick message's shortcut,
-**Send a random line to the team** and **Send a random line to everyone**, set on the **Quick chat**
+**Send the after-game sentences**, **Send a random line to the team** and **Send a random line to everyone**, set on the **Quick chat**
 page (see [Quick chat](/en/guide/live#quick-chat)),
 and the phrases' **Send to the teammate you asked to trade**, set on the same page's
 **Champ-select phrases** tab (see

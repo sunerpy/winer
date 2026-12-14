@@ -407,7 +407,7 @@ noPage: boolean,
  * Halves the player changed themselves for the champion, or put up from a panel, and
  * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, } | { "kind": "postGameSkipped", reason: PostGameSkip, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -582,7 +582,11 @@ phrase: CalloutHotkeyStatus,
  * Each quick message's (`comeback.messages[i].hotkey`), in their order: always
  * `ComebackSettings::QUICK_LIMIT` of them, a slot without a message holding none.
  */
-messages: Array<CalloutHotkeyStatus>, };
+messages: Array<CalloutHotkeyStatus>, 
+/**
+ * The post-game sentences' (`comeback.post_game.hotkey`, 赛后喊话).
+ */
+postGame: CalloutHotkeyStatus, };
 
 export type Settings = { appearance: Appearance, general: General, automation: Automation, plugin: PluginSettings, profile: ProfileSettings, 
 /**
@@ -1618,7 +1622,12 @@ messages: Array<QuickMessage>,
  * instead of `comeback::SPACING`. The test build of 2026-12-06 saved the same switch as
  * `holdRepeat` (长按连发, since dropped), so that name is read too.
  */
-spacing: CustomSpacing, };
+spacing: CustomSpacing, 
+/**
+ * After the game (赛后喊话, the owner's request of 2026-12-14): the user's sentences, which one
+ * press of its shortcut posts in the end-of-game screen's chat, each its own message.
+ */
+postGame: PostGameRule, };
 
 export type QuickMessage = { 
 /**
@@ -1634,6 +1643,20 @@ hotkey: string | null,
  * In the game, to everyone (`/all ` before it) rather than the team.
  */
 all: boolean, };
+
+export type PostGameRule = { lines: Array<string>, 
+/**
+ * In [`normalize_hotkey`]'s form; never one the window, the callout or another chat shortcut
+ * holds.
+ */
+hotkey: string | null, 
+/**
+ * Between two sentences, within the custom spacing's bounds ([`CustomSpacing::MIN_MS`] to
+ * [`CustomSpacing::MAX_MS`]); 0.1 s by default, the owner's ask (2026-12-14). Whether the chat
+ * server keeps every sentence that close is not measured: a user who sees some missing
+ * raises it.
+ */
+intervalMs: number, };
 
 export type LibraryRule = { 
 /**
@@ -1676,6 +1699,8 @@ strong: Array<string>, };
 export type ComebackLibrarySaved = { status: ComebackLibrary, lines: ComebackLibraryLines, };
 
 export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon" | "busy";
+
+export type PostGameSkip = "notNow" | "noChat" | "noLines" | "busy";
 
 export type PhraseTrigger = "shortcut" | "asked" | "done";
 

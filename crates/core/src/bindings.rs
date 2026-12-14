@@ -224,6 +224,7 @@ pub fn typescript() -> String {
     declare!(
         settings::ComebackSettings,
         settings::QuickMessage,
+        settings::PostGameRule,
         settings::LibraryRule,
         settings::LibraryLevel,
         view::ComebackPlace,
@@ -231,6 +232,7 @@ pub fn typescript() -> String {
         view::ComebackLibraryLines,
         view::ComebackLibrarySaved,
         view::PhraseSkip,
+        view::PostGameSkip,
         view::PhraseTrigger,
         settings::TradeRule,
         settings::CustomSpacing,

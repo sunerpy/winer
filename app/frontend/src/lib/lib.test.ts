@@ -119,6 +119,7 @@ const SETTINGS = {
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
     spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   },
   experimental: { wegame: false },
 } satisfies Settings;

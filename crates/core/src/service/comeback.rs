@@ -18,11 +18,11 @@ use super::{CHAMP_SELECT, Client, CoreError, Service, champ_select_chat, lock, s
 use crate::{
     callout,
     comeback::{self, ComebackPress, Library, Memory, PhrasePress, TradeEvent},
-    model::ChampSelectSession,
+    model::{ChampSelectSession, Conversation},
     settings::{Audience, CalloutDelivery, write_atomic},
     view::{
         ComebackLibrary, ComebackLibraryLines, ComebackLibrarySaved, NoticeKind, Phase,
-        PhraseTrigger,
+        PhraseTrigger, PostGameSkip,
     },
 };
 
@@ -180,6 +180,38 @@ impl ChampSelectChat for LcuChat<'_> {
     }
 }
 
+/// The end-of-game screen's chat (赛后喊话).
+pub(super) trait PostGameChat {
+    /// The chat rooms the client has open now (`/lol-chat/v1/conversations`).
+    fn rooms(&self) -> impl Future<Output = Result<Vec<Conversation>, CoreError>> + Send;
+    /// Posts `body` in `room` as one message.
+    fn post(&self, room: &str, body: &str) -> impl Future<Output = Result<(), CoreError>> + Send;
+}
+
+pub(super) struct LcuPostGame<'a>(pub &'a Lcu);
+
+impl PostGameChat for LcuPostGame<'_> {
+    async fn rooms(&self) -> Result<Vec<Conversation>, CoreError> {
+        Ok(self.0.get("/lol-chat/v1/conversations").await?)
+    }
+
+    async fn post(&self, room: &str, body: &str) -> Result<(), CoreError> {
+        say(
+            self.0,
+            room,
+            &[body.to_owned()],
+            Audience::Team,
+            CalloutDelivery::Block,
+        )
+        .await
+    }
+}
+
+/// The type of the end-of-game screen's chat room among `/lol-chat/v1/conversations` (the client's
+/// own name for it; not yet seen on the Chinese servers, so a press that finds none logs the types
+/// it found).
+const POST_GAME_ROOM: &str = "postGame";
+
 /// Posts `body` in the chat of champ select `game_id` and nowhere else. The client is asked which
 /// champ select it holds before the room is looked up and again after, so a champ select that ended
 /// while the room was looked up, and one that began meanwhile, get nothing (`Invalid`).
@@ -334,6 +366,76 @@ impl Service {
             info!("sent a quick message by its shortcut");
         }
         Ok(spaced)
+    }
+
+    /// A press of the post-game shortcut (赛后喊话): the user's sentences, in order, each its own
+    /// message in the end-of-game screen's chat, as one burst. Nothing goes without a sentence,
+    /// off that screen (its honour vote included, `PreEndOfGame`), or before its chat opens; what
+    /// came of it is the returned notice, for the activity feed.
+    pub async fn send_post_game(&self) -> NoticeKind {
+        let skipped = |reason| NoticeKind::PostGameSkipped { reason };
+        let rule = self.settings().comeback.post_game;
+        let (lines, gap) = (
+            rule.lines,
+            Duration::from_millis(u64::from(rule.interval_ms)),
+        );
+        if lines.is_empty() {
+            return skipped(PostGameSkip::NoLines);
+        }
+        if !matches!(self.phase(), Phase::PreEndOfGame | Phase::EndOfGame) {
+            return skipped(PostGameSkip::NotNow);
+        }
+        let Ok(client) = self.client() else {
+            return skipped(PostGameSkip::NotNow);
+        };
+        self.post_game_through(&LcuPostGame(&client.lcu), &lines, gap)
+            .await
+    }
+
+    /// Posts `lines` in `chat`'s end-of-game room, one at a time behind any other chat post
+    /// (`ComebackState::chat`), `gap` apart; a refusal stops the rest.
+    pub(super) async fn post_game_through(
+        &self,
+        chat: &impl PostGameChat,
+        lines: &[String],
+        gap: Duration,
+    ) -> NoticeKind {
+        let total = u32::try_from(lines.len()).unwrap_or(u32::MAX);
+        let _turn = self.inner.comeback.chat.lock().await;
+        let rooms = match chat.rooms().await {
+            Ok(rooms) => rooms,
+            Err(error) => {
+                warn!(%error, "post-game sentences: the chat rooms are unavailable");
+                return NoticeKind::PostGameStopped { sent: 0, total };
+            }
+        };
+        let Some(room) = rooms
+            .iter()
+            .find(|room| room.kind.eq_ignore_ascii_case(POST_GAME_ROOM))
+        else {
+            let kinds: Vec<&str> = rooms.iter().map(|room| room.kind.as_str()).collect();
+            info!(
+                ?kinds,
+                "post-game sentences: no end-of-game chat room among these"
+            );
+            return NoticeKind::PostGameSkipped {
+                reason: PostGameSkip::NoChat,
+            };
+        };
+        for (sent, line) in lines.iter().enumerate() {
+            if sent > 0 {
+                tokio::time::sleep(gap).await;
+            }
+            if let Err(error) = chat.post(&room.id, line).await {
+                warn!(%error, sent, total, "post-game sentences: the client refused one");
+                return NoticeKind::PostGameStopped {
+                    sent: u32::try_from(sent).unwrap_or(u32::MAX),
+                    total,
+                };
+            }
+        }
+        info!(lines = total, "sent the post-game sentences");
+        NoticeKind::PostGameSent { lines: total }
     }
 
     /// What a press of the quick phrase's shortcut does now (`comeback::phrase_press`), from the
@@ -753,6 +855,7 @@ mod tests {
 
     use super::*;
     use crate::{
+        service::Patch,
         service::{Client, Live},
         settings::TradeRule,
         view::{
@@ -950,6 +1053,134 @@ mod tests {
 
     /// A client whose champ select is each of `game_ids` in turn as it is asked, with chat room
     /// `room`; it keeps what is posted.
+    /// The client's chat rooms as `rooms` says, posts recorded with when they went; `refuse_from`
+    /// refuses that post and every one after it.
+    struct FakePostGame {
+        rooms: Vec<Conversation>,
+        refuse_from: Option<usize>,
+        posts: Mutex<Vec<(String, String, tokio::time::Instant)>>,
+    }
+
+    impl FakePostGame {
+        fn new(kinds: &[(&str, &str)], refuse_from: Option<usize>) -> Self {
+            Self {
+                rooms: kinds
+                    .iter()
+                    .map(|(id, kind)| Conversation {
+                        id: (*id).to_owned(),
+                        kind: (*kind).to_owned(),
+                    })
+                    .collect(),
+                refuse_from,
+                posts: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl PostGameChat for FakePostGame {
+        async fn rooms(&self) -> Result<Vec<Conversation>, CoreError> {
+            Ok(self.rooms.clone())
+        }
+
+        async fn post(&self, room: &str, body: &str) -> Result<(), CoreError> {
+            let mut posts = lock(&self.posts);
+            if self.refuse_from.is_some_and(|from| posts.len() >= from) {
+                return Err(CoreError::Invalid("refused".into()));
+            }
+            posts.push((
+                room.to_owned(),
+                body.to_owned(),
+                tokio::time::Instant::now(),
+            ));
+            Ok(())
+        }
+    }
+
+    fn post_game_lines() -> Vec<String> {
+        ["gg", "大家辛苦了", "下把继续"].map(str::to_owned).to_vec()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_post_game_sentences_go_in_order_to_the_end_of_game_chat_each_its_own_message() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        let chat = FakePostGame::new(
+            &[("friend@pvp.net", "chat"), ("eog-room", "postGame")],
+            None,
+        );
+        let gap = Duration::from_millis(100);
+        let notice = service
+            .post_game_through(&chat, &post_game_lines(), gap)
+            .await;
+        assert_eq!(notice, NoticeKind::PostGameSent { lines: 3 });
+        let posts = lock(&chat.posts);
+        let sent: Vec<(&str, &str)> = posts
+            .iter()
+            .map(|(room, body, _)| (room.as_str(), body.as_str()))
+            .collect();
+        assert_eq!(
+            sent,
+            [
+                ("eog-room", "gg"),
+                ("eog-room", "大家辛苦了"),
+                ("eog-room", "下把继续")
+            ]
+        );
+        for pair in posts.windows(2) {
+            assert_eq!(pair[1].2 - pair[0].2, gap, "the gap set, no more");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_post_game_sentences_wait_for_the_room_and_tell_a_refusal_halfway() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        let closed = FakePostGame::new(&[("friend@pvp.net", "chat")], None);
+        assert_eq!(
+            service
+                .post_game_through(&closed, &post_game_lines(), Duration::ZERO)
+                .await,
+            NoticeKind::PostGameSkipped {
+                reason: PostGameSkip::NoChat
+            }
+        );
+        assert!(lock(&closed.posts).is_empty());
+
+        let refusing = FakePostGame::new(&[("eog-room", "POSTGAME")], Some(1));
+        assert_eq!(
+            service
+                .post_game_through(&refusing, &post_game_lines(), Duration::ZERO)
+                .await,
+            NoticeKind::PostGameStopped { sent: 1, total: 3 }
+        );
+    }
+
+    #[tokio::test]
+    async fn the_post_game_shortcut_sends_nothing_without_sentences_or_off_the_end_of_game_screen()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        assert_eq!(
+            service.send_post_game().await,
+            NoticeKind::PostGameSkipped {
+                reason: PostGameSkip::NoLines
+            }
+        );
+        let mut settings = service.settings();
+        settings.comeback.post_game.lines = post_game_lines();
+        service.set_settings(settings).unwrap();
+        for phase in [Phase::Lobby, Phase::InProgress, Phase::None] {
+            service.patch(Patch::Phase(phase));
+            assert_eq!(
+                service.send_post_game().await,
+                NoticeKind::PostGameSkipped {
+                    reason: PostGameSkip::NotNow
+                },
+                "{phase:?}"
+            );
+        }
+    }
+
     struct FakeChat {
         game_ids: Mutex<std::collections::VecDeque<Option<i64>>>,
         room: Option<String>,

@@ -3,8 +3,9 @@
 //! each off by default, send something to a chat (at the end of this file): the callout
 //! (`automation.callout.hotkey`), a random line to the team (`comeback.hotkey`) or to everyone
 //! (`comeback.all_hotkey`), the first quick phrase to the teammate asked to trade
-//! (`comeback.phrase_hotkey`), and each of the Quick chat page's ten messages
-//! (`comeback.messages[i].hotkey`).
+//! (`comeback.phrase_hotkey`), each of the Quick chat page's ten messages
+//! (`comeback.messages[i].hotkey`), and the post-game sentences (`comeback.post_game.hotkey`,
+//! 赛后喊话).
 //!
 //! Registration runs on the main thread, where the shortcut plugin keeps its manager: called from
 //! there, the plugin acts at once instead of waiting for the event loop, so nothing here waits on
@@ -33,7 +34,7 @@ use winer_core::{
     settings::Audience,
     view::{
         CalloutHotkeyStatus, CalloutSkip, ComebackPlace, HotkeyStatus, NoticeKind, Phase,
-        PhraseSkip, PhraseTrigger,
+        PhraseSkip, PhraseTrigger, PostGameSkip,
     },
 };
 
@@ -76,7 +77,14 @@ struct State {
 
 impl State {
     fn status(&self) -> HotkeyStatus {
-        let [callout, comeback, comeback_all, phrase, messages @ ..] = &self.slots;
+        let [
+            callout,
+            comeback,
+            comeback_all,
+            phrase,
+            messages @ ..,
+            post_game,
+        ] = &self.slots;
         HotkeyStatus {
             shortcut: self.wanted.clone(),
             active: self.registered.is_some(),
@@ -87,6 +95,7 @@ impl State {
             comeback_all: comeback_all.status(),
             phrase: phrase.status(),
             messages: messages.iter().map(Slot::status).collect(),
+            post_game: post_game.status(),
         }
     }
 
@@ -306,6 +315,7 @@ fn act<R: Runtime>(app: &AppHandle<R>, action: Option<Action>) {
         Some(Action::ComebackAll) => come_back(app, true),
         Some(Action::Phrase) => send_phrase(app),
         Some(Action::Message(index)) => send_message(app, index),
+        Some(Action::PostGame) => send_post_game(app),
         None => toggle(app),
     }
 }
@@ -446,11 +456,13 @@ enum Action {
     /// Sends quick message `n`, counted from 0 (`comeback.messages[n].hotkey`): to champ select's
     /// chat, or the game's team or all chat as the message says.
     Message(u8),
+    /// Sends the post-game sentences to the end-of-game screen's chat (`comeback.post_game.hotkey`).
+    PostGame,
 }
 
 impl Action {
-    /// How many there are: the four, then a slot for each quick message.
-    const COUNT: usize = 4 + MESSAGES;
+    /// How many there are: the four, a slot for each quick message, then the post-game one.
+    const COUNT: usize = 5 + MESSAGES;
 
     /// Every one, in the order of the slots and their ids.
     const ALL: [Self; Self::COUNT] = [
@@ -468,6 +480,7 @@ impl Action {
         Self::Message(7),
         Self::Message(8),
         Self::Message(9),
+        Self::PostGame,
     ];
 
     /// Its place in [`Self::ALL`], the slots and their ids.
@@ -478,6 +491,7 @@ impl Action {
             Self::ComebackAll => 2,
             Self::Phrase => 3,
             Self::Message(n) => 4 + usize::from(n),
+            Self::PostGame => 4 + MESSAGES,
         }
     }
 
@@ -496,6 +510,7 @@ impl Action {
             Self::ComebackAll => "all-chat random line",
             Self::Phrase => "quick phrase",
             Self::Message(_) => "quick message",
+            Self::PostGame => "post-game sentences",
         }
     }
 }
@@ -531,36 +546,47 @@ pub(crate) fn apply_callout<R: Runtime>(app: &AppHandle<R>, wanted: Option<Strin
     }));
 }
 
-/// Holds the combinations the settings name for the Quick chat page's shortcuts: its random line's
-/// to the team (`team`) and to everyone (`all`), the quick phrase's (`phrase`) and each quick
-/// message's (`messages`, in their order; past the tenth they are ignored), `None` for none.
+/// The Quick chat page's combinations as the settings name them, for [`apply_comebacks`]: its
+/// random line's to the team and to everyone, the quick phrase's, each quick message's (in their
+/// order; past the tenth they are ignored) and the post-game sentences'; `None` for none.
+pub(crate) struct ChatShortcuts {
+    pub(crate) team: Option<String>,
+    pub(crate) all: Option<String>,
+    pub(crate) phrase: Option<String>,
+    pub(crate) messages: Vec<Option<String>>,
+    pub(crate) post_game: Option<String>,
+}
+
+impl ChatShortcuts {
+    pub(crate) fn of(settings: &winer_core::Settings) -> Self {
+        let rule = &settings.comeback;
+        Self {
+            team: rule.hotkey.clone(),
+            all: rule.all_hotkey.clone(),
+            phrase: rule.phrase_hotkey.clone(),
+            messages: rule
+                .messages
+                .iter()
+                .map(|message| message.hotkey.clone())
+                .collect(),
+            post_game: rule.post_game.hotkey.clone(),
+        }
+    }
+}
+
+/// Holds the combinations the settings name for the Quick chat page's shortcuts (`wanted`).
 /// Returns at once; the outcome reaches the window as a [`HotkeyStatus`] event.
-pub(crate) fn apply_comebacks<R: Runtime>(
-    app: &AppHandle<R>,
-    team: Option<String>,
-    all: Option<String>,
-    phrase: Option<String>,
-    messages: Vec<Option<String>>,
-) {
+pub(crate) fn apply_comebacks<R: Runtime>(app: &AppHandle<R>, wanted: ChatShortcuts) {
     drop(update(app, move |state| {
-        state.slot(Action::Comeback).wanted = team;
-        state.slot(Action::ComebackAll).wanted = all;
-        state.slot(Action::Phrase).wanted = phrase;
-        let mut messages = messages.into_iter();
+        state.slot(Action::Comeback).wanted = wanted.team;
+        state.slot(Action::ComebackAll).wanted = wanted.all;
+        state.slot(Action::Phrase).wanted = wanted.phrase;
+        let mut messages = wanted.messages.into_iter();
         for n in 0..MESSAGES as u8 {
             state.slot(Action::Message(n)).wanted = messages.next().flatten();
         }
+        state.slot(Action::PostGame).wanted = wanted.post_game;
     }));
-}
-
-/// The quick messages' combinations in the settings, in their order, for [`apply_comebacks`].
-pub(crate) fn message_hotkeys(settings: &winer_core::Settings) -> Vec<Option<String>> {
-    settings
-        .comeback
-        .messages
-        .iter()
-        .map(|message| message.hotkey.clone())
-        .collect()
 }
 
 /// Lets go of what `action`'s slot holds, unless it is still the combination to hold. Main thread
@@ -868,6 +894,27 @@ fn send_phrase<R: Runtime>(app: &AppHandle<R>) {
 
 /// The spacing a too-soon skip names, in milliseconds (`too_soon`): 3 s, or the custom spacing's
 /// interval while it is on (`Service::comeback_spacing`); none for any other skip.
+/// A press of the post-game shortcut (赛后喊话): the core posts the sentences in the end-of-game
+/// screen's chat (`Service::send_post_game`), and what came of it goes to the activity feed. One
+/// press at a time, as for the others. Main thread only.
+fn send_post_game<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(service), Some(hotkey)) = (app.try_state::<Service>(), app.try_state::<Hotkey>())
+    else {
+        return;
+    };
+    if hotkey.sending.swap(true, Ordering::AcqRel) {
+        service.report(NoticeKind::PostGameSkipped {
+            reason: PostGameSkip::Busy,
+        });
+        return;
+    }
+    let (service, sending) = (service.inner().clone(), Sending(app.clone()));
+    tauri::async_runtime::spawn(async move {
+        let _sending = sending;
+        service.report(service.send_post_game().await);
+    });
+}
+
 fn too_soon_ms(too_soon: bool, spacing: Duration) -> Option<u32> {
     too_soon.then(|| u32::try_from(spacing.as_millis()).unwrap_or(u32::MAX))
 }
@@ -1282,8 +1329,20 @@ mod tests {
         state.slot(Action::Phrase).wanted = Some("Alt+6".into());
         state.slot(Action::Message(2)).wanted = Some("Alt+1".into());
         state.slot(Action::Message(2)).registered = Some(parse("Alt+1").unwrap());
+        state.slot(Action::PostGame).wanted = Some("Ctrl+Alt+G".into());
         let status = state.status();
         assert_eq!(status.messages.len(), MESSAGES, "every slot, set or not");
+        assert_eq!(
+            status.post_game.shortcut.as_deref(),
+            Some("Ctrl+Alt+G"),
+            "the post-game slot is the last, not a message's"
+        );
+        assert!(
+            status
+                .messages
+                .iter()
+                .all(|slot| slot.shortcut.as_deref() != Some("Ctrl+Alt+G"))
+        );
         assert_eq!(
             status.messages[2],
             CalloutHotkeyStatus {

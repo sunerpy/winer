@@ -1486,6 +1486,31 @@ export const en: Record<MessageKey, string> = {
   "comeback.quickFull": "{n} at most.",
   "comeback.quickHotkey": "Shortcut",
   "comeback.quickHotkeyHint": "Press it to send this message. None by default.",
+  "postGame.title": "After the game",
+  "postGame.hint":
+    "Press the shortcut below on the end-of-game screen and these sentences go to its chat in order, each its own message, without the 3-second spacing. Up to 6 sentences of up to 200 characters; winer ships none.",
+  "postGame.empty": "No sentences yet",
+  "postGame.emptyHint":
+    "Write a few things to say once the game is over, then give them a shortcut.",
+  "postGame.line": "Sentence {n}",
+  "postGame.remove": "Remove sentence {n}",
+  "postGame.new": "New sentence",
+  "postGame.newPlaceholder": "Write a sentence, press Enter to add it",
+  "postGame.hotkey": "Send the after-game sentences",
+  "postGame.hotkeyHint":
+    "Works on the end-of-game screen only and sends every sentence above. Not set by default.",
+  "postGame.hotkeyTaken": "The after-game sentences use this combination already; choose another.",
+  "postGame.interval": "Between sentences",
+  "postGame.intervalHint":
+    "How long between two sentences: 0.1 s by default, 0.1 to 3 s. The chat server may drop some sentences sent too close together; raise it if any go missing.",
+  "postGame.notice.sent": "Sent {n} after-game sentences to the end-of-game chat",
+  "postGame.notice.stopped":
+    "Only {sent} of {total} after-game sentences went out: the client took no more",
+  "postGame.notice.skipped": "The after-game sentences went nowhere: {reason}",
+  "postGame.skip.notNow": "not on the end-of-game screen",
+  "postGame.skip.noChat": "the end-of-game chat is not open yet; press again in a moment",
+  "postGame.skip.noLines": "no sentences written (Quick chat › After the game)",
+  "postGame.skip.busy": "the last line was still going out",
   "comeback.target.team": "Team",
   "comeback.target.all": "Everyone",
   "comeback.lines": "Random lines",

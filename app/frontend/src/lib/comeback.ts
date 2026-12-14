@@ -10,6 +10,8 @@ export const LINE_LIMIT = 100;
 export const PHRASE_LIMIT = 20;
 export const QUICK_LIMIT = 10;
 export const LINE_LENGTH = 200;
+/** At most this many post-game sentences (赛后喊话, `PostGameRule::LIMIT`). */
+export const POST_GAME_LIMIT = 6;
 
 /** The least time between two lines in milliseconds (`comeback::SPACING`), and the bounds of the
  *  custom spacing's interval while it is on (`CustomSpacing::MIN_MS`, `MAX_MS`). */

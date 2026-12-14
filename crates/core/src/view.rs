@@ -1032,6 +1032,34 @@ pub enum NoticeKind {
         trigger: PhraseTrigger,
         spacing_ms: Option<u32>,
     },
+    // 赛后喊话: the post-game shortcut (`Service::send_post_game`).
+    /// Every sentence went out, `lines` messages in the end-of-game screen's chat.
+    PostGameSent {
+        lines: u32,
+    },
+    /// The client refused a message: `sent` of `total` went out, the rest did not.
+    PostGameStopped {
+        sent: u32,
+        total: u32,
+    },
+    /// Nothing went out, for `reason`.
+    PostGameSkipped {
+        reason: PostGameSkip,
+    },
+}
+
+/// Why a press of the post-game shortcut (赛后喊话) sent nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum PostGameSkip {
+    /// Not on the end-of-game screen.
+    NotNow,
+    /// On it, but its chat room is not open (yet).
+    NoChat,
+    /// No sentence set.
+    NoLines,
+    /// Another chat shortcut's line was still going out.
+    Busy,
 }
 
 /// What sent a quick phrase, or the thank-you, without the board's menu.
@@ -1468,6 +1496,8 @@ pub struct HotkeyStatus {
     /// Each quick message's (`comeback.messages[i].hotkey`), in their order: always
     /// `ComebackSettings::QUICK_LIMIT` of them, a slot without a message holding none.
     pub messages: Vec<CalloutHotkeyStatus>,
+    /// The post-game sentences' (`comeback.post_game.hotkey`, 赛后喊话).
+    pub post_game: CalloutHotkeyStatus,
 }
 
 /// The shortcut that sends the callout (`automation.callout.hotkey`), as the shell holds it.

@@ -193,14 +193,9 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
             hotkey::apply(app, settings.general.hotkey.clone());
             // Callout: its own shortcut.
             hotkey::apply_callout(app, settings.automation.callout.hotkey.clone());
-            // Quick chat: its two random-line shortcuts, the quick phrase's and the messages'.
-            hotkey::apply_comebacks(
-                app,
-                settings.comeback.hotkey.clone(),
-                settings.comeback.all_hotkey.clone(),
-                settings.comeback.phrase_hotkey.clone(),
-                hotkey::message_hotkeys(settings),
-            );
+            // Quick chat: its two random-line shortcuts, the quick phrase's, the messages' and the
+            // post-game sentences'.
+            hotkey::apply_comebacks(app, hotkey::ChatShortcuts::of(settings));
             // Match details: its shortcut, heard in the game, and its panel during one.
             hotkey::apply_details(app, settings.general.details_hotkey.clone());
             details::on_settings(app, settings);

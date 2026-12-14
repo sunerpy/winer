@@ -109,6 +109,19 @@ describe("notices", () => {
     ).toBe(
       "Random line not sent to the team: the game runs as administrator and winer does not, so the system would drop its keys; restart winer as administrator and try again",
     );
+    // 赛后喊话.
+    expect(zh({ kind: "postGameSent", lines: 3 })).toBe("已把 3 句赛后喊话发到结算页聊天");
+    expect(zh({ kind: "postGameStopped", sent: 1, total: 3 })).toBe(
+      "赛后喊话只发出了 1/3 句：客户端没有接受后面的消息",
+    );
+    expect(zh({ kind: "postGameSkipped", reason: "noChat" })).toBe(
+      "赛后喊话没有发出：结算页的聊天还没打开，稍后再按",
+    );
+    expect(en({ kind: "postGameSkipped", reason: "notNow" })).toBe(
+      "The after-game sentences went nowhere: not on the end-of-game screen",
+    );
+    expect(isFailure({ kind: "postGameSkipped", reason: "busy" })).toBe(true);
+    expect(isFailure({ kind: "postGameSent", lines: 1 })).toBe(false);
     // A quick message names its number.
     expect(zh({ kind: "comebackSent", place: "champSelect", messages: 1, message: 3 })).toBe(
       "已把第 3 条快捷消息发到选人聊天",

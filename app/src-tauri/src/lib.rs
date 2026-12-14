@@ -136,18 +136,10 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     hotkey::apply(app.handle(), service.settings().general.hotkey);
     // Callout: the shortcut that sends it, none by default.
     hotkey::apply_callout(app.handle(), service.settings().automation.callout.hotkey);
-    // Quick chat: the two shortcuts that send a random line, the quick phrase's and each quick
-    // message's, none by default.
+    // Quick chat: the two shortcuts that send a random line, the quick phrase's, each quick
+    // message's and the post-game sentences', none by default.
     let settings = service.settings();
-    let messages = hotkey::message_hotkeys(&settings);
-    let comeback = settings.comeback;
-    hotkey::apply_comebacks(
-        app.handle(),
-        comeback.hotkey,
-        comeback.all_hotkey,
-        comeback.phrase_hotkey,
-        messages,
-    );
+    hotkey::apply_comebacks(app.handle(), hotkey::ChatShortcuts::of(&settings));
     // Match details: its shortcut, heard in the game alone, none by default.
     hotkey::apply_details(app.handle(), settings.general.details_hotkey.clone());
 

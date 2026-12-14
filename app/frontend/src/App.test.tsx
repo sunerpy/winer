@@ -2131,6 +2131,7 @@ describe("callout", () => {
         comebackAll: { shortcut: null, active: false, error: null },
         phrase: { shortcut: null, active: false, error: null },
         messages: [],
+        postGame: { shortcut: null, active: false, error: null },
       }),
     );
     expect(panel().getByText(zhCN["callout.liveHotkeyFailed"])).toBeInTheDocument();
@@ -2906,7 +2907,13 @@ describe("comebacks", () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     const { user } = await openComebacks(backend);
-    const record = screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] });
+    // The random lines' two rows; the post-game sentences' row has a recorder of its own.
+    const postGame = screen.getByText(zhCN["postGame.hotkey"]).closest("div.flex") as HTMLElement;
+    const recorders = () =>
+      screen
+        .getAllByRole("button", { name: zhCN["social.hotkeyRecord"] })
+        .filter((button) => !postGame.contains(button));
+    const record = recorders();
     expect(
       record,
       "the team's and the all chat's; the quick phrase's is on its own page",
@@ -2934,9 +2941,7 @@ describe("comebacks", () => {
           name === "suspend_hotkey" && (args as { suspended: boolean }).suspended === false,
       ).length;
     const before = resumed();
-    await user.click(
-      screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] })[0] as HTMLElement,
-    );
+    await user.click(recorders()[0] as HTMLElement);
     expect(screen.getAllByText(zhCN["social.hotkeyListening"])).toHaveLength(1);
     expect(screen.getByRole("button", { name: zhCN["social.hotkeyChange"] })).toBeInTheDocument();
     expect(resumed(), "still let go for the second recorder").toBe(before);
@@ -3047,6 +3052,60 @@ describe("comebacks", () => {
       list().getAllByRole("button", { name: zhCN["social.hotkeyRecord"] }),
       "no row is recording",
     ).toHaveLength(3 - 1);
+  });
+
+  it("keeps the post-game sentences with one shortcut that no other shortcut holds", async () => {
+    const backend = demoBackend();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: {
+        ...settings,
+        comeback: {
+          ...settings.comeback,
+          messages: [
+            { text: "集合", hotkey: "Alt+1", all: false },
+            { text: "撤退", hotkey: null, all: false },
+          ],
+        },
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await openComebacks(backend);
+    expect(screen.getByText(zhCN["postGame.empty"])).toBeInTheDocument();
+    expect(screen.getByText("0 / 6")).toBeInTheDocument();
+
+    const field = screen.getByRole("textbox", { name: zhCN["postGame.new"] });
+    await user.type(field, "gg{Enter}");
+    await user.type(field, "大家辛苦了{Enter}");
+    await saved(call, { postGame: { lines: ["gg", "大家辛苦了"], hotkey: null, intervalMs: 100 } });
+    expect(screen.getByText("2 / 6")).toBeInTheDocument();
+
+    const row = screen.getByText(zhCN["postGame.hotkey"]).closest("div.flex") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    fireEvent.keyDown(window, { code: "Digit1", key: "1", altKey: true });
+    expect(screen.getByText("这个组合键已用于发送第 1 条快捷消息，请换一个。")).toBeInTheDocument();
+    fireEvent.keyDown(window, { code: "KeyG", key: "g", ctrlKey: true, altKey: true });
+    await saved(call, {
+      postGame: { lines: ["gg", "大家辛苦了"], hotkey: "Ctrl+Alt+G", intervalMs: 100 },
+    });
+
+    // 0.1 s between sentences until the user sets more.
+    const interval = screen.getByRole("spinbutton", { name: zhCN["postGame.interval"] });
+    expect(interval).toHaveValue(0.1);
+    await user.clear(interval);
+    await user.type(interval, "0.3{Enter}");
+    await saved(call, {
+      postGame: { lines: ["gg", "大家辛苦了"], hotkey: "Ctrl+Alt+G", intervalMs: 300 },
+    });
+
+    // A quick message takes the post-game combination no more than the window's.
+    const second = within(screen.getByRole("list", { name: zhCN["comeback.quick"] })).getAllByRole(
+      "listitem",
+    )[1] as HTMLElement;
+    await user.click(within(second).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    fireEvent.keyDown(window, { code: "KeyG", key: "g", ctrlKey: true, altKey: true });
+    expect(screen.getByText(zhCN["postGame.hotkeyTaken"])).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
   });
 
   it("takes ten quick messages at most", async () => {

@@ -154,6 +154,13 @@ can also be downloaded, as described below.
   reads; in a game, with **Type in the game** below on, typed into the team chat or the all chat as
   the message's **Team** or **Everyone** says, after `/all ` for **Everyone**. Removing a message
   removes its shortcut with it, and the messages after it move up, each with its own shortcut.
+- **After the game**: 6 sentences at most, each up to 200 characters, sharing one shortcut, **Send
+  the after-game sentences**, none by default. One press on the end-of-game screen posts them to its
+  chat in order, each its own message, 0.1 s apart by default (**Between sentences**, 0.1 to 3 s;
+  the chat server may drop some sentences sent too close together, so raise it if any go
+  missing). Off that screen, before its chat opens, or
+  with no sentence written, nothing goes, and **Activity** says why. The 3-second spacing below does
+  not apply to it.
 - **Random lines**: one a row, 100 at most, each up to 200 characters. **Send a random line to the
   team** and **Send a random line to everyone** send one at random, never the same line twice in a
   row. In champ select both go to its chat; in a game, with **Type in the game** on, the first types

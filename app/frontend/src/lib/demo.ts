@@ -1118,6 +1118,7 @@ const DEFAULT_SETTINGS: Settings = {
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
     spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   },
   experimental: { wegame: false },
 };
@@ -1192,6 +1193,7 @@ export function demoBackend({
     messages: Array.from({ length: QUICK_LIMIT }, (_, n) =>
       held(settings.comeback.messages[n]?.hotkey ?? null, suspended),
     ),
+    postGame: held(settings.comeback.postGame.hotkey, suspended),
   });
   let hotkey = hotkeyOf(false);
   const setHotkey = (suspended: boolean) => {

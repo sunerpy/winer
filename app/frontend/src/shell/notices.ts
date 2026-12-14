@@ -165,6 +165,13 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
           s: secondsText(kind.spacingMs ?? SPACING_MS),
         }),
       });
+    // 赛后喊话: the post-game shortcut.
+    case "postGameSent":
+      return t("postGame.notice.sent", { n: kind.lines });
+    case "postGameStopped":
+      return t("postGame.notice.stopped", { sent: kind.sent, total: kind.total });
+    case "postGameSkipped":
+      return t("postGame.notice.skipped", { reason: t(`postGame.skip.${kind.reason}`) });
   }
 }
 
@@ -183,7 +190,9 @@ export function isFailure(kind: NoticeKind): boolean {
     // The Quick chat and Phrases pages' shortcuts.
     kind.kind === "comebackStopped" ||
     kind.kind === "comebackSkipped" ||
-    kind.kind === "phraseSkipped"
+    kind.kind === "phraseSkipped" ||
+    kind.kind === "postGameStopped" ||
+    kind.kind === "postGameSkipped"
   );
 }
 
