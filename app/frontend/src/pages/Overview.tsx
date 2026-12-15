@@ -5,34 +5,21 @@ import {
   ChevronRight,
   ExternalLink,
   Eye,
-  Gamepad2,
-  Globe,
-  Keyboard,
-  type LucideIcon,
   Plug,
   Puzzle,
-  Search,
   ShieldAlert,
   Swords,
   TriangleAlert,
-  UserRound,
   X,
 } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 import { FormLabel } from "../game/FormRules";
 import { GroupBadge, groupStripe } from "../game/groups";
 import { MatchRow, MatchRowSkeleton } from "../game/MatchRow";
 import { ChampionIcon, ProfileIcon } from "../game/icons";
 import { FormLine, KdaValue, RankBadge, ResultStrip, StreakBadge, WinRate } from "../game/stats";
-import {
-  FEATURE_GROUPS,
-  type Feature,
-  type FeatureGroup,
-  inEffectRows,
-  needingAttention,
-  useActiveFeatures,
-} from "../lib/activeFeatures";
+import { needingAttention, useActiveFeatures, working } from "../lib/activeFeatures";
 import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
 import { useCached } from "../lib/historyCache";
@@ -47,8 +34,7 @@ import {
 } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { useNow } from "../lib/useNow";
-import { type JumpTarget, useShell } from "../shell/navigation";
-import { type NoticeFix, fixLabel, targetPath } from "../shell/noticeSource";
+import { useShell } from "../shell/navigation";
 import { isFailure, linkTitle, noticeLinks, noticeText } from "../shell/notices";
 import {
   Button,
@@ -56,16 +42,13 @@ import {
   EmptyState,
   ErrorNote,
   IconButton,
-  Kbd,
   Lamp,
   Panel,
   Skeleton,
-  Toggle,
   toast,
 } from "../ui";
 import { AbilityCard } from "./ability/AbilityCard";
 import { ConnectionBanner, PageBody, useRelaunch } from "./common";
-import { Keycaps } from "./settings/HotkeyRow";
 import { historyFailure } from "./history/failure";
 
 function MeCard() {
@@ -336,321 +319,58 @@ function AbilityPanel() {
   );
 }
 
-const GROUP_ICON: Record<FeatureGroup, LucideIcon> = {
-  match: Swords,
-  game: Gamepad2,
-  client: UserRound,
-  hotkeys: Keyboard,
-  network: Globe,
-};
-
-const LAMP_TONE = { ok: "ok", warn: "warn", idle: "idle", off: "off" } as const;
-
-/** A feature's lamp: off once switched off here, warn while blocked, a ring while it waits for
- *  the client, else ok. */
-function lampOf(feature: Feature): keyof typeof LAMP_TONE {
-  if (!feature.on) return "off";
-  if (feature.block) return "warn";
-  if (feature.waiting) return "idle";
-  return "ok";
-}
-
-/** A link to where something is set: its path in `fg-subtle`, the accent on hover. */
-function PathLink({ target, label }: { target: JumpTarget; label?: string }) {
-  const t = useT();
-  const { reveal } = useShell();
-  const path = label ?? targetPath(target, t, false);
-  return (
-    <button
-      type="button"
-      onClick={() => reveal(target)}
-      title={t("source.go", { path })}
-      className="inline-flex min-w-0 shrink-0 items-center gap-0.5 text-[11.5px] whitespace-nowrap text-fg-subtle transition-colors duration-150 hover:text-accent-text"
-    >
-      <span className="truncate">{path}</span>
-      <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
-    </button>
-  );
-}
-
-/** What fixes a blocked feature: a link to the row, or the restart itself. */
-function FixLink({ fix }: { fix: NoticeFix }) {
-  const t = useT();
-  const { reveal } = useShell();
-  const relaunch = useRelaunch();
-  if (fix.kind === "relaunch")
-    return (
-      <button
-        type="button"
-        onClick={relaunch}
-        className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium whitespace-nowrap text-accent-text hover:brightness-110"
-      >
-        <ShieldAlert size={12} strokeWidth={2} aria-hidden />
-        {t("connection.relaunch")}
-      </button>
-    );
-  const label = fixLabel(fix, t);
-  return (
-    <button
-      type="button"
-      onClick={() => reveal(fix.target)}
-      title={t("source.go", { path: targetPath(fix.target, t) })}
-      className="inline-flex min-w-0 shrink-0 items-center gap-0.5 text-[11.5px] font-medium whitespace-nowrap text-accent-text hover:brightness-110"
-    >
-      <span className="truncate">{label}</span>
-      <ChevronRight size={12} strokeWidth={2} aria-hidden className="shrink-0" />
-    </button>
-  );
-}
-
-function FeatureRow({
-  feature,
-  onSwitch,
-}: {
-  feature: Feature;
-  /** The row was switched from here, on or off. */
-  onSwitch: (key: string, on: boolean) => void;
-}) {
-  const t = useT();
-  const store = useStore();
-  const catalog = useCatalog();
-  const language = useLanguage();
-  const lamp = lampOf(feature);
-  const last = feature.last;
-  const toggle = feature.toggle;
-  return (
-    <li
-      data-feature={feature.key}
-      className="flex min-h-[42px] items-start gap-2.5 border-b border-border pt-1 pb-[5px]"
-    >
-      <Lamp
-        tone={LAMP_TONE[lamp]}
-        size={6}
-        label={t(`active.state.${lamp}`)}
-        className="mt-[7px]"
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span className="text-[13px] whitespace-nowrap text-fg">{feature.label}</span>
-          {feature.combo && (
-            <span className="shrink-0">
-              <Keycaps combo={feature.combo} />
-            </span>
-          )}
-          {feature.meta && (
-            <span className="truncate text-[11px] text-fg-subtle">{feature.meta}</span>
-          )}
-        </div>
-        <div className="mt-px flex min-w-0 items-center justify-between gap-3">
-          {feature.on && feature.block ? (
-            <>
-              <span className="inline-flex min-w-0 items-center gap-1 text-[11.5px] text-warning">
-                <TriangleAlert size={12} strokeWidth={2} aria-hidden className="shrink-0" />
-                <span className="truncate">
-                  {t(feature.block.reason.key, feature.block.reason.params)}
-                </span>
-              </span>
-              <FixLink fix={feature.block.fix} />
-            </>
-          ) : (
-            <>
-              <PathLink target={feature.id} />
-              <span className="min-w-0 truncate text-[11.5px] text-fg-muted">
-                {!feature.on ? (
-                  t("active.offHere")
-                ) : last ? (
-                  <>
-                    <span className="mono mr-1.5 text-[11px] text-fg-subtle">
-                      {new Date(last.at).toLocaleTimeString(language, { hour12: false })}
-                    </span>
-                    <span className={isFailure(last.kind) ? "text-danger" : undefined}>
-                      {noticeText(last.kind, t, catalog)}
-                    </span>
-                  </>
-                ) : feature.status ? (
-                  feature.status
-                ) : feature.waiting ? (
-                  t("active.waiting")
-                ) : (
-                  t("active.none")
-                )}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-      {toggle && (
-        <span className="self-center">
-          <Toggle
-            checked={feature.on}
-            label={feature.label}
-            onChange={(on) => {
-              onSwitch(feature.key, on);
-              void store
-                .updateSettings((settings) => toggle(settings, on))
-                .catch((error: unknown) => toast(errorMessage(error), "danger"));
-            }}
-          />
-        </span>
-      )}
-    </li>
-  );
-}
-
-/** A shortcut or a network feature: one chip, linked to its row. */
-function FeatureChip({ feature }: { feature: Feature }) {
-  const t = useT();
-  const { reveal } = useShell();
-  const lamp = lampOf(feature);
-  const reason = feature.block ? t(feature.block.reason.key, feature.block.reason.params) : null;
-  return (
-    <button
-      type="button"
-      data-feature={feature.key}
-      onClick={() =>
-        reveal(feature.block?.fix.kind === "setting" ? feature.block.fix.target : feature.id)
-      }
-      title={reason ?? t("source.go", { path: targetPath(feature.id, t) })}
-      className="inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-6 bg-inset px-2 text-[12px] whitespace-nowrap text-fg transition-colors duration-150 hairline hover:border-border-strong"
-    >
-      {feature.group === "hotkeys" && (
-        <Lamp
-          tone={feature.block ? "warn" : feature.active ? "ok" : "idle"}
-          size={6}
-          label={t(`active.state.${feature.block ? "warn" : lamp === "off" ? "off" : "ok"}`)}
-        />
-      )}
-      <span className="truncate">{feature.label}</span>
-      {feature.combo && <Keycaps combo={feature.combo} />}
-      {feature.host && <span className="text-[11px] text-fg-subtle">{feature.host}</span>}
-      {reason && <span className="sr-only">{reason}</span>}
-    </button>
-  );
-}
-
-/** The groups drawn as rows; the others are chips. */
-const ROW_GROUPS: readonly FeatureGroup[] = ["match", "game", "client"];
-
-/** 正在生效: what winer does on its own right now, grouped, each with where it is set and this
- *  run's last result; a blocked one in the warning tone with what fixes it. A row switched off
- *  here stays until the overview is left, to switch it back; one that goes off any other way
- *  goes. Shortcuts and network features are chips. Switched-off features are found with Ctrl K,
- *  and with no row, 去配置 leads to the Automation page. */
-function ActiveCard() {
+/** The overview's one line about what winer does on its own: how many features are in effect and
+ *  how many need attention, counted as the status bar counts them (`working`,
+ *  `needingAttention`). The whole line is one button, with no switch in it: it opens the search on
+ *  the first of what needs attention, else of what is in effect; with nothing on, it goes to 自动化. */
+function SummaryRow() {
   const t = useT();
   const { openSearch, navigate } = useShell();
   const features = useActiveFeatures();
-  // The rows switched off from this card: only those stay while off.
-  const switchedOff = useRef(new Set<string>());
-  const onSwitch = (key: string, on: boolean) => {
-    if (on) switchedOff.current.delete(key);
-    else switchedOff.current.add(key);
-  };
-  const shown = features.filter((feature) => feature.on || switchedOff.current.has(feature.key));
-  const active = inEffectRows(features).length;
+  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
+  const active = working(features).length;
   const attention = needingAttention(features).length;
-  const groups = FEATURE_GROUPS.map((group) => ({
-    group,
-    features: shown.filter((feature) => feature.group === group),
-  })).filter((entry) => entry.features.length > 0);
-  const noRows = !groups.some((entry) => ROW_GROUPS.includes(entry.group));
+  const none = active === 0 && attention === 0;
+  // A ring while what is on waits for the client; warn while something needs attention.
+  const tone = none ? "off" : !connected && active > 0 ? "idle" : attention > 0 ? "warn" : "ok";
+  const warning = attention > 0 && (
+    <span className="inline-flex items-center gap-1 text-warning">
+      <TriangleAlert size={13} strokeWidth={2} aria-hidden />
+      {t("status.attention", { n: attention })}
+    </span>
+  );
   return (
-    <Panel
-      eyebrow={t("active.title")}
-      data-spot="overview.active"
-      title={
-        active > 0 || attention > 0 ? (
-          <>
-            {active > 0 && t("active.count", { n: active })}
-            {attention > 0 && (
-              <span className="text-warning">
-                {active > 0 && t("active.listSep")}
-                {t("active.attention", { n: attention })}
-              </span>
-            )}
-          </>
-        ) : undefined
+    <button
+      type="button"
+      data-spot="overview.summary"
+      onClick={() =>
+        none ? navigate({ page: "automation" }) : openSearch(attention > 0 ? "attention" : "active")
       }
-      right={
-        <Button variant="link" size="sm" icon={Search} onClick={openSearch}>
-          {t("active.searchAll")}
-          <span className="ml-1 inline-flex items-center gap-1" aria-hidden>
-            <Kbd>Ctrl</Kbd>
-            <Kbd>K</Kbd>
-          </span>
-        </Button>
-      }
-      className="col-span-12 @[900px]:col-span-7"
+      className="group col-span-12 flex h-10 w-full min-w-0 items-center gap-2 rounded-10 bg-surface px-3.5 text-left text-[13px] text-fg transition-shadow duration-150 hairline hover:shadow-[0_0_0_1px_var(--border-strong)]"
     >
-      {noRows && (
-        <EmptyState
-          compact
-          title={t(groups.length === 0 ? "active.empty" : "active.noRows")}
-          actions={
-            <Button variant="link" size="sm" onClick={() => navigate({ page: "automation" })}>
-              {t("overview.configure")}
-            </Button>
-          }
-        />
-      )}
-      {groups.length > 0 && (
-        <div className="flex flex-col">
-          {groups.map(({ group, features: list }) => {
-            const Icon = GROUP_ICON[group];
-            const head = (
-              <h3 className="flex items-center gap-1.5 text-[11px] font-normal text-fg-subtle">
-                <Icon size={12} strokeWidth={2} aria-hidden />
-                {t(`active.group.${group}`)}
-              </h3>
-            );
-            if (group === "hotkeys" || group === "network")
-              return (
-                <section
-                  key={group}
-                  aria-label={t(`active.group.${group}`)}
-                  className="mt-2.5 first:mt-0"
-                >
-                  <div className="flex items-center gap-1.5">
-                    {head}
-                    {group === "hotkeys" && (
-                      <span className="ml-auto text-[11px] text-fg-subtle">
-                        {t("active.hotkeysNote")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 border-b border-border pt-1.5 pb-2">
-                    {list.map((feature) => (
-                      <FeatureChip key={feature.key} feature={feature} />
-                    ))}
-                  </div>
-                </section>
-              );
-            return (
-              <section
-                key={group}
-                aria-label={t(`active.group.${group}`)}
-                className="mt-2.5 first:mt-0"
-              >
-                {head}
-                <ul className="flex flex-col">
-                  {list.map((feature) => (
-                    <FeatureRow key={feature.key} feature={feature} onSwitch={onSwitch} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
-      <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-fg-subtle">
-        {t("active.footLead")}
-        <span className="inline-flex items-center gap-1" aria-hidden>
-          <Kbd>Ctrl</Kbd>
-          <Kbd>K</Kbd>
+      <Lamp tone={tone} size={6} />
+      {none ? (
+        <span className="truncate text-fg-muted">{t("summary.none")}</span>
+      ) : (
+        <span className="flex min-w-0 items-center gap-2 truncate">
+          {active > 0 && (
+            <span>
+              {connected ? t("status.active", { n: active }) : t("summary.waiting", { n: active })}
+            </span>
+          )}
+          {active > 0 && warning && (
+            <span aria-hidden className="text-fg-subtle">
+              ·
+            </span>
+          )}
+          {warning}
         </span>
-        {t("active.footTail")}
-      </p>
-    </Panel>
+      )}
+      <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[12px] text-fg-subtle transition-colors duration-150 group-hover:text-accent-text">
+        {t(none ? "summary.goAutomation" : "summary.view")}
+        <ChevronRight size={12} strokeWidth={2} aria-hidden />
+      </span>
+    </button>
   );
 }
 
@@ -668,8 +388,8 @@ function ActivityCard() {
     <Panel
       eyebrow={t("overview.activity")}
       right={<span className="text-[11px] text-fg-subtle">{t("overview.activityScope")}</span>}
-      className="col-span-12 @[900px]:col-span-5"
-      bodyClassName="max-h-[440px] overflow-y-auto"
+      className="col-span-12"
+      bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {notices.length === 0 ? (
         <EmptyState compact title={t("overview.activityEmpty")} />
@@ -936,9 +656,9 @@ export function OverviewPage() {
       <WelcomeCard />
       {connected ? (
         <div className="grid grid-cols-12 gap-3">
+          <SummaryRow />
           <MeCard />
           <FormCard />
-          <ActiveCard />
           <ActivityCard />
           <AbilityPanel />
           <FriendsCard />
@@ -946,7 +666,7 @@ export function OverviewPage() {
         </div>
       ) : (
         <div className="grid grid-cols-12 gap-3">
-          <ActiveCard />
+          <SummaryRow />
           <ActivityCard />
           <Card className="col-span-12">
             <EmptyState compact title={t("connection.searchingHint")} />

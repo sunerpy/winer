@@ -171,7 +171,7 @@ export function targetPath(target: JumpTarget, t: Translate, row = true): string
   return isSettingId(target) ? pathOf(target, t, { row }).join(" › ") : pageName(target, t);
 }
 
-/** A fix's link, as it reads: 去打开 · 设置 › 通用 › 配装推荐. */
+/** A fix's link, as it reads: 去打开 · 自动化 › 配装推荐. */
 export function fixLabel(fix: Extract<NoticeFix, { kind: "setting" }>, t: Translate): string {
   return `${t(`source.fix.${fix.verb}`)} · ${targetPath(fix.target, t)}`;
 }

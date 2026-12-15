@@ -30,11 +30,12 @@ pub struct Settings {
     /// and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
     /// here where 0.0.19 saved them (`comeback`).
     pub comeback: ComebackSettings,
-    /// 设置 › 实验功能: what is off until the user turns it on, having read what it risks.
+    /// The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
+    /// until the user turns it on, having read what it risks.
     pub experimental: ExperimentalSettings,
 }
 
-/// 设置 › 实验功能.
+/// What is off until the user turns it on, set on its feature's own page (对局 › WeGame 生涯数据).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ExperimentalSettings {
@@ -1223,7 +1224,7 @@ pub struct HistorySettings {
     /// Custom games stay out of the lists. On by default: practice and lobbies among friends are
     /// not the games a history is opened for, and they push those down the first page.
     pub hide_custom_games: bool,
-    /// Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+    /// Where the share dialog starts each time it opens (战绩 › 更多 › 分享图).
     pub share: ShareDefaults,
     /// The history kept on this machine (设置 › 关于 › 存储空间 › 战绩缓存, `history_store`).
     pub store: HistoryStoreSettings,

@@ -386,7 +386,7 @@ perks: Array<AssetInfo>,
  */
 augments: Array<AugmentInfo>, queues: Array<QueueInfo>, 
 /**
- * The summoner spells each kind of game offers (`catalog::mode_spells`), for 设置 › 我的方案.
+ * The summoner spells each kind of game offers (`catalog::mode_spells`), for the 我的方案 dialog.
  */
 modeSpells: Array<ModeSpells>, };
 
@@ -667,7 +667,8 @@ history: HistorySettings,
  */
 comeback: ComebackSettings, 
 /**
- * 设置 › 实验功能: what is off until the user turns it on, having read what it risks.
+ * The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
+ * until the user turns it on, having read what it risks.
  */
 experimental: ExperimentalSettings, };
 
@@ -1672,7 +1673,7 @@ export type HistorySettings = {
  */
 hideCustomGames: boolean, 
 /**
- * Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+ * Where the share dialog starts each time it opens (战绩 › 更多 › 分享图).
  */
 share: ShareDefaults, 
 /**

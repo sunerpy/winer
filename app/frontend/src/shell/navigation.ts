@@ -33,7 +33,8 @@ export interface HistoryOrigin {
 
 /** Where the window is. History can be opened on someone else's games; the Quick chat page on
  *  one of its tabs. `jump` counts the jumps to a setting (`ShellApi.reveal`): a page already open
- *  puts back what hides its rows (自动化's 按模式查看, the Quick chat page's tab) when it changes. */
+ *  puts back what hides its rows (自动化's 按模式查看, the Quick chat page's tab, the History
+ *  page's view and its 更多 popover) when it changes. */
 export type Route = (
   | { page: Exclude<Page, "history" | "comeback"> }
   | { page: "comeback"; tab?: ComebackTab }
@@ -44,13 +45,17 @@ export type Route = (
       platformId?: string;
       /** The regions holding the account, the one first found first: from a search alone. */
       regions?: string[];
-      /** The full Riot ID searched for: from a search alone, cleared by every other way there. */
+      /** The full Riot ID searched for: from a search alone (kept by a jump to 更多's rows, which
+       *  stays on the player shown), cleared by every other way there. */
       riotId?: string;
       /** A game to select on arrival, its page turned to (the overview's recent games, the way
        *  back from a teammate). Not read for when it is not among the games read. */
       gameId?: number;
       /** Opened from a scoreboard: the history to go back to. Only that way in sets it. */
       from?: HistoryOrigin;
+      /** A jump to one of 更多's rows (`ShellApi.reveal`): the list shown again and the popover
+       *  opened, so the row is drawn. A jump to the page alone never sets it. */
+      open?: "more";
     }
 ) & { jump?: number };
 
@@ -58,13 +63,9 @@ export type Route = (
  *  row is the answer. */
 export type JumpTarget = SettingId | Page;
 
-export type SettingsSection =
-  | "appearance"
-  | "general"
-  | "setups"
-  | "rating"
-  | "experimental"
-  | "about";
+/** The settings dialog's sections: winer's own settings, and 评级, which the Live page, the
+ *  client's team panel, the callout and the history all read. */
+export type SettingsSection = "appearance" | "general" | "rating" | "about";
 
 export interface NavItem {
   page: Page;
@@ -99,6 +100,9 @@ export const PAGE_ORDER: Page[] = NAV_GROUPS.flatMap((group) =>
   group.items.map((item) => item.page),
 );
 
+/** Which of the search's opening groups a summary opens it on. */
+export type SearchFocus = "attention" | "active";
+
 export interface ShellApi {
   route: Route;
   /** Goes to `route`; with `spot`, lights up the element marked `data-spot="<spot>"` there
@@ -110,8 +114,9 @@ export interface ShellApi {
    *  itself is not drawn, and the page alone (with a word why) where the client must be connected.
    *  A whole page just opens. */
   reveal: (target: JumpTarget) => void;
-  /** Opens the settings search (Ctrl K). */
-  openSearch: () => void;
+  /** Opens the settings search (Ctrl K); with `focus`, its first result of 需要处理 or of 正在生效
+   *  selected (the overview's summary and the status bar's readout). */
+  openSearch: (focus?: SearchFocus) => void;
 }
 
 export const ShellContext = createContext<ShellApi | null>(null);

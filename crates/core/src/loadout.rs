@@ -293,7 +293,7 @@ impl PresetKey {
     }
 }
 
-/// One of the user's setups and what it is for, as 设置 › 我的方案 lists them.
+/// One of the user's setups and what it is for, as the 我的方案 dialog lists them.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedSetup {
@@ -301,7 +301,7 @@ pub struct SavedSetup {
     pub setup: Setup,
 }
 
-/// What 设置 › 我的方案's update took from the client into a setup, with every setup after it.
+/// What the 我的方案 dialog's update took from the client into a setup, with every setup after it.
 /// The items come as a save takes them, in a kind of game that keeps items ([`has_item_sets`]).
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

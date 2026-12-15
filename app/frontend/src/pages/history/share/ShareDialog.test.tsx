@@ -90,7 +90,7 @@ interface Opening {
   apps?: ChatApp[];
   /** What focus_chat_app answers for an app. */
   focus?: (app: ChatApp) => Promise<ChatFocus>;
-  /** 设置 › 通用 › 分享图, over the demo's defaults. */
+  /** 战绩 › 更多 › 分享图, over the demo's defaults. */
   share?: Partial<ShareDefaults>;
   /** The user's own history: yes unless said. */
   isMe?: boolean;

@@ -52,8 +52,15 @@ moves between them.
 ## Match details
 
 In a game, hold the match details shortcut to show both teams above the game; let go and the panel
-is gone, as WeGame's own match details worked. The shortcut has no combination by default: set it
-in **Settings › General**, where it can also show the panel from one press to the next.
+is gone, as WeGame's own match details worked. Its settings are in the **Match details** panel at the
+bottom of this page, which can be changed with no client:
+
+- **Match details shortcut**: none by default. **Use Ctrl+\`** sets `Ctrl` + `` ` `` in one click, or
+  **Set a shortcut** records another combination; it cannot be another shortcut's.
+- **How match details shows**: **While held** (the default) or **Press to show, press again to
+  hide**.
+
+The panel and its rules:
 
 - One row per player, as in the game analysis above: name, party, tier and title, rank and ranked
   record, recent win rate and KDA, and their games and mastery on their champion; the tiles of their
@@ -73,7 +80,69 @@ in **Settings › General**, where it can also show the panel from one press to 
   once in **Activity**. Borderless is the way then.
 - A game started from WeGame runs as administrator, and winer must too to hear keys in it. With this
   shortcut set and the client running as administrator, winer asks Windows once to restart it as
-  administrator; it never raises its own rights.
+  administrator; it never raises its own rights. The **Match details** panel says so too, with
+  **Restart as administrator**.
+
+## WeGame career figures
+
+Turned on in the **WeGame career figures** panel at the bottom of this page (marked
+**Experimental**), which can be changed with no client.
+
+Off by default. On, in champ select for your team, and in the game for all
+ten, each player's career games and win rate with their champion as WeGame counts them, such as
+`WeGame career 3000 games 45%`; on hover, WeGame's games and wins. WeGame **does not count ARAM**
+there, so a champion played mostly in ARAM shows far fewer games than 掌盟's 我的英雄, which does.
+In the client's champ select, WeGame's career takes the place of the champion's recent games where
+there is one, and those move into the card; the match details panel gets a WeGame career column.
+
+Turning it on first shows what it risks, and it comes on once you confirm:
+
+> This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer
+> to call WeGame's web API and read the champion games of the players in your games. The API is not
+> public, and Tencent may change or limit it at any time; the Tencent Games licence and service
+> agreement does not allow third-party tools to connect to Tencent's systems without authorisation,
+> and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat
+> password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's
+> last renewal of it, and goes when you log out or turn this off (when its files are in use, at
+> winer's next start, and it is not used again before that).
+
+- **Log in to WeGame** shows a window of winer's own on WeGame's home page: press 登录 at its top
+  right and scan the code with QQ or WeChat on your phone. winer then takes the window to WeGame's
+  战绩 page (which has no login of its own, but where the lookups' login is kept fresh) and
+  confirms the login. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
+  winer does not connect to WeGame again until you press **Log in to WeGame**. Once winer has confirmed the login works, the window hides; it stays in the background
+  so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login. The session
+  cookies WeGame's site sends its lookups, the login's among them, would go as winer closes; winer
+  looks every 30 s and gives them an expiry 30 days on, so a restart of winer keeps the login, and
+  new ones from WeGame get 30 days again within 30 s. A restart within 30 s of a scan or a renewal
+  may still lose them. When WeGame says the login is no longer valid, you still scan the code again.
+- **Log out** stops the lookups and deletes all of that window's browser data
+  (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the panel says so, and
+  the old data goes at winer's next start, never used before then. Turning the feature off logs out.
+  **Clear cache** leaves it.
+- The login's status:
+  - **Not logged in**: not yet, or logged out.
+  - **Logged in**: lookups go on.
+  - **Login expired**: WeGame says the login is no longer valid; **Log in again** to scan the code
+    again. A WeGame web login lasts about a day (logged in on 2026-12-09, it had expired by the next
+    noon), and winer cannot renew it for you, so expect to scan again the next day. The old login's cookie stays in the window, and only a search for your own Riot ID tells
+    the new login from it, so winer can confirm it only with the client running; until then the
+    window stays up.
+  - **WeGame wants a check: paused until a time**: WeGame asked for a human check, which winer does
+    not do; nothing goes to WeGame for 30 minutes, then it resumes by itself.
+  - **WeGame's API changed: off for this run**: WeGame refused the form of the requests; nothing more
+    is asked this run. Update winer; it tries again after a restart.
+- Where there are no figures, the item reads `WeGame career —`, and on hover says why: loading, the
+  player hides their record, WeGame has no such player, more than one has the name, this game's
+  lookups have run out, not read, or not logged in, login expired, paused, API changed. The card in
+  the client's champ select has the tile too, with the same reason, such as "Login expired: see winer's Live page"; the same tile on the Live game page reads "the
+  login expired; log in again at the bottom of this page".
+- How much it asks: only the players of the current champ select (your team) and game; three requests
+  a player at most (the full name#tag first, the name when that finds nobody, then the champions),
+  30 a game, 2 at a time and 0.6 seconds apart. Each time you log in, up to 5 more searches confirm
+  the login: again only as the window's cookies change, or 30 seconds after a network error. A
+  WeGame account found is kept in memory for a day, its champions for half an hour; nothing is
+  written to disk, nor goes into a callout, a share card or an export.
 
 ## Lobby
 
@@ -296,7 +365,7 @@ champions are suggested above the teams, each with why:
 The candidates are your pick list for the lane (then Any lane) and the five champions you play most
 there; banned and locked champions, and those a teammate picked or showed, never appear. The
 suggestions are shown only: winer hovers and locks nothing for them. **Pick suggestions** in
-**Settings › General** turns them off.
+[Automation › Builds](/en/guide/automation#builds) turns them off.
 
 ## Builds
 
@@ -317,7 +386,7 @@ mode at the bottom of the page. The panel has sections:
 - **Augments** (Arena, Hextech ARAM): grouped as prismatic, gold and silver, best first, with a
   filter by name. Hextech ARAM shows each augment's grade (S to C); Arena shows the average place and
   the share of first places, because wins do not count there. What an augment does comes from
-  ARAM.GG (it can be turned off in **Settings › General**). Augments are picked in the game, so this
+  ARAM.GG (it can be turned off in **Automation › Builds**). Augments are picked in the game, so this
   section opens first while the game runs.
 
 A section without numbers is left out; Hextech ARAM, for one, has no rune page and no spell
@@ -331,7 +400,7 @@ rune page and spells as the champion's setup for this mode, which winer sets up 
 champion is locked in while [Apply my setup automatically](/en/guide/automation#runes-and-summoner-spells)
 is on for this mode; once one is saved, the button reads **Update my setup**, and **Apply my setup**
 and **Back to recommended** join it. With **Builds**
-off in **Settings › General** the panel is hidden, and the bar stays.
+off in [Automation](/en/guide/automation#builds) the panel is hidden, and the bar stays.
 See [My setup](/en/guide/automation#my-setup).
 
 ### Where the numbers come from
@@ -347,7 +416,7 @@ the games behind the numbers.
 | Arena          | OP.GG, or off                                                                            |
 | Other modes    | no build numbers                                                                         |
 
-All of these are switched in **Settings › General › Data sources**. OP.GG's terms do not allow
+All of these are switched in [Automation › Builds › Data sources](/en/guide/automation#builds). OP.GG's terms do not allow
 automated collection, and ARAM.GG asks programs not to read its data files; if that matters to you,
 switch the row off. With ARAM's or Arena's source off, that mode's panel only says the source is
 switched off, and in ARAM the recommended runes and spells set up at lock-in come from the client's
@@ -360,7 +429,7 @@ and offers **Retry**. Items and augments the client does not know (from another 
 out. winer reads the numbers of the champion on screen only, keeps them for a few hours, and never
 reads other champions ahead. With **Apply my setup automatically** on, or the client's runes panel showing,
 champ select also reads the recommendation once for the champion you hover or lock in, and only
-that one. With **Builds** off in **Settings › General**, the panel is hidden and nothing is fetched.
+that one. With **Builds** off in **Automation**, the panel is hidden and nothing is fetched.
 
 ### Writing the item set
 

@@ -126,7 +126,7 @@ describe("新功能介绍", () => {
     const { dialog, onGo, onReleases, user } = await open({ start: 1 });
     expect(
       within(dialog).getByText(
-        [zhCN["settings.title"], zhCN["settings.general"], zhCN["details.hotkey"]].join(" › "),
+        [zhCN["nav.live"], zhCN["details.title"], zhCN["details.hotkey"]].join(" › "),
       ),
     ).toBeVisible();
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));

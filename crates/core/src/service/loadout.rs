@@ -2,7 +2,7 @@
 //! hooks that set up the champion in hand (the user's own setup, else winer's recommendation),
 //! leaving what the player changed themselves (`Changes`), and write its item set; the view of it
 //! the window's and the client's panels draw, the current rune page read for it, and what those
-//! panels ask for; the build panel's commands; and 设置 › 我的方案's, on the user's setups one by
+//! panels ask for; the build panel's commands; and the 我的方案 dialog's, on the user's setups one by
 //! one. What to do is decided in `crate::loadout`; the numbers come from `crate::builds`.
 
 use std::{
@@ -73,7 +73,7 @@ pub(super) struct LoadoutState {
     patches: tokio::sync::Mutex<Option<(Instant, Arc<Vec<String>>)>>,
     /// What the client's catalog knows, with the catalog it was read from.
     known: Mutex<Option<(Arc<GameData>, Arc<Known>)>>,
-    /// The spells each kind of game offers, by the last catalog read in this run: 设置 › 我的方案
+    /// The spells each kind of game offers, by the last catalog read in this run: the 我的方案 dialog
     /// goes by them once its client has gone (`Service::offered_spells`).
     offered: Mutex<Vec<ModeSpells>>,
     /// One change to the client's runes, spells or item sets at a time: a swap during a write must
@@ -2497,7 +2497,7 @@ impl Service {
         self.inner.loadout.presets.path().to_path_buf()
     }
 
-    // 设置 › 我的方案: the user's setups one by one.
+    // The 我的方案 dialog: the user's setups one by one.
 
     /// Every setup of the user's own, with what each is for.
     pub fn loadout_presets(&self) -> Vec<SavedSetup> {
@@ -5934,7 +5934,7 @@ mod tests {
         ));
     }
 
-    // The user's setups: items, and 设置 › 我的方案.
+    // The user's setups: items, and the 我的方案 dialog.
 
     fn saved_items() -> ItemBuild {
         ItemBuild {

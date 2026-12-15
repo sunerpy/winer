@@ -1,4 +1,5 @@
-// 设置 › 我的方案: every setup of the user's own, one by one, on the demo's few saved setups.
+// 我的方案, the dialog 自动化 › 符文与召唤师技能's 管理 opens: every setup of the user's own, one by
+// one, on the demo's few saved setups.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SavedSetup } from "@winer/shared";
@@ -8,7 +9,7 @@ import { demoBackend } from "../../lib/demo";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
 import { Toaster } from "../../ui";
-import { SettingsDialog } from "./SettingsDialog";
+import { SetupsDialog } from "./SetupsSection";
 
 async function openSetups({ saveAhri = false, catalog = true, extra = [] as SavedSetup[] } = {}) {
   const backend = demoBackend({ setups: true });
@@ -34,16 +35,11 @@ async function openSetups({ saveAhri = false, catalog = true, extra = [] as Save
   await store.start();
   render(
     <StoreContext value={store}>
-      <SettingsDialog
-        section="setups"
-        onSection={() => undefined}
-        onClose={() => undefined}
-        onOpenUpdate={() => undefined}
-      />
+      <SetupsDialog open onClose={() => undefined} />
       <Toaster closeLabel={zhCN["common.close"]} />
     </StoreContext>,
   );
-  const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });
+  const dialog = screen.getByRole("dialog", { name: zhCN["settings.setups"] });
   const list = await within(dialog).findByRole("list", { name: zhCN["setups.list"] });
   return { backend, call, dialog, list };
 }
@@ -66,13 +62,9 @@ function icons(item: HTMLElement, part: "runes" | "spells" | "items"): string[] 
     .map((icon) => icon.getAttribute("aria-label") ?? "");
 }
 
-describe("settings › 我的方案", () => {
+describe("我的方案", () => {
   it("lists every setup by champion, mode and lane, with its runes, spells, items and age", async () => {
-    const { dialog, list } = await openSetups();
-    expect(within(dialog).getByRole("tab", { name: zhCN["settings.setups"] })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    const { list } = await openSetups();
     expect(
       within(list)
         .getAllByRole("listitem")
@@ -97,23 +89,11 @@ describe("settings › 我的方案", () => {
     expect(within(list).queryByRole("button", { name: zhCN["setups.update"] })).toBeNull();
   });
 
-  it("switches 自动应用我的方案 at the top, the same setting as the Automation page's", async () => {
-    const user = userEvent.setup();
-    const { call, dialog } = await openSetups();
-    const rule = within(dialog).getByRole("switch", { name: "自动应用我的方案" });
-    expect(rule).toBeChecked();
-    expect(within(dialog).getByText(zhCN["setups.ruleHint"])).toBeVisible();
-    await user.click(rule);
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith("set_settings", {
-        settings: expect.objectContaining({
-          automation: expect.objectContaining({
-            loadout: { applyMine: false, recommended: true },
-          }),
-        }),
-      }),
-    );
-    expect(rule).not.toBeChecked();
+  it("has no switch of its own: 自动应用我的方案 is the Automation page's, two rows above 管理", async () => {
+    const { dialog } = await openSetups();
+    expect(within(dialog).queryByRole("switch")).toBeNull();
+    // What the switch does is said where it is; here, what the list holds.
+    expect(within(dialog).getByText(zhCN["setups.hint"])).toBeVisible();
   });
 
   it("deletes a setup after asking once more", async () => {
@@ -248,12 +228,7 @@ describe("settings › 我的方案", () => {
     await store.start();
     render(
       <StoreContext value={store}>
-        <SettingsDialog
-          section="setups"
-          onSection={() => undefined}
-          onClose={() => undefined}
-          onOpenUpdate={() => undefined}
-        />
+        <SetupsDialog open onClose={() => undefined} />
       </StoreContext>,
     );
     expect(await screen.findByText(zhCN["setups.empty"])).toBeInTheDocument();
@@ -286,9 +261,9 @@ describe("settings › 我的方案", () => {
     // The last one gone: the one before it.
     await remove("蕾欧娜 · 极地大乱斗");
     expect(spellsOf("阿狸 · 海克斯大乱斗")).toHaveFocus();
-    // None left: the section's own tab, where Tab and Esc still reach the dialog.
+    // None left: the dialog's ✕, where Tab and Esc still reach the dialog.
     await remove("阿狸 · 海克斯大乱斗");
-    expect(within(dialog).getByRole("tab", { name: zhCN["settings.setups"] })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: zhCN["common.close"] })).toHaveFocus();
   });
 
   it("asks once more and deletes nothing while Enter is held on the delete button", async () => {

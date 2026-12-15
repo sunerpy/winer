@@ -131,7 +131,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         clear_loadouts,
         clear_loadout_presets,
         loadout_action,
-        // 设置 › 我的方案.
+        // The 我的方案 dialog (自动化 › 符文与召唤师技能 › 管理).
         list_loadout_presets,
         delete_loadout_preset,
         copy_loadout_preset,
@@ -927,7 +927,7 @@ async fn loadout_action<R: Runtime>(
     Ok(service(&app).loadout_action(target, action).await?)
 }
 
-// 设置 › 我的方案: the user's setups one by one. Each change answers with the whole list.
+// The 我的方案 dialog: the user's setups one by one. Each change answers with the whole list.
 
 /// Every setup of the user's own, with what each is for.
 #[tauri::command]
@@ -1362,7 +1362,7 @@ mod tests {
                 get_loadout_summary(handle.clone()).await.unwrap().presets,
                 0
             );
-            // 设置 › 我的方案: a file of setups needs no client, taking one from it does.
+            // The 我的方案 dialog: a file of setups needs no client, taking one from it does.
             let jhin = PresetKey {
                 champion_id: 202,
                 mode: Mode::Ranked,

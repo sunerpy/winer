@@ -492,11 +492,11 @@ describe("team", () => {
     expect(subLines(seatCard(hidden, "zh-CN", null, now), 3)).toEqual(["对方隐藏了战绩"]);
     expect(subLines(seatCard(expired, "zh-CN", null, now), 3)).toEqual([
       "登录已失效",
-      "去 winer 设置重新登录",
+      "去 winer 的对局页重新登录",
     ]);
     expect(subLines(seatCard(expired, "en", null, now), 3)).toEqual([
       "Login expired",
-      "see winer's Settings",
+      "see winer's Live page",
     ]);
     expect(
       tiles(seatCard(picked, "zh-CN", null, now)).map((tile) => tile[0]),

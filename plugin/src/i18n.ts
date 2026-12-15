@@ -61,8 +61,14 @@ const STRINGS = {
   careerWhy_ambiguous: ["WeGame 里有重名", "Name not unique|on WeGame"],
   careerWhy_overBudget: ["本局查询已达上限", "This game's lookups|ran out"],
   careerWhy_failed: ["读取失败", "Not read"],
-  careerWhy_loggedOut: ["未登录 WeGame|去 winer 设置登录", "Not logged in|see winer's Settings"],
-  careerWhy_expired: ["登录已失效|去 winer 设置重新登录", "Login expired|see winer's Settings"],
+  careerWhy_loggedOut: [
+    "未登录 WeGame|去 winer 的对局页登录",
+    "Not logged in|see winer's Live page",
+  ],
+  careerWhy_expired: [
+    "登录已失效|去 winer 的对局页重新登录",
+    "Login expired|see winer's Live page",
+  ],
   careerWhy_paused: ["WeGame 要求验证|暂停中", "Human check asked|paused"],
   careerWhy_incompatible: ["WeGame 接口有变化|本次运行已停用", "API changed|off this run"],
   cardMastery: ["熟练度", "Mastery"],

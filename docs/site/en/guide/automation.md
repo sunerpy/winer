@@ -1,42 +1,45 @@
 # Automation
 
-Everything on the **Automation** page is off until you turn it on. Each item's **Modes** decide
-where it acts: Ranked, Normal, ARAM, Hextech ARAM, Arena and other modes. Only the modes an item can
-act in are offered: the two ARAMs have no pick or ban phase, and only they have a bench.
+The rules on the **Automation** page that act for you are off until you turn them on; **Apply my
+setup automatically** is the exception, on by default. Each rule's **Modes** decide where it acts:
+Ranked, Normal, ARAM, Hextech ARAM, Arena and other modes. Only the modes a rule can act in are
+offered: the two ARAMs have no pick or ban phase, and only they have a bench.
 
-**By mode** at the top shows only what one mode can use and says in a sentence what will happen
-there.
+The [Builds](#builds) panel is on this page too, on by default: it only shows builds on the Live
+game page and picks where their numbers come from, acting for no one. It sits here because **Use the
+recommendation without a setup of mine** and **Write item sets** use its numbers.
 
-## In effect
+**By mode** at the top shows only what one mode can use (Builds and Callout always show) and says in
+a sentence what will happen there.
 
-**In effect** on the overview lists what is on now and acts for you or goes online, grouped under
-**Champ select and games**, **In game**, **Client and profile**, **Shortcuts** and **Online**: the
-automations, the two in-game typing switches, In-client, remembering the status, the rank
-disguise, claiming rewards, every shortcut set, and where builds, augment descriptions and update
-checks connect to. Each row gives its modes or parameters, where it is set (a click goes there and
-highlights that row) and its last result this run. Its switch only turns it off; a row turned off
-on the overview stays until you leave the overview, so it can be turned back on. **Use the
-recommendation without a setup of mine** (read together with Apply my setup automatically) and
-**Remember my status** (which also keeps the current status, on the Tools page) have no switch
-there. Switched-off features are not listed:
-`Ctrl` + `K` [finds them by name](/en/guide/settings#searching-the-settings); with none on, the
-panel offers **Configure**, which opens the Automation page.
+## What is in effect
 
-A feature that is on but cannot act gets a warning lamp, the reason and a link or action that fixes
-it: **Write item sets** on with **Settings › General › Builds** off, no **Modes** chosen, an empty
-champion order or wishlist, in-game typing on while winer is not an administrator (with **Restart
-as administrator** right there), a shortcut the system refused, the client changing the status
-back. The switch that blocks it says so under its own help too. The ARAM source switched off does
-not block it: ARAM then uses the client's own recommended pages. The status bar's "N in effect · M to
-fix" at the bottom right is the same judgement (N counts the feature rows, not the shortcut and
-online chips); a click on any page goes back to this panel.
+The overview's first line says how many features are in effect and how many need attention, such as
+"6 in effect · 2 to fix"; the readout at the right of the status bar is the same count. A feature
+counts once, in effect or needing attention: one that is on but blocked by another setting only
+needs attention. With no client the line reads "6 on, in effect once the client connects"; with
+nothing on, "No automation or enhancement is on", and a click opens the Automation page. A click on
+the line or on the status bar's readout opens the `Ctrl` + `K`
+[search](/en/guide/settings#searching-the-settings) on **Needs attention**, then **In effect** (each
+with its modes or parameters, a click going to its row), and at the end **Online**, where builds,
+augment descriptions and update checks connect to, not counted among those in effect. To see the
+shortcuts you set, search for "shortcut". The overview holds no switches: each is on its feature's
+own row.
 
-**Activity** beside it keeps the last 30 things winer did or could not do this run; under each,
+A feature that is on but cannot act says why under its own row, in the warning colour with a
+triangle: no **Modes** chosen, an empty champion order or wishlist, **Write item sets** on with
+[Builds](#builds) off, in-game typing on with no callout shortcut set, in-game typing on while winer
+is not an administrator (with **Restart as administrator** right there), In-client switched off, a
+shortcut the system refused, the client changing the status back. When the switch that blocks it is
+another row, that row says so too, and links across where the fix is in another panel. The ARAM
+source switched off does not block it: ARAM then uses the client's own recommended pages.
+
+The overview's **Activity** keeps the last 30 things winer did or could not do this run; under each,
 the setting that made winer do it, a click away. A failure that a setting would have prevented
 links in gold to that row instead ("Add", "Set", "Turn on", "View" and its place) or offers
 **Restart as administrator**; a reason of timing (too soon, the game's window not in front) names
 the source alone. The toasts carry the same links, stay while the pointer is over them, and close
-when a link is clicked. The last results and the activity live in memory only: they are gone when
+when a link is clicked. The activity lives in memory only: they are gone when
 winer restarts, are never written to a file and go nowhere online.
 
 ## Match found
@@ -61,6 +64,28 @@ winer restarts, are never written to a file and go nowhere online.
 - **Auto-ban a champion**: on your ban turn, bans the first champion on the ban list that can be
   banned; a champion a teammate picked or showed is never banned. A champion you chose to ban
   yourself is the one banned.
+
+## Builds
+
+This panel only shows builds on the Live game page and picks where their numbers come from; it does
+nothing for you. **Use the recommendation without a setup of mine** and **Write item sets** below use
+its numbers. Up to 0.0.27 it was in the settings dialog's **General**.
+
+- **Builds** (on by default): shows the [build panel](/en/guide/live#builds) on the Live game page,
+  from public statistics by the Tencent League app, OP.GG and ARAM.GG; off, it is hidden and nothing
+  is fetched. While it is off, **Write item sets**, if on, writes nothing, and both rows say so.
+- **Pick suggestions** (on by default): three champions suggested in Rift champ select, see
+  [Pick suggestions](/en/guide/live#pick-suggestions); shown only, nothing is picked for you.
+- **Data sources**: where each mode's numbers come from, see
+  [Where the numbers come from](/en/guide/live#where-the-numbers-come-from).
+  - **Summoner's Rift data**: Tencent 101 (the Chinese servers) or OP.GG (the world).
+  - **ARAM data**, **Arena data**: OP.GG, or off.
+  - **ARAM.GG when Tencent has no Hextech numbers**: off, only Tencent's numbers are used.
+  - **Augment descriptions from ARAM.GG**: fetches what Hextech ARAM's augments do from ARAM.GG;
+    off, augments show their name and icon only.
+
+With Builds off, Pick suggestions and the first four data sources cannot be changed; the augment
+descriptions do not depend on it.
 
 ## Runes and summoner spells
 
@@ -112,20 +137,21 @@ winer restarts, are never written to a file and go nowhere online.
   had not got to before the drop is set up once it is back, and what you changed still stays.
 - **Where the recommendation comes from**:
 
-  | Mode           | Recommended runes and spells                                                                    |
-  | -------------- | ----------------------------------------------------------------------------------------------- |
-  | Ranked, Normal | Tencent 101, for your assigned position; OP.GG instead in **Settings › General › Data sources** |
-  | ARAM           | OP.GG; the client's own recommended pages with that source off                                  |
-  | Hextech ARAM   | spells only, from the client's own recommended pages: the mode has no rune page                 |
-  | Other modes    | no recommendation: only your own setup goes up                                                  |
+  | Mode           | Recommended runes and spells                                                        |
+  | -------------- | ----------------------------------------------------------------------------------- |
+  | Ranked, Normal | Tencent 101, for your assigned position; OP.GG instead in **Builds › Data sources** |
+  | ARAM           | OP.GG; the client's own recommended pages with that source off                      |
+  | Hextech ARAM   | spells only, from the client's own recommended pages: the mode has no rune page     |
+  | Other modes    | no recommendation: only your own setup goes up                                      |
 
-  When the numbers cannot be read, or with **Builds** off in **Settings › General**, the client's own
-  recommended pages are used.
+  When the numbers cannot be read, or with [Builds](#builds) off, the client's own recommended pages
+  are used.
 
 - **Use the recommendation without a setup of mine** (off by default): on, a champion without a
   setup gets the recommended runes and spells once it is locked in, and so does the half a setup
   lacks (one that holds only spells, say). Off, only your own setups go up: a champion without one,
-  and the half a setup lacks, are left as they are.
+  and the half a setup lacks, are left as they are. It acts only with **Apply my setup
+  automatically** above on: with that off, both rows say so, and this one links back to it.
 - **The rune page**: winer uses one page, named after the champion ("winer · Jhin" for Jhin), and
   rewrites it each time. Without one it creates it while there is room; without room it only writes
   over the temporary page the client made for the champion in hand, never one of your own pages.
@@ -133,8 +159,8 @@ winer restarts, are never written to a file and go nowhere online.
   not.
 - **Spells**: a spell you already hold stays on its key: Flash on F stays on F.
 - **My setups: N**, **Manage** and **Clear my setups**: how many setups you saved; **Manage** opens
-  [Settings › My setups](/en/guide/settings#my-setups) to see, change and delete them one by one;
-  **Clear my setups** deletes them all.
+  the **My setups** dialog to see, change and delete them one by one (see
+  [Managing my setups](#managing-my-setups)); **Clear my setups** deletes them all.
 - **Last-game setups of older versions**: up to 0.0.24, winer noted the runes and spells of every
   game as it started; they are neither noted nor used any more. While that file is on your PC, a row
   here offers **Delete**.
@@ -180,7 +206,8 @@ Whether the client keeps the identifier winer finds its set by (its `uid`) once 
 in the client's editor is not measured on a live client yet.
 
 Saved setups can be seen, given other spells, copied to another mode or lane, updated from the
-client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
+client and deleted from **Manage** on the "My setups: N" row; see
+[Managing my setups](#managing-my-setups).
 
 - **Apply my setup** (in the client's runes panel, **Apply** on the setup's row): sets up the saved
   setup at once, writing its items as the item set where it has some (not in other modes). When the client's list of item sets is full, the runes and spells
@@ -195,6 +222,38 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
   too.
 - Each button acts on what the panel showed when you pressed it: if champ select changed before
   (another champion or lane, say), winer changes nothing and asks you to press again.
+
+### Managing my setups
+
+**Manage**, on the "My setups: N" row, opens the **My setups** dialog, listing every
+[setup of yours](#my-setup) by champion: the champion's icon and name, the mode (with the lane on ranked and normal games, **Any lane** for one
+saved without an assigned position), the runes (the keystone and the two styles' icons), the
+summoner spells, the items (in the item set's blocks) and when it was saved. With none saved, the
+dialog says how to save one.
+
+- **Change spells**: pick two of the summoner spells the mode offers, then **Save**. What a mode
+  offers follows the client's own spell list; the other modes list Summoner's Rift's. Once winer has
+  been connected to the client since it started, it remembers that list, so spells can be changed
+  after the client is closed too; before that the list is empty, so nothing can be changed.
+- **Copy to…**: choose another mode, and on ranked and normal games a lane, then **Copy**. A setup
+  saved there already is named first, and the copy replaces it. Copied to Hextech ARAM a setup
+  leaves its runes behind; spells the mode does not offer stay behind too (Smite copied to ARAM,
+  say), by the same list: before winer has been connected to the client since it started, a setup
+  with spells goes only to another lane of its own mode, and another mode waits for the client.
+  Copied to the other modes it leaves its items behind, since no item set is written there.
+  Otherwise the items go along as they are.
+- **Update from the client**: shown beside a setup only while champ select has its champion in hand
+  in a game of the same mode. It updates the setup with the client's current rune page and summoner
+  spells; an incomplete rune page leaves the saved runes as they were. The items come as they do
+  when saving: where winer wrote an item set for the champion in this mode and lane during this
+  champ select, the set as the client holds it now; otherwise the saved items stay, and a setup
+  without items takes the recommended build for this mode and lane. After winer restarts, a set it
+  wrote before the restart no longer counts as written in this champ select. Other modes keep no
+  items. Runes are changed in the client only; this brings them back into the setup.
+- **Delete**: the bin turns into **Delete it**; a second click deletes that setup alone. Left alone
+  for a few seconds, it turns back.
+
+**Clear my setups**, on the same row, deletes them all at once.
 
 ## Item sets
 
@@ -217,7 +276,7 @@ client and deleted in [Settings › My setups](/en/guide/settings#my-setups).
 - winer keeps only the 20 item sets it wrote last. The client's list holds about 64 KB of item sets,
   so as it fills up winer removes its own oldest first; when your own item sets fill it, nothing can
   be written and winer asks you to delete some in the client.
-- The recommended set needs **Builds** on in **Settings › General**; the items of your setup do not.
+- The recommended set needs [Builds](#builds) on; the items of your setup do not.
 - **Remove winer's item sets**: removes every item set winer wrote, and only those.
 
 ## Callout
@@ -372,3 +431,8 @@ A live preview shows what one press types, with your own recent form.
     wishlist champions for the rest of that champ select. With champion cards, picking one of your
     own cards while they are revealed does not count, and a card higher on the wishlist is still
     taken.
+- **Bench clicks at any time in the client** (under **Clicking the bench in the client**): in ARAM, a
+  click on a bench champion in the client swaps it in; still on its cooldown, winer keeps trying
+  until it comes free. It ignores the modes above and acts only where there is a bench; it needs
+  [In-client](/en/guide/client) on, and while In-client is off or the loader is not active, the row
+  says why and links to **In-client › Status**. Up to 0.0.27 it was on the In-client page.

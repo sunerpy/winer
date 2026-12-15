@@ -371,7 +371,7 @@ export interface DemoLoadout {
   act(target: LoadoutTarget, action: LoadoutAction): LoadoutDone;
   presets(): number;
   clearPresets(): void;
-  /** 设置 › 我的方案. */
+  /** 我的方案's dialog. */
   list(): SavedSetup[];
   remove(key: PresetKey): SavedSetup[];
   copy(from: PresetKey, to: PresetKey): SavedSetup[];
@@ -424,7 +424,7 @@ export function demoLoadout(
     revision += 1;
     changed();
   };
-  /** One made in 设置 › 我的方案 changes the view only where it shows that setup: the core's view
+  /** One made in 我的方案's dialog changes the view only where it shows that setup: the core's view
    *  keeps its revision while its contents stay. */
   const touchedAt = (key: string) => {
     if (key === own) touched();

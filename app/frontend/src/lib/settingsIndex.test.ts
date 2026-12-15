@@ -40,15 +40,29 @@ describe("settings registry", () => {
       // A row that may be missing says why a jump landed above it.
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
-    // 38 on 自动化, 9 on 工具, 11 on 客户端增强, 19 on 快捷喊话, 1 on 战绩, 28 in the dialog.
+    // Each feature's settings on its page: 3 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
+    // 客户端增强, 19 on 快捷喊话; 15 in the dialog (外观 5, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
-      automation: 38,
+      live: 3,
+      history: 4,
+      automation: 46,
       tools: 9,
-      plugin: 11,
+      plugin: 10,
       comeback: 19,
-      history: 1,
-      settings: 28,
+      settings: 15,
     });
+  });
+
+  it("says of 战绩 › 更多's four rows that they show with a history to see", () => {
+    for (const id of [
+      "history.hideCustom",
+      "general.share.ownName",
+      "general.share.otherNames",
+      "general.share.card",
+    ] as const) {
+      expect(settingEntry(id).place, id).toEqual({ page: "history" });
+      expect(settingEntry(id).when?.(zh), id).toBe(zhCN["search.whenHistory"]);
+    }
   });
 
   it("gives every synonym list in both languages, never empty", () => {
@@ -67,7 +81,27 @@ describe("settings registry", () => {
       "交换英雄",
       "发起交换时自动发送",
     ]);
-    expect(pathOf("general.riftSource", zh, { row: false })).toEqual(["设置", "通用", "数据源"]);
+    expect(pathOf("general.riftSource", zh, { row: false })).toEqual([
+      "自动化",
+      "配装推荐",
+      "数据源",
+    ]);
+    // A section named as its row says it once: 配装推荐's switch, WeGame's.
+    expect(pathOf("general.builds", zh)).toEqual(["自动化", "配装推荐"]);
+    expect(pathOf("experimental.wegame", zh)).toEqual(["对局", "WeGame 生涯数据"]);
+    expect(pathOf("general.detailsHotkey", zh)).toEqual(["对局", "对局详情", "对局详情快捷键"]);
+    expect(pathOf("general.share.card", zh)).toEqual([
+      "战绩",
+      "更多",
+      "分享图",
+      "分享这一局默认卡片",
+    ]);
+    expect(pathOf("plugin.benchNoCooldown", zh)).toEqual([
+      "自动化",
+      "备选席",
+      "在客户端里点换",
+      "在客户端里随时点换备选席英雄",
+    ]);
     // A section named as its row says it once.
     expect(pathOf("tools.rankDisguise", zh)).toEqual(["工具", "段位伪装"]);
     expect(pathOf("automation.bench", english)).toEqual([
@@ -197,13 +231,18 @@ describe("settings search", () => {
   it("finds nothing for an empty query, a page's own name alone, or a word it does not hold", () => {
     expect(searchSettings("   ", zh)).toEqual([]);
     expect(ids("不存在的设置")).toEqual([]);
-    // 自动化 is the page of 38 rows: its name alone finds none of them by their section.
+    // 自动化 is the page of 46 rows: its name alone finds none of them by their section.
     expect(searchSettings("自动化", zh).filter((hit) => hit.rank === RANK.section)).toEqual([]);
   });
 
   it("groups the results by page, the page of the best result first", () => {
     const groups = byPage(searchSettings("换英雄", zh));
-    expect(groups.map((group) => group.page)).toEqual(["automation", "plugin", "comeback"]);
+    // Both of the bench's switches on 自动化 › 备选席, the wishlist's first.
+    expect(groups.map((group) => group.page)).toEqual(["automation", "comeback"]);
+    expect(groups[0]?.matches.slice(0, 2).map((hit) => hit.entry.id)).toEqual([
+      "automation.bench",
+      "plugin.benchNoCooldown",
+    ]);
     expect(groups[0]?.matches[0]?.entry.id).toBe("automation.bench");
   });
 });

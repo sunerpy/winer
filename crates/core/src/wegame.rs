@@ -1,4 +1,4 @@
-//! The experimental WeGame source (设置 › 实验功能 › WeGame 生涯数据, off by default): each
+//! The experimental WeGame source (对局 › WeGame 生涯数据, off by default): each
 //! player's games on their champion as WeGame records them, read from WeGame's web API with the
 //! login the user makes in winer's own window. The shell holds that window and reads its cookies
 //! for each request (`app/src-tauri/src/wegame.rs`, through [`WegameSession`]); here are the

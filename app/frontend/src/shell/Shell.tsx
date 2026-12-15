@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 
+import { ActiveFeaturesProvider } from "../lib/activeFeatures";
 import { errorMessage } from "../lib/backend";
 import { useT } from "../lib/i18n";
 import { useObservable } from "../lib/observable";
@@ -37,6 +38,7 @@ import {
   PAGE_ORDER,
   type Page,
   type Route,
+  type SearchFocus,
   type SettingsSection,
   ShellContext,
 } from "./navigation";
@@ -164,6 +166,7 @@ function PageView({ route }: { route: Route }): ReactNode {
           platformId={route.platformId}
           regions={route.regions}
           riotId={route.riotId}
+          openMore={route.open === "more" ? (route.jump ?? 0) : undefined}
         />
       );
     case "automation":
@@ -185,6 +188,8 @@ export function Shell() {
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // The group the search opens on: the overview's summary's and the status bar's.
+  const [searchFocus, setSearchFocus] = useState<SearchFocus | undefined>();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const main = useRef<HTMLElement>(null);
   const relaunch = useRelaunch();
@@ -230,6 +235,7 @@ export function Shell() {
       } else if (event.key.toLowerCase() === "k") {
         // A shortcut being recorded takes the keys before this listener hears them.
         event.preventDefault();
+        setSearchFocus(undefined);
         setSearchOpen((open) => !open);
       }
     };
@@ -245,12 +251,16 @@ export function Shell() {
     unlight.current = spot && spot.length > 0 ? spotlight(spot, options) : null;
   }, []);
 
-  // 新功能介绍's 去看看: the page or the settings section, its target lit up.
+  // Every jump counts: a page already open puts back what hides its rows when the count moves.
+  const jumps = useRef(0);
+
+  // 新功能介绍's 去看看: the page or the settings section, its target lit up (counted as a jump, so
+  // 自动化's 按模式查看 and the Quick chat page's tab do not hide it).
   const go = useCallback(
     (target: Target) => {
       if (target.kind === "page") {
         setSettings(null);
-        setRoute(target.route);
+        setRoute({ ...target.route, jump: ++jumps.current });
       } else {
         setSettings(target.section);
       }
@@ -261,10 +271,10 @@ export function Shell() {
   const onboarding = useOnboardingPrompts({ go });
   const closeOnboarding = onboarding.close;
 
-  // A jump to a setting: from the activity feed, a toast, 正在生效, the search or a related row.
+  // A jump to a setting: from the activity feed, a toast, the search, or a row's own link (相关,
+  // what keeps a feature from working).
   // It closes what would hide the landing: the search, the update dialog, 新功能介绍 and the Star
   // dialog (the settings dialog too, for a place on a page).
-  const jumps = useRef(0);
   const reveal = useCallback(
     (target: JumpTarget) => {
       setSearchOpen(false);
@@ -282,11 +292,25 @@ export function Shell() {
         setSettings(place.section);
       } else {
         setSettings(null);
-        setRoute(
-          place.page === "comeback"
-            ? { page: "comeback", tab: place.tab, jump: ++jumps.current }
-            : routeTo(place.page, ++jumps.current),
-        );
+        const jump = ++jumps.current;
+        if (place.page === "comeback") setRoute({ page: "comeback", tab: place.tab, jump });
+        else if (place.page === "history")
+          // 更多's rows: the popover opens for them. These settings are the same whoever's history
+          // is shown, so the player shown stays; the game to arrive on and the way back go.
+          setRoute((current) => ({
+            page: "history",
+            ...(current.page === "history"
+              ? {
+                  puuid: current.puuid,
+                  platformId: current.platformId,
+                  regions: current.regions,
+                  riotId: current.riotId,
+                }
+              : {}),
+            open: "more",
+            jump,
+          }));
+        else setRoute(routeTo(place.page, jump));
         // The Tools page draws its rows once the client is connected: the page opens, and says so.
         if (entry.needsClient && store.live.get().connection.status !== "connected") {
           light();
@@ -332,7 +356,10 @@ export function Shell() {
   }, [route]);
   useNoticeToasts({ reveal, relaunch, page: () => routeNow.current.page });
 
-  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const openSearch = useCallback((focus?: SearchFocus) => {
+    setSearchFocus(focus);
+    setSearchOpen(true);
+  }, []);
   const shell = useMemo(
     () => ({
       route,
@@ -352,62 +379,69 @@ export function Shell() {
 
   return (
     <ShellContext value={shell}>
-      <div className="flex h-full min-h-0 bg-canvas text-fg">
-        <Sidebar
-          page={route.page}
-          onNavigate={(page) => setRoute({ page })}
-          onSettings={() => setSettings("appearance")}
-          collapsed={collapsed}
-          onToggleCollapsed={toggleCollapsed}
-          trafficLights={chrome.platform === "macos"}
-        />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TitleBar
-            title={t(TITLES[route.page])}
-            readout={<Readout />}
-            right={
-              <>
-                {onboarding.pill}
-                <UpdateBadge onOpen={() => setUpdateOpen(true)} />
-                <SearchButton onOpen={openSearch} />
-              </>
-            }
-            chrome={chrome}
+      <ActiveFeaturesProvider>
+        <div className="flex h-full min-h-0 bg-canvas text-fg">
+          <Sidebar
+            page={route.page}
+            onNavigate={(page) => setRoute({ page })}
+            onSettings={() => setSettings("appearance")}
+            collapsed={collapsed}
+            onToggleCollapsed={toggleCollapsed}
+            trafficLights={chrome.platform === "macos"}
           />
-          <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
-            <ErrorBoundary
-              key={route.page}
-              title={t("error.title")}
-              hint={t("error.hint")}
-              retryLabel={t("common.retry")}
-              logsLabel={t("settings.openLogs")}
-              onOpenLogs={() => void store.backend.call("reveal_logs").catch(() => undefined)}
-            >
-              <PageView route={route} />
-            </ErrorBoundary>
-          </main>
-          <StatusBar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TitleBar
+              title={t(TITLES[route.page])}
+              readout={<Readout />}
+              right={
+                <>
+                  {onboarding.pill}
+                  <UpdateBadge onOpen={() => setUpdateOpen(true)} />
+                  <SearchButton onOpen={() => openSearch()} />
+                </>
+              }
+              chrome={chrome}
+            />
+            <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
+              <ErrorBoundary
+                key={route.page}
+                title={t("error.title")}
+                hint={t("error.hint")}
+                retryLabel={t("common.retry")}
+                logsLabel={t("settings.openLogs")}
+                onOpenLogs={() => void store.backend.call("reveal_logs").catch(() => undefined)}
+              >
+                <PageView route={route} />
+              </ErrorBoundary>
+            </main>
+            <StatusBar />
+          </div>
         </div>
-      </div>
-      <SettingsDialog
-        section={settings}
-        onSection={setSettings}
-        onClose={() => setSettings(null)}
-        onOpenUpdate={() => setUpdateOpen(true)}
-        onOpenWhatsNew={() => {
-          setSettings(null);
-          onboarding.openAll();
-        }}
-        onSearch={openSearch}
-        onPage={(page) => {
-          setSettings(null);
-          setRoute({ page });
-        }}
-      />
-      <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} />
-      {onboarding.layers}
-      <SettingsSearch open={searchOpen} onClose={() => setSearchOpen(false)} onPick={reveal} />
-      <Toaster closeLabel={t("common.close")} />
+        <SettingsDialog
+          section={settings}
+          onSection={setSettings}
+          onClose={() => setSettings(null)}
+          onOpenUpdate={() => setUpdateOpen(true)}
+          onOpenWhatsNew={() => {
+            setSettings(null);
+            onboarding.openAll();
+          }}
+          onSearch={() => openSearch()}
+          onPage={(page) => {
+            setSettings(null);
+            setRoute({ page });
+          }}
+        />
+        <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} />
+        {onboarding.layers}
+        <SettingsSearch
+          open={searchOpen}
+          focus={searchFocus}
+          onClose={() => setSearchOpen(false)}
+          onPick={reveal}
+        />
+        <Toaster closeLabel={t("common.close")} />
+      </ActiveFeaturesProvider>
     </ShellContext>
   );
 }

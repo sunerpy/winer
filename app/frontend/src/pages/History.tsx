@@ -110,6 +110,8 @@ interface ViewProps {
   /** A game to select on arrival. */
   gameId?: number;
   from?: HistoryOrigin;
+  /** A jump to one of 更多's rows, counted: each one shows the list and opens the popover. */
+  openMore?: number;
   split: boolean;
   wide: boolean;
   frame: RefObject<HTMLDivElement | null>;
@@ -130,6 +132,7 @@ function HistoryView({
   isMe,
   gameId,
   from,
+  openMore,
   split,
   wide,
   frame,
@@ -173,6 +176,8 @@ function HistoryView({
   // One column opens on the route's game; side by side it is shown anyway. The width is not
   // measured yet on the first render, so this does not ask which layout it is.
   const [drilled, setDrilled] = useState(gameId !== undefined);
+  // 更多's popover, opened by a jump to one of its rows as well as by its button.
+  const [more, setMore] = useState(false);
   const [share, setShare] = useState<ShareKind | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   // One column: where the page was left for a game, and the game, for going back.
@@ -395,6 +400,17 @@ function HistoryView({
     element.scrollIntoView?.({ block: "start" });
     element.querySelector("button")?.focus({ preventScroll: true });
   }, [showing]);
+
+  // A jump to one of 更多's rows: the list again (the other views and a game opened in one column
+  // draw no 更多), the popover open, and the shell lights the row once it is drawn. The game left
+  // stays selected, without taking the focus back from the popover.
+  useEffect(() => {
+    if (openMore === undefined) return;
+    left.current = null;
+    setView("games");
+    setDrilled(false);
+    setMore(true);
+  }, [openMore]);
 
   const step = (delta: number) => {
     const next = stepFrom(shown, selected, delta);
@@ -899,6 +915,8 @@ function HistoryView({
           noAwards={awardsLocked}
           view={view}
           flow={!split}
+          more={more}
+          onMore={setMore}
           onFilters={setFilters}
           onHideCustom={setHideCustom}
           onView={setView}
@@ -961,11 +979,14 @@ export function HistoryPage({
   platformId,
   regions: searched,
   riotId,
+  openMore,
 }: {
   puuid?: string;
   platformId?: string;
   regions?: string[];
   riotId?: string;
+  /** A jump to one of 更多's rows, counted (`Route`'s `open`). */
+  openMore?: number;
 }) {
   const t = useT();
   const store = useStore();
@@ -1043,6 +1064,7 @@ export function HistoryPage({
           isMe={!platformId && (shown === me || (!connected && shown === viewer))}
           gameId={arrival?.gameId}
           from={arrival?.from}
+          openMore={openMore}
           split={split}
           wide={wide}
           frame={frame}

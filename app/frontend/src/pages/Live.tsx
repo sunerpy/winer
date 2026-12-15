@@ -18,6 +18,7 @@ import { useShell } from "../shell/navigation";
 import { Badge, Button, Card, EmptyState, Lamp, Panel, Segmented, toast } from "../ui";
 import { ConnectionGate, PageBody } from "./common";
 import { BuildLookup, ChampSelectBuild, GameBuild } from "./live/BuildPanel";
+import { DetailsPanel, WegamePanel } from "./live/LiveSettings";
 import { PhraseMenu } from "./live/PhraseMenu";
 import { Suggestions } from "./live/Suggestions";
 import { Keycaps } from "./settings/HotkeyRow";
@@ -496,6 +497,9 @@ function LiveContent() {
   );
 }
 
+/** The game, champ select or the party while the client is connected; under it, with or without
+ *  one, the page's own settings (match details, WeGame's career numbers), which a jump can reach
+ *  at any time. */
 export function LivePage() {
   const t = useT();
   return (
@@ -503,6 +507,10 @@ export function LivePage() {
       <ConnectionGate offline={t("live.offline")}>
         <LiveContent />
       </ConnectionGate>
+      <div className="mt-4 flex flex-col gap-3">
+        <DetailsPanel />
+        <WegamePanel />
+      </div>
     </PageBody>
   );
 }

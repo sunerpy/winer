@@ -1,27 +1,28 @@
 // The 28px line under the content: where the client connection stands, how many features are in
-// effect and how many need attention (a way back to 概览 › 正在生效), and the shortcuts.
+// effect and how many need attention (opening the search on them, as the overview's summary
+// does), and the shortcuts.
 import { TriangleAlert, Zap } from "lucide-react";
 
-import { inEffectRows, needingAttention, useActiveFeatures } from "../lib/activeFeatures";
+import { needingAttention, useActiveFeatures, working } from "../lib/activeFeatures";
 import { useT } from "../lib/i18n";
 import { useLive } from "../lib/store";
 import { Lamp } from "../ui";
 import { useShell } from "./navigation";
 
-/** 「N 项生效 · M 项需处理」, the second part in the warning tone; N counts 正在生效's rows (the
- *  features acting for the player), not its shortcut and online chips. Nothing while neither has
- *  anything to say. */
+/** 「N 项生效 · M 项需处理」, the second part in the warning tone, counted as the overview's
+ *  summary counts them (`working`, `needingAttention`). Nothing while neither has anything to
+ *  say. */
 function ActiveReadout() {
   const t = useT();
-  const { navigate } = useShell();
+  const { openSearch } = useShell();
   const features = useActiveFeatures();
-  const active = inEffectRows(features).length;
+  const active = working(features).length;
   const attention = needingAttention(features).length;
   if (active === 0 && attention === 0) return null;
   return (
     <button
       type="button"
-      onClick={() => navigate({ page: "overview" }, "overview.active")}
+      onClick={() => openSearch(attention > 0 ? "attention" : "active")}
       title={t("status.activeTitle")}
       className="mono inline-flex h-5 shrink-0 items-center gap-1.5 rounded-4 px-1.5 text-[11px] text-fg-muted transition-colors duration-150 hover-wash"
     >

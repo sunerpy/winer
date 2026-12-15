@@ -1,7 +1,9 @@
 // Every setting winer keeps, and the one-shot actions beside them, in one list: where each lives
 // (page › section › row), its label in the window's own words, its current value, and the words a
-// search also finds it by. The overview's 正在生效, the activity feed and its toasts, and the Ctrl K
-// search all point into it, so the three of them land on the same row. Every id here marks its row
+// search also finds it by. Each feature's settings live on its own page; the dialog keeps winer's
+// own (外观, 通用, 关于) and 评级, which four places read. The activity feed and its toasts, the
+// lines on a row that say what keeps it from working, and the Ctrl K search all point into it, so
+// they land on the same row. Every id here marks its row
 // with `data-setting="<id>"` on its page, and every such mark is an id here (a test checks both).
 import type { Settings } from "@winer/shared";
 
@@ -11,7 +13,7 @@ import { APPLICABLE, MODES, MODE_LABEL, type ScopedRule } from "./modes";
 
 /** Where a row is drawn: a page (the Quick chat page on one of its tabs), or a settings section. */
 export type SettingPlace =
-  | { page: "automation" | "tools" | "plugin" | "history" }
+  | { page: "live" | "automation" | "tools" | "plugin" | "history" }
   | { page: "comeback"; tab: ComebackTab }
   | { section: SettingsSection };
 
@@ -57,6 +59,7 @@ interface Spec {
   needsClient?: boolean;
 }
 
+const LIVE = { page: "live" } as const;
 const AUTOMATION = { page: "automation" } as const;
 const TOOLS = { page: "tools" } as const;
 const PLUGIN = { page: "plugin" } as const;
@@ -66,7 +69,6 @@ const HISTORY = { page: "history" } as const;
 const APPEARANCE = { section: "appearance" } as const;
 const GENERAL = { section: "general" } as const;
 const RATING = { section: "rating" } as const;
-const EXPERIMENTAL = { section: "experimental" } as const;
 const ABOUT = { section: "about" } as const;
 
 const on = (get: (settings: Settings) => boolean) => (settings: Settings) =>
@@ -109,8 +111,42 @@ export function capText(capMb: number): string {
 }
 const whenChoice = (parent: MessageKey, choice: MessageKey) => (t: Translate) =>
   t("search.whenChoice", { parent: t(parent), choice: t(choice) });
+/** 战绩 › 更多 comes with the toolbar, and the toolbar with a history: with no client and none
+ *  kept, the page shows none. */
+const whenHistory = (t: Translate) => t("search.whenHistory");
 
 const SPECS = {
+  // 对局 › 对局详情 (below the board, outside the connection check)
+  "general.detailsHotkey": {
+    label: "details.hotkey",
+    place: LIVE,
+    section: "details.title",
+    help: "details.hotkeyHint",
+    synonyms: "search.syn.hotkey",
+    kind: "hotkey",
+    value: hotkey((settings) => settings.general.detailsHotkey),
+  },
+  "general.detailsMode": {
+    label: "details.mode",
+    place: LIVE,
+    section: "details.title",
+    kind: "choice",
+    value: text((settings, t) =>
+      t(settings.general.detailsMode === "hold" ? "details.modeHold" : "details.modeToggle"),
+    ),
+    parent: "general.detailsHotkey",
+    shown: (settings) => settings.general.detailsHotkey !== null,
+    when: (t) => t("search.whenSet", { parent: t("details.hotkey") }),
+  },
+  // 对局 › WeGame 生涯数据 (experimental)
+  "experimental.wegame": {
+    label: "wegame.title",
+    place: LIVE,
+    section: "wegame.title",
+    help: "wegame.switchHint",
+    kind: "switch",
+    value: on((settings) => settings.experimental.wegame),
+  },
   // 自动化 › 匹配成功
   "automation.accept": {
     label: "auto.accept",
@@ -199,6 +235,75 @@ const SPECS = {
     section: "auto.section.ban",
     kind: "list",
     value: pool((settings) => settings.automation.ban.champions),
+  },
+  // 自动化 › 配装推荐: what the Live page shows and where its numbers come from; it acts for no one.
+  "general.builds": {
+    label: "loadout.builds",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    help: "loadout.buildsHint",
+    synonyms: "search.syn.builds",
+    kind: "switch",
+    value: on((settings) => settings.builds.enabled),
+  },
+  "general.recommend": {
+    label: "loadout.recommend",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    help: "loadout.recommendHint",
+    kind: "switch",
+    value: on((settings) => settings.builds.recommend),
+  },
+  // 自动化 › 配装推荐 › 数据源
+  "general.riftSource": {
+    label: "loadout.riftSource",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    group: "loadout.sources",
+    help: "loadout.riftSourceHint",
+    synonyms: "search.syn.sources",
+    kind: "choice",
+    value: text((settings, t) => t(`loadout.source.${settings.builds.riftSource}`)),
+  },
+  "general.aramSource": {
+    label: "loadout.aramSource",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    group: "loadout.sources",
+    help: "loadout.opggSourceHint",
+    synonyms: "search.syn.sources",
+    kind: "choice",
+    value: text((settings, t) => t(`loadout.source.${settings.builds.aramSource}`)),
+  },
+  "general.arenaSource": {
+    label: "loadout.arenaSource",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    group: "loadout.sources",
+    help: "loadout.opggSourceHint",
+    synonyms: "search.syn.sources",
+    kind: "choice",
+    value: text((settings, t) => t(`loadout.source.${settings.builds.arenaSource}`)),
+  },
+  "general.hextechFallback": {
+    label: "loadout.hextechFallback",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    group: "loadout.sources",
+    help: "loadout.hextechFallbackHint",
+    synonyms: "search.syn.sources",
+    kind: "switch",
+    value: on((settings) => settings.builds.hextechFallback),
+  },
+  "general.augmentDetails": {
+    label: "settings.augmentDetails",
+    place: AUTOMATION,
+    section: "loadout.builds",
+    group: "loadout.sources",
+    help: "settings.augmentDetailsHint",
+    synonyms: "search.syn.sources",
+    kind: "switch",
+    value: on((settings) => settings.general.augmentDetails),
   },
   // 自动化 › 符文与召唤师技能
   "automation.loadout": {
@@ -395,6 +500,17 @@ const SPECS = {
     kind: "list",
     value: count((settings) => settings.automation.bench.champions.length),
   },
+  // 自动化 › 备选席 › 在客户端里点换
+  "plugin.benchNoCooldown": {
+    label: "plugin.benchNoCooldown",
+    place: AUTOMATION,
+    section: "auto.section.bench",
+    group: "auto.benchClient",
+    help: "plugin.benchNoCooldownHint",
+    synonyms: "search.syn.bench",
+    kind: "switch",
+    value: on((settings) => settings.plugin.benchNoCooldown),
+  },
 
   // 工具 › 社交
   "tools.presence": {
@@ -532,15 +648,6 @@ const SPECS = {
     synonyms: "search.syn.teamPanel",
     kind: "switch",
     value: on((settings) => settings.plugin.teamPanel),
-  },
-  "plugin.benchNoCooldown": {
-    label: "plugin.benchNoCooldown",
-    place: PLUGIN,
-    section: "plugin.features",
-    help: "plugin.benchNoCooldownHint",
-    synonyms: "search.syn.bench",
-    kind: "switch",
-    value: on((settings) => settings.plugin.benchNoCooldown),
   },
   "plugin.friendStatus": {
     label: "social.pluginFriends",
@@ -790,7 +897,7 @@ const SPECS = {
     kind: "text",
   },
 
-  // 战绩 › 更多
+  // 战绩 › 更多 › 显示 (a popover: a jump opens it first)
   "history.hideCustom": {
     label: "history.hideCustom",
     place: HISTORY,
@@ -798,8 +905,41 @@ const SPECS = {
     help: "history.filter.displayHint",
     kind: "switch",
     value: on((settings) => settings.history.hideCustomGames),
-    // The toolbar comes with a history: with no client and none kept, the page shows none.
-    when: (t) => t("search.whenHistory"),
+    when: whenHistory,
+  },
+  // 战绩 › 更多 › 分享图: where the share dialog starts each time.
+  "general.share.ownName": {
+    label: "settings.share.ownName",
+    place: HISTORY,
+    section: "history.filter.more",
+    group: "settings.share",
+    help: "settings.share.ownNameHint",
+    synonyms: "search.syn.share",
+    kind: "switch",
+    value: on((settings) => settings.history.share.ownName),
+    when: whenHistory,
+  },
+  "general.share.otherNames": {
+    label: "settings.share.otherNames",
+    place: HISTORY,
+    section: "history.filter.more",
+    group: "settings.share",
+    help: "settings.share.otherNamesHint",
+    synonyms: "search.syn.share",
+    kind: "switch",
+    value: on((settings) => settings.history.share.otherNames),
+    when: whenHistory,
+  },
+  "general.share.card": {
+    label: "settings.share.card",
+    place: HISTORY,
+    section: "history.filter.more",
+    group: "settings.share",
+    help: "settings.share.cardHint",
+    synonyms: "search.syn.share",
+    kind: "choice",
+    value: text((settings, t) => t(`share.card.${settings.history.share.card}`)),
+    when: whenHistory,
   },
 
   // 设置 › 外观
@@ -868,94 +1008,6 @@ const SPECS = {
     kind: "hotkey",
     value: hotkey((settings) => settings.general.hotkey),
   },
-  "general.detailsHotkey": {
-    label: "details.hotkey",
-    place: GENERAL,
-    section: "settings.general",
-    help: "details.hotkeyHint",
-    synonyms: "search.syn.hotkey",
-    kind: "hotkey",
-    value: hotkey((settings) => settings.general.detailsHotkey),
-  },
-  "general.detailsMode": {
-    label: "details.mode",
-    place: GENERAL,
-    section: "settings.general",
-    kind: "choice",
-    value: text((settings, t) =>
-      t(settings.general.detailsMode === "hold" ? "details.modeHold" : "details.modeToggle"),
-    ),
-    parent: "general.detailsHotkey",
-    shown: (settings) => settings.general.detailsHotkey !== null,
-    when: (t) => t("search.whenSet", { parent: t("details.hotkey") }),
-  },
-  "general.builds": {
-    label: "loadout.builds",
-    place: GENERAL,
-    section: "settings.general",
-    help: "loadout.buildsHint",
-    synonyms: "search.syn.builds",
-    kind: "switch",
-    value: on((settings) => settings.builds.enabled),
-  },
-  "general.recommend": {
-    label: "loadout.recommend",
-    place: GENERAL,
-    section: "settings.general",
-    help: "loadout.recommendHint",
-    kind: "switch",
-    value: on((settings) => settings.builds.recommend),
-  },
-  "general.riftSource": {
-    label: "loadout.riftSource",
-    place: GENERAL,
-    section: "settings.general",
-    group: "loadout.sources",
-    help: "loadout.riftSourceHint",
-    synonyms: "search.syn.sources",
-    kind: "choice",
-    value: text((settings, t) => t(`loadout.source.${settings.builds.riftSource}`)),
-  },
-  "general.aramSource": {
-    label: "loadout.aramSource",
-    place: GENERAL,
-    section: "settings.general",
-    group: "loadout.sources",
-    help: "loadout.opggSourceHint",
-    synonyms: "search.syn.sources",
-    kind: "choice",
-    value: text((settings, t) => t(`loadout.source.${settings.builds.aramSource}`)),
-  },
-  "general.arenaSource": {
-    label: "loadout.arenaSource",
-    place: GENERAL,
-    section: "settings.general",
-    group: "loadout.sources",
-    help: "loadout.opggSourceHint",
-    synonyms: "search.syn.sources",
-    kind: "choice",
-    value: text((settings, t) => t(`loadout.source.${settings.builds.arenaSource}`)),
-  },
-  "general.hextechFallback": {
-    label: "loadout.hextechFallback",
-    place: GENERAL,
-    section: "settings.general",
-    group: "loadout.sources",
-    help: "loadout.hextechFallbackHint",
-    synonyms: "search.syn.sources",
-    kind: "switch",
-    value: on((settings) => settings.builds.hextechFallback),
-  },
-  "general.augmentDetails": {
-    label: "settings.augmentDetails",
-    place: GENERAL,
-    section: "settings.general",
-    group: "loadout.sources",
-    help: "settings.augmentDetailsHint",
-    synonyms: "search.syn.sources",
-    kind: "switch",
-    value: on((settings) => settings.general.augmentDetails),
-  },
   "general.autostart": {
     label: "settings.autostart",
     place: GENERAL,
@@ -963,36 +1015,6 @@ const SPECS = {
     help: "settings.autostartHint",
     synonyms: "search.syn.autostart",
     kind: "switch",
-  },
-  "general.share.ownName": {
-    label: "settings.share.ownName",
-    place: GENERAL,
-    section: "settings.general",
-    group: "settings.share",
-    help: "settings.share.ownNameHint",
-    synonyms: "search.syn.share",
-    kind: "switch",
-    value: on((settings) => settings.history.share.ownName),
-  },
-  "general.share.otherNames": {
-    label: "settings.share.otherNames",
-    place: GENERAL,
-    section: "settings.general",
-    group: "settings.share",
-    help: "settings.share.otherNamesHint",
-    synonyms: "search.syn.share",
-    kind: "switch",
-    value: on((settings) => settings.history.share.otherNames),
-  },
-  "general.share.card": {
-    label: "settings.share.card",
-    place: GENERAL,
-    section: "settings.general",
-    group: "settings.share",
-    help: "settings.share.cardHint",
-    synonyms: "search.syn.share",
-    kind: "choice",
-    value: text((settings, t) => t(`share.card.${settings.history.share.card}`)),
   },
   // 设置 › 评级
   "rating.scheme": {
@@ -1022,15 +1044,6 @@ const SPECS = {
     synonyms: "search.syn.titles",
     kind: "switch",
     value: on((settings) => settings.general.titles),
-  },
-  // 设置 › 实验功能
-  "experimental.wegame": {
-    label: "wegame.title",
-    place: EXPERIMENTAL,
-    section: "settings.experimental",
-    help: "wegame.switchHint",
-    kind: "switch",
-    value: on((settings) => settings.experimental.wegame),
   },
   // 设置 › 关于
   "action.whatsNew": {

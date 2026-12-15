@@ -111,12 +111,12 @@ export class AppStore {
   readonly augmentDetails = new Observable<ReadonlyMap<number, string> | null>(null);
   /** The global shortcut as the shell holds it; `null` until it has said. */
   readonly hotkey = new Observable<HotkeyStatus | null>(null);
-  /** The loader and the plugin (`loadPlugin`), one read for 正在生效, the status bar and the
-   *  search; `null` until known. */
+  /** The loader and the plugin (`loadPlugin`), one read for every reader of what is in effect
+   *  (`lib/activeFeatures.ts`); `null` until known. */
   readonly plugin = new Observable<PluginStatus | null>(null);
   /** The latest history asked for from inside the client, which the shell's route follows. */
   readonly historyRequest = new Observable<HistoryRequest | null>(null);
-  /** Counts the changes made in 设置 › 我的方案, so what counts the setups reads them again: outside
+  /** Counts the changes made in 我的方案's dialog, so what counts the setups reads them again: outside
    *  champ select, nothing else says they changed. */
   readonly setupsChanged = new Observable<number>(0);
   /** History: what the History page has shown, for the signed-in account (`historyCache.ts`). */
@@ -200,7 +200,7 @@ export class AppStore {
       const status = await this.backend.call("get_plugin_status");
       if (id === this.#pluginRead) this.plugin.set(status ?? null);
     } catch {
-      // 正在生效 says nothing about the loader until the next read.
+      // The judgement says nothing about the loader until the next read.
     }
   }
 
@@ -379,7 +379,7 @@ export function useOnboarding(): OnboardingView | null {
   return useObservable(useStore().onboarding);
 }
 
-/** How many changes 设置 › 我的方案 has made (`AppStore.setupsChanged`). */
+/** How many changes 我的方案's dialog has made (`AppStore.setupsChanged`). */
 export function useSetupsChanged(): number {
   return useObservable(useStore().setupsChanged);
 }

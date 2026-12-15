@@ -1,24 +1,11 @@
-import type {
-  Accent,
-  Appearance,
-  Language,
-  Settings,
-  ShareDefaults,
-  ShareGameCard,
-  Theme,
-  TierSet,
-} from "@winer/shared";
+import type { Accent, Appearance, Language, Settings, Theme, TierSet } from "@winer/shared";
 import {
   ArrowUpRight,
   BookOpen,
-  Bookmark,
   Check,
   Copy,
   ExternalLink,
-  FlaskConical,
   FolderOpen,
-  LogIn,
-  LogOut,
   Info,
   Medal,
   Palette,
@@ -27,52 +14,48 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
-  TriangleAlert,
   Users,
 } from "lucide-react";
-import type { WegameStatus } from "@winer/shared";
-import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 
 import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
-import { type MessageKey, type Translate, useLanguage, useT } from "../../lib/i18n";
-import { useLive, useOnboarding, useSettings, useStore, useUpdateStatus } from "../../lib/store";
-import { countsByPage } from "../../lib/settingsIndex";
+import { type MessageKey, useT } from "../../lib/i18n";
+import { useOnboarding, useSettings, useStore, useUpdateStatus } from "../../lib/store";
+import { type SettingId, countsByPage, pathOf } from "../../lib/settingsIndex";
 import { SCHEMES, TIER_NAMES } from "../../lib/tiers";
 import { useAsync } from "../../lib/useAsync";
 import { NAV_GROUPS, type Page, type SettingsSection } from "../../shell/navigation";
 import { openRepo } from "../../shell/StarPrompt";
 import {
-  Badge,
   Button,
   CommitInput,
   Dialog,
   GitHubMark,
   Kbd,
   Lamp,
-  type LampTone,
   Row,
   Segmented,
   Toggle,
   onRadioKeys,
   toast,
 } from "../../ui";
-import { DetailsHotkeyRows, HotkeyRow } from "./HotkeyRow";
-import { BuildSettingsRows } from "./BuildSettings";
+import { HotkeyRow } from "./HotkeyRow";
 import { DiagnosticsRow } from "./DiagnosticsRow";
-import { SetupsSection } from "./SetupsSection";
 import { StorageRows } from "./StorageRows";
 import { TelemetryRows } from "./TelemetryRows";
 import { updateLine } from "./UpdateDialog";
 import { useRelaunch } from "../common";
+import { PlaceLink } from "../related";
 
+/** winer's own settings, and 评级, which the Live page, the client's team panel, the callout and
+ *  the history all read (an exception the owner chose to keep here, 2026-12-15). Each feature's
+ *  settings live on its page; the rail's 其他页面的设置 counts them. */
 const SECTIONS: { id: SettingsSection; label: MessageKey; icon: typeof Palette }[] = [
   { id: "appearance", label: "settings.appearance", icon: Palette },
   { id: "general", label: "settings.general", icon: SlidersHorizontal },
-  { id: "setups", label: "settings.setups", icon: Bookmark },
   { id: "rating", label: "settings.rating", icon: Medal },
-  { id: "experimental", label: "settings.experimental", icon: FlaskConical },
   { id: "about", label: "settings.about", icon: Info },
 ];
 
@@ -323,8 +306,6 @@ function GeneralSection() {
         />
       </Row>
       <HotkeyRow />
-      <DetailsHotkeyRows />
-      <BuildSettingsRows />
       <Row
         setting="general.autostart"
         label={t("settings.autostart")}
@@ -337,64 +318,33 @@ function GeneralSection() {
           label={t("settings.autostart")}
         />
       </Row>
-      <ShareDefaultsRows />
+      <MovedLine />
     </div>
   );
 }
 
-/** 通用 › 分享图: where the share dialog starts each time it opens; a switch there changes that
- *  share only. */
-function ShareDefaultsRows() {
+/** For whoever comes from 0.0.27, where 通用 held them: where the build panel and its data
+ *  sources, the share card's defaults and match details went. Remove it in 0.0.30. */
+function MovedLine() {
   const t = useT();
-  const save = useSave();
-  const share = useSettings().history.share;
-  const set = (change: Partial<ShareDefaults>) =>
-    save((settings) => ({
-      ...settings,
-      history: { ...settings.history, share: { ...settings.history.share, ...change } },
-    }));
+  const place = (id: SettingId) => pathOf(id, t, { row: false }).join(" › ");
   return (
-    <>
-      <h3 className="eyebrow pt-5 pb-1">{t("settings.share")}</h3>
-      <Row
-        setting="general.share.ownName"
-        label={t("settings.share.ownName")}
-        help={t("settings.share.ownNameHint")}
-      >
-        <Toggle
-          checked={share.ownName}
-          onChange={(ownName) => set({ ownName })}
-          label={t("settings.share.ownName")}
-        />
-      </Row>
-      <Row
-        setting="general.share.otherNames"
-        label={t("settings.share.otherNames")}
-        help={t("settings.share.otherNamesHint")}
-      >
-        <Toggle
-          checked={share.otherNames}
-          onChange={(otherNames) => set({ otherNames })}
-          label={t("settings.share.otherNames")}
-        />
-      </Row>
-      <Row
-        setting="general.share.card"
-        label={t("settings.share.card")}
-        help={t("settings.share.cardHint")}
-      >
-        <Segmented<ShareGameCard>
-          size="sm"
-          label={t("settings.share.card")}
-          value={share.card}
-          onChange={(card) => set({ card })}
-          options={[
-            { value: "personal", label: t("share.card.personal") },
-            { value: "full", label: t("share.card.full") },
-          ]}
-        />
-      </Row>
-    </>
+    <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-border pt-3 text-[12px] leading-4 text-fg-muted">
+      <Info size={12} strokeWidth={2} aria-hidden className="shrink-0 text-fg-subtle" />
+      <span>{t("settings.moved.builds")}</span>
+      {/* Each comma kept against the place before it, out of the line's gaps. */}
+      <span className="inline-flex items-center">
+        <PlaceLink target="general.builds" label={place("general.builds")} />
+        {t("settings.moved.comma")}
+      </span>
+      <span>{t("settings.moved.share")}</span>
+      <span className="inline-flex items-center">
+        <PlaceLink target="general.share.ownName" label={place("general.share.ownName")} />
+        {t("settings.moved.comma")}
+      </span>
+      <span>{t("settings.moved.details")}</span>
+      <PlaceLink target="general.detailsHotkey" label={place("general.detailsHotkey")} />
+    </p>
   );
 }
 
@@ -541,198 +491,6 @@ function RatingSection() {
         </ul>
       </section>
     </>
-  );
-}
-
-/** The WeGame login as the core says it is: its words, its lamp, and what can be done from it.
- *  `null` with the feature on is the moment before the core has looked. */
-function wegameStatus(
-  status: WegameStatus | null,
-  t: Translate,
-  language: string,
-): { label: string; hint: string; tone: LampTone; logIn: boolean; logOut: boolean } {
-  if (!status)
-    return {
-      label: t("wegame.status.starting"),
-      hint: t("wegame.statusHint.starting"),
-      tone: "idle",
-      logIn: false,
-      logOut: false,
-    };
-  switch (status.state) {
-    case "loggedOut":
-      return {
-        label: t("wegame.status.loggedOut"),
-        hint: t("wegame.statusHint.loggedOut"),
-        tone: "off",
-        logIn: true,
-        logOut: false,
-      };
-    case "loggedIn":
-      return {
-        label: t("wegame.status.loggedIn"),
-        hint: t("wegame.statusHint.loggedIn"),
-        tone: "ok",
-        logIn: false,
-        logOut: true,
-      };
-    case "expired":
-      return {
-        label: t("wegame.status.expired"),
-        hint: t("wegame.statusHint.expired"),
-        tone: "warn",
-        logIn: true,
-        logOut: true,
-      };
-    case "paused": {
-      const time = new Date(status.until).toLocaleTimeString(language, {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      return {
-        label: t("wegame.status.paused", { time }),
-        hint: t("wegame.statusHint.paused"),
-        tone: "warn",
-        logIn: false,
-        logOut: true,
-      };
-    }
-    case "incompatible":
-      return {
-        label: t("wegame.status.incompatible"),
-        hint: t("wegame.statusHint.incompatible"),
-        tone: "danger",
-        logIn: false,
-        logOut: true,
-      };
-  }
-}
-
-/** 实验功能 › WeGame 生涯数据: what it shows and what it risks (the plan's words, which the owner may
- *  change); the switch, on only once the risk is confirmed; then the login's status, 登录 WeGame (or
- *  重新登录) and 退出登录. Turning it off logs out first and says whether the login's data is gone. */
-function ExperimentalSection() {
-  const t = useT();
-  const language = useLanguage();
-  const store = useStore();
-  const save = useSave();
-  const on = useSettings().experimental.wegame;
-  const status = useLive((snapshot) => snapshot.wegame);
-  const [confirming, setConfirming] = useState(false);
-  const [loggingIn, setLoggingIn] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const title = useId();
-  const setOn = (wegame: boolean) =>
-    save((settings) => ({ ...settings, experimental: { ...settings.experimental, wegame } }));
-  const run = async (busy: (on: boolean) => void, work: () => Promise<void>) => {
-    busy(true);
-    try {
-      await work();
-    } catch (error) {
-      toast(errorMessage(error), "danger");
-    } finally {
-      busy(false);
-    }
-  };
-  const logOut = async () => {
-    const removed = await store.backend.call("wegame_logout");
-    toast(t(removed ? "wegame.loggedOutRemoved" : "wegame.loggedOutHeld"), removed ? "ok" : "info");
-  };
-  const turn = (next: boolean) => {
-    if (next) setConfirming(true);
-    else if (confirming) setConfirming(false);
-    else
-      void run(setLoggingOut, async () => {
-        try {
-          await logOut();
-        } finally {
-          setOn(false);
-        }
-      });
-  };
-  const shown = wegameStatus(status, t, language);
-  return (
-    <div>
-      <section aria-labelledby={title} className="border-b border-border pt-3 pb-4">
-        <h3 id={title} className="flex items-center gap-2 text-[14px] font-medium text-fg">
-          {t("wegame.title")}
-          <Badge tone="warning">{t("loadout.experimental")}</Badge>
-        </h3>
-        <div className="mt-2 flex flex-col gap-1.5 text-[12px] leading-5 text-fg-muted">
-          <p>{t("wegame.about")}</p>
-          <p className="flex items-start gap-1.5 text-warning">
-            <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
-            <span>{t("wegame.risk")}</span>
-          </p>
-        </div>
-      </section>
-      <Row
-        label={t("wegame.title")}
-        help={t("wegame.switchHint")}
-        spot="experimental.wegame"
-        setting="experimental.wegame"
-      >
-        <Toggle
-          checked={on || confirming}
-          disabled={loggingOut}
-          onChange={turn}
-          label={t("wegame.title")}
-        />
-      </Row>
-      {confirming && !on && (
-        <div className="flex flex-col gap-2.5 border-b border-border py-3">
-          <p className="text-[12.5px] leading-5 text-fg">{t("wegame.confirmText")}</p>
-          <span className="flex gap-2">
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => {
-                setConfirming(false);
-                setOn(true);
-              }}
-            >
-              {t("wegame.confirm")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-              {t("common.cancel")}
-            </Button>
-          </span>
-        </div>
-      )}
-      {on && (
-        <Row label={t("wegame.status")} help={shown.hint} group>
-          <span className="flex items-center gap-2 text-[12.5px] text-fg">
-            <Lamp tone={shown.tone} size={6} />
-            {shown.label}
-          </span>
-          {shown.logIn && (
-            <Button
-              size="sm"
-              icon={LogIn}
-              loading={loggingIn}
-              onClick={() =>
-                void run(setLoggingIn, async () => {
-                  await store.backend.call("wegame_login");
-                })
-              }
-            >
-              {status?.state === "expired" ? t("wegame.relogin") : t("wegame.login")}
-            </Button>
-          )}
-          {shown.logOut && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={LogOut}
-              loading={loggingOut}
-              onClick={() => void run(setLoggingOut, logOut)}
-            >
-              {t("wegame.logout")}
-            </Button>
-          )}
-        </Row>
-      )}
-    </div>
   );
 }
 
@@ -975,9 +733,7 @@ export function SettingsDialog({
   const panels: Record<SettingsSection, ReactNode> = {
     appearance: <AppearanceSection />,
     general: <GeneralSection />,
-    setups: <SetupsSection />,
     rating: <RatingSection />,
-    experimental: <ExperimentalSection />,
     about: <AboutSection onOpenUpdate={onOpenUpdate} onOpenWhatsNew={onOpenWhatsNew} />,
   };
 

@@ -131,10 +131,11 @@ The filter bar, from left to right:
   ✕ beside it clears the choice.
 - **More**: **Time** (**All**, **Today**, **Last 7 days**), **Highlights · any of them** (penta,
   quadra and triple kills, Legendary and first blood; a triple kill means the game's best was a
-  triple), and **Hide custom games**. The number on the button counts the time and highlights
-  chosen; in a wide enough window they also show in the bar, each with a ✕ to remove it.
+  triple), **Hide custom games** under **Display**, and the three [share image](#names) defaults.
+  The number on the button counts the time and highlights chosen; in a wide enough window they also
+  show in the bar, each with a ✕ to remove it.
 - **Clear filters**: shows while anything is filtered and removes it all at once, leaving
-  **Hide custom games** as it is.
+  **Hide custom games** and the share image defaults as they are.
 
 Hover over a choice for how many games it would leave; highlights show that count beside them. A
 mode, result, MVP, SVP or highlight that would leave no game cannot be chosen. The filters apply to
@@ -395,5 +396,14 @@ Sharing a game, **Names** on the right has two switches; sharing recent form or 
 
 A card and its copied text never carry a `#tag`, a game ID, the account's internal ID or a note of
 yours. Each time the share dialog opens, these two switches and the card start from
-**Settings › General › Share images**, and changes in the dialog apply to that share only; see
-[Tools and settings](/en/guide/settings#general).
+**History › More › Share images**, and changes in the dialog apply to that share only:
+
+- **Show my name by default**: on by default. Cards of your own history carry your game name,
+  never the `#tag`.
+- **Show other players' names by default**: off by default. It covers the other players on the
+  full-game card and, when you share someone else's history, that player's name too.
+- **Default card for Share this game**: **Personal** or **Full game**, **Personal** by default.
+  Arena has the personal card only.
+
+Up to 0.0.27 they were in the settings dialog's **General**. With no history yet the page has no
+toolbar, so they can be changed once there are games to see.

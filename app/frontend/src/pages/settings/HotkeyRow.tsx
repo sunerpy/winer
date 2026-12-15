@@ -1,6 +1,6 @@
 // The global shortcuts as settings rows: Settings › 通用's, which brings winer up from anywhere,
 // 自动化 › 战力喊话's, which sends the callout, the Quick chat page's (its two random-line shortcuts
-// and one for each quick message) and the Phrases page's one; and Settings › 通用's match details
+// and one for each quick message) and the Phrases page's one; and the Live page's match details
 // shortcut, heard in the game alone.
 // The recorder takes the window's next keydown before anything else does (capture phase: the
 // shell's own shortcuts and the dialog's Escape never see it), and the shell lets every shortcut go
@@ -17,6 +17,7 @@ import type { SettingId } from "../../lib/settingsIndex";
 import { useHotkeyStatus, useSettings, useStore } from "../../lib/store";
 import { Button, IconButton, Kbd, Lamp, Row, Segmented, toast } from "../../ui";
 import { GameRightsNote } from "../common";
+import { AttentionLine } from "../related";
 
 export function Keycaps({ combo }: { combo: string }) {
   return (
@@ -275,7 +276,12 @@ export function CalloutHotkeyRow() {
     <ShortcutRow
       setting="automation.callout.hotkey"
       label={t("callout.hotkey")}
-      hint={t("callout.hotkeyHint")}
+      hint={
+        <>
+          {t("callout.hotkeyHint")}
+          <AttentionLine id="automation.callout.hotkey" />
+        </>
+      }
       combo={combo}
       held={settled}
       taken={[
@@ -442,7 +448,12 @@ export function PostGameHotkeyRow() {
     <ShortcutRow
       setting="comeback.postGame.hotkey"
       label={t("postGame.hotkey")}
-      hint={t("postGame.hotkeyHint")}
+      hint={
+        <>
+          {t("postGame.hotkeyHint")}
+          <AttentionLine id="comeback.postGame.hotkey" />
+        </>
+      }
       combo={combo}
       held={settled}
       taken={[...windowAndCallout(settings, t), ...chatTaken(settings, t, "postGame")]}
@@ -458,7 +469,7 @@ export function PostGameHotkeyRow() {
 
 // Match details: both teams above the game while its shortcut is held.
 
-/** Settings › 通用: match details' shortcut, off until a combination is set, and how it shows the
+/** 对局 › 对局详情: match details' shortcut, off until a combination is set, and how it shows the
  *  panel once one is. The game's keyboard hook alone hears it, so the system has nothing to say
  *  about it. */
 export function DetailsHotkeyRows() {

@@ -87,10 +87,11 @@ choose it there with **Import**.
 
 ## Settings
 
-Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar. The dialog holds only part
-of the settings; the rest are on the **Automation**, **Tools**, **In-client**, **Quick chat** and
-**History** pages. **Settings on other pages**, at the bottom of the dialog's left column, gives
-each page's count; a click closes the dialog and opens that page.
+Open them with `Ctrl` + `,` or **Settings** at the bottom of the sidebar. Each feature is set on its
+own page (**Live game**, **History**, **Automation**, **Tools**, **In-client** and **Quick chat**);
+the dialog keeps winer's own **Appearance**, **General** and **About**, and **Rating**, which sets
+the tiers of several pages at once. **Settings on other pages**, at the bottom of the dialog's left
+column, gives each page's count; a click closes the dialog and opens that page.
 
 ### Searching the settings
 
@@ -107,16 +108,26 @@ field, changing nothing. You change it in its own row, where its risk and its co
 Before going there, winer closes the update dialog, the new-features introduction and the Star
 invitation if one is open, then puts back what hides the row: **By mode** on the **Automation** page
 goes back to **All**, the **Quick chat** page opens the right tab, and the dialog opens on the right
-section; a setting on a page closes the dialog first. A row that shows only under a condition (such
-as **Wait after champ select opens**, which needs **Send after a delay**) lands on the row above it,
-with a word on when it shows; with no row to land on (**Hide custom games** with no client and no
-history seen yet, say) only the page opens, and says so. The **Tools** page shows its settings once the client is connected;
-without a client the search opens the page and says so.
+section; a setting on a page closes the dialog first. **Hide custom games** and the three share
+image defaults in **History › More** need the popover open: winer goes back to the game list, leaves
+a game opened in the single column and opens **More**; while you look at someone else's history, it
+stays theirs. Match details and WeGame career figures, at the bottom of the **Live game** page, can
+be reached with no client. A row that shows only under a condition (such as **Wait after champ
+select opens**, which needs **Send after a delay**) lands on the row above it, with a word on when
+it shows; with no row to land on (no **More** with no client and no history seen yet, say) only the
+page opens, and says so. The **Tools** page shows its settings once the client is connected;
+without a client the search opens the page and says so. On the Live game page a link's tooltip
+says it leaves the page, unless it goes to the Live game page itself or to the settings dialog.
 
-With the box empty it lists **Just happened** (the last three notices, each going to the setting
-behind it, or for a failure to the row that fixes it) and **Needs attention** (the same judgement as
-the warning lamps in **In effect** on the overview). The search runs locally and fetches nothing; it
-does not look up players, which the **History** page's search box does.
+With the box empty it lists **Needs attention** (what is on but cannot work, each with why, going to
+the row that fixes it), **In effect** (what is on and not blocked, with its modes or parameters at
+the right, going to its row), **Online** (where what is on connects to, such as "Tencent 101 · OP.GG
+· ARAM.GG" for builds and "GitHub" for update checks, not counted among those in effect), **Just
+happened** (the last three notices, each going to the setting behind it, or for a failure to the
+row that fixes it) and **Try**, a few words to search for. The overview's summary line and the status bar's readout
+open this search too, on the first of Needs attention or of In effect. To see every shortcut at
+once, search for "shortcut": each gives its combination or "Off". The search runs locally and
+fetches nothing; it does not look up players, which the **History** page's search box does.
 
 ### Appearance
 
@@ -136,134 +147,17 @@ does not look up players, which the **History** page's search box does.
   ✕ beside it turns the shortcut off. When another program already holds the combination, the row
   says so: pick another. The game must run borderless or windowed: in exclusive fullscreen, the
   game minimizes as soon as another window takes the focus.
-- **Match details shortcut**: none by default. **Use Ctrl+\`** sets `Ctrl` + `` ` `` in one click, or
-  **Set a shortcut** records another combination. Once set, holding it in a game shows both teams
-  above the game; see [Match details](/en/guide/live#match-details). It works only while the game's
-  window is in front and leaves the combination to other programs the rest of the time; it cannot
-  be another shortcut's. **How match details shows** is **While held** (the default) or **Press to
-  show, press again to hide**.
-- **Builds**: shows the [build panel](/en/guide/live#builds) on the Live game page, from public
-  statistics by the Tencent League app, OP.GG and ARAM.GG; off, it is hidden and nothing is fetched.
-- **Pick suggestions**: three champions suggested in Rift champ select, see
-  [Pick suggestions](/en/guide/live#pick-suggestions); shown only, nothing is picked for you.
-- **Data sources**: where each mode's numbers come from, see
-  [Where the numbers come from](/en/guide/live#where-the-numbers-come-from).
-  - **Summoner's Rift data**: Tencent 101 (the Chinese servers) or OP.GG (the world).
-  - **ARAM data**, **Arena data**: OP.GG, or off.
-  - **ARAM.GG when Tencent has no Hextech numbers**: off, only Tencent's numbers are used.
-  - **Augment descriptions from ARAM.GG**: fetches what Hextech ARAM's augments do from ARAM.GG;
-    off, augments show their name and icon only.
 - **Start with Windows**: starts in the tray when you sign in to Windows, without opening the window.
-- **Share images**: each time the [share dialog](/en/guide/history#share-cards) opens, its switches
-  and card start from these; a change in the dialog applies to that share only.
-  - **Show my name by default**: on by default. Cards of your own history carry your game name,
-    never the `#tag`.
-  - **Show other players' names by default**: off by default. It covers the other players on the
-    full-game card and, when you share someone else's history, that player's name too.
-  - **Default card for Share this game**: **Personal** or **Full game**, **Personal** by default.
-    Arena has the personal card only.
 
-### My setups
-
-At the top, **Apply my setup automatically** is the
-[same switch](/en/guide/automation#runes-and-summoner-spells) as on the **Automation** page: on,
-once a champion is locked in (in ARAM, each one handed out), the setup saved here for it in that
-mode and lane goes up. Its modes and **Use the recommendation without a setup of mine** are set on
-the **Automation** page.
-
-Below it, every [setup of yours](/en/guide/automation#my-setup) you saved, by champion: the
-champion's icon and name, the mode (with the lane on ranked and normal games, **Any lane** for one
-saved without an assigned position), the runes (the keystone and the two styles' icons), the
-summoner spells, the items (in the item set's blocks) and when it was saved. With none saved, the
-section says how to save one.
-
-- **Change spells**: pick two of the summoner spells the mode offers, then **Save**. What a mode
-  offers follows the client's own spell list; the other modes list Summoner's Rift's. Once winer has
-  been connected to the client since it started, it remembers that list, so spells can be changed
-  after the client is closed too; before that the list is empty, so nothing can be changed.
-- **Copy to…**: choose another mode, and on ranked and normal games a lane, then **Copy**. A setup
-  saved there already is named first, and the copy replaces it. Copied to Hextech ARAM a setup
-  leaves its runes behind; spells the mode does not offer stay behind too (Smite copied to ARAM,
-  say), by the same list: before winer has been connected to the client since it started, a setup
-  with spells goes only to another lane of its own mode, and another mode waits for the client.
-  Copied to the other modes it leaves its items behind, since no item set is written there.
-  Otherwise the items go along as they are.
-- **Update from the client**: shown beside a setup only while champ select has its champion in hand
-  in a game of the same mode. It updates the setup with the client's current rune page and summoner
-  spells; an incomplete rune page leaves the saved runes as they were. The items come as they do
-  when saving: where winer wrote an item set for the champion in this mode and lane during this
-  champ select, the set as the client holds it now; otherwise the saved items stay, and a setup
-  without items takes the recommended build for this mode and lane. After winer restarts, a set it
-  wrote before the restart no longer counts as written in this champ select. Other modes keep no
-  items. Runes are changed in the client only; this brings them back into the setup.
-- **Delete**: the bin turns into **Delete it**; a second click deletes that setup alone. Left alone
-  for a few seconds, it turns back.
-
-**Manage**, on the **Automation** page's "My setups: N" row, opens this section too; **Clear my
-setups** on the same row still deletes them all at once.
+At the bottom of General, a line says where the settings that moved in 0.0.28 went: builds and
+their data sources to [Automation › Builds](/en/guide/automation#builds), share image defaults to
+[History › More › Share images](/en/guide/history#share-cards), match details to
+[Live game › Match details](/en/guide/live#match-details); a click goes there.
 
 ### Rating
 
 The rating scheme, custom tiers, roast titles and the basis of every rating: see
 [How rating works](/en/rating).
-
-### Experimental
-
-**WeGame career figures** (off by default): in champ select for your team, and in the game for all
-ten, each player's career games and win rate with their champion as WeGame counts them, such as
-`WeGame career 3000 games 45%`; on hover, WeGame's games and wins. WeGame **does not count ARAM**
-there, so a champion played mostly in ARAM shows far fewer games than 掌盟's 我的英雄, which does.
-In the client's champ select, WeGame's career takes the place of the champion's recent games where
-there is one, and those move into the card; the match details panel gets a WeGame career column.
-
-Turning it on first shows what it risks, and it comes on once you confirm:
-
-> This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer
-> to call WeGame's web API and read the champion games of the players in your games. The API is not
-> public, and Tencent may change or limit it at any time; the Tencent Games licence and service
-> agreement does not allow third-party tools to connect to Tencent's systems without authorisation,
-> and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat
-> password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's
-> last renewal of it, and goes when you log out or turn this off (when its files are in use, at
-> winer's next start, and it is not used again before that).
-
-- **Log in to WeGame** shows a window of winer's own on WeGame's home page: press 登录 at its top
-  right and scan the code with QQ or WeChat on your phone. winer then takes the window to WeGame's
-  战绩 page (which has no login of its own, but where the lookups' login is kept fresh) and
-  confirms the login. With the feature on, that window already has the page loaded, hidden; **Log out** closes it, and
-  winer does not connect to WeGame again until you press **Log in to WeGame**. Once winer has confirmed the login works, the window hides; it stays in the background
-  so that WeGame's page keeps you logged in. Closing it only hides it, and keeps the login. The session
-  cookies WeGame's site sends its lookups, the login's among them, would go as winer closes; winer
-  looks every 30 s and gives them an expiry 30 days on, so a restart of winer keeps the login, and
-  new ones from WeGame get 30 days again within 30 s. A restart within 30 s of a scan or a renewal
-  may still lose them. When WeGame says the login is no longer valid, you still scan the code again.
-- **Log out** stops the lookups and deletes all of that window's browser data
-  (`%LOCALAPPDATA%\app.winer.desktop\wegame`). When its files are in use, the settings say so, and
-  the old data goes at winer's next start, never used before then. Turning the feature off logs out.
-  **Clear cache** leaves it.
-- The login's status:
-  - **Not logged in**: not yet, or logged out.
-  - **Logged in**: lookups go on.
-  - **Login expired**: WeGame says the login is no longer valid; **Log in again** to scan the code
-    again. A WeGame web login lasts about a day (logged in on 2026-12-09, it had expired by the next
-    noon), and winer cannot renew it for you, so expect to scan again the next day. The old login's cookie stays in the window, and only a search for your own Riot ID tells
-    the new login from it, so winer can confirm it only with the client running; until then the
-    window stays up.
-  - **WeGame wants a check: paused until a time**: WeGame asked for a human check, which winer does
-    not do; nothing goes to WeGame for 30 minutes, then it resumes by itself.
-  - **WeGame's API changed: off for this run**: WeGame refused the form of the requests; nothing more
-    is asked this run. Update winer; it tries again after a restart.
-- Where there are no figures, the item reads `WeGame career —`, and on hover says why: loading, the
-  player hides their record, WeGame has no such player, more than one has the name, this game's
-  lookups have run out, not read, or not logged in, login expired, paused, API changed. The card in
-  the client's champ select has the tile too, with the same reason, such as "Login expired: log in
-  again in winer's Settings › Experimental".
-- How much it asks: only the players of the current champ select (your team) and game; three requests
-  a player at most (the full name#tag first, the name when that finds nobody, then the champions),
-  30 a game, 2 at a time and 0.6 seconds apart. Each time you log in, up to 5 more searches confirm
-  the login: again only as the window's cookies change, or 30 seconds after a network error. A
-  WeGame account found is kept in memory for a day, its champions for half an hour; nothing is
-  written to disk, nor goes into a callout, a share card or an export.
 
 ### About
 
@@ -337,7 +231,7 @@ while it runs, and this cannot be turned off (see [Data and privacy](/en/privacy
   nothing.
 
 **Diagnostics** checks what winer relies on: the client and its version, whether every client route
-winer uses is still there, the match-history server, the data sources the settings use, the
+winer uses is still there, the match-history server, the data sources builds use, the
 in-client plugin, the shortcuts, and how the last check for updates went. **Run checks** runs them,
 each for 10 seconds at most; **Copy** copies the results as text for a bug report, with no port,
 path or account in it. Diagnostics only read and never change the client. The first time the client

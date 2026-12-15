@@ -1814,7 +1814,7 @@ impl Service {
                 if complete {
                     service.keep_catalog(&client, documents).await;
                 }
-                // 设置 › 我的方案 goes by the spells it lists after this client has gone.
+                // The 我的方案 dialog goes by the spells it lists after this client has gone.
                 service.keep_offered_spells(&data);
                 *lock(&client.data) = Some(Arc::new(data));
                 let _ = service.inner.events.send(Event::GameData);

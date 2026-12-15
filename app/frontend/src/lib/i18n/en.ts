@@ -82,7 +82,6 @@ export const en: Record<MessageKey, string> = {
   "overview.form": "Recent form",
   "overview.formEmpty": "No recent games yet.",
   "overview.mostPlayed": "Most played",
-  "overview.configure": "Configure",
   "overview.activity": "Activity",
   "overview.activityEmpty": "What winer does for you shows up here.",
   "overview.recentMatches": "Recent games",
@@ -144,6 +143,8 @@ export const en: Record<MessageKey, string> = {
     "One line per teammate, with {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}; {seat} is the place in your team's list in champ select, P1 to P5, and {emoji} the tier's emoji. Blank uses the chosen style's default.",
   "auto.reset": "Reset",
   "auto.section.bench": "Bench",
+  "auto.benchClient": "Clicking the bench in the client",
+  "auto.benchClientHint": "It ignores the modes above, and needs In-client switched on.",
   "auto.bench": "Take wishlist champions",
   "auto.benchHint":
     "Watches the bench from the start of champ select and takes a champion higher on the wishlist as its cooldown ends.",
@@ -276,8 +277,8 @@ export const en: Record<MessageKey, string> = {
   "live.career.ambiguous": "more than one WeGame player has that name; none is guessed",
   "live.career.overBudget": "this game's lookups have run out",
   "live.career.failed": "not read",
-  "live.career.loggedOut": "not logged in; log in to WeGame in Settings › Experimental",
-  "live.career.expired": "the login expired; log in again in Settings › Experimental",
+  "live.career.loggedOut": "not logged in; log in to WeGame at the bottom of this page",
+  "live.career.expired": "the login expired; log in again at the bottom of this page",
   "live.career.paused": "WeGame asked for a check: paused",
   "live.career.incompatible": "WeGame's API changed: off this run",
   "live.rankedGames": "{n} games",
@@ -758,7 +759,6 @@ export const en: Record<MessageKey, string> = {
   "title.helperWhy": "Three times as many assists as kills.",
   "title.solo": "Solo Player",
   "title.soloWhy": "Kill participation under 35%.",
-  "settings.experimental": "Experimental",
   "wegame.title": "WeGame career figures",
   "wegame.about":
     "In champ select (your team) and in the game (all ten), each player's career games and win rate with their champion as WeGame counts them (ARAM not counted). You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
@@ -820,7 +820,7 @@ export const en: Record<MessageKey, string> = {
     "Reads what each Hextech ARAM augment does from ARAM.GG (third-party, may lag a patch); off shows names and icons only.",
   "settings.autostart": "Start with Windows",
   "settings.autostartHint": "Starts in the tray after you sign in to Windows, without a window.",
-  // Settings › General › Share images: where the share dialog starts each time it opens.
+  // History › More › Share images: where the share dialog starts each time it opens.
   "settings.share": "Share images",
   "settings.share.ownName": "Show my name by default",
   "settings.share.ownNameHint": "Your game name on cards of your own history, never the #tag.",
@@ -830,6 +830,10 @@ export const en: Record<MessageKey, string> = {
   "settings.share.card": "Default card for Share this game",
   "settings.share.cardHint":
     "Each share starts here and a switch in the dialog changes that share only; Arena has the personal card only.",
+  "settings.moved.builds": "Since 0.0.28, builds and data sources are in",
+  "settings.moved.share": "share image defaults in",
+  "settings.moved.details": "match details in",
+  "settings.moved.comma": ",",
   "diag.title": "Diagnostics",
   "diag.hint":
     "Checks the client, its routes, the match-history server, the data sources, the in-client plugin, the shortcuts and updates; it only reads. winer runs it once by itself after the client updates.",
@@ -856,7 +860,7 @@ export const en: Record<MessageKey, string> = {
   "diag.reason.fine": "fine",
   "diag.reason.notConnected": "the client is not connected; not checked",
   "diag.reason.noServer": "winer knows no match-history server for this shard; not checked",
-  "diag.reason.sourceOff": "not used in the settings; not checked",
+  "diag.reason.sourceOff": "not used by builds; not checked",
   "diag.reason.unreachable": "the request failed",
   "diag.reason.listUnavailable": "the client offers no list of its routes to check against",
   "diag.reason.routesMissing": "the client no longer has these routes winer uses",
@@ -1277,10 +1281,10 @@ export const en: Record<MessageKey, string> = {
     "Once a champion is locked in (in ARAM, each time it changes), the setup you saved for it in this mode (and lane, on ranked and normal games) goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up. On by default.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
-    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells, and the half a setup of yours lacks too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. It acts under Apply my setup automatically above. Off by default: only your own setups go up.",
+    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells, and the half a setup of yours lacks too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Automation › Builds), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. It acts under Apply my setup automatically above. Off by default: only your own setups go up.",
   "loadout.presets": "My setups: {n}",
   "loadout.presetsHint":
-    "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too) with its items, on this computer only. See, change and delete them one by one in Settings › My setups.",
+    "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too) with its items, on this computer only. Manage lists them, to see, change and delete one by one.",
   "loadout.presetsManage": "Manage",
   "loadout.legacy": "Last-game setups of older versions (no longer used)",
   "loadout.legacyCount":
@@ -1300,13 +1304,14 @@ export const en: Record<MessageKey, string> = {
   "loadout.experimental": "Experimental",
   "loadout.itemSetsNote":
     "Not recommended yet, still an experiment: a set written in champ select is in that game's shop; one written after the game started, from the next game.",
-  "loadout.itemSetsNeedBuilds": "Needs Builds turned on in Settings › General.",
   "loadout.clearItemSets": "Remove winer's item sets",
   "loadout.clearedItemSets": "Removed {n} of winer's item sets",
   "loadout.builds": "Builds",
   "loadout.buildsHint":
     "Shows item, rune, spell, skill and matchup statistics on the Live game page, from public data by the Tencent League app, OP.GG and ARAM.GG. Off, nothing is fetched.",
   "loadout.sources": "Data sources",
+  "loadout.buildsLead":
+    "This panel only shows builds on the Live page and picks where their numbers come from; it does nothing for you. “Use the recommendation without a setup of mine” and “Write item sets” below use its numbers.",
   "loadout.riftSource": "Summoner's Rift data",
   "loadout.riftSourceHint": "Tencent 101 counts the Chinese servers; OP.GG counts the world.",
   "loadout.aramSource": "ARAM data",
@@ -1317,7 +1322,7 @@ export const en: Record<MessageKey, string> = {
   "loadout.hextechFallbackHint":
     "Falls back to ARAM.GG (third-party; it asks programs not to read its data files) when the Tencent League app has nothing. Off, only Tencent's numbers are used.",
   "loadout.source.off": "Off",
-  "loadout.sourceOff": "This mode's data source is switched off in Settings.",
+  "loadout.sourceOff": "This mode's data source is switched off in Automation › Builds.",
   "loadout.notice.noPage": "{champion}'s runes unchanged: no room for winer's rune page",
   "loadout.notice.noPageToo": "{applied}; runes unchanged: no room for winer's rune page",
   "loadout.notice.applied": "Set up {parts} for {champion}",
@@ -1341,11 +1346,9 @@ export const en: Record<MessageKey, string> = {
   "loadout.what.items": "items",
   "loadout.what.sep": ", ",
 
-  // Settings › My setups: the user's setups one by one.
+  // My setups (Automation › Runes and spells › Manage): the user's setups one by one.
   "setups.hint":
     "Each champion's setups are kept per mode, and on ranked and normal games per lane too, on this computer only. With Apply my setup automatically on, the setup here goes up once the champion is locked in. Runes are changed in the client: with a champion in hand in champ select, its setups for that mode offer Update from the client.",
-  "setups.ruleHint":
-    "Once a champion is locked in (in ARAM, each one handed out), the setup saved here for it in that mode and lane goes up. Its modes and Use the recommendation without a setup of mine are set on the Automation page.",
   "setups.empty": "No setups saved yet",
   "setups.emptyHint":
     "In champ select, set up the runes and spells you want, then click Save as my setup on the Live page or in the runes panel at the bottom right of the client.",
@@ -1939,11 +1942,11 @@ export const en: Record<MessageKey, string> = {
   "wn.0028.details.rail": "Match details",
   "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
   "wn.0028.details.line":
-    "Hold a shortcut set in Settings › General in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
-  "wn.0028.findability.rail": "In effect and search",
-  "wn.0028.findability.title": "In effect, and Ctrl K to search every setting",
+    "Hold a shortcut set on the Live game page in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
+  "wn.0028.findability.rail": "Settings by feature",
+  "wn.0028.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
   "wn.0028.findability.line":
-    "Overview's In effect lists what is on, where each is set and its last result; the status bar counts them. Ctrl K searches every setting, and notices link to the setting they came from.",
+    "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview and status bar count what works and what needs you, and the overview holds no switches.",
   "wn.0028.historyCache.rail": "History cache",
   "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
   "wn.0028.historyCache.line":
@@ -1958,13 +1961,13 @@ export const en: Record<MessageKey, string> = {
     "Write up to 6 lines in Quick chat › After the game and set a shortcut; on the end-of-game screen one press posts them in order, 0.1 s apart by default. winer ships no lines.",
   "wn.0028.setups.title": "My setups now keep their item builds",
   "wn.0028.setups.line":
-    "At lock-in, Apply my setup automatically (on by default) puts up a setup's items with its runes and spells; Settings › My setups lists them by champion.",
+    "At lock-in, Apply my setup automatically (on by default) puts up a setup's items with its runes and spells; Manage in Automation › Runes and summoner spells lists them by champion.",
   "wn.0028.bench.title": "Wishlist champions are taken more reliably",
   "wn.0028.bench.line":
     "Swaps are timed on the bench's 3 s cooldown, every 0.15 s as it ends, and count once the champion is yours; after you change champions yourself, none follow in that champ select.",
   "wn.0028.wegame.title": "WeGame career figures (experimental)",
   "wn.0028.wegame.line":
-    "WeGame's career games and win rate (no ARAM) by each pick, for your team in champ select and all ten in game. Off by default; read the risk note, then log in by QR code.",
+    "WeGame's career games and win rate (no ARAM) by each pick, for your team in champ select and all ten in game. Off by default: turn it on from the Live game page after its risk note, then log in by QR code.",
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
   "settings.support": "Support winer",
@@ -2018,6 +2021,9 @@ export const en: Record<MessageKey, string> = {
   "search.results": "Results",
   "search.recent": "Just happened",
   "search.attention": "Needs attention",
+  "search.active": "In effect",
+  "search.network": "Online",
+  "search.notCounted": "not counted",
   "search.try": "Try",
   "search.tries": "callout shortcut tray invisible runes source rank cache",
   "search.none":
@@ -2077,23 +2083,6 @@ export const en: Record<MessageKey, string> = {
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
-  "active.title": "In effect",
-  "active.count": "{n} items",
-  "active.attention": "{n} need attention",
-  "active.searchAll": "Search all settings",
-  "active.group.match": "Champ select and games",
-  "active.group.game": "In game",
-  "active.group.client": "Client and profile",
-  "active.group.hotkeys": "Shortcuts",
-  "active.group.network": "Online",
-  "active.hotkeysNote": "Work anywhere",
-  "active.footLead": "Switched-off ones aren't listed;",
-  "active.footTail": "finds them by name",
-  "active.none": "Nothing yet this run",
-  "active.empty": "No automation, shortcut or online feature is on",
-  "active.noRows": "No automation or enhancement is on",
-  "active.waiting": "On, waiting for the client",
-  "active.offHere": "Switched off here; you can switch it back until you leave the overview",
   "active.wait": "waits {s} s",
   "active.wishlist": "{n} wished",
   "active.pluginFeatures": "{n} in-client features: {names}",
@@ -2105,10 +2094,6 @@ export const en: Record<MessageKey, string> = {
   "active.plugin.history": "history in the client",
   "active.plugin.loadout": "runes panel",
   "active.plugin.promotions": "no promotions",
-  "active.state.ok": "In effect",
-  "active.state.warn": "Needs attention",
-  "active.state.idle": "Waiting for the client",
-  "active.state.off": "Off",
   "active.block.noModes": "No mode is chosen, so this never acts",
   "active.block.noChampions": "The champion order is empty",
   "active.block.noWishlist": "The wishlist is empty",
@@ -2124,23 +2109,37 @@ export const en: Record<MessageKey, string> = {
   "active.block.refused": "The client keeps changing it back; winer stopped retrying",
   "active.block.detailsNotElevated":
     "winer isn't an administrator: in a game started from WeGame it never hears the keys",
+  "attention.noPickChampions":
+    "The champion order is empty: “{feature}” picks nothing though it is on",
+  "attention.noBanChampions":
+    "The champion order is empty: “{feature}” bans nothing though it is on",
+  "attention.noWishlist": "The wishlist is empty: “{feature}” swaps nothing though it is on",
+  "attention.noCalloutHotkey":
+    "“{feature}” is on, but this shortcut isn't set, so nothing types it in the game.",
+  "attention.noPostGameLines": "There are no post-game lines yet, so pressing it sends nothing",
+  "attention.pluginOff": "In-client is off, so this does nothing",
+  "attention.pluginOffPanel": "In-client is off, so the {n} switched on below do nothing",
   "source.fix.open": "Turn on",
   "source.fix.set": "Set",
   "source.fix.add": "Add",
   "source.fix.view": "View",
   "source.go": "Go to {path}",
   "source.goLeavesLive": "Go to {path}, leaving the Live page",
-  "deps.off": "While off, “{feature}” on {page}, which is on, does nothing.",
-  "related.benchClient": "Swapping by clicking the bench in the client is set elsewhere:",
-  "related.benchWishlist": "winer swapping for your wishlist is set elsewhere:",
+  "deps.off": "While off, “{feature}”, switched on below, does nothing.",
+  "deps.offWrites": "While off, “{feature}”, switched on below, writes nothing.",
+  "deps.offOn": "While off, “{feature}”, switched on in {page}, does nothing.",
   "related.calloutInGame": "The callout types in the game with a switch of its own:",
   "related.comebackInGame": "Quick chat types in the game with a switch of its own:",
   "notice.failedNamed": "{feature} did not work: {message}",
   "overview.activityScope": "The last 30 this run",
   "status.active": "{n} in effect",
   "status.attention": "{n} to fix",
-  "status.activeTitle": "Back to Overview › In effect",
+  "status.activeTitle": "See what is on and what needs attention",
   "status.search": "Ctrl K search settings",
+  "summary.none": "No automation or enhancement is on",
+  "summary.waiting": "{n} on, in effect once the client connects",
+  "summary.view": "View",
+  "summary.goAutomation": "Go to Automation",
 
   "telemetry.title": "Usage statistics",
   "telemetry.noticeTitle": "winer sends usage statistics",

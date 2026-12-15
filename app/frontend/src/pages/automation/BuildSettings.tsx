@@ -1,14 +1,16 @@
-// Settings › General: the build panel, and its data sources: where each mode's numbers come from,
-// and the augment descriptions.
+// 自动化 › 配装推荐: the Live page's build panel and the champion recommendation, and their data
+// sources: where each mode's numbers come from, and the augment descriptions. It acts for no one,
+// unlike the rules around it; two of them (没有我的方案时用推荐, 自动写入装备方案) read its numbers,
+// which is why it lives on this page. Shown whatever mode the page looks at, as 战力喊话 is.
 import type { ModeSource, RiftSource } from "@winer/shared";
 
 import { errorMessage } from "../../lib/backend";
 import { useT } from "../../lib/i18n";
 import { useSettings, useStore } from "../../lib/store";
-import { Row, Segmented, Toggle, toast } from "../../ui";
-import { BlocksLine } from "../related";
+import { Panel, Row, Segmented, Toggle, toast } from "../../ui";
+import { AttentionLine } from "../related";
 
-export function BuildSettingsRows() {
+export function BuildsPanel() {
   const t = useT();
   const store = useStore();
   const settings = useSettings();
@@ -28,14 +30,16 @@ export function BuildSettingsRows() {
     { value: "off" as const, label: t("loadout.source.off"), disabled: off },
   ];
   return (
-    <>
+    <Panel eyebrow={t("loadout.builds")} className="col-span-12">
+      <p className="pb-1 text-[12px] leading-[18px] text-fg-muted">{t("loadout.buildsLead")}</p>
       <Row
+        spot="general.builds"
         setting="general.builds"
         label={t("loadout.builds")}
         help={
           <>
             {t("loadout.buildsHint")}
-            <BlocksLine id="general.builds" />
+            <AttentionLine id="general.builds" />
           </>
         }
       >
@@ -123,6 +127,6 @@ export function BuildSettingsRows() {
           label={t("settings.augmentDetails")}
         />
       </Row>
-    </>
+    </Panel>
   );
 }

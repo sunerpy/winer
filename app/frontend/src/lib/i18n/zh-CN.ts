@@ -80,7 +80,6 @@ export const zhCN = {
   "overview.form": "近期状态",
   "overview.formEmpty": "最近还没有对局记录。",
   "overview.mostPlayed": "常用英雄",
-  "overview.configure": "去配置",
   "overview.activity": "动态",
   "overview.activityEmpty": "winer 替你做的事会记在这里。",
   "overview.recentMatches": "最近对局",
@@ -140,6 +139,8 @@ export const zhCN = {
     "每位队友一行，可用 {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}；{seat} 是选人界面里我方从上往下的位置（1L 到 5L），{emoji} 是档位的表情。留空用所选样式的默认格式。",
   "auto.reset": "恢复默认",
   "auto.section.bench": "备选席",
+  "auto.benchClient": "在客户端里点换",
+  "auto.benchClientHint": "不受上面的适用模式限制；要先启用客户端增强。",
   "auto.bench": "自动换心愿英雄",
   "auto.benchHint": "从进入英雄选择起盯着备选席，出现比手上更靠前的心愿英雄，冷却一过就换过来。",
   "auto.wishlist": "心愿英雄",
@@ -270,8 +271,8 @@ export const zhCN = {
   "live.career.ambiguous": "WeGame 里有重名的玩家，无法确定是哪一个",
   "live.career.overBudget": "本局查询已达上限",
   "live.career.failed": "读取失败",
-  "live.career.loggedOut": "未登录，在 设置 › 实验功能 登录 WeGame",
-  "live.career.expired": "登录已失效，在 设置 › 实验功能 重新登录",
+  "live.career.loggedOut": "未登录，在本页下方登录 WeGame",
+  "live.career.expired": "登录已失效，在本页下方重新登录",
   "live.career.paused": "WeGame 要求验证，暂停中",
   "live.career.incompatible": "WeGame 接口有变化，本次运行已停用",
   "live.rankedGames": "{n} 场",
@@ -724,8 +725,7 @@ export const zhCN = {
   "title.helperWhy": "助攻是击杀的三倍以上。",
   "title.solo": "峡谷单机玩家",
   "title.soloWhy": "参团率不到 35%。",
-  // 设置 › 实验功能: the experimental WeGame source.
-  "settings.experimental": "实验功能",
+  // 对局 › WeGame 生涯数据: the experimental WeGame source.
   "wegame.title": "WeGame 生涯数据",
   "wegame.about":
     "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
@@ -786,7 +786,7 @@ export const zhCN = {
     "从 ARAM.GG 读取海克斯大乱斗各符文的效果（第三方数据，可能晚于版本更新）；关闭后只显示名称和图标。",
   "settings.autostart": "开机自动启动",
   "settings.autostartHint": "登录 Windows 后在托盘里启动，不弹出窗口。",
-  // 设置 › 通用 › 分享图: where the share dialog starts each time it opens.
+  // 战绩 › 更多 › 分享图: where the share dialog starts each time it opens.
   "settings.share": "分享图",
   "settings.share.ownName": "默认显示我的名字",
   "settings.share.ownNameHint": "分享自己的战绩时印上你的游戏名，从不印 #编号。",
@@ -795,6 +795,10 @@ export const zhCN = {
   "settings.share.card": "分享这一局默认卡片",
   "settings.share.cardHint":
     "每次打开分享都从这里起步，窗口里的切换只管这一次；斗魂竞技场只有个人卡。",
+  "settings.moved.builds": "0.0.28 起，配装推荐和数据源在",
+  "settings.moved.share": "分享图在",
+  "settings.moved.details": "对局详情在",
+  "settings.moved.comma": "，",
   "diag.title": "诊断",
   "diag.hint":
     "检查客户端、它的接口、战绩服务器、数据源、客户端插件、快捷键和更新，只读不写。客户端更新后 winer 会自动检查一次。",
@@ -821,7 +825,7 @@ export const zhCN = {
   "diag.reason.fine": "正常",
   "diag.reason.notConnected": "客户端未连接，未检查",
   "diag.reason.noServer": "这个大区没有 winer 认识的战绩服务器，未检查",
-  "diag.reason.sourceOff": "设置里没有用到，未检查",
+  "diag.reason.sourceOff": "配装推荐里没有用到，未检查",
   "diag.reason.unreachable": "请求失败",
   "diag.reason.listUnavailable": "客户端没有提供接口清单，无法核对",
   "diag.reason.routesMissing": "客户端缺少以下 winer 用到的接口",
@@ -1223,10 +1227,10 @@ export const zhCN = {
     "锁定英雄后（大乱斗里每换一次英雄），这个英雄在这个模式（排位和匹配再按分路）存了「我的方案」，就换上它的符文和召唤师技能，方案里存了出装的，同时写入装备方案。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。默认开启。",
   "loadout.recommended": "没有我的方案时用推荐",
   "loadout.recommendedHint":
-    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能，方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或设置里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。要先打开上面的「自动应用我的方案」。默认关闭，关闭时只换你自己的方案。",
+    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能，方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或 自动化 › 配装推荐 里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。要先打开上面的「自动应用我的方案」。默认关闭，关闭时只换你自己的方案。",
   "loadout.presets": "我的方案 {n} 套",
   "loadout.presetsHint":
-    "在对局页或客户端右下角的符文面板里点「保存为我的方案」，按英雄和模式分开保存（排位和匹配再按分路），出装一起保存，只保存在这台电脑上。在 设置 › 我的方案 里逐套查看、修改和删除。",
+    "在对局页或客户端右下角的符文面板里点「保存为我的方案」，按英雄和模式分开保存（排位和匹配再按分路），出装一起保存，只保存在这台电脑上。点「管理」逐套查看、修改和删除。",
   "loadout.presetsManage": "管理",
   "loadout.legacy": "旧版本记下的上一局配置（已停用）",
   "loadout.legacyCount":
@@ -1246,13 +1250,14 @@ export const zhCN = {
   "loadout.experimental": "实验性",
   "loadout.itemSetsNote":
     "暂不推荐使用，仍在试验中：选人时写入的方案本局就在游戏内商店里，游戏开始后再写入的要到下一局。",
-  "loadout.itemSetsNeedBuilds": "需要先在 设置 › 通用 打开配装推荐。",
   "loadout.clearItemSets": "清除 winer 装备方案",
   "loadout.clearedItemSets": "已清除 {n} 个 winer 装备方案",
   "loadout.builds": "配装推荐",
   "loadout.buildsHint":
     "在对局页显示出装、符文、召唤师技能、技能加点和对位的统计，来自腾讯掌上英雄联盟、OP.GG 和 ARAM.GG 的公开数据；关闭后不再联网获取。",
   "loadout.sources": "数据源",
+  "loadout.buildsLead":
+    "这一块只管对局页的配装显示和数据来源，不替你操作；下面的「没有我的方案时用推荐」和「自动写入装备方案」用它的数据。",
   "loadout.riftSource": "召唤师峡谷的数据来源",
   "loadout.riftSourceHint": "腾讯 101 是国服自己的统计，OP.GG 是全球统计。",
   "loadout.aramSource": "大乱斗的数据来源",
@@ -1263,7 +1268,7 @@ export const zhCN = {
   "loadout.hextechFallbackHint":
     "腾讯掌上英雄联盟没有数据时改用 ARAM.GG（第三方数据，它不允许程序批量读取数据文件）；关闭后只用腾讯的数据。",
   "loadout.source.off": "关闭",
-  "loadout.sourceOff": "已在设置中关闭这个模式的数据源。",
+  "loadout.sourceOff": "已在 自动化 › 配装推荐 关闭这个模式的数据源。",
   "loadout.notice.noPage": "{champion} 的符文没有改动：没有空位放 winer 的符文页",
   "loadout.notice.noPageToo": "{applied}；符文没有改动：没有空位放 winer 的符文页",
   "loadout.notice.applied": "已为 {champion} 应用{parts}",
@@ -1287,11 +1292,9 @@ export const zhCN = {
   "loadout.what.items": "出装",
   "loadout.what.sep": "、",
 
-  // 设置 › 我的方案: the user's setups one by one.
+  // 我的方案 (自动化 › 符文与召唤师技能 › 管理): the user's setups one by one.
   "setups.hint":
     "每个英雄的方案按模式分开保存，排位和匹配再按分路分开，只保存在这台电脑上。打开「自动应用我的方案」后，锁定英雄时换上这里的方案。符文在客户端里改：英雄选择中选了某个英雄后，它在这个模式的方案旁会出现「从当前更新」。",
-  "setups.ruleHint":
-    "锁定英雄后（大乱斗里每换一次英雄），换上这里为这个英雄在这个模式和分路存的方案。适用的模式和「没有我的方案时用推荐」在 自动化 页设置。",
   "setups.empty": "还没有保存的方案",
   "setups.emptyHint":
     "在英雄选择中把符文和召唤师技能改好，再点对局页或客户端右下角符文面板里的「保存为我的方案」。",
@@ -1863,11 +1866,11 @@ export const zhCN = {
   "wn.0028.details.rail": "对局详情快捷键",
   "wn.0028.details.title": "对局详情：游戏中按住快捷键看双方十人",
   "wn.0028.details.line":
-    "在 设置 › 通用 设好快捷键，游戏中按住它，画面上方显示双方十人的段位、排位和近期战绩、所选英雄的场次和熟练度；也可改成按一下显示、再按一下收起。默认不设快捷键。",
-  "wn.0028.findability.rail": "正在生效和设置搜索",
-  "wn.0028.findability.title": "「正在生效」和 Ctrl K 搜索设置",
+    "在 对局 页设好快捷键，游戏中按住它，画面上方显示双方十人的段位、排位和近期战绩、所选英雄的场次和熟练度；也可改成按一下显示、再按一下收起。默认不设快捷键。",
+  "wn.0028.findability.rail": "设置归位和搜索",
+  "wn.0028.findability.title": "设置按功能归位，Ctrl K 搜索全部设置",
   "wn.0028.findability.line":
-    "概览新增「正在生效」：开着的功能逐项列出在哪设置、本次运行的结果，状态栏显示项数。Ctrl K 搜索全部设置；通知写明来自哪项设置，点一下直达。",
+    "每个功能的设置都在它自己的页面：配装推荐和数据源在 自动化，分享图默认在 战绩 › 更多，对局详情和 WeGame 生涯数据在 对局 页。开着却不起作用的设置，在那一行写明原因；概览和状态栏显示几项生效、几项需处理，概览上不再有开关。",
   "wn.0028.historyCache.rail": "战绩缓存",
   "wn.0028.historyCache.title": "战绩缓存：看过的战绩存在本机",
   "wn.0028.historyCache.line":
@@ -1882,13 +1885,13 @@ export const zhCN = {
     "在 快捷喊话 › 赛后喊话 写最多 6 句、设一个快捷键，对局结束后在结算页按一下，这些句子按顺序逐条发到结算页的聊天，每句间隔默认 0.1 秒。winer 不自带任何句子。",
   "wn.0028.setups.title": "我的方案连同出装一起保存",
   "wn.0028.setups.line":
-    "开着「自动应用我的方案」（默认打开）时，锁定英雄后方案里的出装和符文、召唤师技能一起换上；设置 › 我的方案 按英雄列出每一套。",
+    "开着「自动应用我的方案」（默认打开）时，锁定英雄后方案里的出装和符文、召唤师技能一起换上；在 自动化 › 符文与召唤师技能 点「管理」，按英雄列出每一套。",
   "wn.0028.bench.title": "自动换心愿英雄更可靠",
   "wn.0028.bench.line":
     "按备选席 3 秒的冷却算好时机去换，冷却快结束时每 0.15 秒试一次，英雄到了你手上才算换成；你自己换过英雄后，这次选人不再自动换。",
   "wn.0028.wegame.title": "WeGame 生涯数据（实验）",
   "wn.0028.wegame.line":
-    "选人时（己方）和游戏中（十人），所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）；默认关闭，要扫码登录 WeGame，打开前先读风险说明。",
+    "选人时（己方）和游戏中（十人），所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）；默认关闭，在 对局 页打开，要扫码登录 WeGame，打开前先读风险说明。",
   // 设置 › 关于: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "新功能介绍",
   "settings.support": "支持 winer",
@@ -1938,6 +1941,9 @@ export const zhCN = {
   "search.results": "搜索结果",
   "search.recent": "刚刚发生",
   "search.attention": "需要处理",
+  "search.active": "正在生效",
+  "search.network": "联网",
+  "search.notCounted": "不计入",
   "search.try": "试试搜索",
   "search.tries": "喊话 快捷键 托盘 隐身 符文 数据源 段位 清理缓存",
   "search.none": "没有叫这个的设置；画面、按键这类客户端自己的设置要在客户端里改",
@@ -1997,24 +2003,7 @@ export const zhCN = {
   "search.syn.cache": "缓存 清理 空间 磁盘",
   "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
-  // 正在生效 on the overview.
-  "active.title": "正在生效",
-  "active.count": "{n} 项",
-  "active.attention": "{n} 项需要处理",
-  "active.searchAll": "搜索全部设置",
-  "active.group.match": "选人与对局",
-  "active.group.game": "游戏中",
-  "active.group.client": "客户端与资料",
-  "active.group.hotkeys": "快捷键",
-  "active.group.network": "联网",
-  "active.hotkeysNote": "任何地方都有效",
-  "active.footLead": "关着的不列出，按",
-  "active.footTail": "按名字找",
-  "active.none": "本次运行还没有动作",
-  "active.empty": "没有开着的自动化、快捷键或联网功能",
-  "active.noRows": "没有开着的自动化和增强功能",
-  "active.waiting": "开着，等客户端连接",
-  "active.offHere": "已在这里关闭，离开概览前可以再打开",
+  // What winer does on its own: the judgement's words (`lib/activeFeatures.ts`).
   "active.wait": "等 {s} 秒",
   "active.wishlist": "心愿 {n} 个",
   "active.pluginFeatures": "{n} 项客户端内功能：{names}",
@@ -2026,10 +2015,6 @@ export const zhCN = {
   "active.plugin.history": "客户端里看战绩",
   "active.plugin.loadout": "符文面板",
   "active.plugin.promotions": "隐藏推广",
-  "active.state.ok": "正在生效",
-  "active.state.warn": "需要处理",
-  "active.state.idle": "等客户端连接",
-  "active.state.off": "已关闭",
   "active.block.noModes": "适用模式一个都没选，这项不会生效",
   "active.block.noChampions": "英雄顺序是空的",
   "active.block.noWishlist": "心愿英雄是空的",
@@ -2043,6 +2028,13 @@ export const zhCN = {
   "active.block.pluginOff": "客户端增强已停用，{n} 项客户端内功能不会生效",
   "active.block.refused": "客户端一直改回去，winer 已经停止重试",
   "active.block.detailsNotElevated": "winer 不是管理员，WeGame 启动的游戏里按它 winer 收不到",
+  "attention.noPickChampions": "英雄顺序是空的：「{feature}」开着也不会选",
+  "attention.noBanChampions": "英雄顺序是空的：「{feature}」开着也不会禁",
+  "attention.noWishlist": "心愿英雄是空的：「{feature}」开着也不会换",
+  "attention.noCalloutHotkey": "「{feature}」开着，但没有设置这个快捷键，游戏里按不出来。",
+  "attention.noPostGameLines": "还没有赛后喊话的语句，按它什么也不会发",
+  "attention.pluginOff": "客户端增强已停用，这项不会生效",
+  "attention.pluginOffPanel": "客户端增强已停用，下面开着的 {n} 项不会生效",
   // Where a notice came from, and what fixes it.
   "source.fix.open": "去打开",
   "source.fix.set": "去设置",
@@ -2050,17 +2042,21 @@ export const zhCN = {
   "source.fix.view": "去查看",
   "source.go": "前往 {path}",
   "source.goLeavesLive": "前往 {path}，会离开对局页",
-  "deps.off": "关着时，{page}里开着的「{feature}」不会生效。",
-  "related.benchClient": "在客户端里点备选席换英雄，由另一处管：",
-  "related.benchWishlist": "winer 按心愿替你换，由另一处管：",
+  "deps.off": "关着时，下面开着的「{feature}」不会生效。",
+  "deps.offWrites": "关着时，下面开着的「{feature}」不会写入。",
+  "deps.offOn": "关着时，{page}里开着的「{feature}」不会生效。",
   "related.calloutInGame": "战力喊话的游戏中喊话用另一个开关：",
   "related.comebackInGame": "快捷喊话在游戏里输入用另一个开关：",
   "notice.failedNamed": "{feature}没有成功：{message}",
   "overview.activityScope": "本次运行最近 30 条",
   "status.active": "{n} 项生效",
   "status.attention": "{n} 项需处理",
-  "status.activeTitle": "回到 概览 › 正在生效",
+  "status.activeTitle": "查看开着的功能和需要处理的设置",
   "status.search": "Ctrl K 搜索设置",
+  "summary.none": "没有开着的自动化和增强功能",
+  "summary.waiting": "{n} 项已打开，连上客户端后生效",
+  "summary.view": "查看",
+  "summary.goAutomation": "去自动化",
 
   "telemetry.title": "使用统计",
   "telemetry.noticeTitle": "winer 会发送使用统计",

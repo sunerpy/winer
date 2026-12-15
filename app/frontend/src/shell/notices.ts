@@ -223,10 +223,12 @@ export function noticeLinks(kind: NoticeKind, settings: Settings, t: Translate):
 }
 
 /** A link's tooltip: the place it goes to, and that it leaves the Live page when that is open and
- *  the place is on a page (the settings dialog opens over the Live page). */
+ *  the place is on another page. A row on the Live page itself is scrolled to, and the settings
+ *  dialog opens over it: neither leaves it. */
 export function linkTitle(target: JumpTarget, page: Page, t: Translate): string {
-  const inDialog = isSettingId(target) && pageOf(settingEntry(target)) === "settings";
-  return t(page === "live" && !inDialog ? "source.goLeavesLive" : "source.go", {
+  const where = isSettingId(target) ? pageOf(settingEntry(target)) : target;
+  const stays = where === "live" || where === "settings";
+  return t(page === "live" && !stays ? "source.goLeavesLive" : "source.go", {
     path: targetPath(target, t),
   });
 }

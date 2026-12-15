@@ -1,17 +1,22 @@
 // Ctrl K: one search over every setting and one-shot action on the pages and in the settings
 // dialog (`lib/settingsIndex.ts`). Results are read-only: a label, where it lives and its current
 // value; Enter or a click goes there and lights the row up, so the switch is always changed in its
-// own row, beside its risk line. Empty, it lists what just happened (the last three notices, each
-// to its fix or its source) and what needs attention (`lib/activeFeatures.ts`). It sits over the
-// settings dialog when that is open; the shell closes the dialog for a result on a page.
+// own row, beside its risk line. Empty, it lists what needs attention, what is in effect (the
+// overview's and the status bar's N, each with its parameters) and what reaches the network, both
+// from `lib/activeFeatures.ts`, then what just happened (the last three notices, each to its fix or
+// its source). The overview's summary and the status bar open it on the first of what needs
+// attention or of what is in effect. It sits over the settings dialog when that is open; the shell
+// closes the dialog for a result on a page.
 import type { Settings } from "@winer/shared";
 import {
   CornerDownLeft,
+  Globe,
   History as HistoryIcon,
   type LucideIcon,
   Search,
   Settings as SettingsIcon,
   TriangleAlert,
+  Zap,
 } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -24,7 +29,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { needingAttention, useActiveFeatures } from "../lib/activeFeatures";
+import { inEffect, needingAttention, useActiveFeatures, working } from "../lib/activeFeatures";
 import { cx } from "../lib/cx";
 import { type Translate, useLanguage, useT } from "../lib/i18n";
 import {
@@ -39,7 +44,7 @@ import {
 import { type Range, type SettingMatch, byPage, searchSettings } from "../lib/settingsSearch";
 import { useCatalog, useNotices, useSettings } from "../lib/store";
 import { Badge, Kbd } from "../ui";
-import { type JumpTarget, NAV_GROUPS, type Page } from "./navigation";
+import { type JumpTarget, NAV_GROUPS, type Page, type SearchFocus } from "./navigation";
 import { noticeLinks, isFailure, noticeText } from "./notices";
 import { targetPath } from "./noticeSource";
 import { ValueReadout } from "./ValueReadout";
@@ -81,6 +86,8 @@ interface Group {
   key: string;
   title: string;
   icon?: LucideIcon;
+  /** Said at the group's right: how many, or that it is not counted. */
+  count?: string;
   options: Option[];
 }
 
@@ -121,9 +128,11 @@ function resultOption(hit: SettingMatch, settings: Settings, t: Translate): Opti
 }
 
 function SearchPanel({
+  focus,
   onClose,
   onPick,
 }: {
+  focus?: SearchFocus;
   onClose: () => void;
   onPick: (target: JumpTarget) => void;
 }) {
@@ -134,7 +143,8 @@ function SearchPanel({
   const notices = useNotices();
   const features = useActiveFeatures();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  // None chosen yet: the first result, or with `focus` and no query, the first of its group.
+  const [selected, setSelected] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -220,26 +230,59 @@ function SearchPanel({
         },
       ];
     });
+    // 正在生效: what the summary's N counts, read-only, each with its parameters (not its switch's
+    // value: the in-client features' row is 客户端增强's, which may be off).
+    const active: Option[] = working(features).map((feature) => ({
+      key: `active-${feature.key}`,
+      target: feature.id,
+      label: <span className="truncate">{feature.label}</span>,
+      sub: targetPath(feature.id, t, false),
+      value: feature.meta ? <span className="truncate">{feature.meta}</span> : null,
+    }));
+    // 联网: whom what is on asks, not counted among those in effect.
+    const network: Option[] = inEffect(features)
+      .filter((feature) => feature.group === "network")
+      .map((feature) => ({
+        key: `network-${feature.key}`,
+        target: feature.id,
+        label: <span className="truncate">{feature.label}</span>,
+        sub: targetPath(feature.id, t, false),
+        value: <span className="mono text-[11.5px] text-fg-subtle">{feature.host}</span>,
+      }));
+    const group = (
+      key: string,
+      title: string,
+      icon: LucideIcon,
+      options: Option[],
+      count?: string,
+    ): Group[] => (options.length > 0 ? [{ key, title, icon, count, options }] : []);
     return [
-      ...(recent.length > 0
-        ? [{ key: "recent", title: t("search.recent"), icon: HistoryIcon, options: recent }]
-        : []),
-      ...(attention.length > 0
-        ? [
-            {
-              key: "attention",
-              title: t("search.attention"),
-              icon: TriangleAlert,
-              options: attention,
-            },
-          ]
-        : []),
+      ...group(
+        "attention",
+        t("search.attention"),
+        TriangleAlert,
+        attention,
+        String(attention.length),
+      ),
+      ...group("active", t("search.active"), Zap, active, String(active.length)),
+      ...group("network", t("search.network"), Globe, network, t("search.notCounted")),
+      ...group("recent", t("search.recent"), HistoryIcon, recent),
     ];
   }, [query, matches, settings, t, notices, features, catalog, language]);
 
   const options = groups.flatMap((group) => group.options);
-  const current = Math.min(selected, Math.max(0, options.length - 1));
-  useEffect(() => setSelected(0), [query]);
+  // Opened on one of the groups, its first result is the one chosen until another is.
+  const start = (() => {
+    if (query.trim() || !focus) return 0;
+    let at = 0;
+    for (const group of groups) {
+      if (group.key === focus) return at;
+      at += group.options.length;
+    }
+    return 0;
+  })();
+  const current = Math.min(selected ?? start, Math.max(0, options.length - 1));
+  useEffect(() => setSelected(null), [query]);
   useEffect(() => {
     list.current
       ?.querySelector<HTMLElement>(`[id="${optionId(current)}"]`)
@@ -321,6 +364,11 @@ function SearchPanel({
               <div className="flex items-center gap-1.5 px-2 pt-2 pb-1 text-[11px] text-fg-subtle">
                 {group.icon && <group.icon size={12} strokeWidth={2} aria-hidden />}
                 {group.title}
+                {group.count !== undefined && (
+                  <span className="mono ml-auto" aria-hidden>
+                    {group.count}
+                  </span>
+                )}
               </div>
               {group.options.map((option) => {
                 index += 1;
@@ -428,15 +476,18 @@ function pageKey(hit: SettingMatch): string {
   return "section" in place ? "settings" : place.page;
 }
 
-/** The search while open; nothing is read while it is closed. */
+/** The search while open, on `focus`'s group where it has one; nothing is read while it is
+ *  closed. */
 export function SettingsSearch({
   open,
+  focus,
   onClose,
   onPick,
 }: {
   open: boolean;
+  focus?: SearchFocus;
   onClose: () => void;
   onPick: (target: JumpTarget) => void;
 }) {
-  return open ? <SearchPanel onClose={onClose} onPick={onPick} /> : null;
+  return open ? <SearchPanel focus={focus} onClose={onClose} onPick={onPick} /> : null;
 }

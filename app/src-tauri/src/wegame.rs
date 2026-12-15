@@ -1,4 +1,4 @@
-//! The experimental WeGame source's window and login (设置 › 实验功能 › WeGame 生涯数据, off by
+//! The experimental WeGame source's window and login (对局 › WeGame 生涯数据, off by
 //! default; the requests are the core's, `winer_core::wegame`). The user logs in on WeGame's own 战绩
 //! page in a window of winer's (`wegame`), with QQ's or WeChat's code; winer never sees a password,
 //! and never reads a login another program keeps. The page stays loaded, hidden, while the feature

@@ -1,17 +1,19 @@
 // The History page's filter bar (DESIGN.md › History): one 28px row over both panes, 模式, 胜利 /
-// 失败, MVP / SVP, 英雄, 更多 (时间, 高光, 隐藏自定义对局), the chips of what 更多 holds and 清除筛选;
-// 对局 | 英雄 at the right. Each choice's count is what it would leave, the other groups as they
-// are, over the games read; a choice that would leave nothing is disabled unless it is on.
-import type { MatchSummary } from "@winer/shared";
+// 失败, MVP / SVP, 英雄, 更多 (时间, 高光, and two settings: 隐藏自定义对局 and the share card's
+// defaults), the chips of what 更多 holds and 清除筛选; 对局 | 英雄 at the right. Each choice's count
+// is what it would leave, the other groups as they are, over the games read; a choice that would
+// leave nothing is disabled unless it is on.
+import type { MatchSummary, Settings, ShareDefaults, ShareGameCard } from "@winer/shared";
 import { ChevronDown, ListFilter, Search, X } from "lucide-react";
 import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 
 import { ChampionIcon } from "../../game/icons";
 import { WinRate } from "../../game/stats";
+import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { useT } from "../../lib/i18n";
-import { useCatalog } from "../../lib/store";
-import { Badge, Button, IconButton, Input, Popover, Segmented, Toggle } from "../../ui";
+import { useCatalog, useSettings, useStore } from "../../lib/store";
+import { Badge, Button, IconButton, Input, Popover, Segmented, Toggle, toast } from "../../ui";
 import {
   AWARDS,
   type Filters,
@@ -227,13 +229,89 @@ function ChampionFilter({
   );
 }
 
-/** 更多: 时间, 高光 and the custom-game setting, which 清除筛选 leaves alone. */
+/** 更多 › 分享图: where the share dialog starts each time it opens; a switch there changes that
+ *  share only. Kept in the settings, as 隐藏自定义对局 is: 清除筛选 leaves them alone. */
+function ShareDefaultsSection() {
+  const t = useT();
+  const store = useStore();
+  const share = useSettings().history.share;
+  const ownName = useId();
+  const otherNames = useId();
+  const set = (change: Partial<ShareDefaults>) =>
+    void store
+      .updateSettings((settings: Settings) => ({
+        ...settings,
+        history: { ...settings.history, share: { ...settings.history.share, ...change } },
+      }))
+      .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  return (
+    <section className="flex flex-col gap-1.5 border-t border-border pt-3">
+      <h3 className="eyebrow">{t("settings.share")}</h3>
+      <span
+        data-setting="general.share.ownName"
+        className="-mx-1 flex items-center gap-2 rounded-6 px-1 text-[12.5px] text-fg"
+      >
+        <Toggle
+          id={ownName}
+          describedBy={`${ownName}-hint`}
+          checked={share.ownName}
+          onChange={(next) => set({ ownName: next })}
+        />
+        <label htmlFor={ownName} className="cursor-pointer">
+          {t("settings.share.ownName")}
+        </label>
+      </span>
+      <p id={`${ownName}-hint`} className="text-[11px] text-fg-subtle">
+        {t("settings.share.ownNameHint")}
+      </p>
+      <span
+        data-setting="general.share.otherNames"
+        className="-mx-1 flex items-center gap-2 rounded-6 px-1 text-[12.5px] text-fg"
+      >
+        <Toggle
+          id={otherNames}
+          describedBy={`${otherNames}-hint`}
+          checked={share.otherNames}
+          onChange={(next) => set({ otherNames: next })}
+        />
+        <label htmlFor={otherNames} className="cursor-pointer">
+          {t("settings.share.otherNames")}
+        </label>
+      </span>
+      <p id={`${otherNames}-hint`} className="text-[11px] text-fg-subtle">
+        {t("settings.share.otherNamesHint")}
+      </p>
+      <span
+        data-setting="general.share.card"
+        className="-mx-1 flex items-center gap-2 rounded-6 px-1 text-[12.5px] text-fg"
+      >
+        <span className="min-w-0 flex-1">{t("settings.share.card")}</span>
+        <Segmented<ShareGameCard>
+          size="sm"
+          label={t("settings.share.card")}
+          value={share.card}
+          onChange={(card) => set({ card })}
+          options={[
+            { value: "personal", label: t("share.card.personal") },
+            { value: "full", label: t("share.card.full") },
+          ]}
+        />
+      </span>
+      <p className="text-[11px] text-fg-subtle">{t("settings.share.cardHint")}</p>
+    </section>
+  );
+}
+
+/** 更多: 时间, 高光, and the two settings kept here (the custom games, the share card's defaults),
+ *  which 清除筛选 leaves alone. Open while `open`: a jump to one of its rows opens it too. */
 function MoreFilters({
   games,
   filters,
   scope,
   hidden,
   locked,
+  open,
+  onOpen,
   onFilters,
   onHideCustom,
 }: {
@@ -242,13 +320,14 @@ function MoreFilters({
   scope: Scope;
   hidden: number;
   locked: string | null;
+  open: boolean;
+  onOpen: (open: boolean) => void;
   onFilters: (next: Filters) => void;
   onHideCustom: (next: boolean) => void;
 }) {
   const t = useT();
   const anchor = useRef<HTMLDivElement>(null);
   const toggle = useId();
-  const [open, setOpen] = useState(false);
   const count = moreCount(filters);
   const start = (time: TimeFilter, n: number) => {
     if (time === "today") return t("history.filter.todaySince", { n });
@@ -259,8 +338,7 @@ function MoreFilters({
     });
   };
   return (
-    // 隐藏自定义对局 is kept in the settings and lives in this popover: a jump to it lands here.
-    <div ref={anchor} data-setting="history.hideCustom" className="rounded-6">
+    <div ref={anchor} className="rounded-6">
       <Button
         size="sm"
         variant="outline"
@@ -268,7 +346,7 @@ function MoreFilters({
         aria-label={t("history.filter.moreLabel")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => onOpen(!open)}
       >
         {t("history.filter.more")}
         {count > 0 && (
@@ -279,10 +357,10 @@ function MoreFilters({
       </Button>
       <Popover
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => onOpen(false)}
         anchor={anchor}
         placement="bottom-start"
-        className="max-h-[min(520px,calc(100vh-96px))] w-[320px] overflow-y-auto"
+        className="max-h-[min(560px,calc(100vh-96px))] w-[320px] overflow-y-auto"
         label={t("history.filter.moreLabel")}
         focus
       >
@@ -345,7 +423,10 @@ function MoreFilters({
           </section>
           <section className="flex flex-col gap-1.5 border-t border-border pt-3">
             <h3 className="eyebrow">{t("history.filter.display")}</h3>
-            <span className="flex items-center gap-2 text-[12.5px] text-fg">
+            <span
+              data-setting="history.hideCustom"
+              className="-mx-1 flex items-center gap-2 rounded-6 px-1 text-[12.5px] text-fg"
+            >
               <Toggle id={toggle} checked={scope.hideCustom} onChange={onHideCustom} />
               <label htmlFor={toggle} className="cursor-pointer">
                 {t("history.hideCustom")}
@@ -358,6 +439,7 @@ function MoreFilters({
             </span>
             <p className="text-[11px] text-fg-subtle">{t("history.filter.displayHint")}</p>
           </section>
+          <ShareDefaultsSection />
         </div>
       </Popover>
     </div>
@@ -372,6 +454,8 @@ export function Toolbar({
   noAwards,
   view,
   flow,
+  more,
+  onMore,
   onFilters,
   onHideCustom,
   onView,
@@ -387,6 +471,9 @@ export function Toolbar({
   view: View;
   /** One column: the bar may take two lines. */
   flow: boolean;
+  /** 更多's popover is open. */
+  more: boolean;
+  onMore: (open: boolean) => void;
   onFilters: (next: Filters) => void;
   onHideCustom: (next: boolean) => void;
   onView: (view: View) => void;
@@ -500,6 +587,8 @@ export function Toolbar({
             scope={scope}
             hidden={hidden}
             locked={locked}
+            open={more}
+            onOpen={onMore}
             onFilters={onFilters}
             onHideCustom={onHideCustom}
           />

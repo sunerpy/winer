@@ -1,14 +1,14 @@
 import type { PluginSettings, PluginStatus } from "@winer/shared";
-import { Power, PowerOff, RefreshCw, RotateCcw, ShieldAlert } from "lucide-react";
+import { Power, PowerOff, RefreshCw, RotateCcw, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
+import { pluginFeaturesOn, useActiveFeatures } from "../lib/activeFeatures";
 import { errorMessage } from "../lib/backend";
 import { useT } from "../lib/i18n";
 import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Badge, Button, Card, Input, Lamp, Panel, Row, Skeleton, Toggle, toast } from "../ui";
 import { PageBody, useRelaunch } from "./common";
-import { RelatedLine } from "./related";
 
 /** Only an administrator can link the loader into the client: why, and the restart that does it. */
 function ElevationNote() {
@@ -29,24 +29,15 @@ function ElevationNote() {
   );
 }
 
-function StatusPanel({
-  status,
-  loading,
-  onChange,
-  onRefresh,
-}: {
-  status: PluginStatus | undefined;
-  loading: boolean;
-  onChange: (status: PluginStatus) => void;
-  onRefresh: () => void;
-}) {
+type PluginAction = "enable" | "disable" | "reload";
+
+/** The loader's three buttons, shared by the status panel and the features panel's 启用客户端增强:
+ *  one at a time, each saying how it went. */
+function usePluginActions(onChange: (status: PluginStatus) => void) {
   const t = useT();
   const store = useStore();
-  const { auto, penguIfeo } = useSettings().plugin;
-  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
-  const [busy, setBusy] = useState<"enable" | "disable" | "reload" | null>(null);
-
-  const run = async (action: "enable" | "disable" | "reload") => {
+  const [busy, setBusy] = useState<PluginAction | null>(null);
+  const run = async (action: PluginAction) => {
     setBusy(action);
     try {
       if (action === "reload") {
@@ -67,6 +58,25 @@ function StatusPanel({
       setBusy(null);
     }
   };
+  return { busy, run };
+}
+
+function StatusPanel({
+  status,
+  loading,
+  busy,
+  run,
+  onRefresh,
+}: {
+  status: PluginStatus | undefined;
+  loading: boolean;
+  busy: PluginAction | null;
+  run: (action: PluginAction) => Promise<void>;
+  onRefresh: () => void;
+}) {
+  const t = useT();
+  const { auto, penguIfeo } = useSettings().plugin;
+  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
 
   if (!status) {
     return (
@@ -193,18 +203,49 @@ function StatusPanel({
   );
 }
 
-function FeaturesPanel() {
+/** 客户端内功能: what winer draws in the client. While 客户端增强 is off, the panel says how many of
+ *  its rows switched on do nothing (from the one judgement; the bench's click, set on 自动化 ›
+ *  备选席, says so there), with the button that turns it on. */
+function FeaturesPanel({
+  busy,
+  run,
+}: {
+  busy: PluginAction | null;
+  run: (action: PluginAction) => Promise<void>;
+}) {
   const t = useT();
   const store = useStore();
   const plugin = useSettings().plugin;
+  const features = useActiveFeatures();
   const [dir, setDir] = useState(plugin.loaderDir ?? "");
   const save = (change: (plugin: PluginSettings) => PluginSettings) =>
     void store
       .updateSettings((settings) => ({ ...settings, plugin: change(settings.plugin) }))
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  const off = features.find((feature) => feature.key === "plugin.features");
+  const here = pluginFeaturesOn(plugin, { except: ["benchNoCooldown"] }).length;
 
   return (
     <Panel eyebrow={t("plugin.features")} className="col-span-12">
+      {off?.on && off.block && here > 0 && (
+        <p
+          data-attention="plugin.features"
+          className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-4 text-warning"
+        >
+          <TriangleAlert size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+          <span>{t("attention.pluginOffPanel", { n: here })}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={Power}
+            loading={busy === "enable"}
+            onClick={() => void run("enable")}
+            className="ml-1"
+          >
+            {t("plugin.enable")}
+          </Button>
+        </p>
+      )}
       <Row
         label={t("plugin.teamPanel")}
         help={t("plugin.teamPanelHint")}
@@ -215,22 +256,6 @@ function FeaturesPanel() {
           checked={plugin.teamPanel}
           onChange={(teamPanel) => save((value) => ({ ...value, teamPanel }))}
           label={t("plugin.teamPanel")}
-        />
-      </Row>
-      <Row
-        setting="plugin.benchNoCooldown"
-        label={t("plugin.benchNoCooldown")}
-        help={
-          <>
-            {t("plugin.benchNoCooldownHint")}
-            <RelatedLine lead="related.benchWishlist" target="automation.bench" className="mt-1" />
-          </>
-        }
-      >
-        <Toggle
-          checked={plugin.benchNoCooldown}
-          onChange={(benchNoCooldown) => save((value) => ({ ...value, benchNoCooldown }))}
-          label={t("plugin.benchNoCooldown")}
         />
       </Row>
       <Row
@@ -353,18 +378,20 @@ export function PluginPage() {
   );
   const [override, setOverride] = useState<PluginStatus | undefined>();
   const status = override ?? query.data;
+  const { busy, run } = usePluginActions(setOverride);
   return (
     <PageBody className="grid grid-cols-12 gap-3">
       <StatusPanel
         status={status}
         loading={query.loading}
-        onChange={setOverride}
+        busy={busy}
+        run={run}
         onRefresh={() => {
           setOverride(undefined);
           query.reload();
         }}
       />
-      <FeaturesPanel />
+      <FeaturesPanel busy={busy} run={run} />
     </PageBody>
   );
 }

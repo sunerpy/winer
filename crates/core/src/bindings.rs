@@ -166,7 +166,7 @@ pub fn typescript() -> String {
         loadout::ItemBuild,
         loadout::ItemBlock,
         loadout::ItemCount,
-        // 设置 › 我的方案: each setup with what it is for, what an update took from the client,
+        // The 我的方案 dialog: each setup with what it is for, what an update took from the client,
         // and the spells each mode offers.
         loadout::PresetKey,
         loadout::SavedSetup,
@@ -267,7 +267,7 @@ pub fn typescript() -> String {
         view::TelemetrySend,
         view::TelemetryStatus,
     );
-    // 设置 › 实验功能, and the experimental WeGame source's figures on each seat (`wegame`).
+    // 对局 › WeGame 生涯数据, and the experimental WeGame source's figures on each seat (`wegame`).
     declare!(
         settings::ExperimentalSettings,
         view::WegameStatus,

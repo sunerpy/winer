@@ -158,12 +158,10 @@ describe("新功能介绍 by itself", () => {
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
-    const settings = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
-    expect(within(settings).getByRole("tab", { name: zhCN["settings.general"] })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    const row = within(settings).getByRole("group", { name: zhCN["details.hotkey"] });
+    // Match details' shortcut lives on the Live page now, under the board.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["live.title"]);
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
+    const row = await screen.findByRole("group", { name: zhCN["details.hotkey"] });
     await waitFor(() => expect(row).toHaveAttribute("data-spotlit", "on"));
     expect(await screen.findByRole("button", { name: /项新功能/ })).toBeVisible();
   });
@@ -177,6 +175,32 @@ describe("新功能介绍 by itself", () => {
     const toggle = await screen.findByRole("switch", { name: zhCN["plugin.teamPanel"] });
     await waitFor(() =>
       expect(toggle.closest("[data-spot]")).toHaveAttribute("data-spotlit", "on"),
+    );
+  });
+
+  it("puts back the mode filter of the page it goes to, so its target is drawn", async () => {
+    const { phase, user } = await start({ whatsNew: [VERSION] }, "ChampSelect");
+    const nav = screen.getByRole("navigation", { name: zhCN["nav.label"] });
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    // 斗魂竞技场 has no rune page: 符文与召唤师技能, which holds 我的方案, is not drawn for it.
+    const modes = screen.getByRole("radiogroup", { name: zhCN["auto.byMode"] });
+    await user.click(within(modes).getByRole("radio", { name: zhCN["mode.arena"] }));
+    expect(document.querySelector('[data-spot="action.forgetSetups"]')).toBeNull();
+    await phase("None");
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    const rail = within(dialog).getByRole("navigation", { name: zhCN["whatsNew.list"] });
+    await user.click(within(rail).getAllByRole("button").at(-1) as HTMLElement);
+    // 我的方案连同出装一起保存, the first of the other improvements.
+    await user.click(within(dialog).getAllByRole("button", { name: zhCN["whatsNew.go"] })[0]!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-spot="action.forgetSetups"]')).toHaveAttribute(
+        "data-spotlit",
+        "on",
+      ),
+    );
+    expect(within(modes).getByRole("radio", { name: zhCN["auto.byModeAll"] })).toHaveAttribute(
+      "aria-checked",
+      "true",
     );
   });
 
@@ -230,15 +254,19 @@ describe("the Star invitation by itself", () => {
   });
 
   it("asks by its dialog when idle a minute after the start, its focus on 以后再说", async () => {
-    const now = Date.now();
     await start({ starMoments: ["longUse"], days: 9, games: 23 });
     expect(screen.queryByRole("dialog", { name: zhCN["star.dialogTitle"] })).toBeNull();
-    vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    // The window's clock starts while `start` renders it: read after, a slow start (a loaded full
+    // run takes over a second) still leaves the minute behind.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
     await act(async () => {
       window.dispatchEvent(new FocusEvent("focus"));
     });
     const dialog = await screen.findByRole("dialog", { name: zhCN["star.dialogTitle"] });
-    expect(within(dialog).getByRole("button", { name: zhCN["star.later"] })).toHaveFocus();
+    // The dialog takes the focus in an effect, which may run after it is found.
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: zhCN["star.later"] })).toHaveFocus(),
+    );
   });
 });
 

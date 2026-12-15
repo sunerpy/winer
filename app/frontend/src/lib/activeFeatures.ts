@@ -1,11 +1,13 @@
 // What winer does on its own right now: every automation and in-client feature switched on, every
 // shortcut set and everything that reaches the network, each with where it is set, this run's last
 // result, and, where another setting keeps it from working, why and what fixes it. The overview's
-// 正在生效, the status bar's readout and the search's 需要处理 all read this one judgement. Results
-// come from the notices kept in memory (the last 30 of this run): nothing is written down.
+// summary, the status bar's readout, the search's 需要处理 and 正在生效, and the lines on the rows
+// themselves that say what keeps them from working all read this one judgement (the shell holds
+// it for all of them, `ActiveFeaturesProvider`). Results come from the notices kept in memory (the
+// last 30 of this run): nothing is written down.
 import type { HotkeyStatus, PluginStatus, Settings, WegameStatus } from "@winer/shared";
 import { tierLabel } from "@winer/shared";
-import { useMemo } from "react";
+import { type ReactNode, createContext, createElement, useContext, useMemo } from "react";
 
 import { noticeSource, type NoticeFix } from "../shell/noticeSource";
 import { type MessageKey, type Translate, useT } from "./i18n";
@@ -24,14 +26,6 @@ import {
 import { useAsync } from "./useAsync";
 
 export type FeatureGroup = "match" | "game" | "client" | "hotkeys" | "network";
-
-export const FEATURE_GROUPS: readonly FeatureGroup[] = [
-  "match",
-  "game",
-  "client",
-  "hotkeys",
-  "network",
-];
 
 /** Why a feature that is on does nothing, in the window's words. */
 export interface Reason {
@@ -55,7 +49,7 @@ export interface Feature {
   on: boolean;
   /** Its parameters in a few words: modes, the wait, whom it sends to. */
   meta: string;
-  /** Switched from 正在生效; absent where turning it takes more than its switch. */
+  /** Turns it on or off by its one switch; absent where that takes more than one. */
   toggle?: (settings: Settings, on: boolean) => Settings;
   /** Another setting keeps it from working. */
   block: FeatureBlock | null;
@@ -112,8 +106,19 @@ function presenceRefused(facts: Facts): boolean {
   return last?.kind.kind === "presenceRefused";
 }
 
+/** A switch the client's own pages read (`plugin.<key>`): nothing it does shows while the loader is
+ *  off. */
+export type PluginFeature =
+  | "teamPanel"
+  | "benchNoCooldown"
+  | "friendStatus"
+  | "lobbyPanel"
+  | "historyInClient"
+  | "loadoutPanel"
+  | "hidePromotions";
+
 const PLUGIN_FEATURES: readonly {
-  key: keyof Settings["plugin"];
+  key: PluginFeature;
   label: MessageKey;
   short: MessageKey;
 }[] = [
@@ -125,6 +130,21 @@ const PLUGIN_FEATURES: readonly {
   { key: "loadoutPanel", label: "overlay.loadoutPanel", short: "active.plugin.loadout" },
   { key: "hidePromotions", label: "plugin.hidePromotions", short: "active.plugin.promotions" },
 ];
+
+/** The in-client features switched on, but those in `except`: 客户端增强's own panel counts its
+ *  rows, the bench's click lives on 自动化 › 备选席. */
+export function pluginFeaturesOn(
+  plugin: Settings["plugin"],
+  { except = [] }: { except?: readonly PluginFeature[] } = {},
+): (typeof PLUGIN_FEATURES)[number][] {
+  return PLUGIN_FEATURES.filter(({ key }) => plugin[key] === true && !except.includes(key));
+}
+
+/** Whether `id` is the row of an in-client feature, which the loader's state keeps from working
+ *  as it keeps the others (`plugin.features`). */
+export function isPluginFeature(id: string): id is `plugin.${PluginFeature}` {
+  return PLUGIN_FEATURES.some(({ key }) => id === `plugin.${key}`);
+}
 
 /** Every candidate, on or off, in the order 正在生效 lists them. */
 export function activeFeatures(facts: Facts, t: Translate): Feature[] {
@@ -358,7 +378,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
 
   // 客户端与资料
   const plugin = settings.plugin;
-  const features_on = PLUGIN_FEATURES.filter(({ key }) => plugin[key] === true);
+  const features_on = pluginFeaturesOn(plugin);
   const status = facts.plugin;
   const loader: FeatureBlock | null = !status
     ? null
@@ -621,9 +641,16 @@ export function needingAttention(features: readonly Feature[]): Feature[] {
   return features.filter((feature) => feature.on && feature.block !== null);
 }
 
-/** The judgement for the window as it is now, read again as the settings, the notices, the
- *  shortcuts and the client change. */
-export function useActiveFeatures(): Feature[] {
+/** What the summary, the status bar and the search's 正在生效 count as in effect: the rows on that
+ *  nothing keeps from working. A blocked one is counted among those needing attention instead, so
+ *  the two numbers add up to everything on (a shortcut counts only once the system refuses it). */
+export function working(features: readonly Feature[]): Feature[] {
+  return inEffectRows(features).filter((feature) => feature.block === null);
+}
+
+/** The judgement as it is now, read again as the settings, the notices, the shortcuts and the
+ *  client change; nothing is read while `enabled` is false. */
+function useJudgement(enabled: boolean): Feature[] | null {
   const t = useT();
   const store = useStore();
   const settings = useSettings();
@@ -631,16 +658,34 @@ export function useActiveFeatures(): Feature[] {
   const hotkeys = useHotkeyStatus();
   const connected = useLive((snapshot) => snapshot.connection.status === "connected");
   const wegame = useLive((snapshot) => snapshot.wegame);
-  const info = useAsync(() => store.backend.call("get_app_info"), []);
+  const info = useAsync(() => store.backend.call("get_app_info"), [], enabled);
   // One read for every reader, followed as the shell sets the loader up (`AppStore.loadPlugin`).
   const pluginStatus = usePluginStatus();
   const elevated = info.data?.elevated ?? null;
   return useMemo(
     () =>
-      activeFeatures(
-        { settings, notices, elevated, hotkeys, plugin: pluginStatus, connected, wegame },
-        t,
-      ),
-    [settings, notices, elevated, hotkeys, pluginStatus, connected, wegame, t],
+      enabled
+        ? activeFeatures(
+            { settings, notices, elevated, hotkeys, plugin: pluginStatus, connected, wegame },
+            t,
+          )
+        : null,
+    [enabled, settings, notices, elevated, hotkeys, pluginStatus, connected, wegame, t],
   );
+}
+
+const Shared = createContext<Feature[] | null>(null);
+
+/** Holds the one judgement for everything under it: the shell's pages, status bar and search. */
+export function ActiveFeaturesProvider({ children }: { children: ReactNode }) {
+  const features = useJudgement(true);
+  return createElement(Shared, { value: features }, children);
+}
+
+/** The judgement for the window as it is now: the shell's, or outside it (a page drawn alone) one
+ *  of its own. */
+export function useActiveFeatures(): Feature[] {
+  const shared = useContext(Shared);
+  const own = useJudgement(shared === null);
+  return shared ?? own ?? [];
 }

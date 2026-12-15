@@ -126,11 +126,14 @@ Groups and entries (glyph + label; the rail keeps the label as name and tooltip)
 Footer entries: the theme switch (opens a menu) and 设置 Settings (opens a dialog; carries
 `aria-haspopup="dialog"`, never `aria-current`). Collapse lives in the brand row, not the footer.
 
-The pages and their Ctrl numbers do not move to make settings easier to find; three things point
-into them instead, all from one registry (`lib/settingsIndex.ts`: each setting's id, label key,
-page › section › row, current value and synonyms) and one notice map (`shell/noticeSource.ts`).
-Every row the registry names carries `data-setting="<id>"` on its page and every such mark is
-registered (a test renders every page to check both ways).
+Each feature's settings live on its own page, in one panel, and the pages and their Ctrl numbers do
+not move for it. The settings dialog keeps what is winer's own (外观, 通用, 关于) and two stated
+exceptions: 评级, which sets the tiers of four places at once, and 关于's 战绩缓存, kept with the rest of
+the disk. The search, the landing and the dialog's rail point into the pages, all from one registry
+(`lib/settingsIndex.ts`: each setting's id, label key, page › section › row, current value and
+synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry names carries
+`data-setting="<id>"` on its page and every such mark is registered (a test renders every page, with
+战绩's 更多 open, to check both ways).
 
 - **搜索设置 (Ctrl K).** The title bar's right end holds a 28px `inset` button with a hairline: a 14px
   Search, 搜索设置 (from 1024px of window) and `Ctrl` `K` caps. It, Ctrl K anywhere (not while a
@@ -147,35 +150,51 @@ registered (a test renders every page to check both ways).
   label (every rule's 适用模式) read apart. Results are read-only: no switch, so a risk line is
   always read in its own row.
   Ranking: the label's start, the label, the label's characters in order, a synonym (`search.syn.*`,
-  both languages), the section's name, the help. Empty, it lists 刚刚发生 (the last three notices,
-  each to its fix or its source), 需要处理 (what `lib/activeFeatures.ts` blocks, the restart as an
-  操作, each line `{feature}：{reason}` in the window's language) and 试试搜索 as pills. ← and → stay in
+  both languages), the section's name, the help. Empty, it lists 需要处理 (what `lib/activeFeatures.ts`
+  blocks, the restart as an 操作, each line `{feature}：{reason}` in the window's language), 正在生效
+  (what the overview's summary counts: on and not blocked, its parameters at the right read from the
+  feature itself, never its switch's value), 联网 (不计入 at the head's right: what is on and reaches
+  the network, the host in mono at the right), 刚刚发生 (the last three notices, each to its fix or its
+  source) and 试试搜索 as pills; the first two heads carry their counts. Opened from the summary or the
+  status bar, the first of 需要处理 is chosen, or of 正在生效 with nothing to fix. The shortcuts have no
+  group: searching 快捷键 lists all eight, each with its combination or 未设置. ← and → stay in
   the field: a dialog under the panel hears neither. Nothing found: 没有叫这个的设置；画面、按键这类客户端自己的设置要在客户端里改.
   No players, no pinyin, nothing fetched.
-- **The landing.** A jump from a result, a notice, 正在生效 or a 相关 line goes to the row and lights
+- **The landing.** A jump from a result, a notice, an attention line or a 相关 line goes to the row and lights
   it as 新功能介绍's jump does (below), for 2.4 s, the focus on the row's own control (never a link in
   its help) without changing it. It first closes what would hide the landing (the search, the update
   dialog, 新功能介绍 as by its 去看看, the Star dialog) and puts back what hides the row: 自动化's
-  按模式查看 to 全部, the Quick chat page's tab, the settings section (the dialog closes for a page's
-  row). A row drawn only under a condition lands on its parent row with an `info` toast saying when it
-  shows; one with nothing drawn to land on (战绩's toolbar without a history) leaves the page as it
-  opened and says so; the Tools page without a client opens alone and says its settings need one. A
-  link's tooltip is 前往 and the place; on the Live page, …，会离开对局页 unless the place is in the
+  按模式查看 to 全部, the Quick chat page's tab, 战绩's 更多 for its four rows (the 对局 view back, a
+  game opened in the single column closed, then the popover opened, the row lit once it is drawn;
+  the player looked at stays, and from another page it is the user's own history), the settings
+  section (the dialog closes for a page's row). A row drawn only under a condition lands on its
+  parent row with an `info` toast saying when it shows; one with nothing drawn to land on (战绩
+  without a history, which draws no toolbar) leaves the page as it opened and says so; the Tools page
+  without a client opens alone and says its settings need one. The Live page's two settings panels
+  are drawn outside its connection check, so a jump always lands. A link's tooltip is 前往 and the
+  place; on the Live page, …，会离开对局页 unless the place is on the Live page itself or in the
   settings dialog, which opens over it.
 - **The dialog's rail.** Above the sections a 32px `inset` search box (搜索设置 and `Ctrl` `K`) opens
   the same panel; under them, after a hairline, 其他页面的设置 lists the pages with settings, each a
   26px row with its glyph and its count in 11px mono, a click closing the dialog and opening the page.
-- **相关 and what a switch blocks.** Where one feature is set in two pages (the bench's wishlist and
-  its in-client clicks; the two 游戏内发送 switches, kept apart because their risk lines differ), each
-  row's help ends with a 12px `fg-muted` line: a Link2 glyph, a sentence, the other place as an
-  accent link and its value. A switch that keeps a feature switched on elsewhere from working says
-  so under its help while it does, in `warning` with a triangle: 关着时，自动化里开着的「自动写入装备方案」
-  不会生效。 and the link to it.
+- **相关 and what needs attention.** Where one feature is set in two pages (the two 游戏内发送
+  switches, kept apart because their risk lines differ), each row's help ends with a 12px `fg-muted`
+  line: a Link2 glyph, a sentence, the other place as an accent link and its value. A setting that is
+  on but cannot work says why under its own row's help (`AttentionLine`, reading the one judgement
+  the summary and the search read), in 12px `warning` with a 12px TriangleAlert: 英雄顺序是空的：「自动选择
+  英雄」开着也不会选. Where the fix is in another panel or page, 去打开 / 去设置 / 去查看 · its path follows
+  as an accent link (medium, a ChevronRight); none where the fix is in the same panel or is something
+  to add. The switch that blocks it says so under its help too, in the same-page wording
+  关着时，下面开着的「自动写入装备方案」不会写入。 A rule's 一个模式都没选 turns `warning` with the triangle
+  while the rule is on. The rights a game needs stay the `warning-soft` block with a primary
+  以管理员身份重启, drawn only while its 游戏内发送 is on (match details: while it has a shortcut); a
+  shortcut the system refused stays `danger`. On 客户端增强 › 客户端内功能, while 客户端增强 is off, the
+  panel's top says how many of its own rows are on and do nothing, beside 启用客户端增强 (the bench
+  clicks, set on 自动化, say so on their own row and are not counted there).
 
-The settings dialog's sections are 外观, 通用, 我的方案, 评级, 实验功能 and 关于, a vertical tab rail on the left.
-我的方案 opens with 自动应用我的方案, the Automation page's own switch in a Row whose help says its modes
-and 没有我的方案时用推荐 are set on that page, then lists the user's saved setups by champion, one row
-each with hairlines between: the 36px champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
+The settings dialog's sections are 外观, 通用, 评级 and 关于, a vertical tab rail on the left.
+我的方案 is a large Dialog of its own, opened by 管理 on 自动化 › 符文与召唤师技能 (the focus back on 管理
+when it closes); it lists the user's saved setups by champion, one row each with hairlines between: the 36px champion, its name in 14px over the mode (and lane on the Rift) and 保存于 … in 12px `fg-muted`, then
 under it the keystone (22px) and the two styles (14px), the two spells and the items (20px, a small gap
 between the item set's blocks), a `fg-subtle` word where a part is missing. The row's actions sit at
 its right: 从当前更新 (accent, only on the setups of the champion in hand in its mode), 改召唤师技能
@@ -185,12 +204,10 @@ two at most) with 取消 and 保存; or the mode as a Segmented, the lane as a s
 lines saying what the copy replaces or leaves behind, and 取消 and 复制. 通用
 holds the global shortcut that summons the window: its keys as `Kbd` caps, 更改快捷键 (a recorder
 that takes the next combination, Esc cancelling, while the shell lets the old one go) and a ✕ that
-turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. Under the
-配装推荐 and 选人推荐 switches, a 数据源 eyebrow heads where each mode's numbers come from: 召唤师峡谷 as a Segmented
-(腾讯 101 · OP.GG), 大乱斗 and 斗魂竞技场 as Segmented (OP.GG · 关闭), then the Hextech ARAM.GG fallback and
-the augment descriptions as switches; the hints name each source's terms. 通用 ends with a 分享图
-eyebrow over 默认显示我的名字 (on), 默认显示其他玩家名字 (off) and 分享这一局默认卡片 (个人 | 全场,
-个人), kept in settings.json under `history.share`; a file without them reads the defaults. 关于's 版本 row
+turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. 通用 ends,
+over a hairline, with a 12px `fg-muted` line, an Info glyph and three PlaceLinks saying where 0.0.28
+moved 配装推荐 and its data sources (自动化 › 配装推荐), the share card's defaults (战绩 › 更多 › 分享图)
+and match details (对局 › 对局详情), for whoever comes from 0.0.27; it goes in 0.0.30. 关于's 版本 row
 ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
 and 复制群号), under it 支持 winer (a line of help and a ghost GitHub Star ↗ with the GitHub mark, as
 plain as 发布页: no badge, no colour; once the page was opened the help thanks instead), and 诊断: 立即检查 lists
@@ -227,6 +244,20 @@ the way 通用's is (neither takes the other's combination), and under a hairlin
 section: the in-game sending switch, whose risk line is `warning` with a triangle; 游戏中输入哪一方
 as a Segmented (对面 · 我方 · 双方), its hint naming the most lines one press types; the two enemy
 lines and the team's line as inputs, and what one press would type as their preview.
+
+The settings that moved out of 通用 and 实验功能 keep their look on their new pages. 自动化 › 配装推荐 is a
+Panel between 英雄禁用 and 符文与召唤师技能, shown whatever mode 按模式查看 looks at: a 12px `fg-muted`
+lead saying it only shows the Live page's builds and their sources and acts for no one, the 配装推荐
+and 选人推荐 switches, then a 数据源 eyebrow over where each mode's numbers come from: 召唤师峡谷 as a
+Segmented (腾讯 101 · OP.GG), 大乱斗 and 斗魂竞技场 as Segmented (OP.GG · 关闭), then the Hextech ARAM.GG
+fallback and the augment descriptions as switches, all but the last disabled while 配装推荐 is off;
+the hints name each source's terms. 自动化 › 备选席 ends, under a hairline, with a 在客户端里点换
+eyebrow over 在客户端里随时点换备选席英雄, its help saying it ignores the modes above and needs
+客户端增强. 战绩's 更多 ends with a 分享图 section over 默认显示我的名字 (on), 默认显示其他玩家名字 (off)
+and 分享这一局默认卡片 (个人 | 全场, 个人), each row 12.5px with its control and its hint under it in 11px
+`fg-subtle` (the two name switches read theirs as their description), kept in settings.json under
+`history.share`; a file without them reads the defaults. The Live page's two settings panels are
+under Game surfaces.
 
 反击 Comebacks is a page of Panels: 反击语句, the user's lines as a numbered list of CommitInputs
 (each with a danger ✕) over an add row, with its count; 快捷键, two rows recorded as 通用's is (反击发到队伍,
@@ -334,7 +365,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   two feat chips), edge to edge in their panel. The filter bar: the mode Segmented
   (全部 · 排位 · 匹配 · 大乱斗 · 其他), 胜利 / 失败, MVP / SVP as pill toggles, an 英雄 popover listing the
   champions played with games and win rate, and 更多 (时间, 高光, 隐藏自定义对局, kept in the settings),
-  whose conditions show as chips from 1100px; 清除筛选 when anything is narrowed; 对局 | 英雄 | 能力 at
+  whose conditions show as chips from 1100px (its 显示 and 分享图 sections are settings, which
+  清除筛选 leaves alone); 清除筛选 when anything is narrowed; 对局 | 英雄 | 能力 at
   the right. 能力 puts the player's ability card in place of the list and the game and hides the
   filters, which do not narrow it; 刷新战绩 reads it again too. Each pill's count is its tooltip; a
   pill that would leave nothing is disabled unless it is on. The list's 64px head gives the range
@@ -439,7 +471,7 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   takes the whole first line. The six figures sit 8px apart, the place pill 4px inside a side, so an
   English label (Damage) prints whole beside 第1. A card never prints a #tag, a game
   id, a puuid or a note; the own name is a switch and other players' names a second one (full-game
-  card only). Each time the dialog opens, both start from 设置 › 通用 › 分享图: 显示我的名字 from
+  card only). Each time the dialog opens, both start from 战绩 › 更多 › 分享图: 显示我的名字 from
   默认显示我的名字 (on) on one's own history, and from 默认显示其他玩家名字 on someone else's, whose
   card is about another player; 显示其他玩家名字 from 默认显示其他玩家名字 (off). 分享这一局 opens on
   分享这一局默认卡片 (个人 unless set to 全场), on 个人 where a game has no full-game card (Arena); a
@@ -554,8 +586,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   斗魂竞技场, 其他模式), and only to those it can act in at all: no picks or bans in the two ARAMs,
   a bench only there. Under each switch a row of pill toggles (`aria-pressed`, `accent-soft` when
   on) holds its modes; a section only some modes have names them in its eyebrow. 按模式查看 at the
-  top of 自动化 shows the sections one mode has and says in a sentence what acts there. 正在生效
-  names each rule's modes beside its name.
+  top of 自动化 shows the sections one mode has and says in a sentence what acts there. Ctrl K's
+  正在生效 names each rule's modes beside its name.
 - **Tiers.** A seat's tier is a Badge before its other badges, coloured by where the tier sits
   between best and worst (`tierTone` in `@winer/shared`): best → `accent`, good → `win`, middle →
   `neutral`, weak → `warning`, worst → `loss`; three tiers use best, middle and worst. The label is
@@ -611,39 +643,40 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   A win, B and C neutral) or Arena's average place and first-place share, and what it does. A button
   that writes to the client (应用符文, 应用召唤师技能, 写入装备方案) says what came of it on a line of
   its own; a source that did not answer is an ErrorNote with a retry, never an empty grid.
+- **The Live page's settings.** Under the page's content (the board, or the idle page's empty state
+  and build lookup), 16px below it, 12px apart, and outside the connection check, so they can be
+  changed and jumped to with no client: a 对局详情 Panel (its shortcut row, how it shows once one is
+  set, and the rights note while winer is not elevated) and a WeGame 生涯数据 Panel with a `warning` 实验性
+  Badge (what it does, its `warning` risk line, the switch that asks first, then the login's state
+  as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game they sit below
+  the board, to be scrolled to; they never cover it.
 
 ### Overview
 
-- **正在生效.** Seven columns beside 动态 (five), under 召唤师 and 近期状态 and above the ability card,
-  in place of the old automation card, connected or not. Its header: 正在生效 · N 项 (the rows; the
-  chips are not counted), and in `warning` ，M 项需要处理 (a refused shortcut included);
-  at the right 搜索全部设置 with `Ctrl` `K` caps. Groups under 11px `fg-subtle` heads with a 12px glyph:
-  选人与对局 (Swords), 游戏中 (Gamepad2), 客户端与资料 (UserRound), then 快捷键 (Keyboard, 任何地方都有效 at
-  the right) and 联网 (Globe) as rows of 26px `inset` chips (a lamp, the name, the caps or the
-  host). A row is at least 42px with a hairline: a 6px lamp (`ok`; `warn` while another setting
-  blocks it; the `idle` ring while it waits for the client; `off` once switched off here), the
-  name in 13px and its modes or parameters in 11px `fg-subtle`; under them where it is set, a
-  `fg-subtle` link, and at the right this run's last result (11px mono time, the notice's words,
-  `danger` for a failure) or 本次运行还没有动作; blocked, the reason in `warning` with a triangle and
-  the fix in `accent-text` (去打开 · 设置 › 通用 › 配装推荐, or 以管理员身份重启 with a ShieldAlert). A
-  row whose state is one switch's has its Toggle; a row turned off with it stays until the overview
-  is left, and one that goes off any other way goes. A row read from more than one switch
-  (没有我的方案时用推荐) or that takes more than its switch (记住在线状态) has none. Only what is on
-  is listed; with no row, a compact empty state (没有开着的自动化和增强功能) offers 去配置 → 自动化. The
-  foot says 关着的不列出，按 Ctrl K 按名字找. Results come from the last 30 notices in memory; nothing is
-  written down. The loader's state is read once for every reader and again when the shell has set
-  it up on a connection.
-- **动态.** Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
+- **The summary.** The overview grid's first row, after the connection banner and the welcome card and
+  before 召唤师, connected or not: one 40px button the grid's width on `surface`, hairline, radius
+  10, 14px each side. A 6px lamp, then in 13px N 项生效 and, after a `fg-subtle` dot, in `warning`
+  with a 13px triangle M 项需处理; at the right end 查看 › in 12px `fg-subtle`, `accent-text` on
+  hover. It holds no switch. N is what is on and not blocked (`working`), M what needs attention
+  (`needingAttention`, a refused shortcut included), so a feature counts once, and the shortcuts and
+  what reaches the network count in neither. The lamp is `ok`; `warn` while M is above 0; the `idle`
+  ring without a client while N is above 0, whose words are N 项已打开，连上客户端后生效; `off` with nothing on, whose words
+  are 没有开着的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
+  first line (on 正在生效's with nothing to fix), or with nothing on goes to 自动化. The loader's state
+  is read once for every reader and again when the shell has set it up on a connection.
+- **动态.** The grid's width under 召唤师 and 近期状态 and above the ability card, its body at most 232px
+  and scrolling. Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
   failure), and under them its source as an 11.5px `fg-subtle` path with a chevron, `accent-text`
   on hover; a failure a setting would have prevented says 去设置 / 去添加 / 去打开 / 去查看 · its path in
   `accent-text` semibold instead, or offers 以管理员身份重启. A failure of timing names its source
   only. A failed automation names itself: 自动换心愿英雄没有成功：{the core's message}. 本次运行最近 30 条 at
   the right of the header.
-- **The status bar's readout.** Right of the connection, while a row of 正在生效 is on or anything
-  needs attention: a 20px quiet button, an 11px Zap and N 项生效 (the rows, as the card counts), then
-  · and in `warning` with a triangle M 项需处理 while any is blocked; it goes to 概览 and lights
-  正在生效. Then, from xl, Ctrl K 搜索设置 · and the page shortcuts, which give way first with an
-  ellipsis, so the readout stays whole at the 1000px minimum in either language.
+- **The status bar's readout.** Right of the connection, while anything is in effect or needs
+  attention: a 20px quiet button, an 11px Zap and N 项生效, then · and in `warning` with a triangle M
+  项需处理, counted by the same two functions as the summary, so the two never disagree;
+  a click opens the search as the summary does, and its tooltip is 查看开着的功能和需要处理的设置. Then,
+  from xl, Ctrl K 搜索设置 · and the page shortcuts, which give way first with an ellipsis, so the
+  readout stays whole at the 1000px minimum in either language.
 
 ### Onboarding
 
@@ -677,7 +710,7 @@ record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothin
   older versions may have features. The page: the picture (552 × 311, a 2× WebP, radius 10, hairline,
   on `inset`), the title in 16px semibold with a Badge (accent 新功能, warning 实验, neutral with the
   version for an older version's page), the sentence in 13px `fg-muted`, then 去看看 → (accent, small)
-  and where it goes in 12px `fg-subtle` (`设置 › 通用 › 对局详情快捷键`). 其他改进 lists up to three under an
+  and where it goes in 12px `fg-subtle` (`对局 › 对局详情 › 对局详情快捷键`). 其他改进 lists up to three under an
   eyebrow, each a glyph, a 14px title, a sentence and an outline 去看看 → where it has a place. The
   footer: 完整更新说明 (ghost, opens the release page) and `以后可在 设置 › 关于 › 新功能介绍 再看` on the
   left, 上一个 (outline) and 下一个 (primary, the first focus; 完成 on the last page) on the right; ← →
@@ -742,4 +775,4 @@ honours `prefers-reduced-motion` and the in-app 减少动态 setting.
 - Champion and rank imagery comes from the connected client; with no client the window shows
   initials and tier names. From the internet come what augments do (ARAM.GG, a third-party host)
   and the build panel's statistics (Tencent's League app, OP.GG, ARAM.GG), each switchable in
-  设置 › 通用; both can lag a patch, and some augment values arrive as `?`.
+  自动化 › 配装推荐; both can lag a patch, and some augment values arrive as `?`.

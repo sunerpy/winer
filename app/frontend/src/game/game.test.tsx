@@ -977,7 +977,7 @@ describe("the team board's picks, mastery and ranked records", () => {
     expect(row("di").queryByText(/WeGame/), "the source off: nothing").toBeNull();
     expect(row("ed").getByText("WeGame 生涯 —")).toHaveAttribute(
       "title",
-      "WeGame 生涯：登录已失效，在 设置 › 实验功能 重新登录",
+      "WeGame 生涯：登录已失效，在本页下方重新登录",
     );
   });
 

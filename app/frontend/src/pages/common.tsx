@@ -27,16 +27,23 @@ export function useRelaunch() {
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
 }
 
-/** Where typing into the game is switched on (自动化 › 战力喊话 and the Comebacks page), while winer
- *  runs without administrator rights: a game started from WeGame has them, and Windows drops the
- *  keys of a program with fewer, so nothing would reach it; with the restart that fixes it. Match
- *  details' shortcut says its own `message`: such a game's keys never reach winer either. */
-export function GameRightsNote({ message = "elevation.gameNote" }: { message?: MessageKey }) {
+/** Where typing into the game is switched on (自动化 › 战力喊话 and the Quick chat page), while
+ *  winer runs without administrator rights: a game started from WeGame has them, and Windows drops
+ *  the keys of a program with fewer, so nothing would reach it; with the restart that fixes it.
+ *  Nothing while the feature it is for is off (`on`). Match details' shortcut says its own
+ *  `message`: such a game's keys never reach winer either. */
+export function GameRightsNote({
+  message = "elevation.gameNote",
+  on = true,
+}: {
+  message?: MessageKey;
+  on?: boolean;
+}) {
   const t = useT();
   const store = useStore();
   const relaunch = useRelaunch();
-  const info = useAsync(() => store.backend.call("get_app_info"), []);
-  if (info.data?.elevated !== false) return null;
+  const info = useAsync(() => store.backend.call("get_app_info"), [], on);
+  if (!on || info.data?.elevated !== false) return null;
   return (
     <div
       role="note"

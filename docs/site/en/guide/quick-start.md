@@ -3,8 +3,10 @@
 ## 1. Start winer and connect
 
 Sign in to the League client first, then open winer. The status bar at the bottom of the window
-shows **Connected** and the region, and the overview shows your summoner, rank and recent form,
-under them **In effect** and **Activity**, then the **Abilities** card: a radar of each mode and role against winer's own sample of the
+shows **Connected** and the region, and the overview shows your summoner, rank and recent form. Its
+first line says how many features are in effect and how many need attention, a click away from which
+ones (see [What is in effect](/en/guide/automation#what-is-in-effect)); under the summoner and recent
+form is **Activity**, then the **Abilities** card: a radar of each mode and role against winer's own sample of the
 same mode and role (Tencent shards; see [How rating works](/en/rating#the-ability-card)).
 
 The Tencent client is started with administrator rights by WeGame, and a program without them cannot

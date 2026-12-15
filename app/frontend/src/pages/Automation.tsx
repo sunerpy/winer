@@ -32,9 +32,10 @@ import {
   Toggle,
   toast,
 } from "../ui";
+import { BuildsPanel } from "./automation/BuildSettings";
 import { ItemSetsPanel, LoadoutPanel } from "./automation/LoadoutRules";
 import { GameRightsNote, PageBody } from "./common";
-import { RelatedLine } from "./related";
+import { AttentionLine, RelatedLine, useAttention } from "./related";
 import { CalloutHotkeyRow } from "./settings/HotkeyRow";
 
 const WISHLIST_LIMIT = 20;
@@ -73,7 +74,8 @@ const DEFAULT_ALLY: Record<CalloutStyle, Record<"zh-CN" | "en", string>> = {
 };
 const GAME_TEAMS: readonly GameTeams[] = ["enemies", "allies", "both"];
 
-/** Where a rule acts: one switch per kind of game it can act in at all. */
+/** Where a rule acts: one switch per kind of game it can act in at all. With none chosen, its help
+ *  says the rule never acts, in the warning tone while the rule is on. */
 function ScopeRow({
   rule,
   scopes,
@@ -88,13 +90,21 @@ function ScopeRow({
 }) {
   const t = useT();
   const modes = scopes[rule];
-  const help = everywhere(rule, modes)
-    ? t("auto.scopeEverywhere")
-    : modes.length === 0
-      ? t("auto.scopeNone")
-      : t("auto.scopeSome");
+  const id = `automation.${rule}.modes` as const;
+  const warned = useAttention(id).length > 0;
+  const help = everywhere(rule, modes) ? (
+    t("auto.scopeEverywhere")
+  ) : modes.length === 0 ? (
+    warned ? (
+      <AttentionLine id={id} className="mt-0" />
+    ) : (
+      t("auto.scopeNone")
+    )
+  ) : (
+    t("auto.scopeSome")
+  );
   return (
-    <Row label={t("auto.scope")} help={help} setting={`automation.${rule}.modes`}>
+    <Row label={t("auto.scope")} help={help} setting={id}>
       <div role="group" aria-label={t("auto.scope")} className="flex flex-wrap justify-end gap-1">
         {APPLICABLE[rule].map((mode) => {
           const on = modes.includes(mode);
@@ -234,6 +244,7 @@ function GameCallout({
               {t("callout.inGameRisk")}
             </span>
             <RelatedLine lead="related.comebackInGame" target="comeback.inGame" className="mt-1" />
+            <AttentionLine id="automation.callout.inGame" />
           </>
         }
       >
@@ -243,7 +254,7 @@ function GameCallout({
           label={t("callout.inGame")}
         />
       </Row>
-      <GameRightsNote />
+      <GameRightsNote on={rule.inGame} />
       <Row
         setting="automation.callout.gameTeams"
         label={t("callout.gameTeams")}
@@ -481,6 +492,45 @@ function CalloutPanel({
   );
 }
 
+/** 备选席 › 在客户端里点换: winer swapping for the bench champion clicked in the client, through
+ *  客户端增强 (a switch of its plugin's), whatever modes the wishlist acts in. */
+function BenchClick() {
+  const t = useT();
+  const store = useStore();
+  const on = useSettings().plugin.benchNoCooldown;
+  return (
+    <section aria-labelledby="bench-client" className="mt-3 border-t border-border pt-3">
+      <h3 id="bench-client" className="eyebrow">
+        {t("auto.benchClient")}
+      </h3>
+      <Row
+        setting="plugin.benchNoCooldown"
+        label={t("plugin.benchNoCooldown")}
+        help={
+          <>
+            {t("plugin.benchNoCooldownHint")}
+            <span className="mt-1 block">{t("auto.benchClientHint")}</span>
+            <AttentionLine id="plugin.benchNoCooldown" />
+          </>
+        }
+      >
+        <Toggle
+          checked={on}
+          onChange={(benchNoCooldown) =>
+            void store
+              .updateSettings((settings) => ({
+                ...settings,
+                plugin: { ...settings.plugin, benchNoCooldown },
+              }))
+              .catch((error: unknown) => toast(errorMessage(error), "danger"))
+          }
+          label={t("plugin.benchNoCooldown")}
+        />
+      </Row>
+    </section>
+  );
+}
+
 export function AutomationPage() {
   const t = useT();
   const store = useStore();
@@ -628,6 +678,7 @@ export function AutomationPage() {
             />
           </Row>
           <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.pick.champions">
+            <AttentionLine id="automation.pick.champions" className="mb-2" />
             <ChampionPoolEditor
               label={t("auto.pool")}
               pool={automation.pick.champions}
@@ -652,6 +703,7 @@ export function AutomationPage() {
           </Row>
           {scope("ban")}
           <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.ban.champions">
+            <AttentionLine id="automation.ban.champions" className="mb-2" />
             <ChampionPoolEditor
               label={t("auto.pool")}
               pool={automation.ban.champions}
@@ -662,6 +714,9 @@ export function AutomationPage() {
           </Card>
         </Panel>
       )}
+
+      {/* Display alone, for every mode: shown whatever the page looks at. */}
+      <BuildsPanel />
 
       {shown("loadout") && (
         <LoadoutPanel
@@ -705,6 +760,7 @@ export function AutomationPage() {
           </Row>
           {scope("bench")}
           <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.bench.champions">
+            <AttentionLine id="automation.bench.champions" className="mb-2" />
             <ChampionList
               list={automation.bench.champions}
               limit={WISHLIST_LIMIT}
@@ -717,11 +773,7 @@ export function AutomationPage() {
               }
             />
           </Card>
-          <RelatedLine
-            lead="related.benchClient"
-            target="plugin.benchNoCooldown"
-            className="mt-3 border-t border-border pt-2.5"
-          />
+          <BenchClick />
         </Panel>
       )}
     </PageBody>

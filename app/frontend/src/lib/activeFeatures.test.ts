@@ -1,4 +1,5 @@
-// 正在生效's judgement: which features are on, which need attention and why, and what fixes them.
+// The judgement of what winer does on its own: which features are on, which need attention and
+// why, what fixes them, and what the summary and the status bar count.
 import type { HotkeyStatus, PluginStatus, Settings } from "@winer/shared";
 import { describe, expect, it } from "vitest";
 
@@ -8,6 +9,8 @@ import {
   inEffect,
   inEffectRows,
   needingAttention,
+  pluginFeaturesOn,
+  working,
 } from "./activeFeatures";
 import { DEFAULT_SETTINGS } from "./demo";
 import { translate } from "./i18n";
@@ -55,7 +58,7 @@ function facts(settings: Settings, more: Partial<Facts> = {}): Facts {
 const judge = (input: Facts) => activeFeatures(input, zh);
 const byKey = (input: Facts, key: string) => judge(input).find((feature) => feature.key === key);
 
-describe("正在生效", () => {
+describe("what winer does on its own", () => {
   it("lists nothing while nothing is on", () => {
     expect(inEffect(judge(facts(quiet())))).toEqual([]);
   });
@@ -264,5 +267,74 @@ describe("正在生效", () => {
     // A fresh install's shortcut and online features alone count none.
     settings.automation.accept.enabled = false;
     expect(inEffectRows(judge(facts(settings)))).toEqual([]);
+  });
+
+  it("counts as in effect only what nothing keeps from working: a blocked one needs attention instead", () => {
+    const settings = quiet();
+    settings.automation.accept.enabled = true;
+    settings.automation.pick.enabled = true;
+    settings.automation.pick.champions = {
+      any: [],
+      top: [],
+      jungle: [],
+      middle: [],
+      bottom: [],
+      utility: [],
+    };
+    settings.automation.loadout = { applyMine: false, recommended: true };
+    settings.plugin.teamPanel = true;
+    const features = judge(facts(settings));
+    expect(working(features).map((feature) => feature.key)).toEqual(["automation.accept"]);
+    expect(needingAttention(features).map((feature) => feature.key)).toEqual([
+      "automation.pick",
+      "automation.loadout.recommended",
+      "plugin.features",
+    ]);
+    // Together: everything on, each once.
+    expect(working(features).length + needingAttention(features).length).toBe(
+      inEffectRows(features).length,
+    );
+    // A refused shortcut needs attention without being a row in effect.
+    settings.general.hotkey = "Alt+Backquote";
+    const slot = { shortcut: null, active: false, error: null };
+    const refused = judge(
+      facts(settings, {
+        hotkeys: {
+          shortcut: "Alt+Backquote",
+          active: false,
+          suspended: false,
+          error: "taken",
+          callout: slot,
+          comeback: slot,
+          comebackAll: slot,
+          phrase: slot,
+          messages: [],
+          postGame: slot,
+        },
+      }),
+    );
+    expect(working(refused)).toHaveLength(1);
+    expect(needingAttention(refused).map((feature) => feature.key)).toContain("general.hotkey");
+  });
+
+  it("counts the in-client features switched on, leaving out those another page holds", () => {
+    const settings = quiet();
+    settings.plugin.teamPanel = true;
+    settings.plugin.benchNoCooldown = true;
+    settings.plugin.lobbyPanel = true;
+    expect(pluginFeaturesOn(settings.plugin).map(({ key }) => key)).toEqual([
+      "teamPanel",
+      "benchNoCooldown",
+      "lobbyPanel",
+    ]);
+    // 客户端增强's own panel: the bench's click is set on 自动化 › 备选席.
+    expect(
+      pluginFeaturesOn(settings.plugin, { except: ["benchNoCooldown"] }).map(({ key }) => key),
+    ).toEqual(["teamPanel", "lobbyPanel"]);
+    // The judgement itself still counts every one of them.
+    expect(byKey(facts(settings), "plugin.features")?.block?.reason.params).toEqual({ n: 3 });
+    settings.plugin.teamPanel = false;
+    settings.plugin.lobbyPanel = false;
+    expect(pluginFeaturesOn(settings.plugin, { except: ["benchNoCooldown"] })).toEqual([]);
   });
 });

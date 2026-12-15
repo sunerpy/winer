@@ -78,8 +78,9 @@ has already asked for those rights to connect to it, so the activation asks noth
     it ("Last 44 ARAM: 8 games · 5W 3L"); under 5 it shows the count ("1 game", over "Last 44
     ARAM: only 1 · 0W 1L"); with none, "Last 44 ARAM: none".
   - **Mastery**: level, points and when they last played the champion.
-- **Bench clicks at any time in the client**: in ARAM, a click on a bench champion in the client swaps it
-  in; while it is still on its cooldown, winer keeps trying until it comes free.
+- **Bench clicks**: in ARAM, a click on a bench champion in the client swaps it in; while it is
+  still on its cooldown, winer keeps trying until it comes free. Its switch, **Bench clicks at any
+  time in the client**, is in [Automation › Bench](/en/guide/automation#bench), beside the wishlist.
 - **Friends' games in the friends list**: in the client's friends list on the right, a friend in a
   game gets a line under their name with the mode and how long the game has run, counted by the
   second; friends in one game or one party carry a stripe of the same colour on the left.
@@ -135,7 +136,8 @@ has already asked for those rights to connect to it, so the activation asks noth
   news and events on the client's home page. **Show for now** on the note brings them back until the
   client restarts; with the option off, the home page shows as usual.
 
-Each has its own switch under **In-client › In-client features** and takes effect at once.
+Each but the bench clicks (switched in **Automation › Bench**) has its own switch under
+**In-client › In-client features** and takes effect at once.
 
 ## The plugin needs winer running
 
@@ -147,4 +149,6 @@ usual.
 
 Choose **Turn off the in-client features** on the **In-client** page: winer removes the plugin and
 the `version.dll` link it created (a Pengu Loader of your own stays as it is), from the client's
-next start. **Turn on the in-client features** brings it back.
+next start. **Turn on the in-client features** brings it back. While it is off, the **In-client
+features** panel says at its top that the ones switched on below do nothing, with **Turn on the
+in-client features** right there; the bench-click row on the Automation page says so too.

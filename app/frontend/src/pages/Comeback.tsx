@@ -289,13 +289,16 @@ function LinesPanel() {
 }
 
 /** 随机语句的快捷键: the team's shortcut and the all chat's, each with what the system made of it;
- *  and a warning while there is nothing for them to send. */
+ *  and, while one of them is set, a warning that there is nothing for them to send (as
+ *  `active.block.noLines` judges it, read from the settings: a shortcut the system refused says
+ *  so on its row, and there is still nothing to send). */
 function ShortcutsPanel() {
   const t = useT();
-  const { lines, library } = useSettings().comeback;
+  const { hotkey, allHotkey, lines, library } = useSettings().comeback;
+  const nothing = (hotkey !== null || allHotkey !== null) && lines.length === 0 && !library.enabled;
   return (
     <Panel eyebrow={t("comeback.shortcuts")} className="col-span-12">
-      {lines.length === 0 && !library.enabled && (
+      {nothing && (
         <p className="flex items-start gap-1.5 pb-2 text-[12px] leading-4 text-warning">
           <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
           {t("comeback.noLinesYet")}
@@ -340,7 +343,7 @@ function GamePanel() {
           label={t("comeback.inGame")}
         />
       </Row>
-      <GameRightsNote />
+      <GameRightsNote on={inGame} />
     </Panel>
   );
 }

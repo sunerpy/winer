@@ -70,7 +70,7 @@ describe("diagnostics", () => {
         "✗ 客户端接口 · 客户端缺少以下 winer 用到的接口",
         "    PATCH /lol-champ-select/v1/session/actions/{id}",
         "    POST /riotclient/ux-show",
-        "– OP.GG · 设置里没有用到，未检查",
+        "– OP.GG · 配装推荐里没有用到，未检查",
         "! 更新 · 最近一次检查更新失败",
       ].join("\n"),
     );

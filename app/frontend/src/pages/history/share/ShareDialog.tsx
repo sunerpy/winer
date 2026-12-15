@@ -44,7 +44,7 @@ export type ShareKind = "match" | "board" | "record" | "picked";
 
 export interface ShareDialogProps {
   /** What the dialog shares, `null` while it is closed: the selected game ("match" and "board"
-   *  alike, on the card 设置 › 通用 › 分享图 names), the recent record, or the picked games. */
+   *  alike, on the card 战绩 › 更多 › 分享图 names), the recent record, or the picked games. */
   kind: ShareKind | null;
   onClose: () => void;
   /** Whose history: the cards read this player's line. */
@@ -167,7 +167,7 @@ function OpenShare({
     snapshot.connection.status === "connected" ? snapshot.connection.platformId : "",
   );
   const viewer = me ?? store.history.viewer ?? "";
-  // Back to the defaults (设置 › 通用 › 分享图) each time the dialog opens, its switches changing
+  // Back to the defaults (战绩 › 更多 › 分享图) each time the dialog opens, its switches changing
   // this share only: a name shown once for a friend never rides along afterwards.
   const defaults = settings.history.share;
   const [showMine, setShowMine] = useState(isMe ? defaults.ownName : defaults.otherNames);

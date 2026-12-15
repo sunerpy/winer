@@ -1,6 +1,6 @@
 // A jump's light: once the page or the settings section it opened is drawn, the element marked
 // `data-spot="<name>"` (新功能介绍's 去看看) or `data-setting="<id>"` (a setting reached from the
-// activity feed, a toast, 正在生效 or the search) scrolls into view and wears the accent ring
+// activity feed, a toast, a row's own link or the search) scrolls into view and wears the accent ring
 // (`app.css`). A setting's jump also takes the focus to the row's control without changing it. A
 // target that is not drawn (the overview's ability card without a client) leaves the page as it
 // is; a setting's jump then lands on the first of its fallbacks that is (a parent row).
@@ -30,7 +30,7 @@ function find(spot: string): HTMLElement | null {
 
 /** The control a lit row hands the focus to: the element itself where it is one, else the first
  *  control inside it that Tab reaches, leaving out the links its help holds to other rows (相关
- *  and what the row keeps from working). */
+ *  and what keeps a feature from working). */
 function controlOf(element: HTMLElement): HTMLElement | null {
   if (element.matches(CONTROLS) && element.tabIndex >= 0) return element;
   return (
@@ -38,7 +38,7 @@ function controlOf(element: HTMLElement): HTMLElement | null {
       (control) =>
         control.tabIndex >= 0 &&
         !control.hasAttribute("disabled") &&
-        !control.closest("[data-related], [data-blocks]"),
+        !control.closest("[data-related], [data-attention]"),
     ) ?? null
   );
 }

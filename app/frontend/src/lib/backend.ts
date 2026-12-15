@@ -199,7 +199,7 @@ export interface Commands {
   clear_loadouts: Command<undefined, LoadoutSummary>;
   clear_loadout_presets: Command<undefined, LoadoutSummary>;
   loadout_action: Command<{ target: LoadoutTarget; action: LoadoutAction }, LoadoutDone>;
-  // 设置 › 我的方案: the user's setups one by one; each change answers with the whole list.
+  // 我的方案 (自动化 › 符文与召唤师技能 › 管理): the user's setups one by one; each change answers with the whole list.
   list_loadout_presets: Command<undefined, SavedSetup[]>;
   delete_loadout_preset: Command<{ key: PresetKey }, SavedSetup[]>;
   copy_loadout_preset: Command<{ from: PresetKey; to: PresetKey }, SavedSetup[]>;
@@ -240,7 +240,7 @@ export interface Commands {
   get_chat_apps: Command<undefined, ChatApp[]>;
   /** Brings a running chat app's window to the front; never starts a program. */
   focus_chat_app: Command<{ app: ChatApp }, ChatFocus>;
-  // The experimental WeGame source (设置 › 实验功能).
+  // The experimental WeGame source (对局 › WeGame 生涯数据).
   /** Brings up WeGame's own page in winer's login window; it hides once the login is confirmed. */
   wegame_login: Command<undefined, null>;
   /** Stops the source's requests and deletes the window's login data. Answers whether it is gone:

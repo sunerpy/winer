@@ -1,0 +1,220 @@
+// The Live page's own settings, under the board and outside the connection check, so they can be
+// changed (and jumped to) with no client: 对局详情, both teams above the game while its shortcut is
+// held, and WeGame 生涯数据, the experimental career numbers beside each player's champion.
+import type { Settings, WegameStatus } from "@winer/shared";
+import { LogIn, LogOut, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+
+import { errorMessage } from "../../lib/backend";
+import { type Translate, useLanguage, useT } from "../../lib/i18n";
+import { useLive, useSettings, useStore } from "../../lib/store";
+import { Badge, Button, Lamp, type LampTone, Panel, Row, Toggle, toast } from "../../ui";
+import { DetailsHotkeyRows } from "../settings/HotkeyRow";
+
+function useSave() {
+  const store = useStore();
+  return (change: (settings: Settings) => Settings) =>
+    void store
+      .updateSettings(change)
+      .catch((error: unknown) => toast(errorMessage(error), "danger"));
+}
+
+/** 对局 › 对局详情: its shortcut, how it shows the panel once one is set, and the rights a game
+ *  started from WeGame needs for it. */
+export function DetailsPanel() {
+  const t = useT();
+  return (
+    <Panel eyebrow={t("details.title")}>
+      <DetailsHotkeyRows />
+    </Panel>
+  );
+}
+
+/** The WeGame login as the core says it is: its words, its lamp, and what can be done from it.
+ *  `null` with the feature on is the moment before the core has looked. */
+function wegameStatus(
+  status: WegameStatus | null,
+  t: Translate,
+  language: string,
+): { label: string; hint: string; tone: LampTone; logIn: boolean; logOut: boolean } {
+  if (!status)
+    return {
+      label: t("wegame.status.starting"),
+      hint: t("wegame.statusHint.starting"),
+      tone: "idle",
+      logIn: false,
+      logOut: false,
+    };
+  switch (status.state) {
+    case "loggedOut":
+      return {
+        label: t("wegame.status.loggedOut"),
+        hint: t("wegame.statusHint.loggedOut"),
+        tone: "off",
+        logIn: true,
+        logOut: false,
+      };
+    case "loggedIn":
+      return {
+        label: t("wegame.status.loggedIn"),
+        hint: t("wegame.statusHint.loggedIn"),
+        tone: "ok",
+        logIn: false,
+        logOut: true,
+      };
+    case "expired":
+      return {
+        label: t("wegame.status.expired"),
+        hint: t("wegame.statusHint.expired"),
+        tone: "warn",
+        logIn: true,
+        logOut: true,
+      };
+    case "paused": {
+      const time = new Date(status.until).toLocaleTimeString(language, {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return {
+        label: t("wegame.status.paused", { time }),
+        hint: t("wegame.statusHint.paused"),
+        tone: "warn",
+        logIn: false,
+        logOut: true,
+      };
+    }
+    case "incompatible":
+      return {
+        label: t("wegame.status.incompatible"),
+        hint: t("wegame.statusHint.incompatible"),
+        tone: "danger",
+        logIn: false,
+        logOut: true,
+      };
+  }
+}
+
+/** 对局 › WeGame 生涯数据, experimental: what it shows and what it risks (the plan's words, which the
+ *  owner may change); the switch, on only once the risk is confirmed; then the login's status,
+ *  登录 WeGame (or 重新登录) and 退出登录. Turning it off logs out first and says whether the login's
+ *  data is gone. */
+export function WegamePanel() {
+  const t = useT();
+  const language = useLanguage();
+  const store = useStore();
+  const save = useSave();
+  const on = useSettings().experimental.wegame;
+  const status = useLive((snapshot) => snapshot.wegame);
+  const [confirming, setConfirming] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const setOn = (wegame: boolean) =>
+    save((settings) => ({ ...settings, experimental: { ...settings.experimental, wegame } }));
+  const run = async (busy: (on: boolean) => void, work: () => Promise<void>) => {
+    busy(true);
+    try {
+      await work();
+    } catch (error) {
+      toast(errorMessage(error), "danger");
+    } finally {
+      busy(false);
+    }
+  };
+  const logOut = async () => {
+    const removed = await store.backend.call("wegame_logout");
+    toast(t(removed ? "wegame.loggedOutRemoved" : "wegame.loggedOutHeld"), removed ? "ok" : "info");
+  };
+  const turn = (next: boolean) => {
+    if (next) setConfirming(true);
+    else if (confirming) setConfirming(false);
+    else
+      void run(setLoggingOut, async () => {
+        try {
+          await logOut();
+        } finally {
+          setOn(false);
+        }
+      });
+  };
+  const shown = wegameStatus(status, t, language);
+  return (
+    <Panel
+      eyebrow={t("wegame.title")}
+      right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
+    >
+      <div className="flex flex-col gap-1.5 border-b border-border pb-3 text-[12px] leading-5 text-fg-muted">
+        <p>{t("wegame.about")}</p>
+        <p className="flex items-start gap-1.5 text-warning">
+          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
+          <span>{t("wegame.risk")}</span>
+        </p>
+      </div>
+      <Row
+        label={t("wegame.title")}
+        help={t("wegame.switchHint")}
+        spot="experimental.wegame"
+        setting="experimental.wegame"
+      >
+        <Toggle
+          checked={on || confirming}
+          disabled={loggingOut}
+          onChange={turn}
+          label={t("wegame.title")}
+        />
+      </Row>
+      {confirming && !on && (
+        <div className="flex flex-col gap-2.5 border-b border-border py-3">
+          <p className="text-[12.5px] leading-5 text-fg">{t("wegame.confirmText")}</p>
+          <span className="flex gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setConfirming(false);
+                setOn(true);
+              }}
+            >
+              {t("wegame.confirm")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              {t("common.cancel")}
+            </Button>
+          </span>
+        </div>
+      )}
+      {on && (
+        <Row label={t("wegame.status")} help={shown.hint} group>
+          <span className="flex items-center gap-2 text-[12.5px] text-fg">
+            <Lamp tone={shown.tone} size={6} />
+            {shown.label}
+          </span>
+          {shown.logIn && (
+            <Button
+              size="sm"
+              icon={LogIn}
+              loading={loggingIn}
+              onClick={() =>
+                void run(setLoggingIn, async () => {
+                  await store.backend.call("wegame_login");
+                })
+              }
+            >
+              {status?.state === "expired" ? t("wegame.relogin") : t("wegame.login")}
+            </Button>
+          )}
+          {shown.logOut && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={LogOut}
+              loading={loggingOut}
+              onClick={() => void run(setLoggingOut, logOut)}
+            >
+              {t("wegame.logout")}
+            </Button>
+          )}
+        </Row>
+      )}
+    </Panel>
+  );
+}

@@ -1,9 +1,11 @@
 // Finding settings, in the whole window against the demo client: every registered setting marked
-// on its page (and every mark registered), the Ctrl K search, the jump and its light, the links in
-// the activity feed and the toasts, 正在生效 and the status bar's readout.
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// on its page (and every mark registered), the Ctrl K search, the jump and its light (战绩 › 更多's
+// popover opened for its rows), the links in the activity feed and the toasts, the overview's
+// summary and the status bar's readout, and the lines on a row that say what keeps a feature from
+// working.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { Event, NoticeKind, PluginStatus, Settings } from "@winer/shared";
 
@@ -40,7 +42,12 @@ async function demo(change: (settings: Settings) => Settings = (settings) => set
     act(async () => {
       handlers.forEach((handler) => handler({ type: "settings", data: settings }));
     });
-  return { backend, base, notice, changed };
+  /** A lobby member clicked in the client: the shell opens that player's history. */
+  const openHistory = (puuid: string) =>
+    act(async () => {
+      handlers.forEach((handler) => handler({ type: "openHistory", data: { puuid } }));
+    });
+  return { backend, base, notice, changed, openHistory };
 }
 
 async function renderApp(backend: Backend) {
@@ -100,7 +107,13 @@ describe("the settings registry on the pages", () => {
       collect();
     };
 
-    await page(zhCN["nav.automation"], ["action.deleteLegacy", "automation.callout.delayMs"]);
+    await page(zhCN["nav.live"], ["general.detailsMode", "experimental.wegame"]);
+    await page(zhCN["nav.automation"], [
+      "action.deleteLegacy",
+      "automation.callout.delayMs",
+      "general.builds",
+      "plugin.benchNoCooldown",
+    ]);
     await page(zhCN["nav.tools"], ["tools.presence.mobileMessage", "action.backup"]);
     await page(zhCN["nav.plugin"], ["plugin.auto", "plugin.loaderDir"]);
     await page(zhCN["nav.comeback"], ["comeback.library.level", "comeback.messages.hotkey"]);
@@ -108,21 +121,28 @@ describe("the settings registry on the pages", () => {
     await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
     await waitFor(() => expect(setting("comeback.trade.thanks")).not.toBeNull());
     collect();
-    await page(zhCN["nav.history"], ["history.hideCustom"]);
+    // 战绩 › 更多's rows are in its popover: each marks its own row once it is open.
+    await page(zhCN["nav.history"], []);
+    await user.click(await screen.findByRole("button", { name: zhCN["history.filter.moreLabel"] }));
+    for (const id of [
+      "history.hideCustom",
+      "general.share.ownName",
+      "general.share.otherNames",
+      "general.share.card",
+    ])
+      await waitFor(() => expect(setting(id), id).not.toBeNull());
+    collect();
+    await user.keyboard("{Escape}");
 
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });
     for (const section of [
       "settings.appearance",
       "settings.general",
-      "settings.setups",
       "settings.rating",
-      "settings.experimental",
       "settings.about",
     ] as const) {
       await user.click(within(dialog).getByRole("tab", { name: zhCN[section] }));
-      if (section === "settings.general")
-        await waitFor(() => expect(setting("general.detailsMode")).not.toBeNull());
       if (section === "settings.rating")
         await waitFor(() => expect(setting("rating.customTiers")).not.toBeNull());
       collect();
@@ -134,7 +154,7 @@ describe("the settings registry on the pages", () => {
 });
 
 describe("the settings search (Ctrl K)", () => {
-  it("opens and closes with Ctrl K and Esc, and starts with what happened and what needs attention", async () => {
+  it("opens and closes with Ctrl K and Esc, and starts with what needs attention, what is in effect, what goes online and what happened", async () => {
     const { backend, notice } = await demo((settings) => ({
       ...settings,
       builds: { ...settings.builds, enabled: false },
@@ -145,6 +165,16 @@ describe("the settings search (Ctrl K)", () => {
     const box = await search(user, "");
     const dialog = screen.getByRole("dialog", { name: zhCN["search.open"] });
     expect(box).toHaveFocus();
+    expect(
+      within(dialog)
+        .getAllByRole("group")
+        .map((group) => group.getAttribute("aria-label")),
+    ).toEqual([
+      zhCN["search.attention"],
+      zhCN["search.active"],
+      zhCN["search.network"],
+      zhCN["search.recent"],
+    ]);
     const recent = within(dialog).getByRole("group", { name: zhCN["search.recent"] });
     expect(
       within(recent).getByRole("option", {
@@ -154,6 +184,7 @@ describe("the settings search (Ctrl K)", () => {
     const attention = within(dialog).getByRole("group", { name: zhCN["search.attention"] });
     const fix = within(attention).getByRole("option", { name: /^配装推荐/ });
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
+    expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
       within(dialog).getByText(translate("zh-CN", "search.total", { n: 106 })),
     ).toBeInTheDocument();
@@ -178,7 +209,7 @@ describe("the settings search (Ctrl K)", () => {
     const groups = within(dialog)
       .getAllByRole("group")
       .map((group) => group.getAttribute("aria-label"));
-    expect(groups).toEqual([zhCN["nav.automation"], zhCN["nav.plugin"], zhCN["nav.comeback"]]);
+    expect(groups).toEqual([zhCN["nav.automation"], zhCN["nav.comeback"]]);
     const first = within(dialog).getByRole("option", { name: /^自动换心愿英雄/ });
     expect(first).toHaveAttribute("aria-selected", "true");
     expect(first).toHaveTextContent("自动化 › 备选席");
@@ -186,12 +217,12 @@ describe("the settings search (Ctrl K)", () => {
     // Read-only: no switch in a result.
     expect(within(dialog).queryByRole("switch")).toBeNull();
 
-    // The wishlist (a synonym) is the page's second; then the next page's.
-    await user.keyboard("{ArrowDown}{ArrowDown}");
-    expect(
-      within(dialog).getByRole("option", { name: /^在客户端里随时点换备选席英雄/ }),
-    ).toHaveAttribute("aria-selected", "true");
-    await user.keyboard("{ArrowUp}{ArrowUp}{Enter}");
+    // The bench's other switch, on the same page's 备选席, is the second.
+    await user.keyboard("{ArrowDown}");
+    const click = within(dialog).getByRole("option", { name: /^在客户端里随时点换备选席英雄/ });
+    expect(click).toHaveAttribute("aria-selected", "true");
+    expect(click).toHaveTextContent("自动化 › 备选席 › 在客户端里点换");
+    await user.keyboard("{ArrowUp}{Enter}");
     expect(screen.queryByRole("dialog", { name: zhCN["search.open"] })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
     const row = await lit("automation.bench");
@@ -320,6 +351,19 @@ describe("the settings search (Ctrl K)", () => {
     );
   });
 
+  it("closes 我的方案's dialog for a jump to the page under it", async () => {
+    const { backend } = await demo();
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    const presets = setting("action.forgetSetups") as HTMLElement;
+    await user.click(within(presets).getByRole("button", { name: zhCN["loadout.presetsManage"] }));
+    expect(screen.getByRole("dialog", { name: zhCN["settings.setups"] })).toBeVisible();
+    await search(user, "自动接受对局");
+    await user.keyboard("{Enter}");
+    await lit("automation.accept");
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.setups"] })).toBeNull();
+  });
+
   it("lands on the parent row while the row is not drawn, and says why", async () => {
     const { backend } = await demo((settings) => ({
       ...settings,
@@ -367,14 +411,14 @@ describe("the settings search (Ctrl K)", () => {
   it("opens the dialog's section for one of its settings, and closes the dialog for a page's", async () => {
     const { backend } = await demo();
     const { user } = await renderApp(backend);
-    await search(user, "配装推荐");
+    await search(user, zhCN["settings.closeToTray"]);
     await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
     expect(within(dialog).getByRole("tab", { name: zhCN["settings.general"] })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await lit("general.builds");
+    await lit("general.closeToTray");
 
     // Over the open dialog: the rail's search, then a page's setting.
     await user.click(within(dialog).getByRole("button", { name: /搜索设置/ }));
@@ -393,8 +437,13 @@ describe("the settings search (Ctrl K)", () => {
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });
     const elsewhere = within(dialog).getByRole("navigation", { name: zhCN["search.elsewhere"] });
-    expect(within(elsewhere).getByRole("button", { name: /快捷喊话\s*19/ })).toBeInTheDocument();
-    await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*38/ }));
+    // In the sidebar's order: 对局 and 战绩 now hold settings of their own too.
+    expect(
+      within(elsewhere)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["对局3", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19"]);
+    await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*46/ }));
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
   });
@@ -477,111 +526,125 @@ describe("where a notice came from", () => {
   });
 });
 
-describe("正在生效 and the status bar", () => {
-  it("lists what is on with where it is set, says what blocks a feature, and fixes it in one click", async () => {
+describe("the overview's summary and the status bar", () => {
+  /** The overview's one line. */
+  const summary = () => document.querySelector<HTMLElement>('[data-spot="overview.summary"]');
+  /** The N of 「N 项生效」 in `text`, or 0 without one. */
+  const inEffect = (text: string | null | undefined) =>
+    Number(/(\d+) 项生效/.exec(text ?? "")?.[1] ?? 0);
+
+  it("counts what is in effect and what needs attention alike in both, and opens the search on the first to fix", async () => {
     const { backend } = await demo((settings) => ({
       ...settings,
       builds: { ...settings.builds, enabled: false },
       automation: { ...settings.automation, itemSets: true },
     }));
     const { user } = await renderApp(backend);
-    const card = (
-      await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] })
-    ).closest("div.rounded-10") as HTMLElement;
-    const accept = card.querySelector('[data-feature="automation.accept"]') as HTMLElement;
-    expect(accept).toHaveTextContent("自动接受对局等 1.5 秒 · 全部模式");
-    expect(within(accept).getByRole("button", { name: /^自动化 › 匹配成功/ })).toBeInTheDocument();
-    const itemSets = card.querySelector('[data-feature="automation.itemSets"]') as HTMLElement;
-    expect(
-      within(itemSets).getByRole("img", { name: zhCN["active.state.warn"] }),
-    ).toBeInTheDocument();
-    expect(itemSets).toHaveTextContent(zhCN["active.block.buildsOff"]);
-    // The status bar says the same, and goes back to this card.
-    expect(screen.getByRole("contentinfo")).toHaveTextContent(/\d+ 项生效·1 项需处理/);
+    await waitFor(() => expect(summary()).toHaveTextContent("1 项需处理"));
+    const line = summary() as HTMLElement;
+    expect(line).toHaveTextContent(/^\d+ 项生效·1 项需处理查看$/);
+    expect(within(line).queryByRole("switch"), "no switch on the overview").toBeNull();
+    const status = screen.getByRole("contentinfo");
+    expect(status).toHaveTextContent(/\d+ 项生效·1 项需处理/);
+    expect(inEffect(status.textContent)).toBe(inEffect(line.textContent));
+    expect(inEffect(line.textContent)).toBeGreaterThan(0);
 
-    await user.click(
-      within(itemSets).getByRole("button", { name: /^去打开 · 设置 › 通用 › 配装推荐/ }),
-    );
-    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    await user.click(line);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    const attention = within(dialog).getByRole("group", { name: zhCN["search.attention"] });
+    const first = within(attention).getAllByRole("option")[0] as HTMLElement;
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
+    // 正在生效 counts as the summary does: the blocked one is not among them.
+    const active = within(dialog).getByRole("group", { name: zhCN["search.active"] });
+    expect(within(active).getAllByRole("option")).toHaveLength(inEffect(line.textContent));
+    expect(within(active).queryByRole("option", { name: /^自动写入装备方案/ })).toBeNull();
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     const builds = await lit("general.builds");
     // The focus goes to the row's switch, not to the link in its help.
     await waitFor(() =>
       expect(within(builds).getByRole("switch", { name: zhCN["loadout.builds"] })).toHaveFocus(),
     );
-    // The switch that blocks it says so, linked back.
+    // Both rows say it: the switch that keeps it from working, and the row it keeps.
     expect(builds).toHaveTextContent(
-      translate("zh-CN", "deps.off", {
-        page: zhCN["nav.automation"],
-        feature: zhCN["loadout.itemSets"],
-      }),
+      translate("zh-CN", "deps.offWrites", { feature: zhCN["loadout.itemSets"] }),
     );
+    expect(
+      within(builds).getByRole("button", { name: /^自动化 › 装备方案 › 自动写入装备方案/ }),
+    ).toBeInTheDocument();
+    const itemSets = setting("automation.itemSets") as HTMLElement;
+    expect(itemSets).toHaveTextContent(zhCN["active.block.buildsOff"]);
+    expect(
+      within(itemSets).getByRole("button", { name: /^去打开 · 自动化 › 配装推荐/ }),
+    ).toHaveAttribute("title", "前往 自动化 › 配装推荐");
+    // The 清除 row's help no longer speaks of it.
+    expect(setting("action.clearItemSets")).toHaveTextContent(zhCN["loadout.itemSetsNote"]);
+
     await user.click(within(builds).getByRole("switch", { name: zhCN["loadout.builds"] }));
-    await waitFor(() => expect(builds).not.toHaveTextContent(zhCN["nav.automation"]));
-    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
-    await waitFor(() => expect(screen.getByRole("contentinfo")).not.toHaveTextContent("需处理"));
+    await waitFor(() => expect(status).not.toHaveTextContent("需处理"));
+    expect(itemSets.querySelector("[data-attention]")).toBeNull();
+    expect(builds.querySelector("[data-attention]")).toBeNull();
   });
 
-  it("keeps a row switched off on the overview until it is left, to switch it back", async () => {
+  it("opens the search on 正在生效 while nothing needs attention, each with its parameters, and what goes online beside it", async () => {
     const { backend } = await demo();
     const { user, nav } = await renderApp(backend);
-    await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] });
-    const row = () => document.querySelector('[data-feature="automation.accept"]') as HTMLElement;
-    await user.click(within(row()).getByRole("switch", { name: zhCN["auto.accept"] }));
-    await waitFor(() => expect(row()).toHaveTextContent(zhCN["active.offHere"]));
-    await user.click(within(row()).getByRole("switch", { name: zhCN["auto.accept"] }));
-    await waitFor(() => expect(row()).not.toHaveTextContent(zhCN["active.offHere"]));
-    await user.click(within(row()).getByRole("switch", { name: zhCN["auto.accept"] }));
-    await user.click(within(nav).getByRole("button", { name: zhCN["nav.live"] }));
-    await user.click(within(nav).getByRole("button", { name: zhCN["nav.overview"] }));
-    await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] });
-    expect(document.querySelector('[data-feature="automation.accept"]')).toBeNull();
+    await waitFor(() => expect(summary()).toHaveTextContent(/^\d+ 项生效查看$/));
+    const n = inEffect(summary()?.textContent);
+    await user.click(summary() as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    expect(within(dialog).queryByRole("group", { name: zhCN["search.attention"] })).toBeNull();
+    const active = within(dialog).getByRole("group", { name: zhCN["search.active"] });
+    expect(active).toHaveTextContent(`${zhCN["search.active"]}${n}`);
+    const accept = within(active).getByRole("option", { name: /^自动接受对局/ });
+    expect(accept).toHaveAttribute("aria-selected", "true");
+    expect(accept).toHaveTextContent("自动接受对局自动化 › 匹配成功等 1.5 秒 · 全部模式");
+    // Read-only, as every result.
+    expect(within(dialog).queryByRole("switch")).toBeNull();
+    // 联网: where what is on connects, not counted.
+    const online = within(dialog).getByRole("group", { name: zhCN["search.network"] });
+    expect(online).toHaveTextContent(zhCN["search.notCounted"]);
+    expect(within(online).getByRole("option", { name: /^自动检查更新/ })).toHaveTextContent(
+      "GitHub",
+    );
+    expect(within(online).getByRole("option", { name: /^配装推荐/ })).toHaveTextContent("OP.GG");
+    await user.keyboard("{Enter}");
+    await lit("automation.accept");
+
+    // The status bar's readout opens the same, from any page.
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    await user.click(await screen.findByRole("button", { name: /项生效/ }));
+    const again = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    expect(
+      within(within(again).getByRole("group", { name: zhCN["search.active"] })).getAllByRole(
+        "option",
+      )[0],
+    ).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
   });
 
-  it("says 已在这里关闭 only for a row switched off on the card itself", async () => {
-    const { backend, base, changed } = await demo();
-    const { user } = await renderApp(backend);
-    await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] });
-    const row = (key: string) => document.querySelector<HTMLElement>(`[data-feature="${key}"]`);
-    await waitFor(() => expect(row("automation.loadout")).not.toBeNull());
-    // 我的方案 off: the recommendation alone does nothing, and says so.
-    await user.click(
-      within(row("automation.loadout") as HTMLElement).getByRole("switch", {
-        name: zhCN["loadout.rule"],
-      }),
-    );
-    const recommended = await waitFor(() => {
-      const found = row("automation.loadout.recommended");
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    expect(recommended).toHaveTextContent(zhCN["active.block.applyMineOff"]);
-    expect(within(recommended).queryByRole("switch")).toBeNull();
-    // Back on: the recommendation is part of its row again, not a row switched off here.
-    await user.click(
-      within(row("automation.loadout") as HTMLElement).getByRole("switch", {
-        name: zhCN["loadout.rule"],
-      }),
-    );
-    await waitFor(() => expect(row("automation.loadout.recommended")).toBeNull());
-
-    // Switched off elsewhere (the tray, say): it goes. The window's own save lands first: the store
-    // holds back the core's word while one of its saves is on its way.
-    const settings = await waitFor(async () => {
-      const saved = await base.call("get_settings");
-      expect(saved.automation.loadout.applyMine).toBe(true);
-      return saved;
-    });
-    await changed({
+  it("lists a feature that something keeps from working under 需要处理 alone", async () => {
+    const { backend } = await demo((settings) => ({
       ...settings,
-      automation: {
-        ...settings.automation,
-        accept: { ...settings.automation.accept, enabled: false },
-      },
-    });
-    await waitFor(() => expect(row("automation.accept")).toBeNull());
+      automation: { ...settings.automation, loadout: { applyMine: false, recommended: true } },
+      plugin: { ...settings.plugin, auto: false },
+    }));
+    const { user } = await renderApp(backend);
+    await waitFor(() => expect(summary()).toHaveTextContent("2 项需处理"));
+    await user.click(summary() as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    const attention = within(dialog).getByRole("group", { name: zhCN["search.attention"] });
+    expect(attention).toHaveTextContent("没有我的方案时用推荐：自动应用我的方案关着，这项不会生效");
+    expect(attention).toHaveTextContent(translate("zh-CN", "active.block.pluginOff", { n: 6 }));
+    const active = within(dialog).getByRole("group", { name: zhCN["search.active"] });
+    expect(within(active).queryByRole("option", { name: /^没有我的方案时用推荐/ })).toBeNull();
+    expect(within(active).queryByRole("option", { name: /^客户端/ })).toBeNull();
   });
 
-  it("counts the rows in effect, not the shortcuts and online features, and offers 去配置 without any", async () => {
+  it("says nothing is on and goes to 自动化, counting no shortcut and no online feature", async () => {
     const { backend } = await demo((settings) => {
       const quiet = structuredClone(settings);
       quiet.automation.accept.enabled = false;
@@ -615,17 +678,10 @@ describe("正在生效 and the status bar", () => {
       return quiet;
     });
     const { user } = await renderApp(backend);
-    const card = (
-      await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] })
-    ).closest("div.rounded-10") as HTMLElement;
-    // The chips show, but nothing acts for the player: no count, no readout.
-    await waitFor(() =>
-      expect(card.querySelector('[data-feature="about.autoUpdate"]')).not.toBeNull(),
-    );
+    await waitFor(() => expect(summary()).toHaveTextContent(zhCN["summary.none"]));
+    expect(summary()).toHaveTextContent(zhCN["summary.goAutomation"]);
     expect(screen.getByRole("contentinfo")).not.toHaveTextContent("项生效");
-    expect(within(card).getByText(zhCN["active.noRows"])).toBeInTheDocument();
-    // 去配置 is the way to switch one on.
-    await user.click(within(card).getByRole("button", { name: zhCN["overview.configure"] }));
+    await user.click(summary() as HTMLElement);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
     await user.click(
       within(setting("automation.accept") as HTMLElement).getByRole("switch", {
@@ -633,6 +689,24 @@ describe("正在生效 and the status bar", () => {
       }),
     );
     await waitFor(() => expect(screen.getByRole("contentinfo")).toHaveTextContent("1 项生效"));
+  });
+
+  it("says what is on waits for the client while none is connected", async () => {
+    const { backend } = await demo();
+    const offline: Backend = {
+      ...backend,
+      call: (async (command: string, ...args: unknown[]) => {
+        const answer = await (backend.call as (c: string, ...a: unknown[]) => Promise<unknown>)(
+          command,
+          ...args,
+        );
+        return command === "get_snapshot"
+          ? { ...(answer as object), connection: { status: "searching" } }
+          : answer;
+      }) as Backend["call"],
+    };
+    await renderApp(offline);
+    await waitFor(() => expect(summary()).toHaveTextContent(/^\d+ 项已打开，连上客户端后生效/));
   });
 
   it("reads the plugin's state once for every reader, and again when the shell has set it up", async () => {
@@ -651,11 +725,9 @@ describe("正在生效 and the status bar", () => {
       },
     };
     const { user } = await renderApp(watched);
-    const card = (
-      await screen.findByRole("heading", { level: 2, name: zhCN["active.title"] })
-    ).closest("div.rounded-10") as HTMLElement;
-    await waitFor(() => expect(card).toHaveTextContent("已连接 2 个客户端页面"));
-    // The card, the status bar and the search share one read.
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(summary()).toHaveTextContent(/^\d+ 项生效查看$/));
+    // The summary, the status bar and the search share one read.
     await search(user, "");
     expect(reads).toHaveBeenCalledTimes(1);
     await user.keyboard("{Escape}");
@@ -668,43 +740,232 @@ describe("正在生效 and the status bar", () => {
         handler({ ...current, active: false, needsElevation: true, setupError: "denied" }),
       );
     });
-    expect(card.querySelector('[data-feature="plugin.auto"]')).toHaveTextContent(
-      zhCN["plugin.loaderNeedsAdmin"],
-    );
     expect(screen.getByRole("contentinfo")).toHaveTextContent("1 项需处理");
+    expect(summary()).toHaveTextContent("1 项需处理");
+    await search(user, "");
+    expect(
+      within(screen.getByRole("group", { name: zhCN["search.attention"] })).getByRole("option", {
+        name: /^启用客户端增强/,
+      }),
+    ).toHaveTextContent(zhCN["plugin.loaderNeedsAdmin"]);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what keeps a feature from working, said on its row", () => {
+  it("keeps the bench's two switches in one panel, and says on each side what 客户端增强 switched off keeps", async () => {
+    const { backend } = await demo((settings) => ({
+      ...settings,
+      plugin: { ...settings.plugin, auto: false },
+    }));
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    const bench = await waitFor(() => {
+      const found = setting("automation.bench");
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    const click = setting("plugin.benchNoCooldown") as HTMLElement;
+    const panel = bench.closest("div.rounded-10");
+    expect(click.closest("div.rounded-10"), "one panel for the bench").toBe(panel);
+    expect(panel?.querySelector("[data-related]"), "no 相关 line between them").toBeNull();
+    expect(
+      within(click).getByRole("switch", { name: zhCN["plugin.benchNoCooldown"] }),
+    ).toBeChecked();
+    expect(click).toHaveTextContent(zhCN["attention.pluginOff"]);
+    await user.click(
+      within(click).getByRole("button", { name: /^去打开 · 客户端增强 › 状态 › 启用客户端增强/ }),
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["plugin.title"]);
+    await lit("plugin.auto");
+    // 客户端增强's own panel counts its rows only: the bench's click is not one of them.
+    expect(setting("plugin.benchNoCooldown")).toBeNull();
+    const line = document.querySelector('[data-attention="plugin.features"]') as HTMLElement;
+    expect(line).toHaveTextContent(translate("zh-CN", "attention.pluginOffPanel", { n: 5 }));
+    expect(within(line).getByRole("button", { name: zhCN["plugin.enable"] })).toBeInTheDocument();
+    cleanup();
+
+    // The bench's click alone switched on: the panel has nothing of its own to say.
+    const alone = await demo((settings) => {
+      const plugin = { ...settings.plugin, auto: false };
+      for (const key of [
+        "teamPanel",
+        "friendStatus",
+        "lobbyPanel",
+        "historyInClient",
+        "loadoutPanel",
+        "hidePromotions",
+      ] as const)
+        plugin[key] = false;
+      return { ...settings, plugin: { ...plugin, benchNoCooldown: true } };
+    });
+    const again = await renderApp(alone.backend);
+    await again.user.click(within(again.nav).getByRole("button", { name: zhCN["nav.plugin"] }));
+    await waitFor(() => expect(setting("plugin.teamPanel")).not.toBeNull());
+    expect(document.querySelector('[data-attention="plugin.features"]')).toBeNull();
+    await again.user.click(within(again.nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    await waitFor(() =>
+      expect(setting("plugin.benchNoCooldown")).toHaveTextContent(zhCN["attention.pluginOff"]),
+    );
   });
 
-  it("goes back to 正在生效 from the status bar's readout, from any page", async () => {
+  it("says an empty champion order, no mode chosen and a missing shortcut where they are, while the rule is on", async () => {
+    /** Every lane of a champion order, empty. */
+    const empty = <T extends object>(pool: T): T =>
+      Object.fromEntries(Object.keys(pool).map((lane) => [lane, []])) as T;
+    const { backend } = await demo((settings) => ({
+      ...settings,
+      automation: {
+        ...settings.automation,
+        pick: {
+          ...settings.automation.pick,
+          enabled: true,
+          champions: empty(settings.automation.pick.champions),
+        },
+        ban: {
+          ...settings.automation.ban,
+          enabled: false,
+          champions: empty(settings.automation.ban.champions),
+        },
+        accept: { ...settings.automation.accept, enabled: true },
+        playAgain: false,
+        scopes: { ...settings.automation.scopes, accept: [], playAgain: [] },
+        callout: { ...settings.automation.callout, inGame: true, hotkey: null },
+      },
+    }));
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    const pool = await waitFor(() => {
+      const found = setting("automation.pick.champions");
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(pool).toHaveTextContent(
+      translate("zh-CN", "attention.noPickChampions", { feature: zhCN["auto.pick"] }),
+    );
+    // 自动禁用英雄 is off: its empty order is nobody's concern.
+    expect(setting("automation.ban.champions")?.querySelector("[data-attention]")).toBeNull();
+    // No mode: the warning tone while the rule is on, the plain help while it is off.
+    expect(setting("automation.accept.modes")?.querySelector("[data-attention]")).toHaveTextContent(
+      zhCN["auto.scopeNone"],
+    );
+    const playAgain = setting("automation.playAgain.modes") as HTMLElement;
+    expect(playAgain).toHaveTextContent(zhCN["auto.scopeNone"]);
+    expect(playAgain.querySelector("[data-attention]")).toBeNull();
+    // The shortcut and the switch that needs it, far apart in one panel: both say it.
+    expect(setting("automation.callout.hotkey")).toHaveTextContent(
+      translate("zh-CN", "attention.noCalloutHotkey", { feature: zhCN["callout.inGame"] }),
+    );
+    const inGame = setting("automation.callout.inGame") as HTMLElement;
+    expect(inGame).toHaveTextContent(zhCN["active.block.noCalloutHotkey"]);
+    await user.click(
+      within(inGame).getByRole("button", {
+        name: /^去设置 · 自动化 › 战力喊话 › 发送喊话的快捷键/,
+      }),
+    );
+    await lit("automation.callout.hotkey");
+  });
+});
+
+describe("a jump to 战绩 › 更多", () => {
+  /** A page body `width` px wide: below 932px the History page is one column. */
+  function contentWidth(width: number) {
+    class Observer {
+      readonly #report: ResizeObserverCallback;
+      constructor(report: ResizeObserverCallback) {
+        this.#report = report;
+      }
+      observe(target: Element) {
+        this.#report(
+          [{ target, contentRect: { width, height: 600 } } as unknown as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", Observer);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+  }
+
+  /** Searches for 分享这一局默认卡片 and goes there. */
+  async function jump(user: ReturnType<typeof userEvent.setup>) {
+    await search(user, zhCN["settings.share.card"]);
+    await user.keyboard("{Enter}");
+    const popover = await screen.findByRole("dialog", { name: zhCN["history.filter.moreLabel"] });
+    const row = await lit("general.share.card");
+    expect(popover).toContainElement(row);
+    await waitFor(() =>
+      expect(within(row).getByRole("radio", { name: zhCN["share.card.personal"] })).toHaveFocus(),
+    );
+    return popover;
+  }
+
+  it("opens the popover from another page, and from the ability view back on the games", async () => {
+    const { backend } = await demo();
+    const { user, nav } = await renderApp(backend);
+    await jump(user);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
+    await user.keyboard("{Escape}");
+
+    const view = screen.getByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(view).getByRole("radio", { name: zhCN["history.ability"] }));
+    expect(screen.queryByRole("button", { name: zhCN["history.filter.moreLabel"] })).toBeNull();
+    await jump(user);
+    expect(within(view).getByRole("radio", { name: zhCN["history.games"] })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    // A jump to the page alone opens no popover.
+    await user.keyboard("{Escape}");
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.overview"] }));
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    await screen.findByRole("button", { name: zhCN["history.filter.moreLabel"] });
+    expect(screen.queryByRole("dialog", { name: zhCN["history.filter.moreLabel"] })).toBeNull();
+  });
+
+  it("goes back to the list from a game opened in one column", async () => {
+    contentWidth(728);
     const { backend } = await demo();
     const { user, nav } = await renderApp(backend);
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
-    const readout = await screen.findByRole("button", { name: /项生效/ });
-    await user.click(readout);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["overview.title"]);
-    await waitFor(() =>
-      expect(document.querySelector('[data-spot="overview.active"]')).toHaveAttribute(
-        "data-spotlit",
-        "on",
-      ),
-    );
+    const list = await screen.findByRole("list", { name: zhCN["history.list"] });
+    await user.click(within(list).getAllByRole("button")[1] as HTMLElement);
+    expect(screen.getByRole("button", { name: zhCN["history.backToList"] })).toBeInTheDocument();
+    await jump(user);
+    expect(screen.queryByRole("button", { name: zhCN["history.backToList"] })).toBeNull();
   });
 
-  it("ties the bench's two places together with their values", async () => {
-    const { backend } = await demo();
+  it("stays on the history shown, a teammate's", async () => {
+    const { backend, openHistory } = await demo();
+    const { user } = await renderApp(backend);
+    await openHistory("demo-3");
+    expect(await screen.findByText("野区观光客#10005")).toBeInTheDocument();
+    await jump(user);
+    expect(screen.getByText("野区观光客#10005")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: zhCN["history.mine"] })).not.toBeNull();
+  });
+
+  it("keeps the other regions of a player searched for by Riot ID", async () => {
+    const { backend: base } = await demo();
+    const call = base.call.bind(base) as (command: string, ...args: unknown[]) => Promise<unknown>;
+    const backend: Backend = {
+      ...base,
+      call: ((command: string, ...args: unknown[]) =>
+        command === "get_player_regions"
+          ? Promise.resolve(["HN1"])
+          : call(command, ...args)) as Backend["call"],
+    };
     const { user, nav } = await renderApp(backend);
-    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
-    const related = document.querySelector(
-      '[data-related="plugin.benchNoCooldown"]',
-    ) as HTMLElement;
-    expect(related).toHaveTextContent(zhCN["related.benchClient"]);
-    expect(within(related).getByText(zhCN["search.on"])).toBeInTheDocument();
-    await user.click(
-      within(related).getByRole("button", {
-        name: /^客户端增强 › 客户端内功能 › 在客户端里随时点换备选席英雄/,
-      }),
-    );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["plugin.title"]);
-    const row = await lit("plugin.benchNoCooldown");
-    expect(within(row).getByText(zhCN["related.benchWishlist"])).toBeInTheDocument();
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    await user.type(await screen.findByRole("textbox", { name: zhCN["history.search"] }), "某人#1");
+    await user.click(screen.getByRole("button", { name: zhCN["history.find"] }));
+    const also = await screen.findByRole("group", { name: zhCN["history.alsoIn"] });
+    expect(within(also).getByRole("button", { name: zhCN["history.region.hn1"] })).toBeVisible();
+    await jump(user);
+    const after = screen.getByRole("group", { name: zhCN["history.alsoIn"] });
+    expect(within(after).getByRole("button", { name: zhCN["history.region.hn1"] })).toBeVisible();
   });
 });

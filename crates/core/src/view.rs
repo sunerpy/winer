@@ -410,7 +410,7 @@ pub enum CareerLookup {
     /// The source is on, but not logged in: every seat says so, so that the figures' absence is
     /// not taken for the feature missing (the owner's PC, 2026-12-11, a login expired the day after).
     LoggedOut,
-    /// WeGame said the login is no longer valid: logged in again in 设置 › 实验功能.
+    /// WeGame said the login is no longer valid: logged in again on the Live page (对局 › WeGame 生涯数据).
     Expired,
     /// WeGame asked for a human check: nothing is asked until the pause ends.
     Paused,
@@ -418,7 +418,7 @@ pub enum CareerLookup {
     Incompatible,
 }
 
-/// The experimental WeGame source's login, for 设置 › 实验功能.
+/// The experimental WeGame source's login, for 对局 › WeGame 生涯数据.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(
     tag = "state",
@@ -804,7 +804,7 @@ pub struct GameData {
     /// Arena and Hextech ARAM augments.
     pub augments: Vec<AugmentInfo>,
     pub queues: Vec<QueueInfo>,
-    /// The summoner spells each kind of game offers (`catalog::mode_spells`), for 设置 › 我的方案.
+    /// The summoner spells each kind of game offers (`catalog::mode_spells`), for the 我的方案 dialog.
     pub mode_spells: Vec<ModeSpells>,
     /// Each champion's roles and each item's worth, which decide a line's role (`role::decide`);
     /// the window has no use for them.

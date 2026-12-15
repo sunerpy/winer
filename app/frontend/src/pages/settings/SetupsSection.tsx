@@ -1,5 +1,6 @@
-// 设置 › 我的方案: every setup of the user's own (loadout-presets.json), by champion, mode and lane,
-// with its runes, summoner spells, items and when it was saved. Each one can be deleted, copied to
+// 我的方案, a dialog opened from 自动化 › 符文与召唤师技能's 管理: every setup of the user's own
+// (loadout-presets.json), by champion, mode and lane, with its runes, summoner spells, items and
+// when it was saved. 自动应用我的方案 itself is that panel's switch, two rows above 管理. Each one can be deleted, copied to
 // another mode or lane, given two other summoner spells, or taken from the client again while
 // champ select has its champion in hand in a game of its mode. The runes themselves are edited in
 // the client: winer has no rune editor.
@@ -12,9 +13,9 @@ import { AssetIcon, ChampionIcon } from "../../game/icons";
 import { errorCode, errorMessage } from "../../lib/backend";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { APPLICABLE, MODE_LABEL, MODES } from "../../lib/modes";
-import { useCatalog, useLive, useSettings, useStore } from "../../lib/store";
+import { useCatalog, useLive, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
-import { Button, EmptyState, ErrorNote, Row, Segmented, Skeleton, Toggle, toast } from "../../ui";
+import { Button, Dialog, EmptyState, ErrorNote, Segmented, Skeleton, toast } from "../../ui";
 import { LANES, isRift, listParts, setupItems } from "../live/builds";
 import { backupTime } from "../tools/profile";
 
@@ -25,9 +26,6 @@ function keyOf({ championId, mode, lane }: PresetKey): string {
 
 /** The kinds of game a setup can be kept for: the rule's (no Arena). */
 const SETUP_MODES: readonly Mode[] = APPLICABLE.loadout;
-
-/** This section's tab in the settings dialog (`SettingsDialog`'s `settings-tab-{id}`). */
-const SECTION_TAB = "settings-tab-setups";
 
 /** Whether a setup's items go up in a game of `mode`: where its shop has a map for an item set, as
  *  the core's `loadout::has_item_sets` (the item-set rule's modes; not the other modes). */
@@ -336,33 +334,6 @@ function CopyEditor({
   );
 }
 
-/** 自动应用我的方案, the Automation page's switch, here too: its modes and 没有我的方案时用推荐 stay
- *  on that page. */
-function RuleRow() {
-  const t = useT();
-  const store = useStore();
-  const rule = useSettings().automation.loadout;
-  return (
-    <Row label={t("loadout.rule")} help={t("setups.ruleHint")}>
-      <Toggle
-        checked={rule.applyMine}
-        onChange={(applyMine) =>
-          void store
-            .updateSettings((settings) => ({
-              ...settings,
-              automation: {
-                ...settings.automation,
-                loadout: { ...settings.automation.loadout, applyMine },
-              },
-            }))
-            .catch((error: unknown) => toast(errorMessage(error), "danger"))
-        }
-        label={t("loadout.rule")}
-      />
-    </Row>
-  );
-}
-
 type Busy = { key: string; action: "update" | "spells" | "copy" | "delete" } | null;
 
 /** A button of a setup's row (`data-action`): the row's own, or its open editor's. */
@@ -389,10 +360,10 @@ export function SetupsSection() {
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  // Where the focus goes once the section is drawn again, where the button that held it went or
-  // was turned off meanwhile: left on the page's body, it is out of the dialog's reach, whose Esc
-  // and Tab then do nothing. A focus the user moved elsewhere stays there. Without that button,
-  // the section's own tab takes it, which shows the focus and from which Tab goes on.
+  // Where the focus goes once the list is drawn again, where the button that held it went or was
+  // turned off meanwhile: left on the page's body, it is out of the dialog's reach, whose Esc and
+  // Tab then do nothing. A focus the user moved elsewhere stays there. Without that button, the
+  // dialog's first control (its ✕) takes it, which shows the focus and from which Tab goes on.
   const refocus = useRef<Spot | null>(null);
   useEffect(() => {
     const spot = refocus.current;
@@ -406,7 +377,9 @@ export function SetupsSection() {
         : root.current?.querySelector<HTMLElement>(
             `[data-setup="${spot.key}"] [data-action="${spot.action}"]`,
           );
-    (button ?? document.getElementById(SECTION_TAB))?.focus();
+    (
+      button ?? root.current?.closest('[role="dialog"]')?.querySelector<HTMLElement>("button")
+    )?.focus();
   });
 
   useEffect(() => {
@@ -520,7 +493,6 @@ export function SetupsSection() {
   if (loaded.error !== undefined && list === null)
     return (
       <div className="flex flex-col gap-3 py-3">
-        <RuleRow />
         <ErrorNote
           title={t("setups.loadFailed")}
           detail={errorMessage(loaded.error)}
@@ -532,14 +504,12 @@ export function SetupsSection() {
   if (list === null)
     return (
       <div className="flex flex-col gap-2 py-3">
-        <RuleRow />
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-16 w-full" />
       </div>
     );
   return (
     <div ref={root} className="flex flex-col gap-3 py-3">
-      <RuleRow />
       <p className="text-[12px] leading-4 text-fg-muted">{t("setups.hint")}</p>
       {sorted.length === 0 ? (
         <EmptyState compact icon={Bookmark} title={t("setups.empty")}>
@@ -718,5 +688,24 @@ export function SetupsSection() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** 我的方案 as its own dialog, over the Automation page; closed, the focus goes back to 管理. */
+export function SetupsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("settings.setups")}
+      closeLabel={t("common.close")}
+      size="lg"
+      dismissOnScrim
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-5">
+        <SetupsSection />
+      </div>
+    </Dialog>
   );
 }

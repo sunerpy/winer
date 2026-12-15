@@ -9,6 +9,7 @@ import { useNotices, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Button, Input, Panel, Row, Segmented, Toggle, toast } from "../ui";
 import { ConnectionGate, PageBody } from "./common";
+import { AttentionLine } from "./related";
 import { BackgroundPanel } from "./tools/Background";
 import { BackupPanel } from "./tools/Backup";
 import { ChallengePanel } from "./tools/Challenges";
@@ -201,7 +202,12 @@ function PresencePanel() {
       <Row
         setting="tools.presence.remember"
         label={t("profile.remember")}
-        help={t("profile.rememberHint")}
+        help={
+          <>
+            {t("profile.rememberHint")}
+            <AttentionLine id="tools.presence.remember" />
+          </>
+        }
       >
         <Toggle checked={rule.remember} onChange={switchRemember} label={t("profile.remember")} />
       </Row>

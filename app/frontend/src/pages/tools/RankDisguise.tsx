@@ -8,6 +8,7 @@ import { cx } from "../../lib/cx";
 import { useLanguage, useT } from "../../lib/i18n";
 import { useSettings, useStore } from "../../lib/store";
 import { Panel, Row, Segmented, Toggle, onRadioKeys, toast } from "../../ui";
+import { AttentionLine } from "../related";
 import { DIVISIONS, TIERS, hasDivisions } from "./profile";
 
 /** Ten tiers do not fit one track: a radio group of chips that wraps, each with its tier's dot. */
@@ -82,7 +83,12 @@ export function RankDisguisePanel() {
       <Row
         setting="tools.rankDisguise"
         label={t("profile.rank.enable")}
-        help={t("profile.rank.hint")}
+        help={
+          <>
+            {t("profile.rank.hint")}
+            <AttentionLine id="tools.rankDisguise" />
+          </>
+        }
       >
         <Toggle
           checked={rule.enabled}

@@ -249,7 +249,7 @@ describe("notice sources", () => {
     });
   });
 
-  it("titles a link with the place alone, and says it leaves the Live page only for a page", () => {
+  it("titles a link with the place alone, and says it leaves the Live page only for another page", () => {
     expect(linkTitle("comeback.lines", "overview", zh)).toBe("前往 快捷喊话 › 随机语句");
     expect(linkTitle("automation.bench", "live", zh)).toBe(
       "前往 自动化 › 备选席 › 自动换心愿英雄，会离开对局页",
@@ -259,5 +259,10 @@ describe("notice sources", () => {
     expect(linkTitle("action.diagnostics", "live", zh)).toBe(
       `前往 设置 › 关于 › ${zh("diag.title")}`,
     );
+    // A row of the Live page's own (match details, from its notice in the game) is scrolled to.
+    expect(linkTitle("general.detailsHotkey", "live", zh)).toBe(
+      "前往 对局 › 对局详情 › 对局详情快捷键",
+    );
+    expect(linkTitle("live", "live", zh)).toBe("前往 对局");
   });
 });

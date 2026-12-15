@@ -94,10 +94,10 @@ export const RELEASES: ReleaseNotes[] = [
         line: "wn.0028.details.line",
         image: { "zh-CN": details028, en: details028En },
         target: {
-          kind: "settings",
-          section: "general",
+          kind: "page",
+          route: { page: "live" },
           spot: "general.detailsHotkey",
-          path: ["settings.title", "settings.general", "details.hotkey"],
+          path: ["nav.live", "details.title", "details.hotkey"],
         },
       },
       {
@@ -109,9 +109,9 @@ export const RELEASES: ReleaseNotes[] = [
         image: { "zh-CN": findability028, en: findability028En },
         target: {
           kind: "page",
-          route: { page: "overview" },
-          spot: "overview.active",
-          path: ["nav.overview", "active.title"],
+          route: { page: "automation" },
+          spot: "general.builds",
+          path: ["nav.automation", "loadout.builds"],
         },
       },
       {
@@ -164,9 +164,10 @@ export const RELEASES: ReleaseNotes[] = [
         title: "wn.0028.setups.title",
         line: "wn.0028.setups.line",
         target: {
-          kind: "settings",
-          section: "setups",
-          path: ["settings.title", "settings.setups"],
+          kind: "page",
+          route: { page: "automation" },
+          spot: "action.forgetSetups",
+          path: ["nav.automation", "loadout.section"],
         },
       },
       {
@@ -187,10 +188,10 @@ export const RELEASES: ReleaseNotes[] = [
         title: "wn.0028.wegame.title",
         line: "wn.0028.wegame.line",
         target: {
-          kind: "settings",
-          section: "experimental",
+          kind: "page",
+          route: { page: "live" },
           spot: "experimental.wegame",
-          path: ["settings.title", "settings.experimental", "wegame.title"],
+          path: ["nav.live", "wegame.title"],
         },
       },
     ],

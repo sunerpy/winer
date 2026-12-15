@@ -217,7 +217,7 @@ Copy the image, save it or copy the text; with WeChat or QQ open, one click copi
 switches to it, and `Ctrl` + `V` in the chat window sends it. A card never shows a `#tag`, a game
 ID or a note, and names can be left off.
 
-[Share cards](/en/guide/history#share-cards) · [Tools and settings](/en/guide/settings#general)
+[Share cards](/en/guide/history#share-cards)
 
 </SplitBlock>
 
