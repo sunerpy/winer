@@ -1,5 +1,5 @@
-# /etc/winer-stats/config.toml (server/README.md). Relative secret files are read from systemd's
-# $CREDENTIALS_DIRECTORY (LoadCredential in winer-stats.service).
+# /etc/winer-stats/config.toml (server/README.md). Relative secret files are read beside this file
+# (root:winer-stats 0640 in /etc/winer-stats), or from $CREDENTIALS_DIRECTORY when systemd sets it.
 
 # Both listeners on loopback: the reports reach the server through Caddy alone.
 report_listen = "127.0.0.1:8080"

@@ -353,7 +353,7 @@ mod scan {
 
     /// The addresses the scan looks for: they are never printed, whatever it finds.
     const ADDRESSES: [&str; 2] = ["203.0.113.77", "198.51.100.9"];
-    const STATE: &str = "var/lib/private/winer-stats";
+    const STATE: &str = "var/lib/winer-stats";
     const ACCESS: &str = "var/log/nginx/access.log";
     const LOGS_ACCESS: &str = "etc/nginx/logs/access.log";
 
@@ -916,5 +916,46 @@ fn a_connection_closed_before_the_answer_is_no_answer() {
         );
         assert!(stderr.starts_with("no answer"), "{name}: {stderr}");
         assert!(!stderr.contains("Traceback"), "{name}: {stderr}");
+    }
+}
+
+/// The unit runs on the owner's ECS, systemd 239 with cgroup v1 (2026-12-15: `LoadCredential=` was
+/// ignored there, so the service could not read its root-only secrets and never started, and
+/// `MemoryMax=` alone capped nothing). It must use only settings that systemd knows and applies.
+#[test]
+fn the_unit_uses_only_what_systemd_239_on_cgroup_v1_applies() {
+    let unit = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("deploy/winer-stats.service"),
+    )
+    .unwrap();
+    let settings: Vec<&str> = unit
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with('#') && line.contains('='))
+        .collect();
+    let key = |line: &&str| line.split('=').next().unwrap_or_default().trim().to_owned();
+    for missing in [
+        "LoadCredential",
+        "DynamicUser",
+        "ProtectKernelLogs",
+        "ProtectClock",
+        "ProtectHostname",
+        "MemorySwapMax",
+    ] {
+        assert!(
+            !settings.iter().any(|line| key(line) == missing),
+            "{missing}= is unknown to, or not applied by, systemd 239 on cgroup v1"
+        );
+    }
+    for wanted in [
+        "User=winer-stats",
+        "Group=winer-stats",
+        "StateDirectory=winer-stats",
+        "MemoryLimit=256M",
+        "LimitCORE=0",
+        "NoNewPrivileges=yes",
+        "ProtectSystem=strict",
+    ] {
+        assert!(settings.contains(&wanted), "the unit needs {wanted}");
     }
 }

@@ -34,7 +34,9 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
 
 ## 安装（阿里云 ECS，中国内地）
 
-需要：一台 Linux 服务器（2 核 2G 足够）、已备案域名的两个子域名解析到它、Caddy 2、Rust（只在构建的机器上）。
+需要：一台 Linux 服务器（2 核 2G 足够，systemd 239 及以上）、已备案域名的两个子域名解析到它、Caddy 2 或已有的 nginx、
+Rust（只在构建的机器上）。服务以系统用户 `winer-stats` 运行；systemd 单元按 systemd 239 和 cgroup v1 写（阿里云 Linux 3），
+没有用 `LoadCredential=`（systemd 247 才有）和 `DynamicUser=`。
 安全组只开 TCP 443；用 SSH 的话，22 只对你自己的 IP 开。
 
 1. 构建并复制二进制文件：
@@ -44,14 +46,15 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
    scp target/release/winer-stats ecs:/usr/local/bin/winer-stats
    ```
 
-2. 在服务器上放配置和密钥。密钥文件只让 root 读（systemd 以 root 身份读取后交给服务）；`config.toml` 里没有密钥，
-   服务的动态用户要自己读它，所以目录和它都是所有人可读：
+2. 在服务器上建用户、放配置和密钥。密钥文件归 `root:winer-stats`、权限 0640，只有 root 和这个服务能读；目录 0750：
 
    ```bash
-   sudo install -d -m 0755 /etc/winer-stats
+   sudo useradd --system --no-create-home --home-dir /nonexistent --shell /sbin/nologin winer-stats
+   sudo install -d -m 0750 -o root -g winer-stats /etc/winer-stats
    sudo install -m 0644 deploy/config.toml /etc/winer-stats/config.toml
    # master：和仓库 secret TELEMETRY_MASTER_KEY 是同一个值。在服务器上生成，不要打印到聊天或日志里。
    sudo sh -c 'umask 077; openssl rand -hex 32 > /etc/winer-stats/master.key'
+   sudo chown root:winer-stats /etc/winer-stats/master.key && sudo chmod 0640 /etc/winer-stats/master.key
    ```
 
 3. 第一次设置后台密码和 TOTP：
@@ -59,9 +62,10 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
    ```bash
    # 输入密码（至少 12 个字符），把输出的 argon2id 哈希存起来
    winer-stats hash-password | sudo tee /etc/winer-stats/admin.argon2 >/dev/null
-   sudo chmod 0600 /etc/winer-stats/admin.argon2
    # 生成 TOTP 密钥写进文件，终端里只显示一次 otpauth:// 地址，用手机上的验证器（例如 Google Authenticator）录入
    sudo winer-stats totp-secret /etc/winer-stats/admin.totp
+   sudo chown root:winer-stats /etc/winer-stats/admin.argon2 /etc/winer-stats/admin.totp
+   sudo chmod 0640 /etc/winer-stats/admin.argon2 /etc/winer-stats/admin.totp
    ```
 
    换密码：重新运行 `hash-password` 覆盖 `admin.argon2`，然后 `systemctl restart winer-stats`（所有会话随之失效）。
@@ -80,6 +84,7 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
 
    ```bash
    sudo install -m 0644 deploy/winer-stats.service /etc/systemd/system/winer-stats.service
+   sudo systemd-analyze verify /etc/systemd/system/winer-stats.service   # 不能有 Unknown lvalue
    sudo systemctl daemon-reload && sudo systemctl enable --now winer-stats
    # 把 deploy/Caddyfile 里的两个域名换成你的，放到 /etc/caddy/Caddyfile
    sudo systemctl reload caddy
@@ -206,9 +211,7 @@ ssh -L 8081:127.0.0.1:8081 ecs   # 然后打开 http://127.0.0.1:8081/
 
 ```bash
 sudo systemctl stop winer-stats
-sudo winer-stats daily --config /etc/winer-stats/config.toml   # 在 systemd 外，密钥从配置文件旁边读
-# 以 root 运行时新建的文件（例如第一次的 backups/）交还给服务的动态用户，否则服务写不了它们
-sudo chown -R --reference=/var/lib/private/winer-stats /var/lib/private/winer-stats
+sudo -u winer-stats winer-stats daily --config /etc/winer-stats/config.toml   # 以服务的用户运行，新文件就归它
 sudo systemctl start winer-stats
 ```
 
@@ -216,14 +219,12 @@ sudo systemctl start winer-stats
 
 ```bash
 sudo systemctl stop winer-stats
-sudo cp /var/lib/private/winer-stats/backups/winer-stats-2027-01-22.db /var/lib/private/winer-stats/stats.db
-sudo rm -f /var/lib/private/winer-stats/stats.db-wal /var/lib/private/winer-stats/stats.db-shm
-# cp 出来的 stats.db 归 root：交还给服务的动态用户，否则服务只能只读打开，每个上报都回 500
-sudo chown -R --reference=/var/lib/private/winer-stats /var/lib/private/winer-stats
+sudo -u winer-stats cp /var/lib/winer-stats/backups/winer-stats-2027-01-22.db /var/lib/winer-stats/stats.db
+sudo rm -f /var/lib/winer-stats/stats.db-wal /var/lib/winer-stats/stats.db-shm
 sudo systemctl start winer-stats
 ```
 
-（`DynamicUser=yes` 时 StateDirectory 实际在 `/var/lib/private/winer-stats`，`/var/lib/winer-stats` 是指向它的链接。）
+（数据库和备份在 `/var/lib/winer-stats`，归 `winer-stats`，0700。）
 
 ## 隔离一个版本
 
@@ -238,11 +239,11 @@ master 只可能从 GitHub 或这台服务器泄露。换法：新旧两代同�
 2. 定下第一个用新 master 发布的版本，例如 0.0.31。`config.toml` 里旧的 `[[keys]]` 加 `until = "0.0.30"`（用它发布的
    最后一个版本），再加一段 `[[keys]]`：`label = "k2"`、`file = "master-k2.key"`、`from = "0.0.31"`。版本号按数字逐段
    比较。这样泄露的旧 master 只能冒充 0.0.30 及以前的版本，冒充 0.0.31 以后的请求一律 401。`winer-stats.service` 加
-   `LoadCredential=master-k2.key:/etc/winer-stats/master-k2.key`；`daemon-reload` 后重启。
+   新 master 文件 `/etc/winer-stats/master-k2.key` 和 `master.key` 一样归 `root:winer-stats`、0640；然后重启服务。
 3. `.github/workflows/release.yml` 的派生步骤（「Derive the per-release statistics key」）把 `TELEMETRY_KEY_LABEL`
    设为 `k2`，即派生 `winer-telemetry/v1/k2/<版本号>`；把仓库 secret `TELEMETRY_MASTER_KEY` 换成新值。之后发布的版本
    用新 master。
-4. 旧版本在看板上没人用了，删掉旧的 `[[keys]]`、它的 `LoadCredential` 和 `master.key`。旧 master 泄露期间伪造的数据
+4. 旧版本在看板上没人用了，删掉旧的 `[[keys]]` 和 `master.key`。旧 master 泄露期间伪造的数据
    只会落在 `until` 以内的旧版本上，可以先用 `quarantine` 隔离那些版本。
 
 ## 回滚

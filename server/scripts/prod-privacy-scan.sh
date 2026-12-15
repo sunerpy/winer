@@ -4,7 +4,7 @@
 #   prod-privacy-scan.sh --nginx-before <access.log lines> <logs/access.log lines> <address>...
 #
 # - Each address given is searched for, as text, in winer-stats's database, its WAL and shm, its
-#   backups (/var/lib/private/winer-stats/stats.db*, .../backups/*) and its journal
+#   backups (/var/lib/winer-stats/stats.db*, .../backups/*) and its journal
 #   (journalctl -u winer-stats, read into a 0600 temporary file).
 # - nginx's two access logs (/var/log/nginx/access.log, /etc/nginx/logs/access.log) are read from
 #   the line after the count taken before the deployment (wc -l), and any of those lines naming
@@ -40,7 +40,7 @@ for ip in "${ips[@]}"; do
 done
 
 root=${WINER_STATS_SCAN_ROOT:-}
-state=$root/var/lib/private/winer-stats
+state=$root/var/lib/winer-stats
 logs=("$root/var/log/nginx/access.log" "$root/etc/nginx/logs/access.log")
 
 failed=0
