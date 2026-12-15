@@ -5,12 +5,12 @@
 import type { Language, ManifestEntry } from "@winer/shared";
 import {
   Bookmark,
+  DatabaseZap,
   FlaskConical,
-  Keyboard,
   type LucideIcon,
   MessagesSquare,
   Radar,
-  Scale,
+  Search,
   Shuffle,
   Tags,
   UsersRound,
@@ -22,14 +22,14 @@ import ability028 from "./images/0.0.28/ability.webp";
 import ability028En from "./images/0.0.28/ability.en.webp";
 import details028 from "./images/0.0.28/details.webp";
 import details028En from "./images/0.0.28/details.en.webp";
+import findability028 from "./images/0.0.28/findability.webp";
+import findability028En from "./images/0.0.28/findability.en.webp";
+import historyCache028 from "./images/0.0.28/history-cache.webp";
+import historyCache028En from "./images/0.0.28/history-cache.en.webp";
 import pills028 from "./images/0.0.28/pills.webp";
 import pills028En from "./images/0.0.28/pills.en.webp";
 import postGame028 from "./images/0.0.28/post-game.webp";
 import postGame028En from "./images/0.0.28/post-game.en.webp";
-import setups028 from "./images/0.0.28/setups.webp";
-import setups028En from "./images/0.0.28/setups.en.webp";
-import wegame028 from "./images/0.0.28/wegame.webp";
-import wegame028En from "./images/0.0.28/wegame.en.webp";
 
 /** Where 去看看 goes: a page or a settings section, and the element to light up there
  *  (`data-spot`). `path` names it in the window's own words, joined with ›. */
@@ -101,30 +101,31 @@ export const RELEASES: ReleaseNotes[] = [
         },
       },
       {
-        id: "setups",
-        icon: Bookmark,
-        rail: "wn.0028.setups.rail",
-        title: "wn.0028.setups.title",
-        line: "wn.0028.setups.line",
-        image: { "zh-CN": setups028, en: setups028En },
-        target: {
-          kind: "settings",
-          section: "setups",
-          path: ["settings.title", "settings.setups"],
-        },
-      },
-      {
-        id: "ability",
-        icon: Radar,
-        rail: "wn.0028.ability.rail",
-        title: "wn.0028.ability.title",
-        line: "wn.0028.ability.line",
-        image: { "zh-CN": ability028, en: ability028En },
+        id: "findability",
+        icon: Search,
+        rail: "wn.0028.findability.rail",
+        title: "wn.0028.findability.title",
+        line: "wn.0028.findability.line",
+        image: { "zh-CN": findability028, en: findability028En },
         target: {
           kind: "page",
           route: { page: "overview" },
-          spot: "overview.ability",
-          path: ["nav.overview", "ability.title"],
+          spot: "overview.active",
+          path: ["nav.overview", "active.title"],
+        },
+      },
+      {
+        id: "historyCache",
+        icon: DatabaseZap,
+        rail: "wn.0028.historyCache.rail",
+        title: "wn.0028.historyCache.title",
+        line: "wn.0028.historyCache.line",
+        image: { "zh-CN": historyCache028, en: historyCache028En },
+        target: {
+          kind: "settings",
+          section: "about",
+          spot: "history.store",
+          path: ["settings.title", "settings.about", "storage.title"],
         },
       },
       {
@@ -142,22 +143,32 @@ export const RELEASES: ReleaseNotes[] = [
         },
       },
       {
-        id: "wegame",
-        icon: FlaskConical,
-        rail: "wn.0028.wegame.rail",
-        title: "wn.0028.wegame.title",
-        line: "wn.0028.wegame.line",
-        experimental: true,
-        image: { "zh-CN": wegame028, en: wegame028En },
+        id: "ability",
+        icon: Radar,
+        rail: "wn.0028.ability.rail",
+        title: "wn.0028.ability.title",
+        line: "wn.0028.ability.line",
+        image: { "zh-CN": ability028, en: ability028En },
         target: {
-          kind: "settings",
-          section: "experimental",
-          spot: "experimental.wegame",
-          path: ["settings.title", "settings.experimental", "wegame.title"],
+          kind: "page",
+          route: { page: "overview" },
+          spot: "overview.ability",
+          path: ["nav.overview", "ability.title"],
         },
       },
     ],
     improvements: [
+      {
+        id: "setups",
+        icon: Bookmark,
+        title: "wn.0028.setups.title",
+        line: "wn.0028.setups.line",
+        target: {
+          kind: "settings",
+          section: "setups",
+          path: ["settings.title", "settings.setups"],
+        },
+      },
       {
         id: "bench",
         icon: Shuffle,
@@ -171,22 +182,15 @@ export const RELEASES: ReleaseNotes[] = [
         },
       },
       {
-        id: "roleScore",
-        icon: Scale,
-        title: "wn.0028.roleScore.title",
-        line: "wn.0028.roleScore.line",
-        target: { kind: "page", route: { page: "history" }, path: ["nav.history"] },
-      },
-      {
-        id: "typing",
-        icon: Keyboard,
-        title: "wn.0028.typing.title",
-        line: "wn.0028.typing.line",
+        id: "wegame",
+        icon: FlaskConical,
+        title: "wn.0028.wegame.title",
+        line: "wn.0028.wegame.line",
         target: {
-          kind: "page",
-          route: { page: "comeback", tab: "quick" },
-          spot: "comeback.inGame",
-          path: ["nav.comeback", "comeback.gameSection"],
+          kind: "settings",
+          section: "experimental",
+          spot: "experimental.wegame",
+          path: ["settings.title", "settings.experimental", "wegame.title"],
         },
       },
     ],

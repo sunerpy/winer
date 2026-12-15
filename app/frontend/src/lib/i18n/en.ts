@@ -1940,10 +1940,14 @@ export const en: Record<MessageKey, string> = {
   "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
   "wn.0028.details.line":
     "Hold a shortcut set in Settings › General in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
-  "wn.0028.setups.rail": "Setups keep items",
-  "wn.0028.setups.title": "My setups now keep their item builds",
-  "wn.0028.setups.line":
-    "A saved setup now keeps its items, put up with its runes and spells at lock-in by Apply my setup automatically (on by default). Settings › My setups lists them by champion.",
+  "wn.0028.findability.rail": "In effect and search",
+  "wn.0028.findability.title": "In effect, and Ctrl K to search every setting",
+  "wn.0028.findability.line":
+    "Overview's In effect lists what is on, where each is set and its last result; the status bar counts them. Ctrl K searches every setting, and notices link to the setting they came from.",
+  "wn.0028.historyCache.rail": "History cache",
+  "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
+  "wn.0028.historyCache.line":
+    "Your games and viewed players open at once, even offline, marked Offline · as of. On by default, up to 256 MB; change or clear it in Settings › About › Storage.",
   "wn.0028.ability.rail": "Ability radar",
   "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
   "wn.0028.ability.line":
@@ -1952,19 +1956,15 @@ export const en: Record<MessageKey, string> = {
   "wn.0028.postGame.title": "After the game: one shortcut posts your lines at the end of game",
   "wn.0028.postGame.line":
     "Write up to 6 lines in Quick chat › After the game and set a shortcut; on the end-of-game screen one press posts them in order, 0.1 s apart by default. winer ships no lines.",
-  "wn.0028.wegame.rail": "WeGame",
-  "wn.0028.wegame.title": "WeGame career figures: games on each player's champion",
-  "wn.0028.wegame.line":
-    "Each player's champion shows WeGame's career games and win rate (no ARAM): your team in champ select, all ten in the game. Off by default; it needs a WeGame login in winer.",
+  "wn.0028.setups.title": "My setups now keep their item builds",
+  "wn.0028.setups.line":
+    "At lock-in, Apply my setup automatically (on by default) puts up a setup's items with its runes and spells; Settings › My setups lists them by champion.",
   "wn.0028.bench.title": "Wishlist champions are taken more reliably",
   "wn.0028.bench.line":
     "Swaps are timed on the bench's 3 s cooldown, every 0.15 s as it ends, and count once the champion is yours; after you change champions yourself, none follow in that champ select.",
-  "wn.0028.roleScore.title": "A game's score follows the role played in it",
-  "wn.0028.roleScore.line":
-    "Each player's role is read from their build (the lane first on the Rift) and set against what that role and champion usually reach; history and the scoreboard show the role.",
-  "wn.0028.typing.title": "Quick chat types faster in the game",
-  "wn.0028.typing.line":
-    "A line is typed as soon as its shortcut is pressed, each message into the game's chat at once instead of letter by letter.",
+  "wn.0028.wegame.title": "WeGame career figures (experimental)",
+  "wn.0028.wegame.line":
+    "WeGame's career games and win rate (no ARAM) by each pick, for your team in champ select and all ten in game. Off by default; read the risk note, then log in by QR code.",
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
   "settings.support": "Support winer",

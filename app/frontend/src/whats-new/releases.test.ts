@@ -112,8 +112,11 @@ describe("the bundled release notes", () => {
       .join("\n");
     for (const target of targets()) {
       if (!target.spot) continue;
+      // The light finds `data-spot` or a setting's row, `data-setting` (shell/spotlight.ts).
       expect(
-        code.includes(`spot="${target.spot}"`) || code.includes(`data-spot="${target.spot}"`),
+        code.includes(`spot="${target.spot}"`) ||
+          code.includes(`data-spot="${target.spot}"`) ||
+          code.includes(`data-setting="${target.spot}"`),
         `nothing is marked ${target.spot}`,
       ).toBe(true);
     }

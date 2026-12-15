@@ -67,7 +67,7 @@ describe("新功能介绍", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(within(dialog).getByText(`4 / ${TOTAL}`)).toBeVisible();
     expect(
-      within(dialog).getByRole("heading", { name: zhCN["wn.0028.ability.title"] }),
+      within(dialog).getByRole("heading", { name: zhCN["wn.0028.historyCache.title"] }),
     ).toBeVisible();
     const [first, second, third, fourth] = rail(dialog);
     for (const item of [first, second, third])
@@ -84,9 +84,15 @@ describe("新功能介绍", () => {
   });
 
   it("ticks an experimental page left in place of its 实验 badge, for the rail's room", async () => {
-    const at = RELEASE.highlights.findIndex((highlight) => highlight.experimental);
-    expect(at).toBeGreaterThanOrEqual(0);
-    const { dialog, user } = await open({ start: at });
+    // No highlight of this version is experimental: one stands in for a version with one.
+    const at = 2;
+    const release: ReleaseNotes = {
+      ...RELEASE,
+      highlights: RELEASE.highlights.map((highlight, index) =>
+        index === at ? { ...highlight, experimental: true } : highlight,
+      ),
+    };
+    const { dialog, user } = await open({ releases: [release], start: at });
     const entry = () => rail(dialog)[at] as HTMLElement;
     expect(within(entry()).getByText(zhCN["whatsNew.experimental"])).toBeVisible();
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
