@@ -1,8 +1,8 @@
 # winer-stats：winer 的统计服务器
 
 winer 运行时会发送使用统计（「数据与隐私」的「使用统计」一节）。这个目录是接收它的服务器：一个 Rust 写的单文件程序
-`winer-stats`，前面放 Caddy，数据存在 SQLite 里。它是一个独立的 Cargo workspace，winer 自己的构建不编译它；CI 的
-`server` 任务检查它。
+`winer-stats`，前面放 Caddy（服务器上已经有 nginx 时用 nginx，见「已有 nginx 时」），数据存在 SQLite 里。它是一个
+独立的 Cargo workspace，winer 自己的构建不编译它；CI 的 `server` 任务检查它。
 
 下面的域名 `stats.example.com`（接收上报）和 `admin.example.com`（后台）都是例子，换成你已经 ICP 备案的域名的子域名。
 统计服务器的正式地址在发布时写入（仓库 secret `TELEMETRY_ENDPOINT`）。
@@ -14,9 +14,10 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
 - 存：`devices`（每台一行，含累计心跳次数）和 `device_days`（每台每天一行：那天的 winer 版本、Windows 版本号和省份），
   都在设备最后一次出现 180 天后删除；
   `online_samples`（每 10 分钟的在线人数）、`daily_stats`（每日汇总）和 `rejects`（拒绝原因计数）不含安装 ID，长期保留。
-- **不存 IP。** 客户端的地址只从 Caddy 写的 `X-Winer-Client-IP` 头读，只在内存里用于限流，最多 10 分钟；用离线 IP 库
-  推算出省份（境外只到国家）后就丢掉。数据库、备份、日志和错误响应里都没有 IP，`tests/privacy.rs` 和
-  `scripts/privacy-check.sh` 检查这一点。Caddy 也不写访问日志（`deploy/Caddyfile` 没有 `log` 指令）。
+- **不存 IP。** 客户端的地址只从 Caddy（或 nginx）写的 `X-Winer-Client-IP` 头读，只在内存里用于限流，最多 10 分钟；
+  用离线 IP 库推算出省份（境外只到国家）后就丢掉。数据库、备份、日志和错误响应里都没有 IP，`tests/privacy.rs` 和
+  `scripts/privacy-check.sh` 检查这一点。Caddy 也不写访问日志（`deploy/Caddyfile` 没有 `log` 指令），nginx 同样不写
+  （`deploy/winer-stats.nginx.conf`）。
 - 后台只读：看板、CSV 导出，只有一个写操作：按用户发来的完整安装 ID 删除那台设备的全部记录。
 
 ## 能挡住什么，挡不住什么
@@ -92,9 +93,94 @@ winer 运行时会发送使用统计（「数据与隐私」的「使用统计�
      --master-file /etc/winer-stats/master.key --version 0.0.28   # 204 和测试设备的安装 ID
    ```
 
-   在后台找到这台测试设备，用完整安装 ID 删掉。确认无误后，在你自己的电脑上设置两个仓库 secret
-   （`gh secret set TELEMETRY_MASTER_KEY`、`gh secret set TELEMETRY_ENDPOINT`，值为 `https://stats.example.com`）；
-   下一个发布版就开始发送。两个都没有时，发布版不发送；只有一个时，发布直接失败。
+   在后台找到这台测试设备，用完整安装 ID 删掉（或者用 `scripts/admin-delete.py`，见「已有 nginx 时」）。确认无误后，
+   在你自己的电脑上设置两个仓库 secret（`gh secret set TELEMETRY_MASTER_KEY`、`gh secret set TELEMETRY_ENDPOINT`，
+   值为 `https://stats.example.com`）；下一个发布版就开始发送。两个都没有时，发布版不发送；只有一个时，发布直接失败。
+
+## 已有 nginx 时（本机部署方式）
+
+服务器上已经有 nginx 占着 80 和 443 时，Caddy 拿不到这两个端口，就由 nginx 做 TLS 前端，代替上面第 5 步里的 Caddy，其余
+步骤不变。作者的 ECS 就是这样：nginx 1.30，443 的 `default_server` 是已有的站点，证书由 acme.sh 用 HTTP-01 的 webroot
+`/var/www/acme-challenge` 签发。这种方式下安全组除了 TCP 443 还要放开 TCP 80：HTTP-01 的签发和以后每次续期都从 80
+端口取验证文件，关掉 80 证书就续不了期。`deploy/winer-stats.nginx.conf` 做的是 `deploy/Caddyfile` 做的事（文件里是作者
+的两个域名，换成你的），`tests/deploy_files.rs` 逐条检查：
+
+- 80 端口（两个域名）：只有 `/.well-known/acme-challenge/` 从 webroot 读，其余 301 到 https。
+- `stats.onethinker.top`：只有 `location = /v1/beat` 转给 `127.0.0.1:8080`，其他路径由 nginx 直接回 404（`/healthz`
+  也到不了服务器）；请求体最大 2k，和 winer 上报的上限一样。
+- `admin.onethinker.top`：全部转给 `127.0.0.1:8081`。
+- 三个 server 块都不写访问日志和错误日志（`access_log off;`、`error_log /dev/null;`；nginx 的错误日志每行都带
+  `client: <IP>`）。
+- 客户端地址只经 `X-Winer-Client-IP` 交给服务器，取自 `$remote_addr`，即 TLS 连接的对端（ECS 前面没有别的代理）；
+  客户端自己发的 `X-Forwarded-For`、`X-Real-IP`、`Forwarded` 都清空（值为空时 nginx 不发这个头）。`proxy_set_header`
+  只在本层一条都没有时才继承上一层，所以每个转发的 location 自己写全这四条。
+- 没有 `default_server`，也只听 IPv4：已有站点的默认站点不变，别的域名的请求到不了 winer-stats。
+
+`$remote_addr` 只有在 nginx 没有用 realip 模块改写它时才是连接的对端：装之前
+`nginx -T 2>/dev/null | grep -n -E 'real_ip|proxy_protocol'` 应该没有输出，有输出就停下（否则客户端自己发的
+`X-Forwarded-For` 就能决定限流和省份用的地址）。
+
+证书要先签发，完整的文件才能通过 `nginx -t`，所以先装只有 80 端口那一块的 `deploy/winer-stats.http-only.nginx.conf`：
+
+```bash
+# 1. 80 端口那一块，供签发证书
+sudo install -m 0644 deploy/winer-stats.http-only.nginx.conf /etc/nginx/conf.d/winer-stats.conf
+sudo nginx -t && sudo systemctl reload nginx
+# 2. 用已有的 acme.sh 签发两个域名的一张证书，装到 nginx 读的位置；续期后它自己 reload
+sudo /root/.acme.sh/acme.sh --issue -d stats.onethinker.top -d admin.onethinker.top \
+  -w /var/www/acme-challenge --keylength ec-256
+sudo install -d -m 0700 /etc/nginx/certs/winer-stats
+sudo /root/.acme.sh/acme.sh --install-cert -d stats.onethinker.top --ecc \
+  --key-file /etc/nginx/certs/winer-stats/privkey.pem \
+  --fullchain-file /etc/nginx/certs/winer-stats/fullchain.pem \
+  --reloadcmd "nginx -t && systemctl reload nginx"
+# 3. 完整的文件；nginx -t 不通过就换回第 1 步的文件，不要 reload
+sudo install -m 0644 deploy/winer-stats.nginx.conf /etc/nginx/conf.d/winer-stats.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+服务起来以后，在服务器上走一遍真实的路径。三个脚本都只用 Python 3.6 以上或 bash 自带的东西：
+
+```bash
+# 部署前先记下两个访问日志的行数（作者服务器上 nginx 写的两个访问日志）
+wc -l /var/log/nginx/access.log /etc/nginx/logs/access.log
+
+# 在你自己的电脑上：经 nginx 到两个域名的请求都带上标记 winer-deploy-check（网址和 User-Agent 里各一次）。
+# nginx 自带的日志格式（combined、main）不记域名，扫描靠这个标记认出它们
+curl -s -o /dev/null -w '%{http_code}\n' -A winer-deploy-check 'https://stats.onethinker.top/?winer-deploy-check'       # 404
+curl -s -o /dev/null -w '%{http_code}\n' -A winer-deploy-check 'https://admin.onethinker.top/login?winer-deploy-check'  # 200
+
+# 同一个签名请求发两次：第一次 204，第二次 409（重放被拒），退出码才是 0
+id=$(cat /proc/sys/kernel/random/uuid)
+python3 scripts/send-test.py --endpoint https://stats.onethinker.top \
+  --master-file /etc/winer-stats/master.key --version 0.0.28 --id "$id" --repeat
+
+# 测试设备还在的时候扫描：它的 devices 和 device_days 两行是真实流量写进磁盘的东西，删掉以后再扫就查不到了。
+# 先等 61 秒：拒绝计数（这里的 409）在内存里，每 60 秒写进数据库一次（src/lib.rs 的 spawn_jobs）。
+# 在数据库、WAL、备份和 winer-stats 的 journal 里找这些地址，在两个访问日志新增的行里找这两个域名、/v1/beat 和标记
+sleep 61
+sudo scripts/prod-privacy-scan.sh --nginx-before <access.log 的行数> <logs/access.log 的行数> \
+  $(hostname -I) <公网 IP> ${SSH_CLIENT%% *}
+
+# 用后台密码（文件里只有这一行）和当前的 TOTP 验证码登录，删掉这台测试设备，再确认设备列表里没有它
+python3 scripts/admin-delete.py --password-file <密码文件> --totp-file /etc/winer-stats/admin.totp "$id"
+
+# 删除之后再扫一次，参数不变：仍然应该是 clean
+sudo scripts/prod-privacy-scan.sh --nginx-before <access.log 的行数> <logs/access.log 的行数> \
+  $(hostname -I) <公网 IP> ${SSH_CLIENT%% *}
+```
+
+- `send-test.py --repeat`：第二次发的是完全相同的请求（同一个安装 ID、时间戳、nonce 和请求体）。退出码 0 = 204 然后
+  409；1 = 别的回答（第一次不是 204 时不再发第二次）；2 = 没有回答（连不上、超时、回答之前连接就断了）或参数不对
+  （`--id` 必须是小写的 UUID v4）。
+- `admin-delete.py`：按 RFC 6238（HMAC-SHA1、30 秒、6 位）算验证码，登录、从看板取 CSRF token、删除、按安装 ID 的前
+  8 位查设备列表，最后退出登录。不打印密码、验证码、Cookie 和 token。服务器每个验证码只收一次，同一个 30 秒里不要连跑
+  两次（第二次登录会失败，并算进连续失败的次数）。退出码 0 = 删了而且列表里没有了；1 = 登录被拒、删除没有回 204 或者
+  还在列表里；2 = 参数、文件或连接的问题（连不上、超时、回答之前连接就断了）。
+- `prod-privacy-scan.sh`：只打印 `HIT <文件>`、`ERROR <文件>` 和 `clean`，从不打印地址；有任何 HIT 或 ERROR 就退出 1，
+  干净才是 0。访问日志新增的行里出现两个域名、`/v1/beat` 或 `winer-deploy-check` 都算 HIT；日志格式里没有 `$host`
+  时只有后两个认得出来，所以自己发的检查请求都要带标记。没有 `stats.db`、读不了的文件、journalctl 失败，以及比部署前的行数还短的访问日志（中间轮转过，行数对不上
+  了）都算 ERROR，要人工看。
 
 ## 后台
 
@@ -172,5 +258,10 @@ cd server
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 scripts/privacy-check.sh    # 真实二进制、Python 签名的请求、日常任务和备份，再在数据库、备份和日志里找测试 IP
 ```
+
+`tests/deploy_files.rs` 检查部署用的文件：两个 nginx 文件的每条规则；用 bash 对一棵临时目录跑
+`scripts/prod-privacy-scan.sh`，埋了地址和没埋各一遍；在回环地址上起真实的二进制，跑 `send-test.py --repeat` 和
+`admin-delete.py`；再用 python3 跑 `scripts/test_admin_delete.py`（RFC 6238 的 SHA-1 测试向量）。机器上没有 bash 或
+python3 时，对应的测试打印一行说明后跳过。
 
 测试不用真实的 IP 库：`ip2region::build` 按一张已知的表现场生成一个很小的 xdb。

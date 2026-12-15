@@ -1,19 +1,30 @@
 #!/usr/bin/env python3
 """Sends one signed report to a winer-stats server, as winer does, with Python's standard library
-alone: the check after a deployment (server/README.md) and the privacy check's traffic.
+alone (3.6 or later): the check after a deployment (server/README.md) and the privacy check's
+traffic.
 
     send-test.py --endpoint https://stats.example.com --master-file master.key --version 0.0.28
+    send-test.py --endpoint https://stats.example.com --master-file master.key --version 0.0.28 \
+        --id 0f8c3a1e-5b1d-4c8e-9a0f-3e6b2d1c41d8 --repeat
 
 The key is derived from the master here and never printed; the install id is printed so the test
-device can be deleted from the dashboard. --client-ip is for a server without Caddy in front
-(127.0.0.1 only): Caddy replaces the header with the connection's own address.
+device can be deleted from the dashboard (scripts/admin-delete.py). --id is the caller's own, a
+lowercase UUID v4 as winer's. --repeat sends the identical signed request (the same id,
+timestamp, nonce and body) a second time, which the server must refuse as a replay.
+--client-ip is for a server without Caddy or nginx in front (127.0.0.1 only): either replaces the
+header with the connection's own address.
+
+Exit status: 0 for 204 (with --repeat: 204, then 409 for the same request again); 1 for any other
+answer; 2 for no answer (refused, timed out, or closed before an answer) or a wrong argument.
 """
 
 import argparse
 import base64
 import hashlib
 import hmac
+import http.client
 import json
+import re
 import secrets
 import sys
 import time
@@ -23,6 +34,8 @@ import uuid
 
 SCHEME = "winer-telemetry/v1"
 PATH = "/v1/beat"
+# An install id as winer makes it (winer_telemetry::valid_id).
+INSTALL_ID = re.compile(r"\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
 
 
 def derive_key(master: bytes, version: str, label: str = "") -> bytes:
@@ -42,10 +55,18 @@ def main() -> int:
     parser.add_argument("--label", default="", help="the master's label after a rotation (k2)")
     parser.add_argument("--version", required=True, help="the winer version to pose as")
     parser.add_argument("--event", default="start", choices=["start", "beat", "stop"])
-    parser.add_argument("--id", default=None, help="an install id (a new random one by default)")
-    parser.add_argument("--client-ip", default=None, help="X-Winer-Client-IP, without Caddy only")
+    parser.add_argument("--id", default=None, help="the install id, a lowercase UUID v4 (a new random one by default)")
+    parser.add_argument("--client-ip", default=None, help="X-Winer-Client-IP, without Caddy or nginx only")
     parser.add_argument("--time-offset", type=int, default=0, help="seconds added to the clock")
+    parser.add_argument(
+        "--repeat",
+        action="store_true",
+        help="send the identical signed request again: exit 0 only for 204, then 409",
+    )
     args = parser.parse_args()
+    if args.id is not None and not INSTALL_ID.match(args.id):
+        print("--id: not an install id (a lowercase UUID v4)", file=sys.stderr)
+        return 2
 
     with open(args.master_file, encoding="ascii") as file:
         master = bytes.fromhex(file.read().strip())
@@ -73,19 +94,42 @@ def main() -> int:
     }
     if args.client_ip:
         headers["X-Winer-Client-IP"] = args.client_ip
-    request = urllib.request.Request(args.endpoint.rstrip("/") + PATH, data=body, headers=headers, method="POST")
+    url = args.endpoint.rstrip("/") + PATH
     # Direct, as winer sends: no proxy from the environment.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(request, timeout=15) as response:
-            status = response.status
-    except urllib.error.HTTPError as error:
-        status = error.code
-    except urllib.error.URLError as error:
-        print(f"no answer: {error.reason}", file=sys.stderr)
+
+    status = send(opener, url, body, headers)
+    if status is None:
         return 2
     print(f"{status} {install_id}")
-    return 0 if status == 204 else 1
+    if not args.repeat:
+        return 0 if status == 204 else 1
+    if status != 204:
+        print("the first request was not taken: the same request is not sent again", file=sys.stderr)
+        return 1
+    again = send(opener, url, body, headers)
+    if again is None:
+        return 2
+    print(f"{again} {install_id} (the same request again)")
+    return 0 if again == 409 else 1
+
+
+def send(opener, url: str, body: bytes, headers: dict):
+    """The answer's status, or None (said on stderr) when there is none."""
+    request = urllib.request.Request(url, data=body, headers=dict(headers), method="POST")
+    try:
+        with opener.open(request, timeout=15) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except urllib.error.URLError as error:
+        print(f"no answer: {error.reason}", file=sys.stderr)
+        return None
+    except (OSError, http.client.HTTPException) as error:
+        # urllib wraps only what fails while sending: a timeout or a closed connection while
+        # waiting for the answer comes as it is.
+        print(f"no answer: {error.__class__.__name__}: {error}", file=sys.stderr)
+        return None
 
 
 if __name__ == "__main__":

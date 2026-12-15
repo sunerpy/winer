@@ -49,8 +49,9 @@ cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && c
   log line there: a test fails otherwise.
 - **Do not deploy, and do not run `server/deploy/fetch-ip2region.sh`** unless the owner asks in the
   task at hand: deploying needs the owner's ECS, domain and secrets (`server/README.md`), and the
-  script downloads 11 MB. `server/deploy/ip2region.lock`'s `sha256` stays empty until the first
-  deployment fills it in.
+  script downloads 11 MB. `server/deploy/ip2region.lock` carries the `sha256` of the pinned file
+  (filled in by the first download, 2026-12-15); every later download must match it. The server runs on
+  the owner's Aliyun ECS behind its existing nginx (`server/deploy/winer-stats.nginx.conf`).
 - The privacy pages' contact e-mail is not decided yet: they carry `〔联系邮箱待定〕` /
   `〔contact e-mail pending〕`, and `scripts/evidence.sh` warns while they do.
 
