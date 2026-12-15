@@ -82,7 +82,7 @@ request as untrusted all the same.
   backs up once a day and keeps the latest 7, so a deleted record stays in a backup for 7 days at most.
 - Only the author looks at them; they go to no third party and are used for no advertising.
 - To have a PC's records deleted, send the install id from **Settings › About › Usage statistics** to
-  〔contact e-mail pending〕 and the author deletes them by hand. The reports cannot be stopped, so the
+  [nkuzhangshn@gmail.com](mailto:nkuzhangshn@gmail.com) and the author deletes them by hand. The reports cannot be stopped, so the
   PC shows up again under the same install id the next time it sends; once winer is uninstalled, its
   records are deleted after 180 days.
 - The server's code is in the repository's [`server/`](https://github.com/sunerpy/winer/tree/main/server)

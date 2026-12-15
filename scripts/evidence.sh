@@ -46,13 +46,6 @@ run pnpm-test pnpm test
 run server-fmt cargo fmt --manifest-path server/Cargo.toml --check
 run server-clippy cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
 run server-test cargo test --manifest-path server/Cargo.toml
-# Not a failure, but never to ship unnoticed: the privacy pages' contact e-mail is still a
-# placeholder (app/frontend/src/privacyPages.test.ts lists it).
-if grep -rlF -e '〔联系邮箱待定〕' -e '〔contact e-mail pending〕' docs/site > "$dir/pending-contact.txt"; then
-  echo "WARNING: the privacy pages still show the contact e-mail placeholder (〔联系邮箱待定〕): $(tr '\n' ' ' < "$dir/pending-contact.txt")"
-else
-  rm -f "$dir/pending-contact.txt"
-fi
 # The tree must not have moved while the gates ran.
 if ! sources | diff "$dir/sources.sha256" - > "$dir/tree-drift.diff"; then
   echo "the tree changed during the run: see $dir/tree-drift.diff"

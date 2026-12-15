@@ -52,8 +52,8 @@ cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && c
   script downloads 11 MB. `server/deploy/ip2region.lock` carries the `sha256` of the pinned file
   (filled in by the first download, 2026-12-15); every later download must match it. The server runs on
   the owner's Aliyun ECS behind its existing nginx (`server/deploy/winer-stats.nginx.conf`).
-- The privacy pages' contact e-mail is not decided yet: they carry `〔联系邮箱待定〕` /
-  `〔contact e-mail pending〕`, and `scripts/evidence.sh` warns while they do.
+- The privacy pages name the owner's address for a deletion, `nkuzhangshn@gmail.com` (2026-12-15);
+  `app/frontend/src/privacyPages.test.ts` pins it on both pages.
 
 ## Windows QA host (real hardware, over SSH)
 

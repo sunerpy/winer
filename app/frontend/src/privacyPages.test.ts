@@ -1,7 +1,5 @@
 // The site's privacy pages (docs/site/privacy.md and en/privacy.md) say what 使用统计 sends and keeps,
-// in both languages, as the window's own rows do. The contact e-mail for a deletion is not decided
-// yet: the pages carry the placeholder listed here, which scripts/evidence.sh warns about while it
-// is in them, so a release cannot carry it unnoticed.
+// in both languages, as the window's own rows do, and where to ask for a PC's records to be deleted.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +10,10 @@ import { en } from "./lib/i18n/en";
 import { zhCN } from "./lib/i18n/zh-CN";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-/** The placeholders the contact e-mail replaces once the owner has one (evidence.sh greps for them). */
-const PENDING_CONTACT = { "zh-CN": "〔联系邮箱待定〕", en: "〔contact e-mail pending〕" };
+/** Where a deletion is asked for: the owner's address (2026-12-15), linked on both pages. */
+const CONTACT = "nkuzhangshn@gmail.com";
+/** The placeholders the pages carried before the owner gave the address. */
+const PLACEHOLDERS = ["〔联系邮箱待定〕", "〔contact e-mail pending〕"];
 
 /** What winer can no longer say since it sends usage statistics. */
 const NOTHING_COLLECTED =
@@ -64,10 +64,9 @@ describe("the privacy pages on 使用统计", () => {
       expect(text).not.toMatch(SIGNATURE_PROVES_WINER);
     });
 
-    it(`${language}: names the contact for a deletion, or still its listed placeholder`, () => {
-      const placeholder = PENDING_CONTACT[language as keyof typeof PENDING_CONTACT];
-      const email = /[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(text);
-      expect(text.includes(placeholder) || email).toBe(true);
+    it(`${language}: names the contact for a deletion, linked, and no placeholder`, () => {
+      expect(text).toContain(`[${CONTACT}](mailto:${CONTACT})`);
+      for (const placeholder of PLACEHOLDERS) expect(text).not.toContain(placeholder);
     });
   }
 });
