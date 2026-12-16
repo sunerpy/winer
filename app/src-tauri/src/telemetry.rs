@@ -755,6 +755,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_report_holds_nothing_of_the_users_player_marks() {
+        use winer_core::{notes::NoteTag, view::RiotId};
+        let dir = tempfile::tempdir().unwrap();
+        let unmarked = Service::new(
+            dir.path().join("unmarked/settings.json"),
+            tokio::runtime::Handle::current(),
+        );
+        let service = Service::new(
+            dir.path().join("settings.json"),
+            tokio::runtime::Handle::current(),
+        );
+        service
+            .set_player_note(
+                "1b2c3d4e-0000-4abc-9def-123456789abc",
+                Some(NoteTag::Ace),
+                "抢龙不看小地图",
+                RiotId::new("MarkedName", "4242"),
+            )
+            .unwrap();
+        assert_eq!(service.player_notes().len(), 1);
+        let facts = Facts::of(&service);
+        assert_eq!(
+            facts,
+            Facts::of(&unmarked),
+            "the report's facts are the language and the connection, whatever is marked"
+        );
+        let report = telemetry("http://127.0.0.1:9").status(facts).next.unwrap();
+        for private in [
+            "1b2c3d4e",
+            "抢龙",
+            "MarkedName",
+            "4242",
+            "ace",
+            "reliable",
+            "mark",
+            "note",
+        ] {
+            assert!(!report.contains(private), "{private}: {report}");
+        }
+        let value: serde_json::Value = serde_json::from_str(&report).unwrap();
+        assert_eq!(
+            value.as_object().unwrap().len(),
+            7,
+            "the seven fields alone: {report}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_clock_the_server_says_is_off_is_corrected_and_signed_once_more() {
         let server_time = now_secs() + 3 * 3600;
         let (endpoint, seen) = stand_in(vec![

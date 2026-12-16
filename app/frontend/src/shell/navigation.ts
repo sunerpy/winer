@@ -1,4 +1,5 @@
 import {
+  Bookmark,
   Bot,
   History,
   LayoutDashboard,
@@ -13,7 +14,15 @@ import { createContext, useContext } from "react";
 import type { MessageKey } from "../lib/i18n";
 import type { SettingId } from "../lib/settingsIndex";
 
-export type Page = "overview" | "live" | "history" | "automation" | "tools" | "plugin" | "comeback";
+export type Page =
+  | "overview"
+  | "live"
+  | "history"
+  | "automation"
+  | "tools"
+  | "plugin"
+  | "comeback"
+  | "marks";
 
 /** The Quick chat page's two tabs: its own shortcuts and lines, and champ select's phrases. */
 export type ComebackTab = "quick" | "phrases";
@@ -91,11 +100,14 @@ export const NAV_GROUPS: { title: MessageKey; items: NavItem[] }[] = [
       // Added last, so the pages before it keep their Ctrl numbers. Champ select's phrases are
       // its second tab.
       { page: "comeback", label: "nav.comeback", icon: MessageSquareQuote },
+      // 玩家标记: last again, so Ctrl 1–7 keep their pages. Local notes on other players: drawn
+      // with or without a client.
+      { page: "marks", label: "nav.marks", icon: Bookmark },
     ],
   },
 ];
 
-/** Ctrl+1 … Ctrl+7 follow this order. */
+/** Ctrl+1 … Ctrl+8 follow this order. */
 export const PAGE_ORDER: Page[] = NAV_GROUPS.flatMap((group) =>
   group.items.map((item) => item.page),
 );

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::notes::PlayerNote;
+use crate::notes::{NoteTag, PlayerNote};
 
 use crate::settings::Settings;
 
@@ -52,6 +52,9 @@ pub enum Patch {
 }
 
 /// Everything the core pushes, to the window and to the plugin alike.
+// Updates, the largest, are most of what goes through the channel: boxing them would only add an
+// allocation to each.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(tag = "type", content = "data", rename_all = "camelCase")]
 pub enum Event {
@@ -261,6 +264,10 @@ pub struct ChampSelectView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub loadout: Option<Box<crate::loadout::LoadoutView>>,
+    /// The marked teammates the alert names (`settings::MarkSettings`), those whose identity the
+    /// client hides among them; empty while the alert is off. Never an enemy: the alert waits for
+    /// the game to load for those, and the plugin draws this list in the client.
+    pub marked: Vec<MarkedPlayer>,
 }
 
 /// A champion worth considering, and why (`recommend::suggest`).
@@ -327,6 +334,30 @@ pub struct GameView {
     /// The team's own lines, every rated teammate by champion (`callout::ally_lines`); empty
     /// likewise.
     pub ally_callout: Vec<String>,
+    /// The marked players the alert names while the game is loaded and running
+    /// (`settings::MarkSettings`): the user's team, and the enemies when that switch is on; empty
+    /// while the alert is off, and after the game. Drawn in winer's window and the match details
+    /// panel only, never in the client.
+    pub marked: Vec<MarkedPlayer>,
+}
+
+/// A player the user marked (`notes`) in the match now, whom the alert names: the window's banner,
+/// the match details panel and, for champ select's teammates, the plugin's panel in the client
+/// list these. Its notice ([`NoticeKind::MarkedPlayers`]) only counts them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkedPlayer {
+    pub puuid: String,
+    /// The seat's Riot ID, else the one their record has, else the one the mark was saved under.
+    pub name: Option<RiotId>,
+    pub tag: NoteTag,
+    /// The note's text; may be empty.
+    pub text: String,
+    /// On the user's team.
+    pub ally: bool,
+    /// The seat's place in its team as drawn, counted from 1: champ select's floor (楼层).
+    pub place: u8,
+    pub champion_id: i64,
 }
 
 /// One player slot in champ select or in a running game.
@@ -1066,6 +1097,14 @@ pub enum NoticeKind {
     /// Nothing was typed, for `reason`: `NotNow` outside a running game.
     PostGameSkipped {
         reason: CalloutSkip,
+    },
+    // 玩家标记 (`notes`, `settings::MarkSettings`).
+    /// Players the user marked came into the match: `allies` on the user's team, `enemies` on the
+    /// other once the game loaded. Once a match for each player; who they are is in the view
+    /// (`ChampSelectView::marked`, `GameView::marked`), never in the notice, which the log records.
+    MarkedPlayers {
+        allies: u32,
+        enemies: u32,
     },
 }
 

@@ -285,6 +285,7 @@ describe("App", () => {
       sides: true,
       callout: [],
       allyCallout: [],
+      marked: [],
     };
     const store = new AppStore(demoBackend());
     // As the shell does before any page: the settings are loaded first.
@@ -1271,14 +1272,14 @@ describe("social", () => {
     });
     expect(await screen.findByText(zhCN["note.saved"])).toBeInTheDocument();
 
-    // The list on the Tools page: the newest first, searchable, a name opening the history.
-    await user.click(within(nav).getByRole("button", { name: zhCN["nav.tools"] }));
-    const list = await screen.findByRole("list", { name: zhCN["note.list"] });
+    // The list on the 玩家标记 page: the newest first, searchable, a name opening the history.
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.marks"] }));
+    const list = await screen.findByRole("list", { name: zhCN["marks.list"] });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByText("野区观光客#10005")).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText("野区观光客")).toBeInTheDocument();
     expect(within(rows[0] as HTMLElement).getByText(zhCN["note.tag.toxic"])).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: zhCN["note.search"] }), "投降");
+    await user.type(screen.getByRole("textbox", { name: zhCN["marks.search"] }), "投降");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     await user.click(
       screen.getByRole("button", {
@@ -1286,7 +1287,23 @@ describe("social", () => {
       }),
     );
     expect(call).toHaveBeenCalledWith("delete_player_note", { puuid: "demo-7" });
-    expect(await screen.findByText(zhCN["note.noMatch"])).toBeInTheDocument();
+    expect(await screen.findByText(zhCN["marks.noMatch"])).toBeInTheDocument();
+    // A delete can be undone from its toast: the same mark, the same note.
+    expect(
+      screen.getByText(translate("zh-CN", "note.deletedOf", { name: "上等马#10010" })),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: zhCN["note.undo"] }));
+    expect(call).toHaveBeenCalledWith("set_player_note", {
+      puuid: "demo-7",
+      tag: "weak",
+      text: "上把逆风一直送，还开了投降",
+      name: { gameName: "上等马", tagLine: "10010" },
+    });
+    expect(
+      await within(await screen.findByRole("list", { name: zhCN["marks.list"] })).findByText(
+        zhCN["note.tag.weak"],
+      ),
+    ).toBeInTheDocument();
 
     // On the user's own history there is nothing to note.
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
@@ -1422,6 +1439,7 @@ describe("loadout", () => {
     callout: [],
     side: "blue",
     recommendations: [],
+    marked: [],
   };
   const live = (snapshot: Partial<Snapshot>): Snapshot => ({
     ...EMPTY_SNAPSHOT,
@@ -1708,6 +1726,7 @@ describe("loadout", () => {
       sides: true,
       callout: [],
       allyCallout: [],
+      marked: [],
     };
     await openLive(demoWith({ get_snapshot: () => live({ phase: "InProgress", game }) }));
     const tabs = await screen.findByRole("radiogroup", { name: zhCN["loadout.tabs"] });
@@ -2914,7 +2933,7 @@ describe("comebacks", () => {
     expect(screen.getByText(translate("zh-CN", "phrase.spacing", { s: "3" }))).toBeInTheDocument();
     expect(entry).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(zhCN["error.title"])).toBeNull();
-    expect(screen.getByText(/^Ctrl 1–7 切换页面/)).toBeInTheDocument();
+    expect(screen.getByText(/^Ctrl 1–8 切换页面/)).toBeInTheDocument();
   });
 
   it("adds, edits and removes the user's own lines, saving each change", async () => {

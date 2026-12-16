@@ -68,7 +68,13 @@ recommendations: Array<Recommendation>,
  * kind of game has none to choose, or before a champion is in hand. Boxed: it is the largest
  * part of the view, and the view travels inside every update.
  */
-loadout?: LoadoutView, };
+loadout?: LoadoutView, 
+/**
+ * The marked teammates the alert names (`settings::MarkSettings`), those whose identity the
+ * client hides among them; empty while the alert is off. Never an enemy: the alert waits for
+ * the game to load for those, and the plugin draws this list in the client.
+ */
+marked: Array<MarkedPlayer>, };
 
 export type TimerView = { phase: string, 
 /**
@@ -94,7 +100,14 @@ callout: Array<string>,
  * The team's own lines, every rated teammate by champion (`callout::ally_lines`); empty
  * likewise.
  */
-allyCallout: Array<string>, };
+allyCallout: Array<string>, 
+/**
+ * The marked players the alert names while the game is loaded and running
+ * (`settings::MarkSettings`): the user's team, and the enemies when that switch is on; empty
+ * while the alert is off, and after the game. Drawn in winer's window and the match details
+ * panel only, never in the client.
+ */
+marked: Array<MarkedPlayer>, };
 
 export type Seat = { 
 /**
@@ -149,6 +162,24 @@ rankedRecord?: RankedRecord,
  * the seat has no champion. In champ select only the user's own team has one.
  */
 career?: CareerLookup, };
+
+export type MarkedPlayer = { puuid: string, 
+/**
+ * The seat's Riot ID, else the one their record has, else the one the mark was saved under.
+ */
+name: RiotId | null, tag: NoteTag, 
+/**
+ * The note's text; may be empty.
+ */
+text: string, 
+/**
+ * On the user's team.
+ */
+ally: boolean, 
+/**
+ * The seat's place in its team as drawn, counted from 1: champ select's floor (楼层).
+ */
+place: number, championId: number, };
 
 export type PickStats = { championId: number, 
 /**
@@ -434,7 +465,7 @@ noPage: boolean,
  * Halves the player changed themselves for the champion, or put up from a panel, and
  * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, reason: CalloutSkip, } | { "kind": "postGameSkipped", reason: CalloutSkip, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, reason: CalloutSkip, } | { "kind": "postGameSkipped", reason: CalloutSkip, } | { "kind": "markedPlayers", allies: number, enemies: number, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -466,19 +497,60 @@ export type UpdateStatus = { "state": "idle" } | { "state": "checking" } | { "st
 
 export type ExportFormat = "csv" | "json" | "png";
 
-export type NoteTag = "reliable" | "weak" | "toxic" | "troll";
+export type NoteTag = "ace" | "reliable" | "weak" | "toxic" | "troll";
 
 export type PlayerNote = { tag: NoteTag | null, text: string, 
 /**
- * The Riot ID the player had when the note was last saved, for the list of notes.
+ * The Riot ID the player had when last seen with the note (saved, or met in a match), for
+ * the list of notes. Never an earlier one: a new name takes its place.
  */
 name: RiotId | null, 
 /**
- * Epoch milliseconds.
+ * Epoch milliseconds of the last save; meeting the player under a new name leaves it.
  */
 updatedAt: number, };
 
 export type NoteEntry = { puuid: string, note: PlayerNote, };
+
+export type NoteImport = { 
+/**
+ * Players this PC had no note on.
+ */
+added: number, 
+/**
+ * Notes the file had newer than this PC's.
+ */
+updated: number, 
+/**
+ * Notes this PC had as new as the file's, or newer: kept as they are.
+ */
+skipped: number, 
+/**
+ * Entries that are no note: no player, neither a tag nor text, a text too long.
+ */
+invalid: number, 
+/**
+ * New players left out, the store holding [`MAX_NOTES`].
+ */
+full: number, };
+
+export type NoteExport = { file: string, count: number, };
+
+export type NotesStatus = { count: number, 
+/**
+ * [`MAX_NOTES`] and [`MAX_TEXT`].
+ */
+limit: number, textLimit: number, 
+/**
+ * The file did not parse when winer started: it was moved to `notes.json.invalid`, and the
+ * notes started empty.
+ */
+movedAside: boolean, 
+/**
+ * The file could not be read when winer started (or not moved aside): nothing is saved this
+ * run, so it is never overwritten.
+ */
+unreadable: boolean, };
 
 export type StarMoment = "firstSuccess" | "longUse" | "shared";
 
@@ -671,6 +743,11 @@ history: HistorySettings,
  * here where 0.0.19 saved them (`comeback`).
  */
 comeback: ComebackSettings, 
+/**
+ * 玩家标记: the alert when a player the user marked comes into their match, and the marks in
+ * the client (`notes`). Set on that page alone.
+ */
+marks: MarkSettings, 
 /**
  * The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
  * until the user turns it on, having read what it risks.
@@ -924,6 +1001,32 @@ loadoutPanel: boolean,
  * head unfolding it. Either way what the user does with it lasts that champ select only.
  */
 loadoutPanelOpen: boolean, };
+
+export type MarkSettings = { 
+/**
+ * 进对局时提醒: tell the user once in winer's window (a toast, the activity feed, the 对局
+ * page's banner) and in the client's champ select (with `highlight`): their teammates in champ
+ * select, those whose identity the client hides too, and once the game has loaded the ten. On
+ * by default.
+ */
+alert: boolean, 
+/**
+ * 提醒哪些标记: the tags that alert; all five by default. A note with text alone never does.
+ */
+alertTags: MarkTags, 
+/**
+ * 对面的玩家也提醒: the enemies too, once the game has loaded, and only in winer's window and the
+ * match details panel, never in the client. Off by default.
+ */
+enemies: boolean, 
+/**
+ * 在客户端里高亮和提醒: in the client (the plugin), the rows of marked teammates in champ
+ * select, the marked lobby members, and the panel of marked teammates the alert names. On by
+ * default.
+ */
+highlight: boolean, };
+
+export type MarkTags = { ace: boolean, reliable: boolean, weak: boolean, toxic: boolean, troll: boolean, };
 
 export type ProfileSettings = { rankDisguise: RankDisguise, presence: PresenceRule, };
 

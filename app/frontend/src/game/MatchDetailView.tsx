@@ -5,13 +5,15 @@
 // MVP or SVP, the feats, the augments and, while titles are on, the roast title it earned; K/D/A
 // and KDA; the grade's hexagon beside the score; damage with its team share and a bar; taken,
 // healing (with what went to teammates under it), KP, gold, CS and the seven items in one row. The
-// game's best values sit in amber pills.
+// game's best values sit in amber pills. 玩家标记: another player's mark after their name, a marked
+// line's stripe in the mark's colour, and the bookmark that marks them on hover.
 import {
   compact,
   percent,
   riotId,
   type MatchDetail,
   type PlayerLine,
+  type PlayerNote,
   type TeamDetail,
 } from "@winer/shared";
 import { Flame, ShieldPlus } from "lucide-react";
@@ -19,9 +21,11 @@ import type { ReactNode } from "react";
 
 import { cx } from "../lib/cx";
 import { useLanguage, useT } from "../lib/i18n";
+import { useLive, useStore } from "../lib/store";
 import { GAME_TITLE, type GameTitle, gameTitle } from "../lib/tiers";
 import { AssetIcon, AugmentIcon, ChampionIcon } from "./icons";
 import { AwardChip, FeatPips, GradeHex, SideSwatch, TugBar } from "./marks";
+import { MarkButton, markStripe, useMarkMap } from "./notes";
 import { RoleChip } from "./roles";
 import { KdaValue } from "./stats";
 
@@ -222,11 +226,14 @@ function drawnWidth(text: string, size: number, face: "ui" | "mono"): number {
 function Name({
   player,
   pips,
+  trailing = 0,
   onPlayer,
 }: {
   player: PlayerLine;
   /** The feat pips that follow the name on its row. */
   pips: number;
+  /** Pixels more that follow it on the row (the mark, its gap included). */
+  trailing?: number;
   onPlayer?: (puuid: string) => void;
 }) {
   const t = useT();
@@ -240,6 +247,7 @@ function Name({
     drawnWidth(tag, 11, "mono") +
     (player.award ? 6 + 34 : 0) +
     (pips > 0 ? 6 + pips * 18 : 0) +
+    trailing +
     4;
   const words = (
     <>
@@ -303,6 +311,8 @@ function PlayerRow({
   highlight,
   title,
   onPlayer,
+  note,
+  markable,
 }: {
   player: PlayerLine;
   maxDamage: number;
@@ -310,6 +320,10 @@ function PlayerRow({
   highlight: boolean;
   title: GameTitle | null;
   onPlayer?: (puuid: string) => void;
+  /** 玩家标记: the user's mark on the player; `undefined` while the marks are being read. */
+  note?: PlayerNote | null;
+  /** Another player, whom the user can mark. */
+  markable: boolean;
 }) {
   const t = useT();
   /** `value`, picked out when it is the game's best `stat`. */
@@ -320,12 +334,15 @@ function PlayerRow({
   // the feats share it.
   const augmented = player.augments.length > 0;
   const second = player.role !== null || augmented || title !== null || player.feats.length > 0;
+  // The mark's chip is about 56px with its gap, the bare bookmark 30px.
+  const trailing = markable ? (note ? 56 : 30) : 0;
   return (
     <li
+      data-marked={note?.tag ?? undefined}
       className={cx(
-        "relative grid h-11 items-center gap-x-1.5 border-b border-border pr-2 pl-2.5 text-[12px] last:border-b-0",
+        "group relative grid h-11 items-center gap-x-1.5 border-b border-border pr-2 pl-2.5 text-[12px] last:border-b-0",
         COLUMNS,
-        highlight && "bg-accent-soft",
+        highlight ? "bg-accent-soft" : markStripe(note?.tag),
       )}
     >
       {highlight && (
@@ -347,10 +364,27 @@ function PlayerRow({
             <Name
               player={player}
               pips={augmented ? Math.min(player.feats.length, 3) : 0}
+              trailing={trailing}
               onPlayer={onPlayer}
             />
             {player.award && <AwardChip award={player.award} />}
             {augmented && <FeatPips feats={player.feats} limit={3} />}
+            {markable && note !== undefined && (
+              <MarkButton
+                puuid={player.puuid}
+                name={player.name}
+                note={note}
+                look="inline"
+                size={24}
+                placement="bottom-start"
+                // An unmarked line's bookmark shows while the pointer or the focus is on it.
+                className={
+                  note
+                    ? undefined
+                    : "opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100"
+                }
+              />
+            )}
           </span>
           {second && (
             <span className="flex h-4 min-w-0 items-center gap-1.5">
@@ -525,6 +559,8 @@ function TeamTable({
   titles,
   highlight,
   onPlayer,
+  marks,
+  me,
 }: {
   team: TeamDetail;
   /** The team of the player whose history is open. */
@@ -541,6 +577,10 @@ function TeamTable({
   titles: boolean;
   highlight?: string;
   onPlayer?: (puuid: string) => void;
+  /** 玩家标记: every mark by player; `null` while being read. */
+  marks: ReadonlyMap<string, PlayerNote> | null;
+  /** The signed-in player, whom no one marks. */
+  me: string | null;
 }) {
   const t = useT();
   return (
@@ -599,6 +639,8 @@ function TeamTable({
               highlight={player.puuid === highlight}
               title={titles ? gameTitle(player, team.players, mode) : null}
               onPlayer={onPlayer}
+              note={marks ? (marks.get(player.puuid) ?? null) : undefined}
+              markable={Boolean(player.puuid) && player.puuid !== me}
             />
           ))}
         </ol>
@@ -631,6 +673,10 @@ export function MatchDetailView({
   const mine = (team: TeamDetail) => team.players.some((player) => player.puuid === highlight);
   const teams = [...detail.teams].sort((a, b) => Number(mine(b)) - Number(mine(a)));
   const sided = twoSides(detail);
+  const marks = useMarkMap();
+  // The user, never markable: with no client, the account the history shows (as History does).
+  const store = useStore();
+  const me = useLive((snapshot) => snapshot.me?.puuid ?? null) ?? store.history.viewer;
   return (
     <div className="@container flex flex-col gap-4">
       {sided && teams[0] && teams[1] && <Sides mine={teams[0]} theirs={teams[1]} />}
@@ -647,6 +693,8 @@ export function MatchDetailView({
           titles={titles}
           highlight={highlight}
           onPlayer={onPlayer}
+          marks={marks}
+          me={me}
         />
       ))}
     </div>

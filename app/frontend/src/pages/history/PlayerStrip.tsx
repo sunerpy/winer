@@ -1,16 +1,16 @@
 // The History page's 64px player strip (DESIGN.md › Player header): the way back to the game a
 // teammate was opened from, the profile, both ranks, recent form and 近期战力 with the rules behind
-// them; at the right end the note and 我的战绩 on someone else's history, and the search, a field
+// them; at the right end the mark (玩家标记) and 我的战绩 on someone else's history, and the search, a field
 // from 1200px of content width, a 查询 button with a popover below that. With what the history
 // cache keeps shown (no client, or the server's newest games not read), 截至 says as of when; with
 // no client the search lists the players the cache kept (本机保存的玩家).
-import { type PlayerNote, type StoredPlayer, riotId } from "@winer/shared";
-import { ArrowLeft, Clock, NotebookPen, RefreshCw, Search, UserRound } from "lucide-react";
+import { type StoredPlayer, riotId } from "@winer/shared";
+import { ArrowLeft, Clock, RefreshCw, Search, UserRound } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
 import { FormLabel, StandingRule } from "../../game/FormRules";
 import { ProfileIcon } from "../../game/icons";
-import { NoteChip, NoteEditor } from "../../game/notes";
+import { MarkButton } from "../../game/notes";
 import { FormLine, RankBadge, StreakBadge, TierBadge, TitleChip } from "../../game/stats";
 import { errorCode, errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
@@ -309,61 +309,6 @@ function SearchBox({
   );
 }
 
-/** The note on someone else, behind its chip (or a pen while there is none), edited in a popover. */
-function NoteButton({
-  puuid,
-  name,
-}: {
-  puuid: string;
-  name: Parameters<typeof NoteEditor>[0]["name"];
-}) {
-  const t = useT();
-  const store = useStore();
-  const anchor = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  // Asked again each time the editor closes: a save there changes the chip.
-  const saved = useAsync<PlayerNote | null>(
-    () => store.backend.call("get_player_note", { puuid }),
-    [puuid, open],
-  );
-  const note = saved.data ?? null;
-  const toggle = () => setOpen((value) => !value);
-  return (
-    <div ref={anchor} className="flex">
-      {note ? (
-        <button
-          type="button"
-          aria-label={t("note.title")}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={toggle}
-          className="flex h-7 items-center rounded-6 px-0.5 hover-wash"
-        >
-          <NoteChip note={note} />
-        </button>
-      ) : (
-        <IconButton
-          icon={NotebookPen}
-          label={t("note.title")}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={toggle}
-        />
-      )}
-      <Popover
-        open={open}
-        onClose={() => setOpen(false)}
-        anchor={anchor}
-        placement="bottom-end"
-        className="w-[360px]"
-        label={t("note.title")}
-      >
-        <NoteEditor puuid={puuid} name={name} />
-      </Popover>
-    </div>
-  );
-}
-
 function Cell({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cx("flex flex-col gap-1", className)}>{children}</span>;
 }
@@ -571,7 +516,8 @@ export function PlayerStrip({
             onClick={refresh.onRefresh}
           />
         )}
-        {puuid && !isMe && connected && player && <NoteButton puuid={puuid} name={player.name} />}
+        {/* 玩家标记: kept on this PC, so marked with or without a client. */}
+        {puuid && !isMe && player && <MarkButton puuid={puuid} name={player.name} look="chip" />}
         {puuid && !isMe && (
           <Button size="sm" variant="outline" icon={UserRound} onClick={onMine}>
             {t("history.mine")}

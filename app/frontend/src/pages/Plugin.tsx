@@ -9,6 +9,7 @@ import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Badge, Button, Card, Input, Lamp, Panel, Row, Skeleton, Toggle, toast } from "../ui";
 import { PageBody, useRelaunch } from "./common";
+import { RelatedLine } from "./related";
 
 /** Only an administrator can link the loader into the client: why, and the restart that does it. */
 function ElevationNote() {
@@ -248,7 +249,13 @@ function FeaturesPanel({
       )}
       <Row
         label={t("plugin.teamPanel")}
-        help={t("plugin.teamPanelHint")}
+        help={
+          <>
+            {t("plugin.teamPanelHint")}
+            {/* 玩家标记 draws its marks in the same rows, switched on its own page. */}
+            <RelatedLine lead="marks.related" target="marks.highlight" className="mt-1" />
+          </>
+        }
         spot="plugin.teamPanel"
         setting="plugin.teamPanel"
       >

@@ -90,6 +90,58 @@ const DETAIL: MatchDetail = {
 };
 
 describe("MatchDetailView", () => {
+  it("marks another player from their line: the mark after the name, the stripe, never the user", async () => {
+    const backend = demoBackend();
+    await backend.call("set_player_note", {
+      puuid: "bo",
+      tag: "ace",
+      text: "中路很稳",
+      name: { gameName: "bo", tagLine: "1" },
+    });
+    const store = new AppStore(backend);
+    store.live.set({
+      ...store.live.get(),
+      me: { puuid: "ann", name: null, level: 1, iconId: 1, ranked: { solo: null, flex: null } },
+    });
+    const user = userEvent.setup();
+    render(
+      <StoreContext value={store}>
+        <MatchDetailView detail={DETAIL} highlight="cy" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    const marked = await within(row("bo")).findByRole("button", { name: "修改对 bo#1 的标记" });
+    expect(marked).toHaveTextContent("大神");
+    expect(row("bo")).toHaveAttribute("data-marked", "ace");
+    expect(within(row("ann")).queryByRole("button", { name: /标记/ }), "the user").toBeNull();
+    // The player whose history this is can be marked too, their line keeping its own highlight.
+    const bookmark = within(row("cy")).getByRole("button", { name: "给 cy#1 打标记" });
+    expect(row("cy")).not.toHaveAttribute("data-marked");
+    await user.click(bookmark);
+    const tags = await screen.findByRole("radiogroup", { name: "标记" });
+    await user.click(within(tags).getByRole("radio", { name: "喷子" }));
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    expect(
+      await within(row("cy")).findByRole("button", { name: "修改对 cy#1 的标记" }),
+    ).toHaveTextContent("喷子");
+    cleanup();
+  });
+
+  it("knows the user with no client by the account the history shows", async () => {
+    const store = new AppStore(demoBackend());
+    store.live.set({ ...store.live.get(), me: null });
+    store.history.adopt("ann");
+    render(
+      <StoreContext value={store}>
+        <MatchDetailView detail={DETAIL} highlight="ann" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    expect(await within(row("bo")).findByRole("button", { name: "给 bo#1 打标记" })).toBeVisible();
+    expect(within(row("ann")).queryByRole("button", { name: /标记/ }), "the user").toBeNull();
+    cleanup();
+  });
+
   it("shows each line's score, the MVP and SVP, and the damage share", () => {
     render(
       <StoreContext value={new AppStore(demoBackend())}>

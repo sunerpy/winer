@@ -23,6 +23,9 @@ import type {
   DiagnosticsReport,
   ExportFormat,
   NoteEntry,
+  NoteExport,
+  NoteImport,
+  NotesStatus,
   NoteTag,
   OnboardingView,
   Event,
@@ -228,6 +231,15 @@ export interface Commands {
   >;
   list_player_notes: Command<undefined, NoteEntry[]>;
   delete_player_note: Command<{ puuid: string }, boolean>;
+  /** The notes kept, the limits, and whether the file was moved aside or unreadable at start. */
+  get_player_notes_status: Command<undefined, NotesStatus>;
+  /** Removes every note; answers how many there were. */
+  clear_player_notes: Command<undefined, number>;
+  /** Every note as JSON into Downloads under `stem` (a new name when taken), shown in Explorer. */
+  export_player_notes: Command<{ stem: string }, NoteExport>;
+  /** A picked file's text, an export or a `notes.json`: merged in, each player's newer note
+   *  winning, none removed. */
+  import_player_notes: Command<{ text: string }, NoteImport>;
   /** Into Downloads under a new name when the one asked for is taken; answers the file's name. */
   save_export: Command<{ stem: string; format: ExportFormat; contents: string }, string>;
   /** Asks again for a player whose record failed to load; nothing for one that loaded. */

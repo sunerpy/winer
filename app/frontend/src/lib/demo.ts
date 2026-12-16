@@ -10,6 +10,7 @@ import type {
   CheckId,
   CheckReason,
   CheckStatus,
+  NoteTag,
   PlayerNote,
   ChallengeProfile,
   ChallengeToken,
@@ -781,6 +782,7 @@ function champSelect(): ChampSelectView {
     rerollsRemaining: 1,
     side: "blue",
     recommendations: [],
+    marked: [],
     callout: [
       "📢【蓝色方】winer 战绩鉴定",
       "1L: 👑 峡谷通天代|近50场胜率60%|KDA4.1|战力7.4",
@@ -854,6 +856,7 @@ export function demoGame(): GameView {
       "【金克丝】|档位移动眼位|近50场胜率45%|KDA2.4|战力4.6",
       "【锤石】|档位纯正牛马|近50场胜率40%|KDA2.0|战力3.9",
     ],
+    marked: [],
   };
 }
 
@@ -1162,6 +1165,12 @@ export const DEFAULT_SETTINGS: Settings = {
     messages: [],
     spacing: { on: false, intervalMs: 500 },
     postGame: { lines: [], hotkey: null, intervalMs: 100 },
+  },
+  marks: {
+    alert: true,
+    alertTags: { ace: true, reliable: true, weak: true, toxic: true, troll: true },
+    enemies: false,
+    highlight: true,
   },
   experimental: { wegame: false },
 };
@@ -1688,7 +1697,13 @@ export function demoBackend({
         notes.delete(puuid);
         return null;
       }
-      const note = { tag, text: trimmed, name, updatedAt: Date.now() };
+      // As the core: no name keeps the one kept.
+      const note = {
+        tag,
+        text: trimmed,
+        name: name ?? notes.get(puuid)?.name ?? null,
+        updatedAt: Date.now(),
+      };
       notes.set(puuid, note);
       return note;
     },
@@ -1697,6 +1712,36 @@ export function demoBackend({
         .map(([puuid, note]) => ({ puuid, note }))
         .sort((a, b) => b.note.updatedAt - a.note.updatedAt),
     delete_player_note: ({ puuid }) => notes.delete(puuid),
+    get_player_notes_status: () => ({
+      count: notes.size,
+      limit: 5000,
+      textLimit: 200,
+      movedAside: false,
+      unreadable: false,
+    }),
+    clear_player_notes: () => {
+      const count = notes.size;
+      notes.clear();
+      return count;
+    },
+    export_player_notes: ({ stem }) => ({ file: `${stem}.json`, count: notes.size }),
+    // The demo merges an export's notes as they are; the core's import checks each one.
+    import_player_notes: ({ text }) => {
+      type Entry = PlayerNote & { puuid: string; mark?: NoteTag };
+      const file = JSON.parse(text) as { format?: string; marks?: Entry[] };
+      if (file.format !== "winer-player-marks" || !Array.isArray(file.marks))
+        throw { code: "invalid", message: "this file is not winer's player marks" };
+      const report = { added: 0, updated: 0, skipped: 0, invalid: 0, full: 0 };
+      for (const { puuid, mark, tag, text: line, name, updatedAt } of file.marks) {
+        const current = notes.get(puuid);
+        if (current && current.updatedAt >= updatedAt) report.skipped += 1;
+        else {
+          report[current ? "updated" : "added"] += 1;
+          notes.set(puuid, { tag: mark ?? tag, text: line, name, updatedAt });
+        }
+      }
+      return report;
+    },
     save_export: ({ stem, format }) => `${stem}.${format}`,
     retry_player: () => null,
     refresh_player: () => null,

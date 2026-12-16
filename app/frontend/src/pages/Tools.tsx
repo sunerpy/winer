@@ -14,7 +14,6 @@ import { BackgroundPanel } from "./tools/Background";
 import { BackupPanel } from "./tools/Backup";
 import { ChallengePanel } from "./tools/Challenges";
 import { IdentityPanel } from "./tools/Identity";
-import { NotesPanel } from "./tools/Notes";
 import { RankDisguisePanel } from "./tools/RankDisguise";
 import { RewardsPanel } from "./tools/Rewards";
 
@@ -255,7 +254,6 @@ export function ToolsPage() {
           <IdentityPanel />
           <RankDisguisePanel />
           <BackupPanel />
-          <NotesPanel />
         </div>
       </ConnectionGate>
     </PageBody>

@@ -11,13 +11,14 @@ import { type ReactNode, createContext, createElement, useContext, useMemo } fro
 
 import { noticeSource, type NoticeFix } from "../shell/noticeSource";
 import { type MessageKey, type Translate, useT } from "./i18n";
-import { modesText, type SettingId } from "./settingsIndex";
+import { marksText, modesText, type SettingId } from "./settingsIndex";
 import type { ScopedRule } from "./modes";
 import { namedStatus } from "./presence";
 import {
   type NoticeEntry,
   useHotkeyStatus,
   useLive,
+  useMarksChanged,
   useNotices,
   usePluginStatus,
   useSettings,
@@ -81,6 +82,8 @@ export interface Facts {
   plugin: PluginStatus | null;
   connected: boolean;
   wegame: WegameStatus | null;
+  /** 玩家标记: how many players the user marked; unknown (and none) until read. */
+  marks?: number | null;
 }
 
 const go = (target: SettingId, verb: "open" | "set" | "add" | "view"): NoticeFix => ({
@@ -350,6 +353,24 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
         ...value,
         comeback: { ...value.comeback, trade: { ...value.comeback.trade, onDone } },
       }),
+    }),
+  );
+
+  // 玩家标记: the alert acts only once someone is marked, and only for the marks chosen. No mark
+  // chosen is its own unfinished setup (`FeatureBlock.setup`): quiet, counted in neither.
+  const marks = settings.marks;
+  const marked = facts.marks ?? 0;
+  features.push(
+    feature({
+      id: "marks.alert",
+      group: "match",
+      label: "marks.alert",
+      on: marks.alert && marked > 0,
+      meta: join(t("marks.count", { n: marked }), marksText(settings, t)),
+      toggle: (value, alert) => ({ ...value, marks: { ...value.marks, alert } }),
+      block: Object.values(marks.alertTags).some(Boolean)
+        ? null
+        : unset("marks.block.noTags", go("marks.alertTags", "set")),
     }),
   );
 
@@ -677,6 +698,14 @@ function useJudgement(enabled: boolean): Feature[] | null {
   const connected = useLive((snapshot) => snapshot.connection.status === "connected");
   const wegame = useLive((snapshot) => snapshot.wegame);
   const info = useAsync(() => store.backend.call("get_app_info"), [], enabled);
+  // 玩家标记: how many are marked, read again as the window changes them.
+  const marksChanged = useMarksChanged();
+  const notes = useAsync(
+    () => store.backend.call("get_player_notes_status"),
+    [marksChanged],
+    enabled,
+  );
+  const marks = notes.data?.count ?? null;
   // One read for every reader, followed as the shell sets the loader up (`AppStore.loadPlugin`).
   const pluginStatus = usePluginStatus();
   const elevated = info.data?.elevated ?? null;
@@ -684,11 +713,20 @@ function useJudgement(enabled: boolean): Feature[] | null {
     () =>
       enabled
         ? activeFeatures(
-            { settings, notices, elevated, hotkeys, plugin: pluginStatus, connected, wegame },
+            {
+              settings,
+              notices,
+              elevated,
+              hotkeys,
+              plugin: pluginStatus,
+              connected,
+              wegame,
+              marks,
+            },
             t,
           )
         : null,
-    [enabled, settings, notices, elevated, hotkeys, pluginStatus, connected, wegame, t],
+    [enabled, settings, notices, elevated, hotkeys, pluginStatus, connected, wegame, marks, t],
   );
 }
 

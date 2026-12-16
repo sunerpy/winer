@@ -40,14 +40,16 @@ and flex ranks, their recent form, and the tier that form earns.
 The overview's Recent form reads the same numbers and says "Last N · all modes" as well; the wins
 and losses on its rank cards are ranked games, not recent form.
 
-### My note
+### Player marks
 
-On someone else's history, a note button sits at the right end of the profile strip: a pen until
-you write a note, then the note's own chip. Open it, choose a tag (Reliable, Weak, Toxic, Troll, or
-**None**) and write a line of up to 200 characters, then **Save**. From then on their name carries
-the tag in champ select, in the game and in the lobby, with the note on hover, and the in-client
-teammate stats show it too. Notes stay on this PC, follow the other player across your accounts and
-never go into a callout or a share card. **Tools › My notes** lists, searches and deletes them all.
+On someone else's history, a **Mark** button sits at the right end of the profile strip: a bookmark
+until you mark them, then the mark's own badge. Open it, choose a mark (Ace, Reliable, Can't carry,
+Toxic, Troll, or **None**) and write a line of up to 200 characters, then **Save**. Each line of the
+scoreboard marks the same way. From then on their name carries the mark in champ select, in the game
+and in the lobby, with the note on hover, and the in-client teammate stats show it too. Marks stay
+on this PC, follow the other player across your accounts and never go into a callout or a share
+card. The sidebar's [Player marks](/en/guide/settings#player-marks) page lists, searches, exports,
+imports and deletes them all, and sets the alert when they join your match.
 
 ## The list and the selected game
 

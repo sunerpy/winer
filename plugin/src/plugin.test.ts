@@ -67,6 +67,7 @@ function view(seats: Seat[]): ChampSelectView {
     callout: [],
     side: null,
     recommendations: [],
+    marked: [],
   };
 }
 
@@ -243,7 +244,7 @@ describe("team", () => {
     expect(document.querySelector(".winer-side"), "a mode without sides shows none").toBeNull();
   });
 
-  it("keeps the tier and the first figure ahead of the note, side and party, all in the card", () => {
+  it("leads with the mark, keeps the tier and the first figure ahead of the side and party, all in the card", () => {
     document.body.replaceChildren(partyRows(2));
     const rating = {
       score: 6.8,
@@ -275,16 +276,17 @@ describe("team", () => {
     const parts = [...document.querySelectorAll<HTMLElement>(".winer-inline")].map((line) =>
       [...line.querySelectorAll(":scope > .winer-line > *")].map((part) => part.textContent),
     );
+    // 玩家标记: the mark first; what the 220px cut first still goes last.
     expect(parts, "what the 220px cut first goes last").toEqual([
       ["人形防御塔", "本英雄 21场 71%", "蓝色方", "开黑 1", "熟练 47级"],
-      ["人形防御塔", "近20场 60%", "靠谱", "开黑 1", "KDA 6.0"],
+      ["靠谱", "人形防御塔", "近20场 60%", "开黑 1", "KDA 6.0"],
     ]);
     const chips = (card: HTMLElement | null) =>
       [...(card?.querySelector(".winer-card-chips")?.children ?? [])].map(
         (chip) => chip.textContent,
       );
     expect(chips(seatCard(me, "zh-CN", "blue"))).toEqual(["人形防御塔", "蓝色方", "开黑 1"]);
-    expect(chips(seatCard(mate, "zh-CN", "blue"))).toEqual(["人形防御塔", "靠谱", "开黑 1"]);
+    expect(chips(seatCard(mate, "zh-CN", "blue"))).toEqual(["靠谱", "人形防御塔", "开黑 1"]);
   });
 
   it("keys a line by what it shows", () => {

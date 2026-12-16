@@ -844,6 +844,7 @@ mod tests {
             side: None,
             recommendations: Vec::new(),
             loadout: None,
+            marked: Vec::new(),
         });
     }
 

@@ -59,6 +59,11 @@ Choose a name to open that player's history.
 - **Enemies in ranked champ select**: the client hides them, so the right column shows only what is
   known: the champion picked, the lane where there is one and "Hidden player", with no history to
   open; winer does not try to tell who they are. Until any enemy shows, only your team is listed.
+- **Player marks**: every seat whose player can be told apart, but yours, has a bookmark at its
+  end, to give that player a [mark](/en/guide/settings#player-marks); a teammate whose name ranked
+  champ select hides has one too. The players the alert names get a stripe in their mark's colour,
+  and a line at the top of the page lists their place, name, mark and your note; **×** hides it for
+  that match. The line only repeats what you wrote.
 - **Sides**: on maps with a blue and a red side (Summoner's Rift, Howling Abyss), the heading says
   which one your team is on, and the callout's first line carries `[Blue side]` or `[Red side]`.
   Arena has no sides.
@@ -101,6 +106,9 @@ The panel and its rules:
   A game in true exclusive full screen may leave full screen or minimize as the panel shows; winer
   then takes the panel down at once, shows it over full screen no more in this run, and says so
   once in **Activity**. Borderless is the way then.
+- The [player marks](/en/guide/settings#player-marks) the alert names: a stripe in the mark's colour
+  on their row, and "You marked: 2 on your team · 1 on theirs" beside the title; the other team counts
+  only with "The enemies too" on. The panel shows marks only: marking a player is the Live page's.
 - A game started from WeGame runs as administrator, and winer must too to hear keys in it. With this
   shortcut set and the client running as administrator, winer asks Windows once to restart it as
   administrator; it never raises its own rights. The **Match details** panel says so too, with

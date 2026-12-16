@@ -53,10 +53,15 @@ has already asked for those rights to connect to it, so the activation asks noth
   the last two give way to that champion's: their games and win rate with it in the recent games
   ("This champ 8 63%") and their mastery level ("Mastery 32"). Under 5 games with the champion the
   pill gives the count alone ("This champ 1"), not a win rate: one game is 100% or 0%, which says
-  nothing. A high win rate is green, a low one red. Your note, the party number and, on your own
-  line, the side you are on come after the first two pills. The line has little room: what does
-  not fit is cut with "…", and the tier and the first figure always show. Point at the line and the
-  teammate's card shows beside it at once: name, tier, title, your note, side and party, rank and
+  nothing. A high win rate is green, a low one red. The party number, on your own line the side
+  you are on, and a note of text alone come after the first two pills. A teammate you marked
+  ([Player marks](/en/guide/settings#player-marks)) has a stripe in the mark's colour at the start
+  of their row and the mark as the first pill, and winer's panel at champ select's top right lists
+  the teammates you marked; a teammate whose name ranked champ select hides is no different. The
+  client never shows anyone of the other team. With "Highlight and alert in the client" off on the
+  **Player marks** page, the client shows no mark and no note at all. The line has little room:
+  what does not fit is cut with "…", and the tier and the first figure always show. Point at the
+  line and the teammate's card shows beside it at once: name, mark, tier, title, side and party, rank and
   ranked record, form score, four figures, and the tier's quip; it goes when the pointer leaves,
   and has everything the line cut. The pointer can move from the line into the card (it waits
   0.3 s before it goes), and the pin at its top right holds it. Unpinned, the card takes the pointer
@@ -89,7 +94,8 @@ has already asked for those rights to connect to it, so the activation asks noth
   inside the client** below. A compact **Lobby** panel at the client's top right lists the same for
   each member: on the lobby screen, and on the client's other screens such as the store and the home
   page. Its members open their history too, and a click on its title folds it; it is hidden while
-  the match-found prompt shows.
+  the match-found prompt shows. A member you marked has the mark before that line and after their
+  name in the panel.
 - **Recent games inside the client**: a click on a player in the lobby or in champ select opens a
   card beside them in the client, with no need to switch to winer's window. At the top are their
   rank, recent win rate, KDA, form score and streak (in champ select also their tier and title);

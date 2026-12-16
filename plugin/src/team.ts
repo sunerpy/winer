@@ -1,6 +1,8 @@
 // Teammates' form inside the client's champ select: a line of pills under each name in the client's
 // own party rows, or, when those rows cannot be found, a compact panel of the same facts; and each
-// player's card beside them while the pointer is on their line or row (`card.ts`).
+// player's card beside them while the pointer is on their line or row (`card.ts`). 玩家标记: a
+// teammate the user marked gets a stripe on their row in the mark's colour and the mark as the
+// line's first pill; the card says what the user wrote. Only the user's own team is drawn.
 import {
   GRADE_LETTERS,
   TELLING_GAMES,
@@ -42,6 +44,8 @@ export const DETAILS_SELECTOR = ".player-details";
 const INLINE_CLASS = "winer-inline";
 /** On a line: whose it is, for a click on it (the lobby's cards carry the same). */
 const PUUID_ATTRIBUTE = "data-winer-puuid";
+/** On a party row: the mark of its player (玩家标记), which draws the row's stripe (`style.css`). */
+export const MARK_ATTRIBUTE = "data-winer-mark";
 
 function summaryOf(seat: Seat): PlayerSummary | null {
   return seat.stats.state === "ready" ? seat.stats : null;
@@ -313,7 +317,12 @@ export function seatCard(
   if (!summary) return null;
   const rating = seat.rating;
   const name = seat.name ?? summary.name;
-  const chips = [tierPill(rating), titleChip(rating), ...contextChips(seat, language, side)];
+  const chips = [
+    markChip(seat, language),
+    tierPill(rating),
+    titleChip(rating),
+    ...contextChips(seat, language, side),
+  ];
   const meta = [
     rankPart(summary, seat.rankedRecord, language),
     rating && textWith(language, "cardScore", { score: rating.score.toFixed(1) }),
@@ -388,13 +397,7 @@ export function seatCard(
       ? h("div", { class: "winer-card-line" }, text(language, "noGames"))
       : null,
     rating?.quip ? h("div", { class: "winer-card-quip" }, rating.quip) : null,
-    seat.note?.text
-      ? h(
-          "div",
-          { class: "winer-card-line" },
-          textWith(language, "cardNote", { text: seat.note.text }),
-        )
-      : null,
+    noteLine(seat.note, language),
     seat.puuid ? h("div", { class: "winer-card-foot" }, text(language, "cardOpen")) : null,
   );
 }
@@ -416,14 +419,37 @@ function cardKey(seat: Seat, language: Language, side: Side | null): string {
   ].join("|");
 }
 
-/** Who the player is to the user, on their line and in their card: the note's tag, the side on the
- *  local player's line, the party where one is known. */
+/** Who the player is to the user, on their line and in their card: a note of text alone (备注; a
+ *  mark goes first instead, `markChip`), the side on the local player's line, the party where one
+ *  is known. */
 function contextChips(seat: Seat, language: Language, side: Side | null): (HTMLElement | null)[] {
   return [
-    seat.note ? noteChip(seat.note, language) : null,
+    seat.note && !seat.note.tag ? noteChip(seat.note, language) : null,
     sideChip(seat, side, language),
     seat.premade === null ? null : premadeChip(seat.premade, language, seat.premadeInferred),
   ];
+}
+
+/** 玩家标记: the mark the user gave the player, first on their line and in their card. */
+function markChip(seat: Seat, language: Language): HTMLElement | null {
+  return seat.note?.tag ? noteChip(seat.note, language) : null;
+}
+
+/** The card's line of what the user wrote: `你标记过：[带不动] 抢龙不看小地图`, or `备注：…` for a
+ *  note of text alone. */
+function noteLine(note: PlayerNote | null, language: Language): HTMLElement | null {
+  if (!note) return null;
+  if (!note.tag)
+    return note.text
+      ? h("div", { class: "winer-card-line" }, textWith(language, "cardNote", { text: note.text }))
+      : null;
+  return h(
+    "div",
+    { class: "winer-card-line winer-card-mark" },
+    h("span", { class: "winer-muted" }, text(language, "cardMarked")),
+    noteChip(note, language),
+    note.text ? h("span", {}, note.text) : null,
+  );
 }
 
 /** `[峡谷公务员] [近48场 60%] [KDA 3.2]` as pills; once the seat has a champion the figures are its:
@@ -435,10 +461,13 @@ function contextChips(seat: Seat, language: Language, side: Side | null): (HTMLE
 export function statsLine(seat: Seat, language: Language, side: Side | null = null): HTMLElement {
   const summary = summaryOf(seat);
   const context = contextChips(seat, language, side);
+  // 玩家标记: the mark leads, before the tier.
+  const mark = markChip(seat, language);
   if (seat.stats.state === "loading")
     return h(
       "span",
       { class: "winer-line" },
+      mark,
       ...context,
       h("span", { class: "winer-muted" }, text(language, "loading")),
     );
@@ -446,6 +475,7 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
     return h(
       "span",
       { class: "winer-line" },
+      mark,
       ...context,
       h(
         "span",
@@ -458,6 +488,7 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
     return h(
       "span",
       { class: "winer-line" },
+      mark,
       tierPill(seat.rating),
       career ? careerPill(career, language) : pickPill(seat.pick, language),
       ...context,
@@ -469,6 +500,7 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
   return h(
     "span",
     { class: "winer-line" },
+    mark,
     tierPill(seat.rating),
     form.games > 0
       ? pill(
@@ -483,15 +515,16 @@ export function statsLine(seat: Seat, language: Language, side: Side | null = nu
 }
 
 const NOTE_TAG = {
+  ace: "noteAce",
   reliable: "noteReliable",
   weak: "noteWeak",
   toxic: "noteToxic",
   troll: "noteTroll",
 } as const;
 
-/** The user's note from winer: its tag (or 备注); its text is in the player's card. Never in a chat
- *  line. */
-function noteChip(note: PlayerNote, language: Language): HTMLElement {
+/** The user's note from winer: its mark (or 备注) as a filled pill in the mark's colour; its text is
+ *  in the player's card. Never in a chat line. */
+export function noteChip(note: PlayerNote, language: Language): HTMLElement {
   const label = text(language, note.tag ? NOTE_TAG[note.tag] : "note");
   return h(
     "span",
@@ -564,6 +597,13 @@ export function decorateRows(root: ParentNode, view: ChampSelectView, language: 
   const rows = [...root.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
   rows.forEach((row, index) => {
     const seat = view.myTeam[index];
+    // 玩家标记: the row's stripe, written only when it changed. Attributes are not what the
+    // observer that drives rendering watches.
+    const mark = seat?.note?.tag ?? "";
+    if ((row.getAttribute(MARK_ATTRIBUTE) ?? "") !== mark) {
+      if (mark) row.setAttribute(MARK_ATTRIBUTE, mark);
+      else row.removeAttribute(MARK_ATTRIBUTE);
+    }
     const details = row.querySelector<HTMLElement>(DETAILS_SELECTOR);
     const anchor = row.querySelector<HTMLElement>(NAME_SELECTOR);
     if (!seat || !(details || anchor)) return;
@@ -601,6 +641,9 @@ export function decorateRows(root: ParentNode, view: ChampSelectView, language: 
 
 export function clearRows(root: ParentNode): void {
   root.querySelectorAll(`.${INLINE_CLASS}`).forEach((line) => line.remove());
+  root
+    .querySelectorAll(`[${MARK_ATTRIBUTE}]`)
+    .forEach((row) => row.removeAttribute(MARK_ATTRIBUTE));
 }
 
 /** The fallback panel's rows: icon, name, rank and form, last ten results. With `open`, a known
@@ -629,7 +672,11 @@ export function panelRows(
         ),
         summary ? resultTicks(summary) : null,
       ];
-      const kind = seat.isSelf ? "winer-row winer-row--self" : "winer-row";
+      const kind = seat.isSelf
+        ? "winer-row winer-row--self"
+        : seat.note?.tag
+          ? `winer-row winer-row--mark winer-row--mark-${seat.note.tag}`
+          : "winer-row";
       const puuid = seat.puuid;
       // Each row shows its player's card, as the client's own rows' lines do.
       const card = (element: HTMLElement) => {

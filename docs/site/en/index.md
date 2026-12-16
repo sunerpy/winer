@@ -90,6 +90,10 @@ home:
             body: Personal, full-game and recent-games cards, and one more for up to 10 games you select; copy the image, save it or copy the text, and with WeChat or QQ open, copy and switch to it in one click.
             status: available
             link: /en/guide/history#share-cards
+          - title: Player marks
+            body: Mark a player Ace, Can't carry or one of three more, with a line of note, kept on this PC; when they join your match again you are told once, and champ select stripes a marked teammate's row in the client.
+            status: available
+            link: /en/guide/settings#player-marks
       - name: Automation
         items:
           - title: Accept matches

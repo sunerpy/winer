@@ -271,25 +271,196 @@
   background: var(--winer-group, #9ba7b3);
 }
 
+/* 玩家标记: the user's mark as a filled pill, as the line's figures are (DESIGN.md, Player marks):
+ * 大神 solid green, 靠谱 a soft green, 带不动 amber, 喷子 and 演员 red, a note of text alone slate.
+ * Never the brand gold (the MVP's) nor blue (a side's). */
 .winer-note {
-  padding: 0 4px;
-  border-radius: 3px;
+  display: inline-block;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 10.5px;
   font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
   background: #223142;
   color: #c8c1ae;
 }
 
+.winer-note--ace {
+  background: #3fc58a;
+  color: #06150f;
+}
+
 .winer-note--reliable {
+  background: rgba(127, 208, 127, 0.2);
   color: #7fd07f;
 }
 
 .winer-note--weak {
+  background: rgba(240, 180, 76, 0.22);
   color: #f0b44c;
 }
 
 .winer-note--toxic,
 .winer-note--troll {
+  background: rgba(239, 111, 108, 0.22);
   color: #ef6f6c;
+}
+
+/* A marked teammate's party row in champ select: a 3px stripe at its start and a faint wash of the
+ * mark's colour (no color-mix() in Chromium 108: the values are written out). The row is the
+ * client's; the attribute is winer's (team.ts). */
+.summoner-wrapper[data-winer-mark="ace"] {
+  box-shadow: inset 3px 0 0 #3fc58a;
+  background-image: linear-gradient(
+    90deg,
+    rgba(63, 197, 138, 0.14),
+    rgba(63, 197, 138, 0.04) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="reliable"] {
+  box-shadow: inset 3px 0 0 #7fd07f;
+  background-image: linear-gradient(
+    90deg,
+    rgba(127, 208, 127, 0.12),
+    rgba(127, 208, 127, 0.03) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="weak"] {
+  box-shadow: inset 3px 0 0 #f0b44c;
+  background-image: linear-gradient(
+    90deg,
+    rgba(240, 180, 76, 0.14),
+    rgba(240, 180, 76, 0.04) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="toxic"],
+.summoner-wrapper[data-winer-mark="troll"] {
+  box-shadow: inset 3px 0 0 #ef6f6c;
+  background-image: linear-gradient(
+    90deg,
+    rgba(239, 111, 108, 0.14),
+    rgba(239, 111, 108, 0.04) 70%,
+    transparent
+  );
+}
+
+/* A marked player's row in winer's own panels: a 2px stripe, as the user's own row has in gold. */
+.winer-row--mark-ace {
+  box-shadow: inset 2px 0 0 #3fc58a;
+}
+
+.winer-row--mark-reliable {
+  box-shadow: inset 2px 0 0 #7fd07f;
+}
+
+.winer-row--mark-weak {
+  box-shadow: inset 2px 0 0 #f0b44c;
+}
+
+.winer-row--mark-toxic,
+.winer-row--mark-troll {
+  box-shadow: inset 2px 0 0 #ef6f6c;
+}
+
+/* The marked teammates' panel (index.ts): its head folds it, its ✕ closes it for this champ select. */
+.winer-head-bar {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid #223142;
+}
+
+.winer-head-bar .winer-head {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.winer-panel[data-collapsed="true"] .winer-head-bar {
+  border-bottom: 0;
+}
+
+.winer-head-close {
+  flex: none;
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: #748190;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.winer-head-close:hover {
+  background: #162230;
+  color: #ece6d6;
+}
+
+.winer-marked .winer-row {
+  padding: 6px 8px;
+}
+
+.winer-floor {
+  flex: none;
+  width: 28px;
+  color: #748190;
+  font:
+    11px/16px "JetBrains Mono",
+    monospace;
+}
+
+.winer-marked-name {
+  flex: none;
+  max-width: 110px;
+}
+
+.winer-marked-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #9ba7b3;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the team panel, the marked teammates come first under a line of their own. */
+.winer-subhead {
+  padding: 8px 12px 0;
+  color: #d9bf86;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.winer-panel[data-collapsed="true"] .winer-subhead {
+  display: none;
+}
+
+/* The lobby panel's name, with the mark after it. */
+.winer-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.winer-lobby > .winer-note {
+  margin-right: 5px;
+}
+
+/* A marked player's card: what the user wrote, after the mark. */
+.winer-card-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .winer-group--inferred::before {

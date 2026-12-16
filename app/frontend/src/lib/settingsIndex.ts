@@ -5,7 +5,7 @@
 // lines on a row that say what keeps it from working, and the Ctrl K search all point into it, so
 // they land on the same row. Every id here marks its row
 // with `data-setting="<id>"` on its page, and every such mark is an id here (a test checks both).
-import type { Settings } from "@winer/shared";
+import type { NoteTag, Settings } from "@winer/shared";
 
 import type { ComebackTab, Page, SettingsSection } from "../shell/navigation";
 import type { MessageKey, Translate } from "./i18n";
@@ -13,7 +13,7 @@ import { APPLICABLE, MODES, MODE_LABEL, type ScopedRule } from "./modes";
 
 /** Where a row is drawn: a page (the Quick chat page on one of its tabs), or a settings section. */
 export type SettingPlace =
-  | { page: "live" | "automation" | "tools" | "plugin" | "history" }
+  | { page: "live" | "automation" | "tools" | "plugin" | "history" | "marks" }
   | { page: "comeback"; tab: ComebackTab }
   | { section: SettingsSection };
 
@@ -66,10 +66,14 @@ const PLUGIN = { page: "plugin" } as const;
 const QUICK = { page: "comeback", tab: "quick" } as const;
 const PHRASES = { page: "comeback", tab: "phrases" } as const;
 const HISTORY = { page: "history" } as const;
+const MARKS = { page: "marks" } as const;
 const APPEARANCE = { section: "appearance" } as const;
 const GENERAL = { section: "general" } as const;
 const RATING = { section: "rating" } as const;
 const ABOUT = { section: "about" } as const;
+
+/** The five marks (`game/notes.tsx` NOTE_TAGS), kept here too: the registry draws nothing. */
+const MARK_TAGS: readonly NoteTag[] = ["ace", "reliable", "weak", "toxic", "troll"];
 
 const on = (get: (settings: Settings) => boolean) => (settings: Settings) =>
   ({ kind: "switch", on: get(settings) }) as const;
@@ -104,6 +108,15 @@ const pool = (get: (settings: Settings) => Settings["automation"]["pick"]["champ
   count((settings) => new Set(Object.values(get(settings)).flat()).size);
 
 const whenOn = (parent: MessageKey) => (t: Translate) => t("search.whenOn", { parent: t(parent) });
+
+/** The marks that alert (`marks.alertTags`), as their names: all five, some, or none. */
+export function marksText(settings: Settings, t: Translate): string {
+  const tags = settings.marks.alertTags;
+  const on = MARK_TAGS.filter((tag) => tags[tag]);
+  if (on.length === 0) return t("marks.noneChosen");
+  if (on.length === MARK_TAGS.length) return t("marks.filter.all");
+  return on.map((tag) => t(`note.tag.${tag}`)).join(" · ");
+}
 
 /** A cap of the history cache as 设置 › 关于 writes it: `256 MB`, `1 GB`. */
 export function capText(capMb: number): string {
@@ -942,6 +955,43 @@ const SPECS = {
     when: whenHistory,
   },
 
+  // 玩家标记 › 提醒 (the page's right column, outside the connection check)
+  "marks.alert": {
+    label: "marks.alert",
+    place: MARKS,
+    section: "marks.alertSection",
+    help: "marks.alertHint",
+    synonyms: "search.syn.marks",
+    kind: "switch",
+    value: on((settings) => settings.marks.alert),
+  },
+  "marks.alertTags": {
+    label: "marks.alertTags",
+    place: MARKS,
+    section: "marks.alertSection",
+    help: "marks.alertTagsHint",
+    synonyms: "search.syn.marks",
+    kind: "list",
+    value: text((settings, t) => marksText(settings, t)),
+  },
+  "marks.enemies": {
+    label: "marks.enemies",
+    place: MARKS,
+    section: "marks.alertSection",
+    help: "marks.enemiesHint",
+    synonyms: "search.syn.marks",
+    kind: "switch",
+    value: on((settings) => settings.marks.enemies),
+  },
+  "marks.highlight": {
+    label: "marks.highlight",
+    place: MARKS,
+    section: "marks.alertSection",
+    help: "marks.highlightHint",
+    synonyms: "search.syn.marks",
+    kind: "switch",
+    value: on((settings) => settings.marks.highlight),
+  },
   // 设置 › 外观
   "appearance.theme": {
     label: "settings.theme",
@@ -1183,6 +1233,7 @@ const PAGE_NAME: Record<Exclude<Page, "overview" | "live">, MessageKey> = {
   plugin: "nav.plugin",
   comeback: "nav.comeback",
   history: "nav.history",
+  marks: "nav.marks",
 };
 
 /** A page's name as the sidebar says it. */

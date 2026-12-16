@@ -143,6 +143,12 @@ export class AppStore {
   readonly onboarding = new Observable<OnboardingView | null>(null);
   /** Live: the team board's order by hand, in memory only, across page switches in one game. */
   readonly seatOrder = new Observable<SeatOrder | null>(null);
+  /** 玩家标记: counts the window's own changes to the marks (an editor's save or delete, the page's
+   *  clear and import), so every list of them reads them again. The core redraws the live views by
+   *  itself. */
+  readonly marksChanged = new Observable<number>(0);
+  /** 玩家标记: the game whose banner on the Live page the user closed, for that game only. */
+  readonly marksBannerClosed = new Observable<number | null>(null);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
@@ -398,6 +404,11 @@ export function usePluginStatus(): PluginStatus | null {
 /** The onboarding record as last read (`AppStore.loadOnboarding`). */
 export function useOnboarding(): OnboardingView | null {
   return useObservable(useStore().onboarding);
+}
+
+/** 玩家标记: moves with every change the window makes to the marks (`AppStore.marksChanged`). */
+export function useMarksChanged(): number {
+  return useObservable(useStore().marksChanged);
 }
 
 /** How many changes 我的方案's dialog has made (`AppStore.setupsChanged`). */

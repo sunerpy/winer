@@ -199,6 +199,13 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
       });
     case "postGameSkipped":
       return t("postGame.notice.skipped", { reason: postGameSkipped(t, kind.reason) });
+    // 玩家标记: marked players came into the match. Counts alone: who they are is on the Live page.
+    case "markedPlayers": {
+      const n = kind.allies + kind.enemies;
+      if (kind.enemies === 0) return t("marks.notice.alert", { n });
+      if (kind.allies === 0) return t("marks.notice.enemies", { n });
+      return t("marks.notice.both", { n, allies: kind.allies, enemies: kind.enemies });
+    }
   }
 }
 
@@ -278,6 +285,9 @@ export function useNoticeToasts({
     seen.current = Math.max(...fresh.map((notice) => notice.id));
     const settings = store.settings.get();
     for (const notice of fresh.reverse()) {
+      // 玩家标记: the Live page's banner says it there; elsewhere a toast, its 查看 going there.
+      const marked = notice.kind.kind === "markedPlayers";
+      if (marked && latest.current.page() === "live") continue;
       const links = settings ? noticeLinks(notice.kind, settings, t) : null;
       const target = links?.link;
       const link: ToastLink | undefined = target
@@ -297,7 +307,15 @@ export function useNoticeToasts({
               onClick: () => latest.current.relaunch(),
             },
           ]
-        : undefined;
+        : marked
+          ? [
+              {
+                label: t("marks.notice.view"),
+                variant: "ghost",
+                onClick: () => latest.current.reveal("live"),
+              },
+            ]
+          : undefined;
       toast(noticeText(notice.kind, t, catalog), isFailure(notice.kind) ? "danger" : "ok", {
         link,
         actions,

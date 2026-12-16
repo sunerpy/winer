@@ -6,6 +6,7 @@ mod caches;
 mod comeback;
 mod cross_region;
 mod loadout;
+mod marks;
 mod onboarding;
 mod rewards;
 mod stored;
@@ -50,7 +51,7 @@ use crate::{
         ChampSelectSession, ChampionMastery, ChatMe, Conversation, Entitlements, Game, GameQueue,
         GameflowSession, Lobby, MatchList, RankedStats, ReadyCheck, Summoner,
     },
-    notes::{NoteEntry, NoteError, NoteStore, NoteTag, PlayerNote},
+    notes::{NoteStore, NoteTag, PlayerNote},
     profile::{
         self, Admit, ChallengeProfile, ChallengeSummary, ClientBanner, ClientChallenge,
         ClientTitle, Crest, CrestChange, Fix, IconChange, Regalia, SkinChoice, SummonerProfile,
@@ -261,6 +262,8 @@ struct Inner {
     versions: diagnose::VersionStore,
     /// The user's notes on other players (`notes`).
     notes: NoteStore,
+    /// 玩家标记: the players the alert has covered this match, told of once (`service/marks.rs`).
+    marks_seen: Mutex<marks::SeenThisMatch>,
     /// The new-features introduction, the 开始使用 card and the Star invitation, with the days and
     /// games they count (`crate::onboarding`, `service/onboarding.rs`).
     onboarding: crate::onboarding::OnboardingStore,
@@ -807,6 +810,7 @@ impl Service {
                 plugin_hellos: watch::Sender::new(0),
                 versions,
                 notes,
+                marks_seen: Mutex::default(),
                 onboarding,
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
@@ -1456,16 +1460,9 @@ impl Service {
             .inner
             .notes
             .set(puuid, tag, text, name, now_ms())
-            .map_err(|error| match error {
-                NoteError::Io(error) => CoreError::Io(error),
-                other => CoreError::Invalid(other.to_string()),
-            })?;
+            .map_err(marks::note_error)?;
         self.redraw();
         Ok(note)
-    }
-
-    pub fn player_notes(&self) -> Vec<NoteEntry> {
-        self.inner.notes.list()
     }
 
     /// Removes the user's note on `puuid`; returns whether there was one. Writes a file.
@@ -1848,6 +1845,7 @@ impl Service {
         }
         // Counted before the window hears of the phase, so what it reads then counts the game.
         self.follow_watched_game(client, phase);
+        self.forget_marked(phase);
         self.patch(Patch::Phase(phase));
         if profile::after_a_game(previous, phase) {
             self.open_presence_window(client);
@@ -2159,6 +2157,7 @@ impl Service {
                     .map(|champion| champion.short_name.clone())
             };
             view.callout = callout::lines(&view, rule, language, champion);
+            self.mark_champ_select(&mut view, &settings.marks);
             view
         });
         let auto = rule.auto && settings.automation.scopes.covers(Scoped::Callout, mode);
@@ -2229,6 +2228,7 @@ impl Service {
                 view.callout = callout::game_lines(view, rule, language, champion);
                 // The team's own lines, by champion.
                 view.ally_callout = callout::ally_lines(view, rule, language, champion);
+                self.mark_game(view, &settings.marks, playing);
             }
             self.patch(Patch::Game(view));
         }
@@ -2501,16 +2501,6 @@ impl Service {
                 Some(champions.get(&champion_id).copied().unwrap_or_default())
             }
             _ => None,
-        }
-    }
-
-    /// The user's notes on the seated players.
-    fn attach_notes<'a>(&self, seats: impl Iterator<Item = &'a mut Seat>) {
-        for seat in seats {
-            seat.note = seat
-                .puuid
-                .as_deref()
-                .and_then(|puuid| self.inner.notes.get(puuid));
         }
     }
 
@@ -3792,9 +3782,7 @@ impl Service {
             let mut view = live::lobby_view(&lobby, &me, |puuid| {
                 self.player_stats(puuid, focus.as_ref())
             });
-            for member in &mut view.members {
-                member.note = self.inner.notes.get(&member.puuid);
-            }
+            self.attach_lobby_notes(&mut view.members);
             view
         });
         self.patch(Patch::Lobby(view));

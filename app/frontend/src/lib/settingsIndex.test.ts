@@ -41,7 +41,7 @@ describe("settings registry", () => {
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
     // Each feature's settings on its page: 3 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
-    // 客户端增强, 19 on 快捷喊话; 15 in the dialog (外观 5, 通用 4, 评级 3, 关于 3).
+    // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 15 in the dialog (外观 5, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
       live: 3,
       history: 4,
@@ -49,6 +49,7 @@ describe("settings registry", () => {
       tools: 9,
       plugin: 10,
       comeback: 19,
+      marks: 4,
       settings: 15,
     });
   });

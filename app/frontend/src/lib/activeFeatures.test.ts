@@ -305,6 +305,34 @@ describe("what winer does on its own", () => {
     ).toBeNull();
   });
 
+  it("counts the marks' alert once someone is marked, and says quietly when no mark alerts", () => {
+    const settings = quiet();
+    // On by default, with no one marked (or the count not read yet) it does nothing to count.
+    expect(byKey(facts(settings), "marks.alert")?.on).toBe(false);
+    expect(byKey(facts(settings, { marks: 0 }), "marks.alert")?.on).toBe(false);
+    const alert = byKey(facts(settings, { marks: 3 }), "marks.alert");
+    expect(alert).toMatchObject({ on: true, group: "match", block: null });
+    expect(alert?.meta).toBe("共 3 人 · 全部");
+    expect(working(judge(facts(settings, { marks: 3 }))).map((feature) => feature.key)).toContain(
+      "marks.alert",
+    );
+    const none = structuredClone(settings);
+    none.marks.alertTags = { ace: false, reliable: false, weak: false, toxic: false, troll: false };
+    const blocked = byKey(facts(none, { marks: 3 }), "marks.alert");
+    expect(blocked?.block).toEqual({
+      reason: { key: "marks.block.noTags", params: undefined },
+      fix: { kind: "setting", target: "marks.alertTags", verb: "set" },
+      setup: true,
+    });
+    // No mark chosen is the rule's own unfinished setup: neither in effect nor needing attention.
+    const judged = judge(facts(none, { marks: 3 }));
+    expect(needingAttention(judged).map((f) => f.key)).not.toContain("marks.alert");
+    expect(working(judged).map((f) => f.key)).not.toContain("marks.alert");
+    // Its row's switch turns it off.
+    const toggled = alert?.toggle?.(settings, false);
+    expect(toggled?.marks.alert).toBe(false);
+  });
+
   it("switches a feature off and back on from its row, leaving the rest", () => {
     const settings = quiet();
     settings.automation.accept.enabled = true;

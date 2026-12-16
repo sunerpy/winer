@@ -433,6 +433,7 @@ function champSelect(seats: Seat[]): ChampSelectView {
     callout: [],
     side: null,
     recommendations: [],
+    marked: [],
   };
 }
 

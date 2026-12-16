@@ -88,12 +88,20 @@ const STRINGS = {
   rankLine: ["段位 {rank}", "Rank {rank}"],
   solo: ["单双排", "Solo/Duo"],
   flex: ["灵活组排", "Flex"],
-  // The user's own note on a player, from winer.
+  // The user's own note on a player, from winer (玩家标记): its mark, or 备注 for text alone.
   note: ["备注", "Note"],
+  noteAce: ["大神", "Ace"],
   noteReliable: ["靠谱", "Reliable"],
-  noteWeak: ["坑", "Weak"],
+  noteWeak: ["带不动", "Can't carry"],
   noteToxic: ["喷子", "Toxic"],
   noteTroll: ["演员", "Troll"],
+  // The panel of the teammates the user marked, at champ select's top right; never an enemy.
+  marksTitle: ["本局有你标记过的队友", "Teammates you marked"],
+  marksFloor: ["{n}楼", "#{n}"],
+  marksFold: ["收起或展开", "Fold or unfold"],
+  marksClose: ["本局不再显示", "Hide for this champ select"],
+  // A marked player's card: what the user wrote, nothing more.
+  cardMarked: ["你标记过：", "You marked:"],
   // The home page while 隐藏首页推广 is on.
   homeHidden: [
     "首页推广已按 winer 的“隐藏首页推广”选项隐藏。",

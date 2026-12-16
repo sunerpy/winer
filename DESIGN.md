@@ -121,7 +121,8 @@ Groups and entries (glyph + label; the rail keeps the label as name and tooltip)
 
 - 工作台 Workbench: 概览 Overview · 对局 Live game · 战绩 History
 - 助手 Assistant: 自动化 Automation · 工具 Tools · 客户端增强 In-client · 快捷喊话 Quick chat (its second tab
-  选人快捷语; added at the end, so Ctrl+1 … Ctrl+6 keep their pages)
+  选人快捷语; added at the end, so Ctrl+1 … Ctrl+6 keep their pages) · 玩家标记 Player marks (Bookmark;
+  added after it, Ctrl+8, so Ctrl+1 … Ctrl+7 keep theirs; outside the connection check)
 
 Footer entries: the theme switch (opens a menu) and 设置 Settings (opens a dialog; carries
 `aria-haspopup="dialog"`, never `aria-current`). Collapse lives in the brand row, not the footer.
@@ -526,7 +527,7 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   giving the rule: the games looked at, the modes counted, the remakes and the games passed over.
   Then 近期战力: the tier Badge and title chip of champ select and the quip as a `fg-subtle` line,
   with a Hint saying how one player's tier is read. At the right end the search field from 1200px
-  of content width (a 查询 button with a popover below that); on someone else's history the note
+  of content width (a 查询 button with a popover below that); on someone else's history the mark
   and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
   summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
   as a label or a tooltip; ranked wins and losses say they are the queue's.
@@ -580,9 +581,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half.
   Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game reads 100% or 0%.
   Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
-  `熟练 32级` fit (215px). The note, side and party chips go between the first figure and the
-  second: a full line loses its end to an ellipsis, never the tier or the first figure, and the
-  card shows everything. Pointing at the line shows the player's card at once (no system tooltip
+  `熟练 32级` fit (215px). A mark (玩家标记) leads the line, before the tier; a note of text alone,
+  the side and the party chips go between the first figure and the second: a full line loses its
+  end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing at the line shows the player's card at once (no system tooltip
   delay): a 300px card in the panels' frame beside the row, on its left where the right has no
   room, never taking the pointer. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
@@ -592,7 +593,7 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   says so under it: the win rate from 5 games on (`63%`, `近44场大乱斗里 8 场 · 5胜3负`), else the
   count (`1场`, `近44场大乱斗里只玩了1场 · 0胜1负`) or `—` (`近44场大乱斗里没玩过`), the line breaking
   only between the window and the games; mastery. Then the quip and the note's text in
-  `fg-muted`; 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
+  `fg-muted` (a mark's line reads 你标记过： in `fg-subtle`, the mark's pill, the text); 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
   show the same card.
 - **History in the client.** A click on a lobby member (their line or picture) or a champ-select
   teammate's line opens a 320px card beside them over the client page, in the plugin's panel
@@ -684,6 +685,61 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   Badge (what it does, its `warning` risk line, the switch that asks first, then the login's state
   as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game they sit below
   the board, to be scrolled to; they never cover it.
+
+### Player marks
+
+玩家标记 (`pages/Marks.tsx`, `game/notes.tsx`; the plugin's `marks.ts`): the user's marks on other
+players, a file on this PC, never in a chat line, a share card or the statistics.
+
+- **Marks and colours.** Five, single choice, each with its glyph, plus a note of text alone:
+
+  | Mark                    | Window                               | In the client                      | Glyph                               |
+  | ----------------------- | ------------------------------------ | ---------------------------------- | ----------------------------------- |
+  | 大神 Ace                | `ok` filled, `canvas` text, semibold | `#3fc58a`, text `#06150f`          | Crown                               |
+  | 靠谱 Reliable           | `ok-soft`, `ok-text`                 | `rgba(127,208,127,.2)`, `#7fd07f`  | ThumbsUp                            |
+  | 带不动 Can't carry      | `warning-soft`, `warning`            | `rgba(240,180,76,.22)`, `#f0b44c`  | TrendingDown                        |
+  | 喷子 Toxic / 演员 Troll | `danger-soft`, `danger`              | `rgba(239,111,108,.22)`, `#ef6f6c` | MessageCircleWarning / VenetianMask |
+  | 备注 (text alone)       | `inset`, `fg-muted`, hairline        | `#223142`, `#c8c1ae`               | StickyNote                          |
+
+  The brand gold stays the MVP's and blue a side's: neither marks a player. In the window a mark is a
+  20px chip (icon 11px, 11px text); in the client a 14px pill like the line's figures. A marked row
+  has a 3px inset stripe in the mark's colour (the user's own row keeps the accent's); in the
+  client's champ select a 3px stripe and a wash of the colour from 14% to clear (no `color-mix()`
+  in Chromium 108), in winer's panels in the client 2px, as the user's gold row.
+
+- **The editor.** A 380px popover from a 28px bookmark (BookmarkPlus while unmarked, Bookmark on
+  `accent-soft` once marked; on the History strip and a scoreboard line the mark's chip itself):
+  the eyebrow 标记 and the Riot ID, a Segmented of 无 and the five, a 2-line textarea, the privacy
+  line in 11px `fg-subtle`, the `n/200` count, 删除 and 保存. Every place a player is shown has it:
+  the History strip, each scoreboard line (after the name, shown on hover until the player is
+  marked), each Live board seat (the card and the narrow row, a seat whose identity the client
+  hides included) and each lobby member; never the user, never the match details panel.
+- **The page.** Ctrl 8, two columns from 880px of content width (8 + 4), one below. The left a
+  Panel 我标记过的玩家 · 共 N 人 with, at its right, the order (最近更新 / 名字), a 190px search,
+  添加 (accent) and 更多 (导出全部（JSON）, 导入…, a hairline, 清空全部… in `danger`); a row of
+  26px pills (全部, the five with their chips, 只有备注), each with its count in mono, counting what
+  the search leaves; 42px rows (name and mono tag, the chip, the note in `fg-muted` cut with its
+  full text on hover, the day in mono, edit and delete shown on hover or focus); the footnote and
+  the Pager, 50 a page. Warnings (full, file set aside, unreadable) are `warning-soft` lines above
+  the pills. 清空全部 is a Dialog with the counts, 取消, 先导出 (outline) and 清空 (danger); 添加 a
+  Dialog with the Riot ID field, the player found and the editor. The right column is the
+  feature's settings, its only place (0.0.28's rule): 进对局时提醒, 提醒哪些标记 (pills), 对面的玩家也
+  提醒, 在客户端里高亮和提醒 and a 相关 line to 客户端增强 › 选人阶段队友面板; the two under the alert
+  dim to 50% while it is off. No mark chosen is the alert's own setup: 一个标记都没选，不会提醒 under
+  both rows in the muted line, counted nowhere. 客户端增强 off, or both its panels off, is in the
+  way of 在客户端里高亮和提醒: the `warning` line under it.
+- **The alert.** A toast away from the Live page (the count, 查看, the source 玩家标记 › 提醒); on
+  the Live page a line over champ select and the game: a 3px `info` stripe, Bookmark in `info`,
+  the count in 13px medium, then each player's place in mono `fg-subtle` (`2 楼`, `对面 1 楼`), name,
+  chip and the note cut at 210px; 管理 › and a ✕ that hides it for the match. The match details
+  panel ends its head with 你标记过：队友 2 · 对面 1 in `fg-muted`, and stripes those rows. The words
+  only repeat what the user wrote: no 建议, no 小心, no leave button.
+- **In the client.** Champ select only, the user's own team only (the Tencent plugin rules): the
+  stripe on the party row, the mark as the line's first pill, 你标记过： in the card, and a panel at
+  the top right (top 76, right 12, the team panel's place, which takes the rows in when the party
+  rows are missing) headed winer · 本局有你标记过的队友 with ▾ and ✕, a row each (`2楼`, the name,
+  the pill, the note cut). The lobby's line above a banner starts with the pill; its panel's rows
+  carry the pill and the stripe. With 在客户端里高亮和提醒 off the client draws no mark and no note.
 
 ### Overview
 

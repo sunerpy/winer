@@ -90,6 +90,10 @@ home:
             body: 个人、全场、近期战绩三种卡片，多选最多 10 场再做一张；复制图片、保存图片或复制文字，微信、QQ 开着时复制后一键切过去。
             status: available
             link: /guide/history#分享战绩
+          - title: 玩家标记
+            body: 给玩家标「大神」「带不动」等五种标记并写一句备注，只存在本机；他再进你的对局时提醒一次，客户端选人页里给标记过的队友那一行加色条。
+            status: available
+            link: /guide/settings#玩家标记
       - name: 自动化
         items:
           - title: 自动接受对局

@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { LobbyBoard } from "../game/LobbyBoard";
 import { queueName } from "../game/MatchRow";
 import { ChampionIcon } from "../game/icons";
+import { MarkButton } from "../game/notes";
 import { formFamily, formScope } from "../game/stats";
 import { errorMessage } from "../lib/backend";
 import { GAME_LINE_LIMIT } from "../lib/callout";
@@ -17,6 +18,7 @@ import { Badge, Button, Card, EmptyState, Lamp, Panel, toast } from "../ui";
 import { ConnectionGate, PageBody } from "./common";
 import { BuildLookup, ChampSelectBuild, GameBuild } from "./live/BuildPanel";
 import { DetailsPanel, WegamePanel } from "./live/LiveSettings";
+import { MarkedBanner } from "./live/MarkedBanner";
 import { PhraseMenu } from "./live/PhraseMenu";
 import { Suggestions } from "./live/Suggestions";
 import { type TeamTab, Teams } from "./live/Teams";
@@ -284,6 +286,20 @@ function CalloutShortcut({ game }: { game: boolean }) {
   );
 }
 
+/** 玩家标记: a seat's bookmark at the end of its row, for everyone with a known identity but the
+ *  user, a seat whose identity the client hides included (the owner's choice, 2026-12-16); a
+ *  hidden player keeps the room. With `phrase`, champ select's quick phrases before it, the column
+ *  as wide on every row so the tiles line up. */
+function seatActions(seat: Seat, phrase?: ReactNode): ReactNode {
+  const name = seat.name ?? (seat.stats.state === "ready" ? seat.stats.name : null);
+  return (
+    <span className={phrase === undefined ? "flex w-7" : "flex w-14 justify-end"}>
+      {phrase}
+      {seat.puuid && !seat.isSelf && <MarkButton puuid={seat.puuid} name={name} note={seat.note} />}
+    </span>
+  );
+}
+
 function ChampSelect({ view }: { view: ChampSelectView }) {
   const t = useT();
   const catalog = useCatalog();
@@ -292,14 +308,18 @@ function ChampSelect({ view }: { view: ChampSelectView }) {
     view.timer.endsAt > 0 ? Math.max(0, Math.ceil((view.timer.endsAt - now) / 1000)) : null;
   const phase = TIMER_PHASES[view.timer.phase];
   // Quick phrases: every teammate but the user, by the cell champ select gives them and their
-  // place in its list, however the board has them.
+  // place in its list, however the board has them; the mark after them.
   const phrases = (seat: Seat, place: number) =>
-    !seat.isSelf && seat.cellId !== undefined ? (
-      <PhraseMenu seat={seat} number={place + 1} gameId={view.gameId} cellId={seat.cellId} />
-    ) : null;
+    seatActions(
+      seat,
+      !seat.isSelf && seat.cellId !== undefined ? (
+        <PhraseMenu seat={seat} number={place + 1} gameId={view.gameId} cellId={seat.cellId} />
+      ) : null,
+    );
 
   return (
     <div className="flex flex-col gap-4">
+      <MarkedBanner gameId={view.gameId} marked={view.marked} />
       <Card className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <span className="flex items-center gap-2.5">
           <Swords size={16} strokeWidth={2} className="text-accent-text" aria-hidden />
@@ -342,6 +362,7 @@ function ChampSelect({ view }: { view: ChampSelectView }) {
                   title: t("live.theirTeam"),
                   side: opposite(view.side),
                   seats: view.theirTeam,
+                  action: (seat: Seat) => seatActions(seat),
                 },
               ]
             : []),
@@ -349,6 +370,7 @@ function ChampSelect({ view }: { view: ChampSelectView }) {
         queueId={view.queueId}
         gameId={view.gameId}
         versus={view.side !== null}
+        marked={view.marked}
       />
       <ChampSelectBuild view={view} />
       <Callout lines={view.callout} queueId={view.queueId} />
@@ -363,20 +385,24 @@ function Game({ view }: { view: GameView }) {
   // Whose team is whose; a spectator gets the sides themselves.
   const teams: TeamTab[] = view.teams.map((seats, index) => {
     const side: Side | null = view.sides ? (index === 0 ? "blue" : "red") : null;
+    // 玩家标记: every player can be marked, in the game and after it.
+    const action = (seat: Seat) => seatActions(seat);
     if (mine === -1)
       return side
-        ? { name: `team-${index}`, side, seats }
-        : { name: `team-${index}`, title: t("live.team", { n: index + 1 }), side, seats };
+        ? { name: `team-${index}`, side, seats, action }
+        : { name: `team-${index}`, title: t("live.team", { n: index + 1 }), side, seats, action };
     return {
       // Kept under the names champ select's are, so an order set there holds in its game.
       name: index === mine ? "mine" : "theirs",
       title: t(index === mine ? "live.myTeam" : "live.theirTeam"),
       side,
       seats,
+      action,
     };
   });
   return (
     <div className="flex flex-col gap-4">
+      <MarkedBanner gameId={view.gameId} marked={view.marked} />
       <Card className="flex items-center gap-2.5">
         <Swords size={16} strokeWidth={2} className="text-accent-text" aria-hidden />
         <span className="text-[15px] font-semibold text-fg">
@@ -390,6 +416,7 @@ function Game({ view }: { view: GameView }) {
         queueId={view.queueId}
         gameId={view.gameId}
         versus={view.sides}
+        marked={view.marked}
       />
       <GameBuild view={view} />
       {/* Callout: only a player on one of two sides has an other team to talk about. */}

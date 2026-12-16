@@ -8,6 +8,7 @@ import {
   positionLabel,
   relativeTime,
   riotId,
+  type NoteTag,
   type PlayerSummary,
   type RecentMatch,
   type Seat,
@@ -23,7 +24,7 @@ import { useCatalog, useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { Badge, Button, Skeleton, toast } from "../ui";
 import { GroupBadge } from "./groups";
-import { NoteChip } from "./notes";
+import { NoteChip, markStripe } from "./notes";
 import { ChampionIcon } from "./icons";
 import {
   CareerItem,
@@ -363,6 +364,7 @@ function PlayerRow({
   queueId,
   handle,
   lifted = false,
+  mark = null,
 }: {
   seat: Seat;
   onPlayer: (puuid: string) => void;
@@ -372,11 +374,14 @@ function PlayerRow({
   /** What moves the row, in a column of its own before it; `undefined` where it stays put. */
   handle?: ReactNode;
   lifted?: boolean;
+  /** 玩家标记: the mark the alert names the player by, which gives the row its stripe. */
+  mark?: NoteTag | null;
 }) {
   return (
     <li
       data-self={seat.isSelf || undefined}
       data-lifted={lifted || undefined}
+      data-marked={mark ?? undefined}
       className={cx(
         "grid min-w-0 items-center gap-3 rounded-10 p-2 hairline",
         handle === undefined
@@ -386,7 +391,7 @@ function PlayerRow({
           : action === undefined
             ? "grid-cols-[auto_minmax(0,340px)_minmax(0,1fr)]"
             : "grid-cols-[auto_minmax(0,340px)_minmax(0,1fr)_auto]",
-        seat.isSelf && "shadow-[inset_3px_0_0_0_var(--accent)]",
+        seat.isSelf ? "shadow-[inset_3px_0_0_0_var(--accent)]" : markStripe(mark),
         lifted ? LIFTED : "bg-surface",
       )}
     >
@@ -406,11 +411,14 @@ export function TeamBoard({
   keyOf,
   handle,
   lifted,
+  markOf,
 }: {
   seats: Seat[];
   onPlayer: (puuid: string) => void;
   /** The queue being played, which names a rotating mode's recent form. */
   queueId?: number;
+  /** 玩家标记: the mark each seat is named by in the alert, for its stripe. */
+  markOf?: (seat: Seat) => NoteTag | null;
   /** Each row's action at its end, by seat and place in the list; a row it gives none keeps the
    *  column, empty, so the tiles line up. */
   action?: (seat: Seat, index: number) => ReactNode;
@@ -433,6 +441,7 @@ export function TeamBoard({
             queueId={queueId}
             handle={handle?.(seat, index)}
             lifted={lifted === key}
+            mark={markOf?.(seat) ?? null}
             action={
               action ? (action(seat, index) ?? <span aria-hidden className="w-7" />) : undefined
             }
@@ -453,6 +462,7 @@ export function SeatCard({
   action,
   handle,
   lifted = false,
+  mark = null,
 }: {
   seat: Seat;
   onPlayer: (puuid: string) => void;
@@ -460,20 +470,25 @@ export function SeatCard({
   action?: ReactNode;
   handle?: ReactNode;
   lifted?: boolean;
+  /** 玩家标记: the mark the alert names the player by, which gives the card its stripe. */
+  mark?: NoteTag | null;
 }) {
   return (
     <li
       data-self={seat.isSelf || undefined}
       data-lifted={lifted || undefined}
+      data-marked={mark ?? undefined}
       className={cx(
         "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] content-start gap-x-1.5 gap-y-1 rounded-10 p-1.5 hairline",
-        seat.isSelf && "shadow-[inset_3px_0_0_0_var(--accent)]",
+        seat.isSelf ? "shadow-[inset_3px_0_0_0_var(--accent)]" : markStripe(mark),
         lifted ? LIFTED : "bg-surface",
       )}
     >
       <span className="row-span-2 flex">{handle}</span>
       <Who seat={seat} onPlayer={onPlayer} queueId={queueId} card />
-      <span className="flex items-start">{action}</span>
+      {/* The actions stacked (a quick phrase over the mark): the card keeps the 28px column its
+          width was measured with (`SIDE_BY_SIDE`). */}
+      <span className="flex items-start [&>span]:w-auto [&>span]:flex-col">{action}</span>
       {/* Under the summary's text: the button's 4px, the 36px champion and the 8px gap. */}
       {seat.stats.state !== "hidden" && (
         <div className="col-span-2 pb-0.5 pl-12">

@@ -38,7 +38,15 @@ const team = (prefix: string, lanes: (Position | null)[], self = -1): Seat[] =>
 const SHUFFLED: Position[] = ["middle", "utility", "top", "bottom", "jungle"];
 
 function game(gameId: number, mine: Seat[], theirs: Seat[]): GameView {
-  return { gameId, queueId: 420, teams: [mine, theirs], sides: true, callout: [], allyCallout: [] };
+  return {
+    gameId,
+    queueId: 420,
+    teams: [mine, theirs],
+    sides: true,
+    callout: [],
+    allyCallout: [],
+    marked: [],
+  };
 }
 
 function champSelect(gameId: number, mine: Seat[], theirs: Seat[]): ChampSelectView {
@@ -56,6 +64,7 @@ function champSelect(gameId: number, mine: Seat[], theirs: Seat[]): ChampSelectV
     callout: [],
     side: "blue",
     recommendations: [],
+    marked: [],
   };
 }
 

@@ -21,12 +21,6 @@ The actions on the **Tools** page act on the client directly:
 - **Restart the client UI**: restarts only the client's interface process; your sign-in and a
   running game are not affected. Useful when the client's interface hangs, or after a plugin update.
 
-### My notes
-
-The [notes](/en/guide/history#my-note) you wrote on other players, newest first. Search them by
-name or text; a name opens that player's history, where the note is edited, and the bin beside a
-note deletes it.
-
 ### Profile background
 
 The current background is at the top. Below it are all skins of all champions, owned or not: search
@@ -84,6 +78,76 @@ once. Restoring works only from the lobby or the home screen, never in champ sel
 
 To take a backup to another computer, use **Show in folder** to find its file, copy it over, and
 choose it there with **Import**.
+
+## Player marks
+
+The last page of the sidebar's **Assistant** group (`Ctrl` `8`) keeps the marks you gave other
+players. It opens without a client too: the marks stay on this PC.
+
+### Marking a player
+
+Wherever a player shows, you can mark them:
+
+- History: on someone else's history, the **Mark** button at the right end of the profile strip.
+- History's scoreboard: on each line a bookmark shows after the name while the pointer is on it; a
+  player you marked has the mark's badge there instead, and a stripe in its colour at the line's start.
+- Live: in champ select, in the game and after it, the bookmark at the end of every seat, the other
+  team's included. A teammate whose name ranked champ select hides has one too.
+- Live's lobby: the bookmark at the end of every member's row.
+
+In the editor that opens, choose a mark, **Ace**, **Reliable**, **Can't carry**, **Toxic** or
+**Troll**, or **None**; write a line of up to 200 characters, then **Save**. A note without a mark
+is fine too: its badge reads **Note**. What earlier versions called "Weak" is now "Can't carry", the
+marks you gave stay as they were. A player has one record, which follows them across your own
+accounts. When a player you marked is met under a new name, the list takes the new one and never
+shows the old. Colours: Ace solid green, Reliable a soft green, Can't carry amber, Toxic and Troll red.
+
+### The list
+
+- Search names or notes; filter by mark, each with how many players it has, following the search;
+  **Note only** is the players with a note and no mark.
+- Sort by **Recently updated** or by **Name**, 50 players a page.
+- A name opens that player's history. With the pointer on a row, edit and delete show at its end:
+  edit opens the editor in place; a delete can be undone from its toast.
+- **Add**: write the whole name#tag and **Find**. With the client connected it finds players as the
+  History page does, across regions too; without one, only the players this PC kept (looked up, or
+  met in a game). A player you already marked opens their mark to edit.
+- **More › Export all (JSON)**: writes a file to the Downloads folder and shows it in Explorer. The
+  file names the players and holds their account IDs: keep it to yourself.
+- **More › Import…**: pick an export, or another PC's `notes.json`. Each player's newer mark wins: a
+  newer one replaces this PC's, an older one is skipped, and nothing on this PC is deleted. A file
+  that is not winer's player marks is refused.
+- **More › Clear all…**: asks first, with how many of each mark there are, and offers **Export
+  first**. Cleared marks cannot be brought back.
+- 5,000 players at most: once full, delete some to add new ones. When the marks file cannot be read,
+  winer sets it aside as `notes.json.invalid`, the list starts empty, and the page says so.
+
+### Alerts
+
+The right column holds all of the feature's settings; the overview has no switch for it:
+
+- **Alert me in a match**: when a player you marked joins your match, winer says so once. In champ
+  select it looks at your own team, a teammate whose name ranked champ select hides included; once
+  the game has loaded, at all ten. Away from the Live page, a toast at the window's bottom right
+  whose **Show** opens the Live page; on the Live page, a line at its top lists their place, name,
+  mark and note, and **×** hides it for that match. The activity feed records it, with a count
+  only. The window is never brought to the front and never takes the focus. Each player is named
+  once a match; a player you mark during the match is not. On by default.
+- **Marks that alert**: all five by default. A note without a mark never alerts. With none chosen
+  nothing alerts, and the row says so.
+- **The enemies too**: once the game has loaded, the other team's marked players too, with their
+  stripe and count in the match details panel. Only in winer's window and the match details; the
+  client never shows anyone of the other team. Off by default.
+- **Highlight and alert in the client**: in champ select, a stripe on a marked teammate's row with
+  the mark as the first pill, and "You marked:" with your note in their card; winer's panel at
+  champ select's top right lists the teammates you marked, folds or closes, and goes when champ
+  select ends. In the lobby, the mark shows on the line above a member's banner and in the lobby
+  panel. It needs **In-client** and its champ select team panel on (the lobby's form for the
+  lobby). Off, the client shows no mark and no note at all, for a stream or a screenshot. On by
+  default.
+
+The alert only repeats the marks and notes you wrote: it gives no advice, and offers no way to leave
+the lobby. Marks never go into a callout, a share card or the usage statistics.
 
 ## Settings
 

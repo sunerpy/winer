@@ -1020,6 +1020,7 @@ describe("the runes panel in the controller", () => {
       side: null,
       recommendations: [],
       loadout: view,
+      marked: [],
     },
     game: null,
     friends: null,

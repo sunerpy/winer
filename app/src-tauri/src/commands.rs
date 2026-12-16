@@ -16,7 +16,7 @@ use winer_core::{
         LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome, PresetKey,
         SavedSetup, SetupUpdate,
     },
-    notes::{NoteEntry, NoteTag, PlayerNote},
+    notes::{NoteEntry, NoteExport, NoteImport, NoteTag, NotesStatus, PlayerNote},
     onboarding::{ManifestEntry, OnboardingView, StarMoment},
     plugin::PluginStatus,
     profile::{ChallengeProfile, Crest, CrestChange, IconChange, SkinChoice},
@@ -149,11 +149,16 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         get_player_standing,
         // The ability card (能力评价) on the Overview and History pages.
         get_ability,
-        // The user's notes on other players.
+        // The user's notes on other players; the 玩家标记 page lists, clears, exports and imports
+        // them.
         get_player_note,
         set_player_note,
         list_player_notes,
         delete_player_note,
+        get_player_notes_status,
+        clear_player_notes,
+        export_player_notes,
+        import_player_notes,
         // History: the games as a file.
         save_export,
         // A player's record that failed to load, asked for again.
@@ -1404,6 +1409,62 @@ mod tests {
     }
 
     #[test]
+    fn the_player_marks_page_works_without_a_client() {
+        let (app, dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let name = RiotId::new("Ann", "1");
+            set_player_note(
+                handle.clone(),
+                "p1".into(),
+                Some(NoteTag::Ace),
+                "大神".into(),
+                name,
+            )
+            .await
+            .unwrap();
+            set_player_note(handle.clone(), "p2".into(), None, "备注".into(), None)
+                .await
+                .unwrap();
+            let status = get_player_notes_status(handle.clone()).await.unwrap();
+            assert_eq!(
+                (status.count, status.limit, status.moved_aside),
+                (2, 5000, false)
+            );
+
+            // Exported into a folder of the user's (Downloads, in the app), under a new name the
+            // second time.
+            let downloads = dir.path().join("Downloads");
+            std::fs::create_dir(&downloads).unwrap();
+            let service = handle.state::<Service>().inner().clone();
+            let (first, exported) =
+                write_notes_export(&service, &downloads, "winer-player-marks").unwrap();
+            assert_eq!(
+                exported,
+                NoteExport {
+                    file: "winer-player-marks.json".into(),
+                    count: 2
+                }
+            );
+            let (second, _) =
+                write_notes_export(&service, &downloads, "winer-player-marks").unwrap();
+            assert_ne!(first, second, "an export never overwrites");
+            let text = std::fs::read_to_string(&first).unwrap();
+
+            assert_eq!(clear_player_notes(handle.clone()).await.unwrap(), 2);
+            assert!(list_player_notes(handle.clone()).await.unwrap().is_empty());
+            let imported = import_player_notes(handle.clone(), text).await.unwrap();
+            assert_eq!((imported.added, imported.skipped), (2, 0));
+            assert_eq!(list_player_notes(handle.clone()).await.unwrap().len(), 2);
+            let error = import_player_notes(handle.clone(), "{\"general\": {}}".into())
+                .await
+                .unwrap_err();
+            assert_eq!(error.code, ErrorCode::Invalid, "{}", error.message);
+            assert!(delete_player_note(handle, "p1".into()).await.unwrap());
+        });
+    }
+
+    #[test]
     fn the_profile_tools_answer_without_a_client() {
         let (app, dir) = app();
         app.state::<Service>()
@@ -1493,6 +1554,56 @@ async fn list_player_notes<R: Runtime>(app: AppHandle<R>) -> Result<Vec<NoteEntr
 async fn delete_player_note<R: Runtime>(app: AppHandle<R>, puuid: String) -> Result<bool> {
     let service = service(&app);
     blocking(move || service.delete_player_note(&puuid)).await
+}
+
+/// The notes kept, the limits, and whether the file was moved aside or could not be read at start.
+#[tauri::command]
+async fn get_player_notes_status<R: Runtime>(app: AppHandle<R>) -> Result<NotesStatus> {
+    Ok(service(&app).player_notes_status())
+}
+
+/// Removes every note; answers how many there were. The window asks first, offering an export.
+/// Writes a file.
+#[tauri::command]
+async fn clear_player_notes<R: Runtime>(app: AppHandle<R>) -> Result<u32> {
+    let service = service(&app);
+    blocking(move || service.clear_player_notes()).await
+}
+
+/// Writes every note as a JSON file into the user's Downloads, under `stem` or a new name when that
+/// is taken, and shows it in Explorer, as the History page's exports go (`save_export`). The file
+/// names players and their account ids: it is the user's own, and never sent anywhere.
+#[tauri::command]
+async fn export_player_notes<R: Runtime>(app: AppHandle<R>, stem: String) -> Result<NoteExport> {
+    let dir = app.path().download_dir().map_err(internal)?;
+    let service = service(&app);
+    let (path, exported) = blocking(move || write_notes_export(&service, &dir, &stem)).await?;
+    if let Err(error) = app.opener().reveal_item_in_dir(&path) {
+        tracing::warn!(%error, "the export was not shown in Explorer");
+    }
+    Ok(exported)
+}
+
+fn write_notes_export(
+    service: &Service,
+    dir: &std::path::Path,
+    stem: &str,
+) -> std::result::Result<(std::path::PathBuf, NoteExport), CoreError> {
+    let (count, contents) = service.export_player_notes();
+    let path = export::write_export(dir, stem, ExportFormat::Json, &contents)?;
+    let file = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok((path, NoteExport { file, count }))
+}
+
+/// A file the user picked in the window, as text: an export, or another PC's `notes.json`, merged
+/// into the notes, each player's newer note winning. Writes a file.
+#[tauri::command]
+async fn import_player_notes<R: Runtime>(app: AppHandle<R>, text: String) -> Result<NoteImport> {
+    let service = service(&app);
+    blocking(move || service.import_player_notes(&text)).await
 }
 
 /// Writes an export into the user's Downloads, under a new name when the one asked for is taken,

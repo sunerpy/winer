@@ -89,6 +89,47 @@ describe("match details", () => {
     ).toBeNull();
   });
 
+  it("stripes the players the alert names and counts them at its head, the enemies once their switch has them", async () => {
+    const game = demoGame();
+    const [ally] = (game.teams[0] ?? []).filter((seat) => !seat.isSelf);
+    const [enemy, noted] = game.teams[1] ?? [];
+    if (!ally?.puuid || !enemy?.puuid || !noted) throw new Error("the demo game has two teams");
+    noted.note = { tag: null, text: "只写了字", name: null, updatedAt: 1 };
+    const named = (puuid: string, tag: "ace" | "toxic", ally: boolean) => ({
+      puuid,
+      name: null,
+      tag,
+      text: "",
+      ally,
+      place: 1,
+      championId: 0,
+    });
+    game.marked = [named(ally.puuid, "ace", true), named(enemy.puuid, "toxic", false)];
+    await panel(game);
+    const main = screen.getByRole("main", { name: zhCN["details.title"] });
+    expect(main.querySelector("[data-marks-count]")).toHaveTextContent("你标记过：队友 1 · 对面 1");
+    const rows = [...main.querySelectorAll<HTMLElement>("li[data-marked]")];
+    expect(rows.map((row) => row.dataset.marked)).toEqual(["ace", "toxic"]);
+    // A note of text alone keeps its badge only: no stripe, not counted.
+    expect(within(main).getByText(zhCN["note.chip"]).closest("li")).not.toHaveAttribute(
+      "data-marked",
+    );
+    // Nothing to press: a mark is shown here, never made.
+    expect(within(main).queryByRole("button")).toBeNull();
+  });
+
+  it("counts only the team where the enemies' switch is off", async () => {
+    const game = demoGame();
+    const [ally] = (game.teams[0] ?? []).filter((seat) => !seat.isSelf);
+    if (!ally?.puuid) throw new Error("the demo game has a team");
+    game.marked = [
+      { puuid: ally.puuid, name: null, tag: "weak", text: "", ally: true, place: 2, championId: 0 },
+    ];
+    await panel(game);
+    expect(document.querySelector("[data-marks-count]")).toHaveTextContent("你标记过：队友 1");
+    expect(document.querySelector("[data-marks-count]")).not.toHaveTextContent("对面");
+  });
+
   it("waits for a game", async () => {
     await panel(null);
     expect(screen.getByText(zhCN["details.waiting"])).toBeInTheDocument();

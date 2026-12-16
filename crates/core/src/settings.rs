@@ -11,6 +11,7 @@ use ts_rs::TS;
 
 use crate::{
     callout, comeback,
+    notes::NoteTag,
     view::{Position, Tier},
 };
 
@@ -30,6 +31,9 @@ pub struct Settings {
     /// and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
     /// here where 0.0.19 saved them (`comeback`).
     pub comeback: ComebackSettings,
+    /// 玩家标记: the alert when a player the user marked comes into their match, and the marks in
+    /// the client (`notes`). Set on that page alone.
+    pub marks: MarkSettings,
     /// The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
     /// until the user turns it on, having read what it risks.
     pub experimental: ExperimentalSettings,
@@ -42,6 +46,76 @@ pub struct ExperimentalSettings {
     /// WeGame 生涯数据: each player's games on their champion as WeGame records them, read with
     /// the WeGame login the user makes in winer's own window (`wegame`). Off by default.
     pub wegame: bool,
+}
+
+/// 玩家标记 (`notes`): the alert when a player the user marked comes into their match, once a match
+/// for each, and the marks in the client's champ select and lobby. A file from before 0.0.28 has
+/// none of it and gets these defaults.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MarkSettings {
+    /// 进对局时提醒: tell the user once in winer's window (a toast, the activity feed, the 对局
+    /// page's banner) and in the client's champ select (with `highlight`): their teammates in champ
+    /// select, those whose identity the client hides too, and once the game has loaded the ten. On
+    /// by default.
+    pub alert: bool,
+    /// 提醒哪些标记: the tags that alert; all five by default. A note with text alone never does.
+    pub alert_tags: MarkTags,
+    /// 对面的玩家也提醒: the enemies too, once the game has loaded, and only in winer's window and the
+    /// match details panel, never in the client. Off by default.
+    pub enemies: bool,
+    /// 在客户端里高亮和提醒: in the client (the plugin), the rows of marked teammates in champ
+    /// select, the marked lobby members, and the panel of marked teammates the alert names. On by
+    /// default.
+    pub highlight: bool,
+}
+
+impl Default for MarkSettings {
+    fn default() -> Self {
+        Self {
+            alert: true,
+            alert_tags: MarkTags::default(),
+            enemies: false,
+            highlight: true,
+        }
+    }
+}
+
+/// A switch for each tag, all on by default. Kept as switches rather than a list: a tag a later
+/// winer adds is on in a file without it, and a file naming a tag this version does not know
+/// still reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MarkTags {
+    pub ace: bool,
+    pub reliable: bool,
+    pub weak: bool,
+    pub toxic: bool,
+    pub troll: bool,
+}
+
+impl Default for MarkTags {
+    fn default() -> Self {
+        Self {
+            ace: true,
+            reliable: true,
+            weak: true,
+            toxic: true,
+            troll: true,
+        }
+    }
+}
+
+impl MarkTags {
+    pub fn covers(&self, tag: NoteTag) -> bool {
+        match tag {
+            NoteTag::Ace => self.ace,
+            NoteTag::Reliable => self.reliable,
+            NoteTag::Weak => self.weak,
+            NoteTag::Toxic => self.toxic,
+            NoteTag::Troll => self.troll,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -3023,5 +3097,88 @@ mod tests {
         );
         let read: Settings = serde_json::from_value(written).unwrap();
         assert_eq!(read.normalized().history.share, settings.history.share);
+    }
+    #[test]
+    fn the_marks_alert_starts_on_for_every_tag_and_a_file_from_before_it_gets_it() {
+        let marks = Settings::default().marks;
+        assert_eq!(
+            (marks.alert, marks.enemies, marks.highlight),
+            (true, false, true),
+            "the alert and the client's marks on, the enemies off"
+        );
+        assert!(
+            NoteTag::ALL
+                .into_iter()
+                .all(|tag| marks.alert_tags.covers(tag))
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        // A file 0.0.27 wrote: no `marks` at all.
+        fs::write(
+            &path,
+            r#"{"general": {"language": "en"}, "plugin": {"teamPanel": true}}"#,
+        )
+        .unwrap();
+        let read = SettingsStore::open(&path).get();
+        assert_eq!(read.marks, MarkSettings::default());
+        assert_eq!(read.general.language, Language::En, "the rest as it was");
+
+        // Part of it, and a tag a later winer knows: the rest default, nothing moved aside.
+        fs::write(
+            &path,
+            r#"{"marks": {"alert": false, "alertTags": {"toxic": false, "legend": true}, "later": 1}}"#,
+        )
+        .unwrap();
+        let marks = SettingsStore::open(&path).get().marks;
+        assert!(!path.with_extension("json.invalid").exists());
+        assert_eq!(
+            marks,
+            MarkSettings {
+                alert: false,
+                alert_tags: MarkTags {
+                    toxic: false,
+                    ..MarkTags::default()
+                },
+                enemies: false,
+                highlight: true,
+            }
+        );
+        assert!(!marks.alert_tags.covers(NoteTag::Toxic));
+        assert!(marks.alert_tags.covers(NoteTag::Ace));
+    }
+
+    #[test]
+    fn the_marks_settings_are_written_as_the_window_reads_them_and_round_trip() {
+        let settings = Settings {
+            marks: MarkSettings {
+                alert: true,
+                alert_tags: MarkTags {
+                    ace: false,
+                    ..MarkTags::default()
+                },
+                enemies: true,
+                highlight: false,
+            },
+            ..Settings::default()
+        };
+        let written = serde_json::to_value(&settings).unwrap();
+        assert_eq!(
+            written["marks"],
+            serde_json::json!({
+                "alert": true,
+                "alertTags": {"ace": false, "reliable": true, "weak": true, "toxic": true, "troll": true},
+                "enemies": true,
+                "highlight": false
+            })
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path().join("settings.json"));
+        store.set(settings.clone()).unwrap();
+        assert_eq!(
+            SettingsStore::open(dir.path().join("settings.json"))
+                .get()
+                .marks,
+            settings.marks
+        );
     }
 }

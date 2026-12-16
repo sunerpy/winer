@@ -1,13 +1,17 @@
 // Match details (对局详情): both teams as the panel above the game shows them while its shortcut
 // is held (app/src-tauri/src/details.rs). The panel's window never takes a click or a key, so it
-// holds no control: only what the 对局 page's rows say, without the games' tiles.
-import type { GameView, Seat, Side } from "@winer/shared";
+// holds no control: only what the 对局 page's rows say, without the games' tiles. 玩家标记: the
+// players the alert names (`GameView.marked`, the enemies only with their switch on) take their
+// mark's stripe, and the head counts them; a mark is shown, never made, here.
+import type { GameView, MarkedPlayer, NoteTag, Seat, Side } from "@winer/shared";
+import { Bookmark } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useCatalog, useLive } from "../lib/store";
 import { ChampionIcon } from "./icons";
+import { markStripe } from "./notes";
 import { queueName } from "./MatchRow";
 import { CareerColumn, formFamily, formScope } from "./stats";
 import { SeatSummary } from "./TeamBoard";
@@ -84,6 +88,7 @@ function Teams({ game }: { game: GameView }) {
           {queueName(game.queueId, "", catalog, t("details.title"))}
         </h1>
         {scope && <span className="truncate text-[11.5px] text-fg-subtle">{scope}</span>}
+        <MarkedCount marked={game.marked} />
       </header>
       {/* Blue on the left, as the game's own scoreboard has it. */}
       <div className="grid grid-cols-2 items-start gap-3">
@@ -105,7 +110,12 @@ function Teams({ game }: { game: GameView }) {
             </h2>
             <ul className="flex min-h-0 flex-col gap-1.5">
               {seats.map((seat, at) => (
-                <Row key={seat.puuid ?? `seat-${at}`} seat={seat} queueId={game.queueId} />
+                <Row
+                  key={seat.puuid ?? `seat-${at}`}
+                  seat={seat}
+                  queueId={game.queueId}
+                  mark={markOf(seat, game.marked)}
+                />
               ))}
             </ul>
           </section>
@@ -115,14 +125,42 @@ function Teams({ game }: { game: GameView }) {
   );
 }
 
-function Row({ seat, queueId }: { seat: Seat; queueId: number }) {
+/** The mark the alert names a seat's player by. */
+function markOf(seat: Seat, marked: readonly MarkedPlayer[]): NoteTag | null {
+  return (seat.puuid && marked.find((player) => player.puuid === seat.puuid)?.tag) || null;
+}
+
+/** `你标记过：队友 2 · 对面 1`, at the head's end; nothing while none is named. */
+function MarkedCount({ marked }: { marked: readonly MarkedPlayer[] }) {
+  const t = useT();
+  if (marked.length === 0) return null;
+  const allies = marked.filter((player) => player.ally).length;
+  const enemies = marked.length - allies;
+  const parts = [
+    allies > 0 && t("marks.details.allies", { n: allies }),
+    enemies > 0 && t("marks.details.enemies", { n: enemies }),
+  ].filter(Boolean);
+  return (
+    <span
+      data-marks-count=""
+      className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-[12px] text-fg-muted"
+    >
+      <Bookmark size={13} strokeWidth={2} aria-hidden className="text-info" />
+      {t("marks.details")}
+      {parts.join(" · ")}
+    </span>
+  );
+}
+
+function Row({ seat, queueId, mark }: { seat: Seat; queueId: number; mark: NoteTag | null }) {
   const summary = seat.stats.state === "ready" ? seat.stats : null;
   return (
     <li
       data-self={seat.isSelf || undefined}
+      data-marked={mark ?? undefined}
       className={cx(
         "flex min-w-0 items-center gap-2.5 rounded-10 bg-surface px-2 py-1.5 hairline",
-        seat.isSelf && "shadow-[inset_3px_0_0_0_var(--accent)]",
+        seat.isSelf ? "shadow-[inset_3px_0_0_0_var(--accent)]" : markStripe(mark),
       )}
     >
       <ChampionIcon id={seat.championId} size={36} />

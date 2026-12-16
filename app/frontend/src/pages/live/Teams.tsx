@@ -3,7 +3,7 @@
 // right, a spectator's blue side left and red right. Narrower, or with other than two teams, one
 // team at a time behind a switch, as before. Either way each team's seats move by their handle,
 // with the pointer or the keyboard, for this game only (`seatOrder.ts`).
-import { riotId, type Seat, type Side } from "@winer/shared";
+import { riotId, type MarkedPlayer, type NoteTag, type Seat, type Side } from "@winer/shared";
 import { GripVertical, RotateCcw } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -96,6 +96,7 @@ export function Teams({
   queueId,
   gameId,
   versus,
+  marked = [],
 }: {
   teams: TeamTab[];
   initial?: number;
@@ -103,6 +104,9 @@ export function Teams({
   gameId: number;
   /** The two teams face each other on the map's two sides: not Arena's or Swarm's. */
   versus: boolean;
+  /** 玩家标记: the players the alert names (`ChampSelectView.marked`, `GameView.marked`): their
+   *  seats take their mark's stripe. */
+  marked?: readonly MarkedPlayer[];
 }) {
   const t = useT();
   const catalog = useCatalog();
@@ -301,6 +305,8 @@ export function Teams({
       : undefined;
 
   const onPlayer = (puuid: string) => navigate({ page: "history", puuid });
+  const markOf = (seat: Seat): NoteTag | null =>
+    (seat.puuid && marked.find((player) => player.puuid === seat.puuid)?.tag) || null;
   const shownIndex = teams.indexOf(team);
   const entries = order.teams[shownIndex] ?? [];
 
@@ -396,6 +402,7 @@ export function Teams({
                         handle={handle(tab, entry)}
                         action={action(tab, entry)}
                         lifted={lift?.id === `${tab.name}/${entry.key}`}
+                        mark={markOf(entry.seat)}
                       />
                     ))}
                   </ul>
@@ -411,6 +418,7 @@ export function Teams({
             keyOf={(_, index) => entries[index]?.key ?? `seat-${index}`}
             handle={pair ? (_, index) => entries[index] && handle(team, entries[index]) : undefined}
             lifted={lift?.team === team.name ? lift.key : null}
+            markOf={markOf}
             action={
               team.action
                 ? (_, index) => {

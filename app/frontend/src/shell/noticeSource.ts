@@ -175,6 +175,9 @@ export function noticeSource(kind: NoticeKind, settings: Settings): NoticeSource
       return only("general.detailsHotkey");
     case "failed":
       return { source: FAILED_ACTIONS[kind.action]?.source ?? null, fix: null };
+    // 玩家标记: the alert's own switch; the toast's 查看 goes to the Live page, which lists them.
+    case "markedPlayers":
+      return only("marks.alert");
   }
 }
 

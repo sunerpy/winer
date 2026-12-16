@@ -3515,6 +3515,7 @@ mod tests {
             side: None,
             recommendations: Vec::new(),
             loadout: view.map(Box::new),
+            marked: Vec::new(),
         });
     }
 

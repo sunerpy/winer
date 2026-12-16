@@ -122,6 +122,12 @@ const SETTINGS = {
     spacing: { on: false, intervalMs: 500 },
     postGame: { lines: [], hotkey: null, intervalMs: 100 },
   },
+  marks: {
+    alert: true,
+    alertTags: { ace: true, reliable: true, weak: true, toxic: true, troll: true },
+    enemies: false,
+    highlight: true,
+  },
   experimental: { wegame: false },
 } satisfies Settings;
 

@@ -24,6 +24,7 @@ import { AutomationPage } from "../pages/Automation";
 import { ComebackPage } from "../pages/Comeback";
 import { HistoryPage } from "../pages/History";
 import { LivePage } from "../pages/Live";
+import { MarksPage } from "../pages/Marks";
 import { OverviewPage } from "../pages/Overview";
 import { PluginPage } from "../pages/Plugin";
 import { ToolsPage } from "../pages/Tools";
@@ -151,6 +152,7 @@ const TITLES: Record<Page, Parameters<ReturnType<typeof useT>>[0]> = {
   tools: "tools.title",
   plugin: "plugin.title",
   comeback: "comeback.title",
+  marks: "marks.title",
 };
 
 function PageView({ route }: { route: Route }): ReactNode {
@@ -177,6 +179,8 @@ function PageView({ route }: { route: Route }): ReactNode {
       return <PluginPage />;
     case "comeback":
       return <ComebackPage tab={route.tab} jump={route.jump} />;
+    case "marks":
+      return <MarksPage />;
   }
 }
 

@@ -788,6 +788,7 @@ pub fn preview(
         side: Some(Side::Blue),
         recommendations: Vec::new(),
         loadout: None,
+        marked: Vec::new(),
     };
     lines(
         &view,
@@ -1126,6 +1127,7 @@ pub fn game_preview(
         sides: true,
         callout: Vec::new(),
         ally_callout: Vec::new(),
+        marked: Vec::new(),
     };
     view.callout = game_lines(&view, &rule, general.language, &champion);
     view.ally_callout = ally_lines(&view, &rule, general.language, &champion);
@@ -1245,6 +1247,7 @@ mod tests {
             side: None,
             recommendations: Vec::new(),
             loadout: None,
+            marked: Vec::new(),
         }
     }
 
@@ -2083,6 +2086,7 @@ mod tests {
             sides: true,
             callout: Vec::new(),
             ally_callout: Vec::new(),
+            marked: Vec::new(),
         }
     }
 

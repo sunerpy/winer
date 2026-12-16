@@ -117,6 +117,9 @@ describe("the settings registry on the pages", () => {
     await page(zhCN["nav.tools"], ["tools.presence.mobileMessage", "action.backup"]);
     await page(zhCN["nav.plugin"], ["plugin.auto", "plugin.loaderDir"]);
     await page(zhCN["nav.comeback"], ["comeback.library.level", "comeback.messages.hotkey"]);
+    // 玩家标记's four, in its right column.
+    await page(zhCN["nav.marks"], ["marks.alert", "marks.alertTags", "marks.highlight"]);
+    await page(zhCN["nav.comeback"], []);
     const tabs = screen.getByRole("radiogroup", { name: zhCN["comeback.tabs"] });
     await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
     await waitFor(() => expect(setting("comeback.trade.thanks")).not.toBeNull());
@@ -186,7 +189,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 106 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 110 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -293,6 +296,41 @@ describe("the settings search (Ctrl K)", () => {
         }),
       ),
     ).toBeInTheDocument();
+  });
+
+  it("finds 玩家标记 by 黑名单, 备注 and 大神, and lands on its row without a client", async () => {
+    const { backend } = await demo();
+    const offline: Backend = {
+      ...backend,
+      call: (async (command: string, ...args: unknown[]) => {
+        const answer = await (backend.call as (c: string, ...a: unknown[]) => Promise<unknown>)(
+          command,
+          ...args,
+        );
+        return command === "get_snapshot"
+          ? { ...(answer as object), connection: { status: "searching" } }
+          : answer;
+      }) as Backend["call"],
+    };
+    const { user } = await renderApp(offline);
+    for (const word of ["黑名单", "备注", "大神"]) {
+      const box = await search(user, word);
+      const dialog = screen.getByRole("dialog", { name: zhCN["search.open"] });
+      expect(
+        within(dialog).getByRole("group", { name: zhCN["nav.marks"] }),
+        `${word} finds the page's rows`,
+      ).toBeInTheDocument();
+      await user.clear(box);
+      await user.keyboard("{Escape}");
+    }
+    await search(user, "黑名单");
+    const group = screen.getByRole("group", { name: zhCN["nav.marks"] });
+    expect(within(group).getAllByRole("option")[0]).toHaveTextContent(/^进对局时提醒/);
+    await user.click(within(group).getAllByRole("option")[0] as HTMLElement);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["marks.title"]);
+    // The page is this PC's: no word that it needs the client.
+    expect(screen.queryByText(zhCN["search.needsClient"])).toBeNull();
+    await lit("marks.alert");
   });
 
   it("says when nothing goes by that name, and offers words to try", async () => {
@@ -442,7 +480,7 @@ describe("the settings search (Ctrl K)", () => {
       within(elsewhere)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["对局3", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19"]);
+    ).toEqual(["对局3", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19", "玩家标记4"]);
     await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*46/ }));
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
@@ -673,6 +711,8 @@ describe("the overview's summary and the status bar", () => {
       quiet.profile.presence.remember = false;
       quiet.profile.rankDisguise.enabled = false;
       quiet.experimental.wegame = false;
+      // 玩家标记: the demo has a marked player, so the alert would act.
+      quiet.marks.alert = false;
       quiet.general.hotkey = "Alt+Backquote";
       quiet.general.autoUpdate = true;
       return quiet;

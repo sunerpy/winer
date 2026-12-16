@@ -7,9 +7,11 @@ use crate::{
     callout::{self, Ranking},
     model::{ChampSelectPlayer, ChampSelectSession, GamePlayer, GameflowSession, Lobby},
     rating,
+    settings::MarkSettings,
     view::{
-        CareerLookup, ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView, Mastery,
-        Phase, PlayerStats, Position, RiotId, Seat, SeatRating, Side, TimerView,
+        CareerLookup, ChampSelectView, GameView, LanePreference, LobbyMember, LobbyView,
+        MarkedPlayer, Mastery, Phase, PlayerStats, Position, RiotId, Seat, SeatRating, Side,
+        TimerView,
     },
 };
 
@@ -51,6 +53,46 @@ pub fn attach_careers<'a>(
             .as_deref()
             .and_then(|puuid| career(puuid, seat.champion_id));
     }
+}
+
+// ---- 玩家标记: who the alert names ----
+
+/// The marked players of one team as drawn (`seats`, their notes attached) whom the alert names
+/// under `rule`: those with a tag it covers, the user left out; none while it is off. `ally`: the
+/// team is the user's. A seat whose identity the client hides counts as any other (the owner's
+/// choice, 2026-12-16).
+pub fn marked(seats: &[Seat], ally: bool, rule: &MarkSettings) -> Vec<MarkedPlayer> {
+    if !rule.alert {
+        return Vec::new();
+    }
+    seats
+        .iter()
+        .enumerate()
+        .filter(|(_, seat)| !seat.is_self)
+        .filter_map(|(index, seat)| {
+            let puuid = seat.puuid.clone()?;
+            let note = seat.note.as_ref()?;
+            let tag = note.tag.filter(|&tag| rule.alert_tags.covers(tag))?;
+            Some(MarkedPlayer {
+                puuid,
+                name: seat_name(seat).cloned().or_else(|| note.name.clone()),
+                tag,
+                text: note.text.clone(),
+                ally,
+                place: u8::try_from(index + 1).unwrap_or(u8::MAX),
+                champion_id: seat.champion_id,
+            })
+        })
+        .collect()
+}
+
+/// The Riot ID a seat's player goes by now: the seat's own, else their record's (a seat whose
+/// identity the client hides has only that).
+pub fn seat_name(seat: &Seat) -> Option<&RiotId> {
+    seat.name.as_ref().or(match &seat.stats {
+        PlayerStats::Ready(summary) => summary.name.as_ref(),
+        _ => None,
+    })
 }
 
 /// Modes not played between a blue and a red side: Arena's pairs and Swarm's co-op.
@@ -281,6 +323,7 @@ pub fn champ_select_view(
             .filter(|_| has_sides(mode)),
         recommendations: Vec::new(),
         loadout: None,
+        marked: Vec::new(),
     }
 }
 
@@ -351,6 +394,7 @@ pub fn game_view(
         sides: has_sides(&data.queue.game_mode),
         callout: Vec::new(),
         ally_callout: Vec::new(),
+        marked: Vec::new(),
     })
 }
 

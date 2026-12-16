@@ -98,6 +98,7 @@ const SAMPLES: { [K in NoticeKind["kind"]]: Extract<NoticeKind, { kind: K }> } =
   postGameSent: { kind: "postGameSent", lines: 2 },
   postGameStopped: { kind: "postGameStopped", sent: 1, total: 2, reason: "notInFront" },
   postGameSkipped: { kind: "postGameSkipped", reason: "noLines" },
+  markedPlayers: { kind: "markedPlayers", allies: 1, enemies: 1 },
 };
 
 const settings: Settings = structuredClone(DEFAULT_SETTINGS);

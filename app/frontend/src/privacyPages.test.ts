@@ -71,6 +71,32 @@ describe("the privacy pages on 使用统计", () => {
   }
 });
 
+describe("the privacy pages on 玩家标记", () => {
+  const MARKS = {
+    "zh-CN": {
+      file: "docs/site/privacy.md",
+      facts: ["玩家标记和备注", "| 玩家标记（标记和备注）", "只存在本机，从不发送，也不进设置备份"],
+      gone: "工具 › 我的备注",
+    },
+    en: {
+      file: "docs/site/en/privacy.md",
+      facts: [
+        "player\nmarks and notes",
+        "| Player marks (marks and notes)",
+        "stays on this PC, never sent",
+      ],
+      gone: "Tools › My notes",
+    },
+  } as const;
+  for (const [language, page] of Object.entries(MARKS)) {
+    it(`${language}: says the marks stay on this PC and are never sent, managed on their own page`, () => {
+      const text = readFileSync(join(ROOT, page.file), "utf8");
+      for (const fact of page.facts) expect(text, fact).toContain(fact);
+      expect(text).not.toContain(page.gone);
+    });
+  }
+});
+
 describe("the window's own text on 使用统计", () => {
   for (const [language, table] of Object.entries({ "zh-CN": zhCN, en })) {
     it(`${language}: no string says nothing is collected, or that a signature proves winer sent it`, () => {
