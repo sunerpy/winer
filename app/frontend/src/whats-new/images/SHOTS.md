@@ -22,6 +22,10 @@ cropped to the settings dialog (CSS 230–1050 × 106–568). The history page w
 (`?offline`) shows the 离线 · 截至 badge, but at 552 × 311 its text is too small to read and its
 picture took about 38 KB at the same quality.
 
+`post-game` is 快捷喊话 › 赛后喊话 with three sentences (gg 大家辛苦了 下把继续; the English one gg, well played, all, see you
+next game), the shortcut Ctrl Alt G and 在游戏里输入 on, cropped with the page's header (CSS 224–1280 × 0–595), WebP
+quality 35; retaken on 2026-12-17 when the sentences moved from the end-of-game room to the game's chat for everyone.
+
 `pills(.en).webp` is still a plain placeholder (the Hextech canvas with the highlight's title and
 where it lives): it cannot be captured honestly from `pnpm dev`.
 
@@ -29,7 +33,7 @@ where it lives): it cannot be captured honestly from `pnpm dev`.
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0.0.28/pills(.en).webp` | the client's champ select (a custom game; the plugin has no test page that renders its rows with `plugin/src/style.css`): teammates' tag rows under their names, one player card pinned beside its row |
 
-The folder holds 292 KB of its 300 KB budget (`releases.test.ts`), `pills` 24 KB of it as placeholders. A real
+The folder holds 283 KB of its 300 KB budget (`releases.test.ts`), `pills` 24 KB of it as placeholders. A real
 `pills` capture fits at about 15 KB a language, at WebP quality 25 like `findability`.
 
 Replace a file under the same name and run `pnpm --filter @winer/desktop test` for the size and
