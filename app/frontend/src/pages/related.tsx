@@ -76,6 +76,8 @@ export interface Attention {
   key: string;
   text: string;
   link: { target: JumpTarget; label: string } | null;
+  /** The feature's own setup is unfinished (`FeatureBlock.setup`): said in the muted tone. */
+  quiet: boolean;
 }
 
 /** The same panel: no link is needed to go from one of its rows to another it names. */
@@ -116,6 +118,7 @@ function fixSide(feature: Feature, id: SettingId, t: Translate): Attention {
   return {
     key: `fix-${feature.key}`,
     text: fixText(feature, id, t),
+    quiet: feature.block?.setup ?? false,
     link: samePanel(feature.id, id)
       ? null
       : { target: feature.id, label: targetPath(feature.id, t) },
@@ -129,6 +132,7 @@ function ownSide(feature: Feature, id: SettingId, t: Translate): Attention {
   const fix = block.fix;
   return {
     key: `own-${feature.key}`,
+    quiet: block.setup,
     text:
       block.reason.key === "active.block.noPostGameLines"
         ? t("attention.noPostGameLines")
@@ -156,6 +160,7 @@ function pluginSide(
       key: "plugin-off",
       text: t("attention.pluginOff"),
       link: { target: "plugin.auto", label: fixLabel(off.block.fix, t) },
+      quiet: false,
     });
   const loader = features.find((feature) => feature.key === "plugin.auto");
   if (loader?.on && loader.block?.fix.kind === "setting")
@@ -163,6 +168,7 @@ function pluginSide(
       key: "plugin-loader",
       text: t(loader.block.reason.key, loader.block.reason.params),
       link: { target: "plugin.auto", label: fixLabel(loader.block.fix, t) },
+      quiet: false,
     });
   return out;
 }
@@ -200,8 +206,10 @@ export function useAttention(id: SettingId): Attention[] {
   return attentionOf(id, features, settings, t);
 }
 
-/** Under a row, while a feature switched on does nothing: why, in the warning tone, and the way to
- *  what fixes it. Nothing while all is well. `className` places it (4px above it otherwise). */
+/** Under a row, while a feature switched on does nothing: why, and the way to what fixes it. In
+ *  the warning tone with its triangle when something else is in the way; in the muted tone, with
+ *  no triangle, when the feature's own setup is unfinished (an empty list, no mode). Nothing while
+ *  all is well. `className` places it (4px above it otherwise). */
 export function AttentionLine({ id, className = "mt-1" }: { id: SettingId; className?: string }) {
   const items = useAttention(id);
   if (items.length === 0) return null;
@@ -211,12 +219,16 @@ export function AttentionLine({ id, className = "mt-1" }: { id: SettingId; class
         <span
           key={item.key}
           data-attention={id}
+          data-quiet={item.quiet || undefined}
           className={cx(
-            "flex flex-wrap items-start gap-x-1.5 gap-y-1 text-[12px] leading-4 text-warning",
+            "flex flex-wrap items-start gap-x-1.5 gap-y-1 text-[12px] leading-4",
+            item.quiet ? "text-fg-subtle" : "text-warning",
             className,
           )}
         >
-          <TriangleAlert size={12} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+          {!item.quiet && (
+            <TriangleAlert size={12} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+          )}
           <span>{item.text}</span>
           {item.link && <PlaceLink target={item.link.target} label={item.link.label} />}
         </span>

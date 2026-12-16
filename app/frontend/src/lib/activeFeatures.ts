@@ -36,6 +36,11 @@ export interface Reason {
 export interface FeatureBlock {
   reason: Reason;
   fix: NoticeFix;
+  /** The feature's own setup is not finished (an empty list, no mode, no line, no shortcut): it
+   *  does nothing and keeps nothing else from working. Its row says so quietly, and it is counted
+   *  neither in effect nor among those needing attention: an ARAM player with 自动选择英雄 on and
+   *  no champions listed has nothing to fix. */
+  setup: boolean;
 }
 
 export interface Feature {
@@ -86,6 +91,12 @@ const go = (target: SettingId, verb: "open" | "set" | "add" | "view"): NoticeFix
 const block = (key: MessageKey, fix: NoticeFix, params?: Reason["params"]): FeatureBlock => ({
   reason: { key, params },
   fix,
+  setup: false,
+});
+/** A `block` of the feature's own unfinished setup (`FeatureBlock.setup`). */
+const unset = (key: MessageKey, fix: NoticeFix, params?: Reason["params"]): FeatureBlock => ({
+  ...block(key, fix, params),
+  setup: true,
 });
 
 /** The newest notice whose source is one of `ids`. */
@@ -153,7 +164,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
   const notElevated = facts.elevated === false;
   const waiting = !facts.connected;
   const noModes = (rule: ScopedRule, id: SettingId) =>
-    automation.scopes[rule].length === 0 ? block("active.block.noModes", go(id, "set")) : null;
+    automation.scopes[rule].length === 0 ? unset("active.block.noModes", go(id, "set")) : null;
   const join = (...parts: (string | false | null | undefined)[]) =>
     parts.filter((part): part is string => Boolean(part)).join(" · ");
   const feature = (
@@ -215,7 +226,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       block:
         noModes("pick", "automation.pick.modes") ??
         (pool(automation.pick.champions) === 0
-          ? block("active.block.noChampions", go("automation.pick.champions", "add"))
+          ? unset("active.block.noChampions", go("automation.pick.champions", "add"))
           : null),
       lastFrom: ["automation.pick", "automation.pick.declare"],
     }),
@@ -232,7 +243,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       block:
         noModes("ban", "automation.ban.modes") ??
         (pool(automation.ban.champions) === 0
-          ? block("active.block.noChampions", go("automation.ban.champions", "add"))
+          ? unset("active.block.noChampions", go("automation.ban.champions", "add"))
           : null),
     }),
     feature({
@@ -306,7 +317,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       }),
       block:
         automation.bench.champions.length === 0
-          ? block("active.block.noWishlist", go("automation.bench.champions", "add"))
+          ? unset("active.block.noWishlist", go("automation.bench.champions", "add"))
           : noModes("bench", "automation.bench.modes"),
     }),
     feature({
@@ -358,7 +369,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       }),
       block:
         automation.callout.hotkey === null
-          ? block("active.block.noCalloutHotkey", go("automation.callout.hotkey", "set"))
+          ? unset("active.block.noCalloutHotkey", go("automation.callout.hotkey", "set"))
           : notElevated
             ? block("active.block.notElevated", relaunch)
             : null,
@@ -530,7 +541,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
   const comeback = settings.comeback;
   const noLines =
     comeback.lines.length === 0 && !comeback.library.enabled
-      ? block("active.block.noLines", go("comeback.lines", "add"))
+      ? unset("active.block.noLines", go("comeback.lines", "add"))
       : null;
   features.push(
     shortcut({
@@ -590,7 +601,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       held: held(hotkeys?.postGame, comeback.postGame.hotkey),
       block:
         comeback.postGame.lines.length === 0
-          ? block("active.block.noPostGameLines", go("comeback.postGame.lines", "add"))
+          ? unset("active.block.noPostGameLines", go("comeback.postGame.lines", "add"))
           : null,
     }),
     shortcut({
@@ -636,14 +647,15 @@ export function inEffectRows(features: readonly Feature[]): Feature[] {
   );
 }
 
-/** Those switched on that another setting keeps from working. */
+/** Those switched on that something else keeps from working: another setting, the rights, the
+ *  system, the client. A feature's own unfinished setup is not among them (`FeatureBlock.setup`). */
 export function needingAttention(features: readonly Feature[]): Feature[] {
-  return features.filter((feature) => feature.on && feature.block !== null);
+  return features.filter((feature) => feature.on && feature.block !== null && !feature.block.setup);
 }
 
 /** What the summary, the status bar and the search's 正在生效 count as in effect: the rows on that
- *  nothing keeps from working. A blocked one is counted among those needing attention instead, so
- *  the two numbers add up to everything on (a shortcut counts only once the system refuses it). */
+ *  nothing keeps from working. A blocked one is counted among those needing attention instead (a
+ *  shortcut only once the system refuses it); one whose own setup is unfinished in neither. */
 export function working(features: readonly Feature[]): Feature[] {
   return inEffectRows(features).filter((feature) => feature.block === null);
 }

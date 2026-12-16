@@ -299,8 +299,8 @@ function ShortcutsPanel() {
   return (
     <Panel eyebrow={t("comeback.shortcuts")} className="col-span-12">
       {nothing && (
-        <p className="flex items-start gap-1.5 pb-2 text-[12px] leading-4 text-warning">
-          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+        // The feature's own setup is unfinished: said quietly, as `AttentionLine` says it.
+        <p className="pb-2 text-[12px] leading-4 text-fg-subtle" data-quiet>
           {t("comeback.noLinesYet")}
         </p>
       )}

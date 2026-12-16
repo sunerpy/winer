@@ -181,12 +181,15 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   switches, kept apart because their risk lines differ), each row's help ends with a 12px `fg-muted`
   line: a Link2 glyph, a sentence, the other place as an accent link and its value. A setting that is
   on but cannot work says why under its own row's help (`AttentionLine`, reading the one judgement
-  the summary and the search read), in 12px `warning` with a 12px TriangleAlert: 英雄顺序是空的：「自动选择
-  英雄」开着也不会选. Where the fix is in another panel or page, 去打开 / 去设置 / 去查看 · its path follows
+  the summary and the search read). Kept from working by something else (another setting, the
+  rights, the system, the client), it is in 12px `warning` with a 12px TriangleAlert and counts as
+  needing attention. The feature's own setup unfinished (an empty list, no mode, no line, no
+  shortcut of its own) is in 12px `fg-subtle` with no triangle and counts nowhere: 英雄顺序是空的：「自动
+  选择英雄」开着也不会选 says nothing is wrong to an ARAM player who never fills it. Where the fix is in another panel or page, 去打开 / 去设置 / 去查看 · its path follows
   as an accent link (medium, a ChevronRight); none where the fix is in the same panel or is something
   to add. The switch that blocks it says so under its help too, in the same-page wording
-  关着时，下面开着的「自动写入装备方案」不会写入。 A rule's 一个模式都没选 turns `warning` with the triangle
-  while the rule is on. The rights a game needs stay the `warning-soft` block with a primary
+  关着时，下面开着的「自动写入装备方案」不会写入。 A rule's 一个模式都没选 takes the muted line while the
+  rule is on (its own setup), the plain help while it is off. The rights a game needs stay the `warning-soft` block with a primary
   以管理员身份重启, drawn only while its 游戏内发送 is on (match details: while it has a shortcut); a
   shortcut the system refused stays `danger`. On 客户端增强 › 客户端内功能, while 客户端增强 is off, the
   panel's top says how many of its own rows are on and do nothing, beside 启用客户端增强 (the bench
@@ -657,11 +660,12 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   before 召唤师, connected or not: one 40px button the grid's width on `surface`, hairline, radius
   10, 14px each side. A 6px lamp, then in 13px N 项生效 and, after a `fg-subtle` dot, in `warning`
   with a 13px triangle M 项需处理; at the right end 查看 › in 12px `fg-subtle`, `accent-text` on
-  hover. It holds no switch. N is what is on and not blocked (`working`), M what needs attention
-  (`needingAttention`, a refused shortcut included), so a feature counts once, and the shortcuts and
+  hover. It holds no switch. N is what is on and not blocked (`working`), M what something else
+  keeps from working (`needingAttention`, a refused shortcut included; a feature's own unfinished
+  setup is neither), so a feature counts once at most, and the shortcuts and
   what reaches the network count in neither. The lamp is `ok`; `warn` while M is above 0; the `idle`
   ring without a client while N is above 0, whose words are N 项已打开，连上客户端后生效; `off` with nothing on, whose words
-  are 没有开着的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
+  are 没有在生效的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
   first line (on 正在生效's with nothing to fix), or with nothing on goes to 自动化. The loader's state
   is read once for every reader and again when the shell has set it up on a connection.
 - **动态.** The grid's width under 召唤师 and 近期状态 and above the ability card, its body at most 232px

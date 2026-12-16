@@ -843,6 +843,13 @@ describe("what keeps a feature from working, said on its row", () => {
     expect(pool).toHaveTextContent(
       translate("zh-CN", "attention.noPickChampions", { feature: zhCN["auto.pick"] }),
     );
+    // The rule's own list is empty: said in the muted tone, with no warning triangle, and not
+    // counted as needing attention (an ARAM player has nothing to fix here).
+    const unsetLine = pool.querySelector("[data-attention]") as HTMLElement;
+    expect(unsetLine).toHaveAttribute("data-quiet");
+    expect(unsetLine).toHaveClass("text-fg-subtle");
+    expect(unsetLine).not.toHaveClass("text-warning");
+    expect(unsetLine.querySelector("svg")).toBeNull();
     // 自动禁用英雄 is off: its empty order is nobody's concern.
     expect(setting("automation.ban.champions")?.querySelector("[data-attention]")).toBeNull();
     // No mode: the warning tone while the rule is on, the plain help while it is off.
@@ -858,6 +865,8 @@ describe("what keeps a feature from working, said on its row", () => {
     );
     const inGame = setting("automation.callout.inGame") as HTMLElement;
     expect(inGame).toHaveTextContent(zhCN["active.block.noCalloutHotkey"]);
+    // All of them the rules' own unfinished setup: the status bar counts nothing to fix.
+    expect(document.body).not.toHaveTextContent("需处理");
     await user.click(
       within(inGame).getByRole("button", {
         name: /^去设置 · 自动化 › 战力喊话 › 发送喊话的快捷键/,

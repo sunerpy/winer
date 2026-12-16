@@ -87,31 +87,65 @@ describe("what winer does on its own", () => {
     settings.automation.accept.enabled = true;
     settings.automation.scopes.accept = [];
     settings.automation.loadout = { applyMine: false, recommended: true };
-    const attention = needingAttention(judge(facts(settings)));
+    const features = judge(facts(settings));
+    const blocked = features.filter((feature) => feature.on && feature.block);
     expect(
-      attention.map((feature) => [feature.id, feature.block?.reason.key, feature.block?.fix]),
+      blocked.map((feature) => [
+        feature.id,
+        feature.block?.reason.key,
+        feature.block?.fix,
+        feature.block?.setup,
+      ]),
     ).toEqual([
       [
         "automation.accept",
         "active.block.noModes",
         { kind: "setting", target: "automation.accept.modes", verb: "set" },
+        true,
       ],
       [
         "automation.loadout.recommended",
         "active.block.applyMineOff",
         { kind: "setting", target: "automation.loadout", verb: "open" },
+        false,
       ],
       [
         "automation.itemSets",
         "active.block.buildsOff",
         { kind: "setting", target: "general.builds", verb: "open" },
+        false,
       ],
       [
         "automation.bench",
         "active.block.noWishlist",
         { kind: "setting", target: "automation.bench.champions", verb: "add" },
+        true,
       ],
     ]);
+    // Only what another setting keeps from working needs attention; a rule's own empty list or
+    // modes is said on its row alone.
+    expect(needingAttention(features).map((feature) => feature.id)).toEqual([
+      "automation.loadout.recommended",
+      "automation.itemSets",
+    ]);
+  });
+
+  it("needs nothing done for rules left unset, as an ARAM player leaves the pick and the ban", () => {
+    const settings = quiet();
+    const empty = { any: [], top: [], jungle: [], middle: [], bottom: [], utility: [] };
+    settings.automation.pick = { ...settings.automation.pick, enabled: true, champions: empty };
+    settings.automation.ban = { ...settings.automation.ban, enabled: true, champions: empty };
+    const features = judge(facts(settings));
+    expect(
+      features
+        .filter((feature) => feature.on)
+        .map((feature) => [feature.id, feature.block?.reason.key, feature.block?.setup]),
+    ).toEqual([
+      ["automation.pick", "active.block.noChampions", true],
+      ["automation.ban", "active.block.noChampions", true],
+    ]);
+    expect(needingAttention(features)).toEqual([]);
+    expect(working(features)).toEqual([]);
   });
 
   it("asks for the restart where typing into a game needs the rights, and for the shortcut first", () => {
@@ -120,9 +154,13 @@ describe("what winer does on its own", () => {
     settings.comeback.inGame = true;
     settings.general.detailsHotkey = "Control+Backquote";
     const elevated = judge(facts(settings, { elevated: true }));
-    expect(needingAttention(elevated).map((feature) => feature.block?.reason.key)).toEqual([
+    const unsetHotkey = elevated.find((feature) => feature.id === "automation.callout.inGame");
+    expect([unsetHotkey?.block?.reason.key, unsetHotkey?.block?.setup]).toEqual([
       "active.block.noCalloutHotkey",
+      true,
     ]);
+    // Its own shortcut not set yet: nothing else to fix.
+    expect(needingAttention(elevated)).toEqual([]);
     settings.automation.callout.hotkey = "Control+Shift+KeyQ";
     const not = needingAttention(judge(facts(settings, { elevated: false })));
     expect(
@@ -162,7 +200,9 @@ describe("what winer does on its own", () => {
     expect(random?.block).toEqual({
       reason: { key: "active.block.noLines" },
       fix: { kind: "setting", target: "comeback.lines", verb: "add" },
+      setup: true,
     });
+    expect(needingAttention(features).map((feature) => feature.id)).toEqual(["general.hotkey"]);
     settings.comeback.lines = ["gg"];
     expect(byKey(facts(settings, { hotkeys }), "comeback.hotkey")?.block).toBeNull();
   });
@@ -286,12 +326,14 @@ describe("what winer does on its own", () => {
     const features = judge(facts(settings));
     expect(working(features).map((feature) => feature.key)).toEqual(["automation.accept"]);
     expect(needingAttention(features).map((feature) => feature.key)).toEqual([
-      "automation.pick",
       "automation.loadout.recommended",
       "plugin.features",
     ]);
-    // Together: everything on, each once.
-    expect(working(features).length + needingAttention(features).length).toBe(
+    // Together with the rules whose own setup is unfinished (the empty pick list): everything
+    // on, each once.
+    const unset = inEffectRows(features).filter((feature) => feature.block?.setup);
+    expect(unset.map((feature) => feature.key)).toEqual(["automation.pick"]);
+    expect(working(features).length + needingAttention(features).length + unset.length).toBe(
       inEffectRows(features).length,
     );
     // A refused shortcut needs attention without being a row in effect.

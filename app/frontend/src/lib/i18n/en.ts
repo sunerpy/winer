@@ -2136,7 +2136,7 @@ export const en: Record<MessageKey, string> = {
   "status.attention": "{n} to fix",
   "status.activeTitle": "See what is on and what needs attention",
   "status.search": "Ctrl K search settings",
-  "summary.none": "No automation or enhancement is on",
+  "summary.none": "No automation or enhancement is in effect",
   "summary.waiting": "{n} on, in effect once the client connects",
   "summary.view": "View",
   "summary.goAutomation": "Go to Automation",

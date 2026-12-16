@@ -2053,7 +2053,7 @@ export const zhCN = {
   "status.attention": "{n} 项需处理",
   "status.activeTitle": "查看开着的功能和需要处理的设置",
   "status.search": "Ctrl K 搜索设置",
-  "summary.none": "没有开着的自动化和增强功能",
+  "summary.none": "没有在生效的自动化和增强功能",
   "summary.waiting": "{n} 项已打开，连上客户端后生效",
   "summary.view": "查看",
   "summary.goAutomation": "去自动化",
