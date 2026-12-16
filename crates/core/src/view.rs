@@ -737,8 +737,12 @@ pub struct PlayerLine {
     /// Healing done, the champion's own included, as the client's scoreboard shows it.
     pub healing: i64,
     /// Healing and shielding on teammates, which a support's score counts (`rating`); absent where
-    /// the game came from the client's own documents, which do not carry it.
+    /// the game came from the client's own documents, which do not carry it. With the shields it
+    /// can pass `healing`, which counts none: the two parts below say so.
     pub healing_on_teammates: Option<i64>,
+    /// Its two parts: the healing on teammates and the damage shielded on them.
+    pub heals_on_teammates: Option<i64>,
+    pub shields_on_teammates: Option<i64>,
     pub vision: i64,
     pub largest_multi_kill: i64,
     pub win: bool,

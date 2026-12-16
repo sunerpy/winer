@@ -301,9 +301,10 @@ name no side; each squad's head adds its towers, and dragons and barons when the
   trinket in one row. In a narrow window, taken, healing and gold are the first columns to fold
   away.
 - **Healing** is the player's healing done, the same figure the client shows, their own healing
-  (life steal, healing abilities and the like) included. The small figure with a hand icon under it
-  is the healing and shields they gave teammates; only the match-history server's data has it, so
-  from the client's own records it does not show. The score counts it for supports only, against
+  (life steal, healing abilities and the like) included, shields not. The small figure with a shield
+  icon under it is the healing and shields they gave teammates together, so it can be larger than
+  the healing above it; the pointer over it shows each part. Only the match-history server's data
+  has it, so from the client's own records it does not show. The score counts it for supports only, against
   what the champion usually gives as a support: more raises the score, less lowers it.
 - The game's most damage, most damage taken, most healing, most gold, fewest deaths and best score
   sit on an amber ground that says on hover what it is; when everyone has the same, nothing is

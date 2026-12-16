@@ -40,6 +40,8 @@ function line(
     damageTaken: 20_000,
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 0,
     largestMultiKill: 2,
     win: award === "mvp",
@@ -237,11 +239,19 @@ describe("MatchDetailView", () => {
         {
           ...DETAIL.teams[0]!,
           players: [
-            { ...line("ann", 8.6, "mvp", 45_000, 0.31), healing: 50_332, healingOnTeammates: 808 },
+            {
+              ...line("ann", 8.6, "mvp", 45_000, 0.31),
+              healing: 50_332,
+              healingOnTeammates: 808,
+              healsOnTeammates: 808,
+              shieldsOnTeammates: 0,
+            },
             {
               ...line("bo", 6.1, null, 20_000, 0.14),
               healing: 60_536,
-              healingOnTeammates: 39_348,
+              healingOnTeammates: 85_200,
+              healsOnTeammates: 50_100,
+              shieldsOnTeammates: 35_100,
             },
           ],
         },
@@ -264,16 +274,22 @@ describe("MatchDetailView", () => {
     // The most healing is the champion's own healing too, as in the client.
     expect(within(row("cy")).getByTitle("全场治疗最多")).toHaveTextContent("163k");
     expect(within(row("bo")).getByText("61k")).toBeInTheDocument();
+    // More for teammates than the healing above it: the shields, which the client's healing leaves
+    // out. The tooltip says both parts.
     expect(
-      within(row("bo")).getByTitle("为队友治疗和提供护盾 39,348，辅助的单局评分计这一项"),
-    ).toHaveTextContent("39k");
-    expect(within(row("ann")).getByTitle(/为队友治疗和提供护盾 808，/)).toHaveTextContent("808");
+      within(row("bo")).getByTitle(
+        "为队友治疗 50,100、提供护盾 35,100，共 85,200（上面的治疗量不含护盾）；辅助的单局评分计这一项",
+      ),
+    ).toHaveTextContent("85k");
+    expect(within(row("ann")).getByTitle(/^为队友治疗 808、提供护盾 0，共 808/)).toHaveTextContent(
+      "808",
+    );
     // The header and the score's hint say the same words, but without a number after them.
-    const teammates = /^为队友治疗和提供护盾 \d/;
+    const teammates = /^为队友治疗 \d/;
     expect(within(row("cy")).queryByTitle(teammates), "nothing for teammates, no line").toBeNull();
     expect(screen.getAllByText("治疗")[0]).toHaveAttribute(
       "title",
-      "治疗量，和客户端里看到的一致，含英雄自己的回复。下方小字是为队友治疗和提供护盾的量，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
+      "治疗量，和客户端里看到的一致，含英雄自己的回复，不含护盾。下方小字是为队友治疗和提供护盾的合计，所以可能比治疗量还大，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
     );
 
     // The client's own copy of a game has the healing but nothing on teammates.

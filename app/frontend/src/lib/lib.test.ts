@@ -367,6 +367,8 @@ describe("tiers", () => {
     damageTaken: 20_000,
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 10,
     largestMultiKill: 1,
     win: true,

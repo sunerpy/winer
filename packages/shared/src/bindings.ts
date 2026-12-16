@@ -344,9 +344,14 @@ augments: Array<number>, keystone: number, subStyle: number, kills: number, deat
 healing: number, 
 /**
  * Healing and shielding on teammates, which a support's score counts (`rating`); absent where
- * the game came from the client's own documents, which do not carry it.
+ * the game came from the client's own documents, which do not carry it. With the shields it
+ * can pass `healing`, which counts none: the two parts below say so.
  */
-healingOnTeammates: number | null, vision: number, largestMultiKill: number, win: boolean, remake: boolean, 
+healingOnTeammates: number | null, 
+/**
+ * Its two parts: the healing on teammates and the damage shielded on them.
+ */
+healsOnTeammates: number | null, shieldsOnTeammates: number | null, vision: number, largestMultiKill: number, win: boolean, remake: boolean, 
 /**
  * Arena placement, 1–8.
  */

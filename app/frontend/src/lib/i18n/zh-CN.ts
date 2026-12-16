@@ -333,8 +333,10 @@ export const zhCN = {
   "history.taken": "承伤",
   "history.healing": "治疗",
   "history.healingHint":
-    "治疗量，和客户端里看到的一致，含英雄自己的回复。下方小字是为队友治疗和提供护盾的量，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
+    "治疗量，和客户端里看到的一致，含英雄自己的回复，不含护盾。下方小字是为队友治疗和提供护盾的合计，所以可能比治疗量还大，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
   "history.healingOnTeammates": "为队友治疗和提供护盾 {value}，辅助的单局评分计这一项",
+  "history.healingOnTeammatesParts":
+    "为队友治疗 {heals}、提供护盾 {shields}，共 {value}（上面的治疗量不含护盾）；辅助的单局评分计这一项",
   "history.kp": "参团",
   "history.items": "装备",
   "augment.silver": "银色",

@@ -342,9 +342,11 @@ export const en: Record<MessageKey, string> = {
   "history.taken": "Taken",
   "history.healing": "Healing",
   "history.healingHint":
-    "Healing done, as the client shows it, the champion's own healing included. The small figure under it is the healing and shields given to teammates, which only the match-history server's data has; the score counts it for supports only, against what that champion usually gives as a support: more raises the score, less lowers it.",
+    "Healing done, as the client shows it, the champion's own healing included, shields not. The small figure under it is the healing and shields given to teammates together, so it can be larger, and only the match-history server's data has it; the score counts it for supports only, against what that champion usually gives as a support: more raises the score, less lowers it.",
   "history.healingOnTeammates":
     "Healed and shielded teammates for {value}, which a support's score counts",
+  "history.healingOnTeammatesParts":
+    "Healed teammates for {heals} and shielded them for {shields}, {value} in all (the healing above counts no shields); a support's score counts it",
   "history.kp": "KP",
   "history.items": "Items",
   "augment.silver": "Silver",

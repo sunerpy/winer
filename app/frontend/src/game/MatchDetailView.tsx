@@ -14,7 +14,7 @@ import {
   type PlayerLine,
   type TeamDetail,
 } from "@winer/shared";
-import { Flame, HandHeart } from "lucide-react";
+import { Flame, ShieldPlus } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cx } from "../lib/cx";
@@ -99,17 +99,34 @@ function Best({
 }
 
 /** What a line healed and shielded on teammates, under its healing: the part the score's healing
- *  bonus reads. */
-function TeammatesHealed({ value }: { value: number }) {
+ *  bonus reads. With the shields it can pass the healing above it, which counts none, so the
+ *  tooltip names both parts and the glyph is a shield. */
+function TeammatesHealed({
+  value,
+  heals,
+  shields,
+}: {
+  value: number;
+  heals: number | null;
+  shields: number | null;
+}) {
   const t = useT();
   const language = useLanguage();
-  const label = t("history.healingOnTeammates", { value: value.toLocaleString(language) });
+  const n = (figure: number) => figure.toLocaleString(language);
+  const label =
+    heals === null && shields === null
+      ? t("history.healingOnTeammates", { value: n(value) })
+      : t("history.healingOnTeammatesParts", {
+          heals: n(heals ?? 0),
+          shields: n(shields ?? 0),
+          value: n(value),
+        });
   return (
     // Inline, the hidden label first: it then sits inside the cell, where a flex row's end would
     // push it a pixel past it.
     <span title={label} className="relative block text-[11px] leading-3.5 text-fg-subtle">
       <span className="sr-only">{label}</span>
-      <HandHeart size={10} strokeWidth={2} aria-hidden className="mr-0.5 inline-block" />
+      <ShieldPlus size={10} strokeWidth={2} aria-hidden className="mr-0.5 inline-block" />
       <span aria-hidden>{compact(value)}</span>
     </span>
   );
@@ -387,7 +404,13 @@ function PlayerRow({
       </span>
       <span className={cx("mono text-right text-fg-muted", WIDE_ONLY)}>
         {stat("healing", player.healing)}
-        {!!player.healingOnTeammates && <TeammatesHealed value={player.healingOnTeammates} />}
+        {!!player.healingOnTeammates && (
+          <TeammatesHealed
+            value={player.healingOnTeammates}
+            heals={player.healsOnTeammates}
+            shields={player.shieldsOnTeammates}
+          />
+        )}
       </span>
       <span className="mono text-right text-fg-muted">{percent(player.killParticipation)}</span>
       <span className={cx("mono text-right text-fg-muted", WIDE_ONLY)}>

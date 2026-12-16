@@ -496,6 +496,8 @@ fn line(game: &Game, participant: &Participant, roles: &Roles) -> PlayerLine {
         damage_taken: stats.total_damage_taken,
         healing: stats.total_heal,
         healing_on_teammates: stats.healing_on_teammates(),
+        heals_on_teammates: stats.total_heals_on_teammates,
+        shields_on_teammates: stats.total_damage_shielded_on_teammates,
         vision: stats.vision_score,
         largest_multi_kill: stats.largest_multi_kill,
         win: stats.win,
@@ -1429,6 +1431,12 @@ mod tests {
                 (119, 10_350, Some(0)),
                 (8, 163_277, Some(0)),
             ]
+        );
+        // Its two parts, for the window to name: Morgana's is mostly shields.
+        let morgana = line_of(&detail, 25);
+        assert_eq!(
+            (morgana.heals_on_teammates, morgana.shields_on_teammates),
+            (Some(658), Some(7_941))
         );
         let leaders = |detail: &MatchDetail| -> Vec<i64> {
             detail

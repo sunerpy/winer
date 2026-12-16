@@ -224,6 +224,8 @@ function line(
     damageTaken: 12_000 + Math.floor(pick() * 15_000),
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 10 + Math.floor(pick() * 30),
     largestMultiKill: pick() > 0.85 ? 3 : 1,
     win,
@@ -287,6 +289,8 @@ function scoreboard(gameId: number): MatchDetail {
         ...drawn,
         healing: 1_500 + Math.round(drawn.damageTaken / 5) + team,
         healingOnTeammates: team,
+        healsOnTeammates: team,
+        shieldsOnTeammates: team ? 0 : null,
       };
       if (played.puuid !== DEMO_PLAYER) return played;
       return { ...played, name: { gameName: name, tagLine: "10003" }, ...standout?.line };

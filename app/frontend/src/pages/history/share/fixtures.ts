@@ -104,6 +104,8 @@ export function player(
     damageTaken: 15_000,
     healing: 2_000,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 20,
     largestMultiKill: 1,
     win: false,
