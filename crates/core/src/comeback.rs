@@ -1,9 +1,9 @@
 //! The Quick chat page (快捷喊话, once 反击): which line a press of its two random-line shortcuts
-//! sends and where, what each quick message's own shortcut sends (快捷消息), and the library a user
-//! may download (在线语录); and the Phrases page (快捷语): the quick phrases a teammate is sent from
-//! champ select's board, by their own shortcut or by a trade the user asks for (交换). Pure: the
-//! service keeps what went out last and the downloaded file (`service/comeback.rs`); the shell
-//! types into the game.
+//! sends and where, what each quick message's own shortcut sends (快捷消息), what the post-game
+//! shortcut types into the game (赛后喊话), and the library a user may download (在线语录); and the
+//! Phrases page (快捷语): the quick phrases a teammate is sent from champ select's board, by their
+//! own shortcut or by a trade the user asks for (交换). Pure: the service keeps what went out last
+//! and the downloaded file (`service/comeback.rs`); the shell types into the game.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -158,6 +158,42 @@ pub fn message_press(
     match champ_select.filter(|_| phase == Phase::ChampSelect) {
         Some(game_id) => ComebackPress::ChampSelect { line, game_id },
         None => ComebackPress::Game { line, all },
+    }
+}
+
+/// What a press of the post-game shortcut (赛后喊话) does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PostGamePress {
+    /// The game runs and in-game sending is on: the shell types `lines` into the game's chat for
+    /// everyone, in order, each its own message (a long one in pieces), and waits `gap` between
+    /// every two messages on top of the typing's own wait for the last chat box to close.
+    Game { lines: Vec<String>, gap: Duration },
+    /// Nothing is typed, for this reason.
+    Skip(CalloutSkip),
+}
+
+/// What a press of the post-game shortcut does in `phase` under `rule`: while the game runs
+/// (`InProgress`: not its loading screen, not the end-of-game screen) the shell types the rule's
+/// sentences into the game's chat for everyone, if in-game sending is on; nothing anywhere else
+/// (`NotNow`). It stays outside the [`spacing`]: one press is one burst the user wrote, and it
+/// neither waits for the last line that went out nor starts the spacing for the next.
+pub fn post_game_press(phase: Phase, rule: &ComebackSettings) -> PostGamePress {
+    if phase != Phase::InProgress {
+        return PostGamePress::Skip(CalloutSkip::NotNow);
+    }
+    if !rule.in_game {
+        return PostGamePress::Skip(CalloutSkip::InGameOff);
+    }
+    let post_game = &rule.post_game;
+    if post_game.lines.is_empty() {
+        return PostGamePress::Skip(CalloutSkip::NoLines);
+    }
+    let interval = post_game
+        .interval_ms
+        .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
+    PostGamePress::Game {
+        lines: post_game.lines.clone(),
+        gap: Duration::from_millis(u64::from(interval)),
     }
 }
 
@@ -1247,6 +1283,62 @@ mod tests {
                 line: "集合打龙".into(),
                 game_id: 7
             }
+        );
+    }
+
+    #[test]
+    fn the_post_game_sentences_are_typed_for_everyone_only_while_the_game_runs() {
+        let mut on = rule(&[], true);
+        on.post_game.lines = ["gg", "大家辛苦了", "下把继续"].map(str::to_owned).to_vec();
+        on.post_game.interval_ms = 300;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &on),
+            PostGamePress::Game {
+                lines: on.post_game.lines.clone(),
+                gap: Duration::from_millis(300)
+            },
+            "every sentence in its order, the rule's interval between two"
+        );
+        // The lobby, champ select, the loading screen and the end-of-game screen (its honour vote
+        // included): only the game's own chat takes them.
+        for phase in [
+            Phase::None,
+            Phase::Lobby,
+            Phase::ChampSelect,
+            Phase::GameStart,
+            Phase::Reconnect,
+            Phase::WaitingForStats,
+            Phase::PreEndOfGame,
+            Phase::EndOfGame,
+        ] {
+            assert_eq!(
+                post_game_press(phase, &on),
+                PostGamePress::Skip(CalloutSkip::NotNow),
+                "{phase:?}"
+            );
+        }
+        let mut off = on.clone();
+        off.in_game = false;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &off),
+            PostGamePress::Skip(CalloutSkip::InGameOff),
+            "typing into the game is the user's to switch on"
+        );
+        let mut empty = on.clone();
+        empty.post_game.lines.clear();
+        assert_eq!(
+            post_game_press(Phase::InProgress, &empty),
+            PostGamePress::Skip(CalloutSkip::NoLines)
+        );
+        let mut far = on.clone();
+        far.post_game.interval_ms = 60_000;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &far),
+            PostGamePress::Game {
+                lines: on.post_game.lines.clone(),
+                gap: Duration::from_millis(u64::from(CustomSpacing::MAX_MS))
+            },
+            "kept within the interval's bounds"
         );
     }
 

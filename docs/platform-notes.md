@@ -108,10 +108,6 @@ for one client build or one privilege level, it says so.
   in the custom lobby, 96 s after the start, without locking the hover (one run).
 - Custom games give **no rerolls**. An all-random custom lobby (3220) still puts the pool's extras
   on the bench for a lone player (two champions on NJ100), so bench swaps can be exercised there.
-- **The end-of-game screen's chat room** (赛后喊话, from the build after 5761209) is taken to be the
-  conversation of type `postGame`, the client's own name for it; not yet seen on the Chinese
-  servers. A press that finds none logs `post-game sentences: no end-of-game chat room among these`
-  with the types it found, which is how the owner's acceptance test settles it.
 - The champ-select chat room is the conversation of type `championSelect`; a message posted with
   `type: "celebration"` is stored and shown to this client only.
 - A client can lose its party registration: on machine B (2026-10-05, a new account,

@@ -244,7 +244,6 @@ pub fn typescript() -> String {
         view::ComebackLibraryLines,
         view::ComebackLibrarySaved,
         view::PhraseSkip,
-        view::PostGameSkip,
         view::PhraseTrigger,
         settings::TradeRule,
         settings::CustomSpacing,

@@ -594,6 +594,10 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
         lastFrom: ["comeback.messages"],
       }),
     ),
+    // 赛后喊话 is typed into the game alone: with the Quick chat page's typing off it sends
+    // nothing anywhere. The rights a game started from WeGame needs are said once, by that
+    // switch's row, as for the other shortcuts that type. Its sentences not written yet is its own
+    // setup.
     shortcut({
       id: "comeback.postGame.hotkey",
       label: "postGame.hotkey",
@@ -602,7 +606,9 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       block:
         comeback.postGame.lines.length === 0
           ? unset("active.block.noPostGameLines", go("comeback.postGame.lines", "add"))
-          : null,
+          : !comeback.inGame
+            ? block("active.block.postGameInGameOff", go("comeback.inGame", "open"))
+            : null,
     }),
     shortcut({
       id: "comeback.phraseHotkey",

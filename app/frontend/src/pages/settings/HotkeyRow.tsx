@@ -434,8 +434,9 @@ export function QuickMessageHotkeyRow({ index }: { index: number }) {
   );
 }
 
-/** The Quick chat page's 赛后喊话: the shortcut that posts every post-game sentence on the
- *  end-of-game screen; off until a combination is set. */
+/** The Quick chat page's 赛后喊话: the shortcut that types every post-game sentence into the game's
+ *  chat for everyone while the game runs; off until a combination is set. Under its hint, what
+ *  keeps it from working (no sentence yet, 在游戏里输入 off). */
 export function PostGameHotkeyRow() {
   const t = useT();
   const store = useStore();

@@ -69,9 +69,10 @@ async fn self_check_after_update<R: Runtime>(
     }
 }
 
-/// Whether `settings` have winer type into the game: the callout's shortcut, a random line's or a
-/// quick message's, with typing into the game switched on beside it. Without a shortcut, or with
-/// the switch off, nothing is typed, and champ select's chat needs no rights.
+/// Whether `settings` have winer type into the game: the callout's shortcut, a random line's, a
+/// quick message's or the post-game sentences', with typing into the game switched on beside it.
+/// Without a shortcut, or with the switch off, nothing is typed, and champ select's chat needs no
+/// rights.
 fn types_in_game(settings: &Settings) -> bool {
     let (callout, comeback) = (&settings.automation.callout, &settings.comeback);
     let quick = comeback
@@ -80,7 +81,10 @@ fn types_in_game(settings: &Settings) -> bool {
         .any(|message| message.hotkey.is_some());
     (callout.in_game && callout.hotkey.is_some())
         || (comeback.in_game
-            && (comeback.hotkey.is_some() || comeback.all_hotkey.is_some() || quick))
+            && (comeback.hotkey.is_some()
+                || comeback.all_hotkey.is_some()
+                || quick
+                || comeback.post_game.hotkey.is_some()))
 }
 
 /// Whether `settings` have winer hear a key meant for the game: match details' shortcut, which
@@ -265,6 +269,14 @@ mod tests {
         assert!(types_in_game(&settings), "a quick message's shortcut alone");
         settings.comeback.in_game = false;
         assert!(!types_in_game(&settings), "and only with the switch on");
+
+        // 赛后喊话 is typed into the game alone: its shortcut needs the rights a game started from
+        // WeGame has, with the same switch on.
+        let mut settings = Settings::default();
+        settings.comeback.post_game.hotkey = Some("Ctrl+Alt+G".into());
+        assert!(!types_in_game(&settings), "typing into the game off");
+        settings.comeback.in_game = true;
+        assert!(types_in_game(&settings), "the post-game shortcut alone");
     }
 
     #[test]

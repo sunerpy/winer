@@ -429,7 +429,7 @@ noPage: boolean,
  * Halves the player changed themselves for the champion, or put up from a panel, and
  * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, } | { "kind": "postGameSkipped", reason: PostGameSkip, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, reason: CalloutSkip, } | { "kind": "postGameSkipped", reason: CalloutSkip, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -1764,8 +1764,9 @@ messages: Array<QuickMessage>,
  */
 spacing: CustomSpacing, 
 /**
- * After the game (赛后喊话, the owner's request of 2026-12-14): the user's sentences, which one
- * press of its shortcut posts in the end-of-game screen's chat, each its own message.
+ * 赛后喊话 (the owner's requests of 2026-12-14 and 2026-12-16): the user's sentences, which one
+ * press of its shortcut types into the game's chat for everyone, each its own message, while
+ * the game runs and [`Self::in_game`] is on.
  */
 postGame: PostGameRule, };
 
@@ -1791,10 +1792,11 @@ export type PostGameRule = { lines: Array<string>,
  */
 hotkey: string | null, 
 /**
- * Between two sentences, within the custom spacing's bounds ([`CustomSpacing::MIN_MS`] to
- * [`CustomSpacing::MAX_MS`]); 0.1 s by default, the owner's ask (2026-12-14). Whether the chat
- * server keeps every sentence that close is not measured: a user who sees some missing
- * raises it.
+ * Between every two messages typed (two sentences, or two pieces of a long one), on top of
+ * the 0.6 s the typing keeps for the last chat box to close, within the custom spacing's
+ * bounds ([`CustomSpacing::MIN_MS`] to [`CustomSpacing::MAX_MS`]); 0.1 s by default, the
+ * owner's ask (2026-12-14). Whether the game's chat keeps every message that close is not
+ * measured: a user who sees some missing raises it.
  */
 intervalMs: number, };
 
@@ -1839,8 +1841,6 @@ strong: Array<string>, };
 export type ComebackLibrarySaved = { status: ComebackLibrary, lines: ComebackLibraryLines, };
 
 export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon" | "busy";
-
-export type PostGameSkip = "notNow" | "noChat" | "noLines" | "busy";
 
 export type PhraseTrigger = "shortcut" | "asked" | "done";
 

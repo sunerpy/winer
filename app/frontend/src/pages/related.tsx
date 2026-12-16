@@ -103,6 +103,9 @@ function fixText(feature: Feature, id: SettingId, t: Translate): string {
       return t("attention.noWishlist", named);
     case "active.block.noCalloutHotkey":
       return t("attention.noCalloutHotkey", named);
+    // 赛后喊话's shortcut, set above 在游戏里输入 on its page: no switch of its own to be on.
+    case "active.block.postGameInGameOff":
+      return t("attention.postGameInGameOff", named);
   }
   if (block.fix.kind !== "setting" || block.fix.verb !== "open")
     return t(block.reason.key, block.reason.params);

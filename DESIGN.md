@@ -266,6 +266,11 @@ under Game surfaces.
 (each with a danger ✕) over an add row, with its count; 快捷键, two rows recorded as 通用's is (反击发到队伍,
 反击发到全体; none of the five shortcuts takes another's combination, and one recorder listens at a time),
 under a `warning` line while there is no line to send and the library is off;
+赛后喊话, the sentences typed into the game's chat for everyone, as the same numbered list (6 at most)
+under a hint that says so (每句一条消息, only while the game runs) and a 相关 line to 在游戏里输入 with
+its value, then 发送赛后喊话 and 每句间隔 (the number field 自定义发送间隔 uses, added on top of the
+0.6 s a game keeps): with no sentence its shortcut row takes the muted line, with 在游戏里输入 off the
+`warning` one linked to that switch, whose row says in turn 关着时，上面设了快捷键的「发送赛后喊话」在游戏里按了也不会发。;
 游戏内发送, the 在游戏里输入 switch with its `warning` risk line and, while winer is not elevated, the
 rights note with 以管理员身份重启 (shared with 自动化's 游戏内发送); 自定义发送间隔, experimental (a
 `warning` Badge 实验性 in its header), which says that one press sends one line and a press within the

@@ -2,6 +2,7 @@ import type { CalloutSkip, NoticeKind } from "@winer/shared";
 import { describe, expect, it } from "vitest";
 
 import { translate } from "../lib/i18n";
+import { zhCN } from "../lib/i18n/zh-CN";
 import { isFailure, noticeText } from "./notices";
 
 describe("notices", () => {
@@ -109,18 +110,35 @@ describe("notices", () => {
     ).toBe(
       "Random line not sent to the team: the game runs as administrator and winer does not, so the system would drop its keys; restart winer as administrator and try again",
     );
-    // 赛后喊话.
-    expect(zh({ kind: "postGameSent", lines: 3 })).toBe("已把 3 句赛后喊话发到结算页聊天");
-    expect(zh({ kind: "postGameStopped", sent: 1, total: 3 })).toBe(
-      "赛后喊话只发出了 1/3 句：客户端没有接受后面的消息",
+    // 赛后喊话: typed into the game's chat for everyone, and nowhere else.
+    expect(zh({ kind: "postGameSent", lines: 3 })).toBe("已在游戏里把 3 句赛后喊话发给所有人");
+    expect(en({ kind: "postGameSent", lines: 3 })).toBe(
+      "Typed 3 after-game sentences to everyone in the game",
     );
-    expect(zh({ kind: "postGameSkipped", reason: "noChat" })).toBe(
-      "赛后喊话没有发出：结算页的聊天还没打开，稍后再按",
+    expect(zh({ kind: "postGameStopped", sent: 1, total: 3, reason: "notInFront" })).toBe(
+      "赛后喊话在游戏里输入到一半停下了：游戏窗口不在前台（已发给所有人 1/3 句）",
+    );
+    expect(zh({ kind: "postGameSkipped", reason: "notNow" })).toBe(
+      "赛后喊话没有在游戏里发给所有人：只在游戏进行中可用，大厅、英雄选择和结算页里不发",
     );
     expect(en({ kind: "postGameSkipped", reason: "notNow" })).toBe(
-      "The after-game sentences went nowhere: not on the end-of-game screen",
+      "The after-game sentences were not typed to everyone in the game: only while a game runs, not in the lobby, champ select or on the end-of-game screen",
+    );
+    expect(zh({ kind: "postGameSkipped", reason: "inGameOff" })).toBe(
+      "赛后喊话没有在游戏里发给所有人：快捷喊话 › 游戏内发送 里的「在游戏里输入」没有打开",
+    );
+    expect(zh({ kind: "postGameSkipped", reason: "noLines" })).toBe(
+      "赛后喊话没有在游戏里发给所有人：还没有写句子（快捷喊话 › 赛后喊话）",
+    );
+    // The typing's own reasons, in its words: the rights, the game's window, a press still out.
+    expect(zh({ kind: "postGameSkipped", reason: "needsAdmin" })).toBe(
+      `赛后喊话没有在游戏里发给所有人：${zhCN["callout.skip.needsAdmin"]}`,
+    );
+    expect(zh({ kind: "postGameSkipped", reason: "busy" })).toBe(
+      "赛后喊话没有在游戏里发给所有人：上一句还没发完",
     );
     expect(isFailure({ kind: "postGameSkipped", reason: "busy" })).toBe(true);
+    expect(isFailure({ kind: "postGameStopped", sent: 1, total: 3, reason: "blocked" })).toBe(true);
     expect(isFailure({ kind: "postGameSent", lines: 1 })).toBe(false);
     // A quick message names its number.
     expect(zh({ kind: "comebackSent", place: "champSelect", messages: 1, message: 3 })).toBe(

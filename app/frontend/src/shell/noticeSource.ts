@@ -72,6 +72,21 @@ function comebackFix(reason: CalloutSkip): NoticeFix | null {
   }
 }
 
+/** 赛后喊话's shortcut: no sentence, typing off, or the rights. */
+function postGameFix(reason: CalloutSkip): NoticeFix | null {
+  switch (reason) {
+    case "noLines":
+      return go("comeback.postGame.lines", "add");
+    case "inGameOff":
+      return go("comeback.inGame", "open");
+    case "needsAdmin":
+    case "blocked":
+      return relaunch;
+    default:
+      return null;
+  }
+}
+
 const only = (source: JumpTarget): NoticeSource => ({ source, fix: null });
 
 /** The setting behind `kind`, and its fix where it failed for want of one. */
@@ -116,13 +131,10 @@ export function noticeSource(kind: NoticeKind, settings: Settings): NoticeSource
             : "comeback.phraseHotkey",
       );
     case "postGameSent":
-    case "postGameStopped":
       return only("comeback.postGame.hotkey");
+    case "postGameStopped":
     case "postGameSkipped":
-      return {
-        source: "comeback.postGame.hotkey",
-        fix: kind.reason === "noLines" ? go("comeback.postGame.lines", "add") : null,
-      };
+      return { source: "comeback.postGame.hotkey", fix: postGameFix(kind.reason) };
     // The client's own pages come only through the recommendation, as winer's numbers do.
     case "loadoutApplied": {
       const recommended = (origin: LoadoutOrigin | null) =>

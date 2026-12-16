@@ -1555,29 +1555,30 @@ export const en: Record<MessageKey, string> = {
   "comeback.quickHotkeyHint": "Press it to send this message. None by default.",
   "postGame.title": "After the game",
   "postGame.hint":
-    "Press the shortcut below on the end-of-game screen and these sentences go to its chat in order, each its own message, without the 3-second spacing. Up to 6 sentences of up to 200 characters; winer ships none.",
+    "Press the shortcut below while a game runs and winer types these sentences into the game's chat for everyone: in order, each its own message after /all (a long one in several), for example a gg as the game ends. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
   "postGame.empty": "No sentences yet",
   "postGame.emptyHint":
-    "Write a few things to say once the game is over, then give them a shortcut.",
+    "Write a few things to say to everyone as the game ends, then give them a shortcut.",
   "postGame.line": "Sentence {n}",
   "postGame.remove": "Remove sentence {n}",
   "postGame.new": "New sentence",
   "postGame.newPlaceholder": "Write a sentence, press Enter to add it",
   "postGame.hotkey": "Send the after-game sentences",
   "postGame.hotkeyHint":
-    "Works on the end-of-game screen only and sends every sentence above. Not set by default.",
+    "Works only while a game runs with its window in front: one press types every sentence above into the all chat. Not set by default.",
   "postGame.hotkeyTaken": "The after-game sentences use this combination already; choose another.",
   "postGame.interval": "Between sentences",
   "postGame.intervalHint":
-    "How long between two sentences: 0.1 s by default, 0.1 to 3 s. The chat server may drop some sentences sent too close together; raise it if any go missing.",
-  "postGame.notice.sent": "Sent {n} after-game sentences to the end-of-game chat",
+    "A game keeps 0.6 s between two messages anyway, for the last chat box to close; this wait comes on top, between the pieces of a long sentence too: 0.1 s by default, 0.1 to 3 s. The game's chat may drop sentences sent too close together; raise it if any go missing.",
+  "postGame.notice.sent": "Typed {n} after-game sentences to everyone in the game",
   "postGame.notice.stopped":
-    "Only {sent} of {total} after-game sentences went out: the client took no more",
-  "postGame.notice.skipped": "The after-game sentences went nowhere: {reason}",
-  "postGame.skip.notNow": "not on the end-of-game screen",
-  "postGame.skip.noChat": "the end-of-game chat is not open yet; press again in a moment",
+    "Typing the after-game sentences to everyone in the game stopped: {reason} ({sent} of {total} sent)",
+  "postGame.notice.skipped":
+    "The after-game sentences were not typed to everyone in the game: {reason}",
+  "postGame.skip.notNow":
+    "only while a game runs, not in the lobby, champ select or on the end-of-game screen",
   "postGame.skip.noLines": "no sentences written (Quick chat › After the game)",
-  "postGame.skip.busy": "the last line was still going out",
+  "postGame.skip.inGameOff": "Type in the game (Quick chat › In-game sending) is off",
   "comeback.target.team": "Team",
   "comeback.target.all": "Everyone",
   "comeback.lines": "Random lines",
@@ -1608,7 +1609,7 @@ export const en: Record<MessageKey, string> = {
   "comeback.gameSection": "In-game sending",
   "comeback.inGame": "Type in the game",
   "comeback.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages and random lines alike. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
+    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages, random lines and the after-game sentences alike. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
   "comeback.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service, and abusive chat gets reported. Either can get the account muted or banned; you use it at your own risk. Off by default.",
   // Custom spacing (自定义发送间隔), experimental: the user's own spacing, shorter than 3 seconds.
@@ -1956,9 +1957,9 @@ export const en: Record<MessageKey, string> = {
   "wn.0028.ability.line":
     "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
   "wn.0028.postGame.rail": "After the game",
-  "wn.0028.postGame.title": "After the game: one shortcut posts your lines at the end of game",
+  "wn.0028.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
   "wn.0028.postGame.line":
-    "Write up to 6 lines in Quick chat › After the game and set a shortcut; on the end-of-game screen one press posts them in order, 0.1 s apart by default. winer ships no lines.",
+    "Write up to 6 lines in Quick chat › After the game, set a shortcut and switch on Type in the game; one press in the game, as it ends for example, types them in order into the all chat, each its own message. winer ships no lines.",
   "wn.0028.setups.title": "My setups now keep their item builds",
   "wn.0028.setups.line":
     "At lock-in, Apply my setup automatically (on by default) puts up a setup's items with its runes and spells; Manage in Automation › Runes and summoner spells lists them by champion.",
@@ -2102,6 +2103,8 @@ export const en: Record<MessageKey, string> = {
   "active.block.noCalloutHotkey": "No callout shortcut is set, so nothing types it in the game",
   "active.block.noLines": "There are no random lines and the online library is off",
   "active.block.noPostGameLines": "There are no post-game lines yet",
+  "active.block.postGameInGameOff":
+    "Type in the game is off; the after-game sentences go out in a game only, so pressing it sends nothing",
   "active.block.hotkeyRefused": "The system refused this combination",
   "active.block.pluginOff": "In-client is off: {n} in-client features do nothing",
   "active.block.refused": "The client keeps changing it back; winer stopped retrying",
@@ -2115,6 +2118,7 @@ export const en: Record<MessageKey, string> = {
   "attention.noCalloutHotkey":
     "“{feature}” is on, but this shortcut isn't set, so nothing types it in the game.",
   "attention.noPostGameLines": "There are no post-game lines yet, so pressing it sends nothing",
+  "attention.postGameInGameOff": "While off, “{feature}”, set above, sends nothing in a game.",
   "attention.pluginOff": "In-client is off, so this does nothing",
   "attention.pluginOffPanel": "In-client is off, so the {n} switched on below do nothing",
   "source.fix.open": "Turn on",
@@ -2128,6 +2132,7 @@ export const en: Record<MessageKey, string> = {
   "deps.offOn": "While off, “{feature}”, switched on in {page}, does nothing.",
   "related.calloutInGame": "The callout types in the game with a switch of its own:",
   "related.comebackInGame": "Quick chat types in the game with a switch of its own:",
+  "related.postGameInGame": "To type them in the game, switch on:",
   "notice.failedNamed": "{feature} did not work: {message}",
   "overview.activityScope": "The last 30 this run",
   "status.active": "{n} in effect",

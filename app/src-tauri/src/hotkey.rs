@@ -4,8 +4,8 @@
 //! (`automation.callout.hotkey`), a random line to the team (`comeback.hotkey`) or to everyone
 //! (`comeback.all_hotkey`), the first quick phrase to the teammate asked to trade
 //! (`comeback.phrase_hotkey`), each of the Quick chat page's ten messages
-//! (`comeback.messages[i].hotkey`), and the post-game sentences (`comeback.post_game.hotkey`,
-//! 赛后喊话).
+//! (`comeback.messages[i].hotkey`), and the post-game sentences, typed into the game's chat for
+//! everyone (`comeback.post_game.hotkey`, 赛后喊话).
 //!
 //! Registration runs on the main thread, where the shortcut plugin keeps its manager: called from
 //! there, the plugin acts at once instead of waiting for the event loop, so nothing here waits on
@@ -29,12 +29,12 @@ use tracing::{info, warn};
 use winer_core::{
     Service,
     callout::Press,
-    comeback::{self, ComebackPress, PhrasePress},
+    comeback::{self, ComebackPress, PhrasePress, PostGamePress},
     service::Spaced,
     settings::Audience,
     view::{
         CalloutHotkeyStatus, CalloutSkip, ComebackPlace, HotkeyStatus, NoticeKind, Phase,
-        PhraseSkip, PhraseTrigger, PostGameSkip,
+        PhraseSkip, PhraseTrigger,
     },
 };
 
@@ -53,9 +53,9 @@ pub(crate) struct Hotkey {
     /// The id of the combination each of the other shortcuts holds, in [`Action::ALL`]'s order, 0
     /// for none: the handler tells the shortcuts apart by them, without the lock.
     ids: [AtomicU32; Action::COUNT],
-    /// A press of the callout's, a Quick chat line's or the quick phrase's shortcut is being
-    /// carried out, until its line has gone out; another press of any of them meanwhile sends
-    /// nothing, and the activity feed says so (`CalloutSkip::Busy`, `PhraseSkip::Busy`).
+    /// A press of the callout's, a Quick chat line's, the quick phrase's or the post-game shortcut
+    /// is being carried out, until its line has gone out; another press of any of them meanwhile
+    /// sends nothing, and the activity feed says so (`CalloutSkip::Busy`, `PhraseSkip::Busy`).
     sending: AtomicBool,
 }
 
@@ -456,7 +456,8 @@ enum Action {
     /// Sends quick message `n`, counted from 0 (`comeback.messages[n].hotkey`): to champ select's
     /// chat, or the game's team or all chat as the message says.
     Message(u8),
-    /// Sends the post-game sentences to the end-of-game screen's chat (`comeback.post_game.hotkey`).
+    /// Types the post-game sentences into the game's chat for everyone, while the game runs
+    /// (`comeback.post_game.hotkey`).
     PostGame,
 }
 
@@ -892,11 +893,15 @@ fn send_phrase<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The spacing a too-soon skip names, in milliseconds (`too_soon`): 3 s, or the custom spacing's
-/// interval while it is on (`Service::comeback_spacing`); none for any other skip.
-/// A press of the post-game shortcut (赛后喊话): the core posts the sentences in the end-of-game
-/// screen's chat (`Service::send_post_game`), and what came of it goes to the activity feed. One
-/// press at a time, as for the others. Main thread only.
+/// A press of the post-game shortcut (赛后喊话). What it does is the core's to say
+/// (`Service::post_game_press`): while the game runs, with in-game sending on, the sentences are
+/// typed into the game's chat for everyone here, off the main thread, each its own message, the
+/// rule's gap between every two messages on top of the typing's own; anywhere else nothing is
+/// typed. The game's
+/// rights are checked, and the game's window found in front, as the keys are about to go
+/// (`game_chat`). What came of it goes to the activity feed, never the sentences. One press at a
+/// time, as for the others; the Quick chat page's spacing neither holds it back nor starts with
+/// it. Main thread only.
 fn send_post_game<R: Runtime>(app: &AppHandle<R>) {
     let (Some(service), Some(hotkey)) = (app.try_state::<Service>(), app.try_state::<Hotkey>())
     else {
@@ -904,17 +909,35 @@ fn send_post_game<R: Runtime>(app: &AppHandle<R>) {
     };
     if hotkey.sending.swap(true, Ordering::AcqRel) {
         service.report(NoticeKind::PostGameSkipped {
-            reason: PostGameSkip::Busy,
+            reason: CalloutSkip::Busy,
         });
         return;
     }
     let (service, sending) = (service.inner().clone(), Sending(app.clone()));
-    tauri::async_runtime::spawn(async move {
-        let _sending = sending;
-        service.report(service.send_post_game().await);
-    });
+    let press = service.post_game_press();
+    carry_out_post_game(service, sending, press);
 }
 
+/// Carries out `press`, what the core made of a press of the post-game shortcut, holding the turn
+/// (`sending`) until it is done: the sentences typed off the main thread, or the skip said.
+fn carry_out_post_game<R: Runtime>(service: Service, sending: Sending<R>, press: PostGamePress) {
+    match press {
+        PostGamePress::Game { lines, gap } => {
+            tauri::async_runtime::spawn_blocking(move || {
+                let _sending = sending;
+                info!(lines = lines.len(), "typing the post-game sentences");
+                service.report(game_chat::type_post_game(&lines, gap));
+            });
+        }
+        PostGamePress::Skip(reason) => {
+            info!(?reason, "the post-game shortcut typed nothing");
+            service.report(NoticeKind::PostGameSkipped { reason });
+        }
+    }
+}
+
+/// The spacing a too-soon skip names, in milliseconds (`too_soon`): 3 s, or the custom spacing's
+/// interval while it is on (`Service::comeback_spacing`); none for any other skip.
 fn too_soon_ms(too_soon: bool, spacing: Duration) -> Option<u32> {
     too_soon.then(|| u32::try_from(spacing.as_millis()).unwrap_or(u32::MAX))
 }
@@ -940,8 +963,8 @@ fn place_of(press: &ComebackPress) -> ComebackPlace {
     }
 }
 
-/// A press of the callout's, a Quick chat line's or the quick phrase's shortcut under way: dropped
-/// however the press ends, it lets the next one through.
+/// A press of the callout's, a Quick chat line's, the quick phrase's or the post-game shortcut under
+/// way: dropped however the press ends, it lets the next one through.
 struct Sending<R: Runtime>(AppHandle<R>);
 
 impl<R: Runtime> Drop for Sending<R> {
@@ -1188,6 +1211,7 @@ mod tests {
         come_back(app, true);
         send_message(app, 0);
         send_phrase(app);
+        send_post_game(app);
         let skipped = |place, message| NoticeKind::ComebackSkipped {
             place,
             reason: CalloutSkip::Busy,
@@ -1208,12 +1232,106 @@ mod tests {
                     trigger: PhraseTrigger::Shortcut,
                     spacing_ms: None,
                 },
+                NoticeKind::PostGameSkipped {
+                    reason: CalloutSkip::Busy
+                },
             ]
         );
         assert!(
             hotkey.sending.load(Ordering::Acquire),
             "the press going out still holds the turn"
         );
+    }
+
+    #[test]
+    fn the_game_hears_the_post_game_combination_and_carries_it_out_as_the_post_game_shortcut() {
+        // The system's shortcut never fires while the game has the screen: the game's keyboard
+        // hook hears the post-game combination as it hears the others.
+        let mut state = State::default();
+        state.slot(Action::PostGame).wanted = Some("Ctrl+Alt+G".into());
+        state.slot(Action::PostGame).registered = Some(parse("Ctrl+Alt+G").unwrap());
+        let combos = state.combos();
+        let tag = Action::PostGame.tag();
+        let (combo, _) = combos
+            .iter()
+            .find(|(_, held)| *held == tag)
+            .expect("heard in the game");
+        assert_eq!(combo.key, 0x47, "G");
+        assert!(combo.mods.ctrl && combo.mods.alt && !combo.mods.shift && !combo.mods.win);
+        use game_keys::Motion::{Down, Repeat, Up};
+        assert_eq!(heard(tag, Down), Heard::Press(Some(Action::PostGame)));
+        assert_eq!(heard(tag, Repeat), Heard::Nothing, "held, it types once");
+        assert_eq!(heard(tag, Up), Heard::Nothing);
+
+        // What the hook's press does is the post-game shortcut's: outside a running game it types
+        // nothing, and the activity feed says why.
+        let (app, _dir) = app();
+        let app = app.handle();
+        let service = app.state::<Service>();
+        let mut settings = service.settings();
+        settings.comeback.in_game = true;
+        settings.comeback.post_game.lines = vec!["gg".into()];
+        settings.comeback.post_game.hotkey = Some("Ctrl+Alt+G".into());
+        service.set_settings(settings).unwrap();
+        let mut events = service.subscribe();
+        act(app, action_of_tag(tag));
+        assert_eq!(
+            notices(&mut events),
+            [NoticeKind::PostGameSkipped {
+                reason: CalloutSkip::NotNow
+            }]
+        );
+        assert!(
+            !app.state::<Hotkey>().sending.load(Ordering::Acquire),
+            "a press that typed nothing lets the next one through"
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_post_game_press_in_a_running_game_goes_to_the_typing_and_lets_the_next_one_through() {
+        // While the game runs with in-game sending on, the core's answer is the sentences to type:
+        // they go to the game's chat (no system's keyboard off Windows, which the feed says), not
+        // to a skip, and the turn comes back once the typing is done.
+        let (app, _dir) = app();
+        let app = app.handle();
+        let service = app.state::<Service>();
+        let hotkey = app.state::<Hotkey>();
+        let mut events = service.subscribe();
+        hotkey.sending.store(true, Ordering::Release);
+        carry_out_post_game(
+            service.inner().clone(),
+            Sending(app.clone()),
+            PostGamePress::Game {
+                lines: vec!["gg".into()],
+                gap: Duration::from_millis(100),
+            },
+        );
+        let notice = tauri::async_runtime::block_on(async {
+            loop {
+                let event = tokio::time::timeout(Duration::from_secs(10), events.recv())
+                    .await
+                    .expect("the typing reports in time")
+                    .expect("the feed stays open");
+                if let winer_core::view::Event::Notice(notice) = event {
+                    break notice.kind;
+                }
+            }
+        });
+        assert_eq!(
+            notice,
+            NoticeKind::PostGameSkipped {
+                reason: CalloutSkip::Unsupported
+            }
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while hotkey.sending.load(Ordering::Acquire) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the typing done, the next press goes through"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     #[test]

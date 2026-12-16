@@ -174,6 +174,43 @@ describe("what winer does on its own", () => {
     expect(needingAttention(judge(facts(settings, { elevated: null })))).toEqual([]);
   });
 
+  it("holds the post-game shortcut against typing into the game off, leaves the rights to that switch; its sentences are its own setup", () => {
+    const settings = quiet();
+    settings.comeback.postGame.hotkey = "Control+Alt+KeyG";
+    const postGame = (more: Partial<Facts> = {}) =>
+      byKey(facts(settings, more), "comeback.postGame.hotkey");
+    // No sentence yet: its own setup, said quietly, whatever else.
+    expect(postGame()?.block).toEqual({
+      reason: { key: "active.block.noPostGameLines" },
+      fix: { kind: "setting", target: "comeback.postGame.lines", verb: "add" },
+      setup: true,
+    });
+    expect(needingAttention(judge(facts(settings)))).toEqual([]);
+    // Typed into the game alone: 在游戏里输入 off keeps it from sending anything.
+    settings.comeback.postGame.lines = ["gg"];
+    expect(postGame()?.block).toEqual({
+      reason: { key: "active.block.postGameInGameOff" },
+      fix: { kind: "setting", target: "comeback.inGame", verb: "open" },
+      setup: false,
+    });
+    expect(needingAttention(judge(facts(settings))).map((feature) => feature.key)).toEqual([
+      "comeback.postGame.hotkey",
+    ]);
+    // On, it needs the rights a game started from WeGame has, as the other typing does: said once,
+    // by 在游戏里输入's own row, as for the random lines and the quick messages, not again by the
+    // shortcut (one restart, one thing to fix).
+    settings.comeback.inGame = true;
+    expect(postGame({ elevated: false })?.block).toBeNull();
+    expect(
+      needingAttention(judge(facts(settings, { elevated: false }))).map((feature) => [
+        feature.key,
+        feature.block?.reason.key,
+      ]),
+    ).toEqual([["comeback.inGame", "active.block.notElevated"]]);
+    expect(postGame({ elevated: true })?.block).toBeNull();
+    expect(postGame({ elevated: null })?.block, "not known yet").toBeNull();
+  });
+
   it("says a shortcut the system refused, and random lines with nothing to send", () => {
     const settings = quiet();
     settings.comeback.hotkey = "Control+Shift+Digit1";

@@ -96,7 +96,7 @@ const SAMPLES: { [K in NoticeKind["kind"]]: Extract<NoticeKind, { kind: K }> } =
   phraseSent: { kind: "phraseSent", trigger: "shortcut" },
   phraseSkipped: { kind: "phraseSkipped", reason: "tooSoon", trigger: "shortcut", spacingMs: null },
   postGameSent: { kind: "postGameSent", lines: 2 },
-  postGameStopped: { kind: "postGameStopped", sent: 1, total: 2 },
+  postGameStopped: { kind: "postGameStopped", sent: 1, total: 2, reason: "notInFront" },
   postGameSkipped: { kind: "postGameSkipped", reason: "noLines" },
 };
 
@@ -176,6 +176,20 @@ describe("notice sources", () => {
       kind: "setting",
       target: "comeback.postGame.lines",
       verb: "add",
+    });
+    // 赛后喊话 is typed into the game: the Quick chat page's switch, then the rights.
+    const postGame = (reason: CalloutSkip) =>
+      noticeSource({ kind: "postGameSkipped", reason }, settings);
+    expect(postGame("inGameOff")).toEqual({
+      source: "comeback.postGame.hotkey",
+      fix: { kind: "setting", target: "comeback.inGame", verb: "open" },
+    });
+    expect(postGame("needsAdmin").fix).toEqual({ kind: "relaunch" });
+    for (const reason of ["notNow", "notInFront", "busy", "unsupported"] as const)
+      expect(postGame(reason), reason).toEqual({ source: "comeback.postGame.hotkey", fix: null });
+    expect(noticeSource(SAMPLES.postGameStopped, settings)).toEqual({
+      source: "comeback.postGame.hotkey",
+      fix: null,
     });
     expect(noticeSource(SAMPLES.phraseSkipped, settings)).toEqual({
       source: "comeback.phraseHotkey",

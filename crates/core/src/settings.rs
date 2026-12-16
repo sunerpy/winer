@@ -690,14 +690,16 @@ pub struct ComebackSettings {
     /// `holdRepeat` (长按连发, since dropped), so that name is read too.
     #[serde(alias = "holdRepeat")]
     pub spacing: CustomSpacing,
-    /// After the game (赛后喊话, the owner's request of 2026-12-14): the user's sentences, which one
-    /// press of its shortcut posts in the end-of-game screen's chat, each its own message.
+    /// 赛后喊话 (the owner's requests of 2026-12-14 and 2026-12-16): the user's sentences, which one
+    /// press of its shortcut types into the game's chat for everyone, each its own message, while
+    /// the game runs and [`Self::in_game`] is on.
     pub post_game: PostGameRule,
 }
 
 /// 赛后喊话: up to [`Self::LIMIT`] sentences of [`ComebackSettings::LINE_LENGTH`] characters, none
-/// blank, posted in order in the end-of-game screen's chat by one press of [`Self::hotkey`],
-/// [`Self::interval_ms`] apart. winer ships none, and no shortcut.
+/// blank, typed in order into the game's chat for everyone (`/all `) by one press of
+/// [`Self::hotkey`] while the game runs, [`Self::interval_ms`] more between every two messages than
+/// the typing's own wait for the chat box to close. winer ships none, and no shortcut.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PostGameRule {
@@ -705,10 +707,11 @@ pub struct PostGameRule {
     /// In [`normalize_hotkey`]'s form; never one the window, the callout or another chat shortcut
     /// holds.
     pub hotkey: Option<String>,
-    /// Between two sentences, within the custom spacing's bounds ([`CustomSpacing::MIN_MS`] to
-    /// [`CustomSpacing::MAX_MS`]); 0.1 s by default, the owner's ask (2026-12-14). Whether the chat
-    /// server keeps every sentence that close is not measured: a user who sees some missing
-    /// raises it.
+    /// Between every two messages typed (two sentences, or two pieces of a long one), on top of
+    /// the 0.6 s the typing keeps for the last chat box to close, within the custom spacing's
+    /// bounds ([`CustomSpacing::MIN_MS`] to [`CustomSpacing::MAX_MS`]); 0.1 s by default, the
+    /// owner's ask (2026-12-14). Whether the game's chat keeps every message that close is not
+    /// measured: a user who sees some missing raises it.
     pub interval_ms: u32,
 }
 

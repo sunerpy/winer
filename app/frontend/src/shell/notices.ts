@@ -25,6 +25,20 @@ function skipped(t: Translate, reason: CalloutSkip, spacingMs: number | null = n
   return t(`callout.skip.${reason}`, { s: secondsText(spacingMs ?? SPACING_MS) });
 }
 
+/** Why the post-game sentences were not typed: in their own words where theirs differ from the
+ *  other shortcuts' (only in a running game, their own sentences, the Quick chat page's switch),
+ *  the typing's otherwise. */
+const POST_GAME_SKIPS: Partial<Record<CalloutSkip, MessageKey>> = {
+  notNow: "postGame.skip.notNow",
+  noLines: "postGame.skip.noLines",
+  inGameOff: "postGame.skip.inGameOff",
+};
+
+function postGameSkipped(t: Translate, reason: CalloutSkip): string {
+  const own = POST_GAME_SKIPS[reason];
+  return own ? t(own) : skipped(t, reason);
+}
+
 /** One line describing what the core did, in the window's language. */
 export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | null): string {
   const champion = (id: number) => catalog?.champions.get(id)?.name ?? `#${id}`;
@@ -174,13 +188,17 @@ export function noticeText(kind: NoticeKind, t: Translate, catalog: Catalog | nu
           s: secondsText(kind.spacingMs ?? SPACING_MS),
         }),
       });
-    // 赛后喊话: the post-game shortcut.
+    // 赛后喊话: the post-game shortcut, which types into the game's chat for everyone.
     case "postGameSent":
       return t("postGame.notice.sent", { n: kind.lines });
     case "postGameStopped":
-      return t("postGame.notice.stopped", { sent: kind.sent, total: kind.total });
+      return t("postGame.notice.stopped", {
+        sent: kind.sent,
+        total: kind.total,
+        reason: postGameSkipped(t, kind.reason),
+      });
     case "postGameSkipped":
-      return t("postGame.notice.skipped", { reason: t(`postGame.skip.${kind.reason}`) });
+      return t("postGame.notice.skipped", { reason: postGameSkipped(t, kind.reason) });
   }
 }
 

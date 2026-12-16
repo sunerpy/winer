@@ -7,8 +7,8 @@ host facts in `docs/platform-notes.md`.
 ## Baseline commands
 
 ```bash
-cargo test --workspace        # lcu 14, winer (shell) 124, winer-core 644 (1 ignored), winer-telemetry 17 — all pass
-pnpm test                     # shared 9, plugin 123, desktop 563 — all pass
+cargo test --workspace        # lcu 14, winer (shell) 130, winer-core 643 (1 ignored), winer-telemetry 17 — all pass
+pnpm test                     # shared 9, plugin 123, desktop 565 — all pass
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm lint && pnpm typecheck && pnpm format:check && cargo fmt --all --check
 scripts/evidence.sh           # all of the above plus the Windows check and the server, logged with the tree's hash

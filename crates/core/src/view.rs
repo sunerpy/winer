@@ -1046,34 +1046,23 @@ pub enum NoticeKind {
         trigger: PhraseTrigger,
         spacing_ms: Option<u32>,
     },
-    // 赛后喊话: the post-game shortcut (`Service::send_post_game`).
-    /// Every sentence went out, `lines` messages in the end-of-game screen's chat.
+    // 赛后喊话: the post-game shortcut (`comeback::post_game_press`), which types the user's
+    // sentences into the game's chat for everyone.
+    /// Every sentence went out: `lines` of them typed into the game's chat for everyone.
     PostGameSent {
         lines: u32,
     },
-    /// The client refused a message: `sent` of `total` went out, the rest did not.
+    /// Typing the sentences stopped part of the way, for `reason` (the game's window left the
+    /// foreground, or the system refused a key press): `sent` of `total` had gone out whole.
     PostGameStopped {
         sent: u32,
         total: u32,
+        reason: CalloutSkip,
     },
-    /// Nothing went out, for `reason`.
+    /// Nothing was typed, for `reason`: `NotNow` outside a running game.
     PostGameSkipped {
-        reason: PostGameSkip,
+        reason: CalloutSkip,
     },
-}
-
-/// Why a press of the post-game shortcut (赛后喊话) sent nothing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum PostGameSkip {
-    /// Not on the end-of-game screen.
-    NotNow,
-    /// On it, but its chat room is not open (yet).
-    NoChat,
-    /// No sentence set.
-    NoLines,
-    /// Another chat shortcut's line was still going out.
-    Busy,
 }
 
 /// What sent a quick phrase, or the thank-you, without the board's menu.
@@ -1116,7 +1105,7 @@ pub enum ComebackPlace {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum CalloutSkip {
-    /// Neither champ select nor a running game.
+    /// Neither champ select nor a running game; for the post-game sentences, no running game.
     NotNow,
     /// Nobody to talk about: no rated teammate in champ select; in game, nobody in the lines chosen
     /// to be typed there (no enemy who stands out, no rated teammate).
@@ -1134,14 +1123,15 @@ pub enum CalloutSkip {
     /// so does its game), so the system would drop every key winer pressed: nothing was typed.
     NeedsAdmin,
     /// The Quick chat page has no line to send: no random line of the user's and no library in use,
-    /// or no quick message for that shortcut.
+    /// no quick message for that shortcut, or no post-game sentence.
     NoLines,
     /// Within the spacing (`comeback::spacing`) of the last comeback that went out.
     TooSoon,
-    /// The last line was still going out: a press of the callout's, a Quick chat line's or the
-    /// quick phrase's shortcut came while the one before it was still being posted to champ
-    /// select's chat or typed into the game, its wait for the last chat box to close included. The
-    /// shell carries out one press at a time, so this one sent nothing, and nothing waits to go.
+    /// The last line was still going out: a press of the callout's, a Quick chat line's, the quick
+    /// phrase's or the post-game shortcut came while the one before it was still being posted to
+    /// champ select's chat or typed into the game, its wait for the last chat box to close
+    /// included. The shell carries out one press at a time, so this one sent nothing, and nothing
+    /// waits to go.
     Busy,
 }
 

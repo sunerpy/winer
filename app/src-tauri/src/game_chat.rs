@@ -1,12 +1,13 @@
-//! Typing the callout and the Quick chat page's lines into the game's own chat, which has no API to
-//! post to: synthesized key presses into the game's window (Windows `SendInput`). The modifiers
-//! held come up ahead of every batch of keys, Enter opens the team chat, the text goes in at once
-//! as Unicode characters (whatever the keyboard layout or input method), Enter sends it, one
-//! message at a time; a message to everyone starts with `/all `. It is opt-in
-//! (`automation.callout.inGame`, `comeback.inGame`) and only ever types into the game's window
-//! while that already is the foreground window: winer never brings it there, and stops at the first
-//! batch of keys it finds anything else in front. Nor does it type into a game that runs with more
-//! rights than winer: the system would drop every key, and say nothing.
+//! Typing the callout and the Quick chat page's lines, the post-game sentences (赛后喊话) among them,
+//! into the game's own chat, which has no API to post to: synthesized key presses into the game's
+//! window (Windows `SendInput`). The modifiers held come up ahead of every batch of keys, Enter
+//! opens the team chat, the text goes in at once as Unicode characters (whatever the keyboard
+//! layout or input method), Enter sends it, one message at a time; a message to everyone starts
+//! with `/all `. It is opt-in (`automation.callout.inGame`, `comeback.inGame`) and only ever types
+//! into the game's window while that already is the foreground window: winer never brings it
+//! there, and stops at the first batch of keys it finds anything else in front. Nor does it type
+//! into a game that runs with more rights than winer: the system would drop every key, and say
+//! nothing.
 //!
 //! What is typed, and when, is planned and carried out here on a [`Keyboard`], without touching
 //! the system, and tested on every platform; `imp` is the system's keyboard on Windows and types
@@ -158,15 +159,20 @@ pub(crate) enum Pause {
     /// Enter while it was still open would close it, and the text after it would reach the game
     /// as key presses.
     Message,
+    /// The user's own wait between two messages of the post-game sentences (赛后喊话's 每句间隔),
+    /// two sentences or two pieces of a long one, after [`Self::Message`]: on top of it, never
+    /// instead of it.
+    Gap(Duration),
 }
 
 impl Pause {
     pub(crate) fn duration(self) -> Duration {
-        Duration::from_millis(match self {
-            Self::Open => 150,
-            Self::Send => 80,
-            Self::Message => 600,
-        })
+        match self {
+            Self::Open => Duration::from_millis(150),
+            Self::Send => Duration::from_millis(80),
+            Self::Message => Duration::from_millis(600),
+            Self::Gap(gap) => gap,
+        }
     }
 }
 
@@ -242,7 +248,7 @@ pub(crate) enum Step {
 /// What typing `messages` does, message by message: each one's strokes as steps, the keys between
 /// two pauses in one batch, so a message's text goes in at once; every message after the first
 /// opening with [`Pause::Message`], so the chat box has closed before its Enter. The modifiers are
-/// lifted as each batch goes ([`type_on`]).
+/// lifted as each batch goes ([`type_steps`]).
 pub(crate) fn plan(messages: &[String]) -> Vec<Vec<Step>> {
     messages
         .iter()
@@ -267,6 +273,33 @@ pub(crate) fn plan(messages: &[String]) -> Vec<Vec<Step>> {
                 steps.push(Step::Keys(keys));
             }
             steps
+        })
+        .collect()
+}
+
+/// What typing the post-game sentences `lines` (赛后喊话) does, sentence by sentence: each one's
+/// messages to everyone (`/all `), as [`plan`] has them (a sentence longer than a message goes out
+/// as more than one), and every message after the first, whether the next sentence or the next
+/// piece of one, opening with [`Pause::Message`] and then the user's [`Pause::Gap`] of `gap`. A
+/// blank sentence is dropped. One list of steps a sentence, so typing counts the sentences that
+/// went out whole.
+pub(crate) fn plan_lines(lines: &[String], gap: Duration) -> Vec<Vec<Step>> {
+    lines
+        .iter()
+        .map(|line| plan(&messages(std::slice::from_ref(line), true)).concat())
+        .filter(|steps| !steps.is_empty())
+        .enumerate()
+        .map(|(index, steps)| {
+            (index > 0)
+                .then_some(Step::Pause(Pause::Message))
+                .into_iter()
+                .chain(steps)
+                .flat_map(|step| {
+                    let then = (step == Step::Pause(Pause::Message))
+                        .then_some(Step::Pause(Pause::Gap(gap)));
+                    std::iter::once(step).chain(then)
+                })
+                .collect()
         })
         .collect()
 }
@@ -355,6 +388,20 @@ pub(crate) fn sent(typed: Typed) -> u32 {
     }
 }
 
+/// The activity feed's entry for `typed`, the post-game sentences (赛后喊话): `total` of them were to
+/// go out, each counted once it went out whole.
+pub(crate) fn post_game_notice(typed: Typed, total: u32) -> NoticeKind {
+    match typed {
+        Typed::Sent(lines) => NoticeKind::PostGameSent { lines },
+        Typed::Nothing(reason) => NoticeKind::PostGameSkipped { reason },
+        Typed::Stopped { sent, reason } => NoticeKind::PostGameStopped {
+            sent,
+            total,
+            reason,
+        },
+    }
+}
+
 /// The activity feed's entry for `typed`, a line of the Quick chat page for the team's chat or, with
 /// `all`, everyone's: quick message `message` (counted from 1), or for `None` a random line.
 pub(crate) fn comeback_notice(typed: Typed, all: bool, message: Option<u8>) -> NoticeKind {
@@ -384,7 +431,7 @@ pub(crate) fn comeback_notice(typed: Typed, all: bool, message: Option<u8>) -> N
     }
 }
 
-/// The system as typing uses it ([`type_on`]): `imp`'s on Windows, a recording in the tests.
+/// The system as typing uses it ([`type_steps`]): `imp`'s on Windows, a recording in the tests.
 pub(crate) trait Keyboard {
     /// Whether the game's window is still the foreground window.
     fn in_front(&mut self) -> bool;
@@ -397,16 +444,17 @@ pub(crate) trait Keyboard {
     fn wait(&mut self, pause: Pause);
 }
 
-/// Types `messages` on `keyboard` as [`plan`] has it. Before every batch of keys it checks that the
-/// game's window is still in front, then reads the modifiers' own keys and puts the key-ups that
-/// lift the ones down ahead of the batch ([`lifts`]): those held as the shortcut was pressed come
-/// up before the first Enter, and one the user presses while the line is typed (the game's Shift,
-/// or the shortcut's own pressed again) before the next batch, so that no Enter typed is a
-/// Shift+Enter or an Alt+Enter. Once anything else is in front, or the system refuses a batch,
-/// nothing more is typed.
-pub(crate) fn type_on(messages: &[String], keyboard: &mut impl Keyboard) -> Typed {
+/// Types `plan` ([`plan`], or [`plan_lines`] for the post-game sentences) on `keyboard`, one list of
+/// steps at a time: the count it returns is of the lists that went out whole (a message, or a
+/// post-game sentence). Before every batch of keys it checks that the game's window is still in
+/// front, then reads the modifiers' own keys and puts the key-ups that lift the ones down ahead of
+/// the batch ([`lifts`]): those held as the shortcut was pressed come up before the first Enter,
+/// and one the user presses while the line is typed (the game's Shift, or the shortcut's own
+/// pressed again) before the next batch, so that no Enter typed is a Shift+Enter or an Alt+Enter.
+/// Once anything else is in front, or the system refuses a batch, nothing more is typed.
+pub(crate) fn type_steps(plan: Vec<Vec<Step>>, keyboard: &mut impl Keyboard) -> Typed {
     let (mut sent, mut pressed) = (0, false);
-    for steps in plan(messages) {
+    for steps in plan {
         for step in steps {
             let keys = match step {
                 Step::Pause(pause) => {
@@ -449,11 +497,22 @@ fn named(keys: &[u16]) -> Vec<String> {
 
 /// Types `lines` into the game's chat, the team's or, with `all`, everyone's, if the game's window
 /// is the foreground window now and the game runs with no more rights than winer; the modifiers
-/// down are lifted ahead of every batch of keys ([`type_on`]). Blocks for as long as the typing
+/// down are lifted ahead of every batch of keys ([`type_steps`]). Blocks for as long as the typing
 /// takes (about a quarter of a second a message, and [`Pause::Message`] between two): call it off
 /// the main thread and off the async runtime.
 pub(crate) fn type_lines(lines: &[String], all: bool) -> Typed {
-    imp::type_messages(&messages(lines, all), all)
+    imp::type_plan(plan(&messages(lines, all)), all)
+}
+
+/// Types the post-game sentences `lines` (赛后喊话) into the game's chat for everyone, in order,
+/// each its own message (a long one in pieces), `gap` more between every two messages than the
+/// [`Pause::Message`] they keep anyway ([`plan_lines`]); as [`type_lines`] types, under the same
+/// checks, and blocking as long. Returns the activity feed's entry, the sentences counted
+/// ([`post_game_notice`]).
+pub(crate) fn type_post_game(lines: &[String], gap: Duration) -> NoticeKind {
+    let plan = plan_lines(lines, gap);
+    let total = u32::try_from(plan.len()).unwrap_or(u32::MAX);
+    post_game_notice(imp::type_plan(plan, true), total)
 }
 
 /// Whether the game's window is the foreground window now (`game_keys` asks).
@@ -496,7 +555,7 @@ mod imp {
         },
     };
 
-    use super::{CalloutSkip, KeyEvent, Keyboard, MODIFIER_KEYS, Pause, Typed, is_game};
+    use super::{CalloutSkip, KeyEvent, Keyboard, MODIFIER_KEYS, Pause, Step, Typed, is_game};
     use crate::elevation;
 
     // The plan's own constants are the system's.
@@ -524,7 +583,10 @@ mod imp {
         }
     };
 
-    pub(super) fn type_messages(messages: &[String], all: bool) -> Typed {
+    /// Carries out `plan` (one list of steps a message, or a post-game sentence) on the system's
+    /// keyboard, `all` for everyone, if the game's window is in front and the game has no more
+    /// rights than winer.
+    pub(super) fn type_plan(plan: Vec<Vec<Step>>, all: bool) -> Typed {
         let Some((game, pid)) = game_in_front() else {
             return Typed::Nothing(CalloutSkip::NotInFront);
         };
@@ -540,19 +602,25 @@ mod imp {
             return Typed::Nothing(CalloutSkip::NeedsAdmin);
         }
         // After the last line's chat box has closed; then the modifiers are read as they are, and
-        // lifted rather than waited for (`super::type_on`).
+        // lifted rather than waited for (`super::type_steps`).
         let wait = floor().wait(Instant::now());
         if !wait.is_zero() {
             thread::sleep(wait);
         }
+        // Every message opens its chat box once.
+        let messages = plan
+            .iter()
+            .flatten()
+            .filter(|step| **step == Step::Pause(Pause::Open))
+            .count();
         info!(
-            messages = messages.len(),
+            messages,
             all,
             elevated,
             game = ?rights,
             "typing into the game's chat"
         );
-        let typed = super::type_on(messages, &mut System { game });
+        let typed = super::type_steps(plan, &mut System { game });
         floor().record(typed, Instant::now());
         typed
     }
@@ -666,9 +734,9 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::{CalloutSkip, Typed};
+    use super::{CalloutSkip, Step, Typed};
 
-    pub(super) fn type_messages(_: &[String], _all: bool) -> Typed {
+    pub(super) fn type_plan(_: Vec<Vec<Step>>, _all: bool) -> Typed {
         Typed::Nothing(CalloutSkip::Unsupported)
     }
 }
@@ -676,6 +744,11 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Types `messages` on `keyboard` as the callout and the Quick chat page's lines are typed.
+    fn type_on(messages: &[String], keyboard: &mut impl Keyboard) -> Typed {
+        type_steps(plan(messages), keyboard)
+    }
 
     #[test]
     fn the_floor_counts_from_the_last_line_that_pressed_any_key() {
@@ -1276,6 +1349,175 @@ mod tests {
         }
     }
 
+    /// The messages `steps` typed, in order: each one's text goes in as one batch of characters.
+    fn typed_texts(steps: &[Step]) -> Vec<String> {
+        steps
+            .iter()
+            .filter_map(|step| match step {
+                Step::Keys(keys) if keys.iter().all(|key| key.flags & KEYEVENTF_UNICODE != 0) => {
+                    let units: Vec<u16> = keys
+                        .iter()
+                        .filter(|key| key.flags & KEYEVENTF_KEYUP == 0)
+                        .map(|key| key.scan)
+                        .collect();
+                    Some(String::from_utf16(&units).unwrap())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The waits `steps` keep, in order.
+    fn pauses(steps: &[Step]) -> Vec<Pause> {
+        steps
+            .iter()
+            .filter_map(|step| match step {
+                Step::Pause(pause) => Some(*pause),
+                Step::Keys(_) => None,
+            })
+            .collect()
+    }
+
+    fn post_game_lines() -> Vec<String> {
+        ["gg", "大家辛苦了", "下把继续"].map(str::to_owned).to_vec()
+    }
+
+    #[test]
+    fn the_post_game_sentences_go_to_everyone_in_order_the_gap_on_top_of_the_chat_boxs_close() {
+        // 赛后喊话 (2026-12-16): each sentence its own message in the game's chat for everyone,
+        // in the order written; between two the chat box closes first (0.6 s), then the rule's
+        // 每句间隔 adds its own wait.
+        let gap = Duration::from_millis(300);
+        let mut keyboard = Recorded::default();
+        assert_eq!(
+            type_steps(plan_lines(&post_game_lines(), gap), &mut keyboard),
+            Typed::Sent(3)
+        );
+        assert_eq!(
+            typed_texts(&keyboard.steps),
+            ["/all gg", "/all 大家辛苦了", "/all 下把继续"]
+        );
+        use Pause::{Gap, Message, Open, Send};
+        assert_eq!(
+            pauses(&keyboard.steps),
+            [
+                Open,
+                Send,
+                Message,
+                Gap(gap),
+                Open,
+                Send,
+                Message,
+                Gap(gap),
+                Open,
+                Send
+            ],
+            "the first sentence waits for nothing, each after it for the close and the gap"
+        );
+        assert_eq!(
+            Message.duration() + Gap(gap).duration(),
+            Duration::from_millis(900),
+            "from the Enter that sends a sentence to the one that opens the next"
+        );
+        let enter = Step::Keys(key_events(Stroke::Enter));
+        assert_eq!(
+            keyboard.steps.iter().filter(|step| **step == enter).count(),
+            6,
+            "an Enter to open and one to send, each sentence"
+        );
+    }
+
+    #[test]
+    fn a_long_post_game_sentence_goes_in_pieces_the_gap_between_every_two_and_counts_once() {
+        // A sentence of 200 characters is more than one message: its pieces are messages the
+        // game's chat may drop as readily as two sentences, so the rule's 每句间隔 keeps every two
+        // messages apart, a sentence's pieces among them.
+        let long = "近20场胜率65%，".repeat(10);
+        let lines = [long.clone(), "  ".to_owned(), "gg".to_owned()];
+        let gap = Duration::from_millis(100);
+        let plan = plan_lines(&lines, gap);
+        assert_eq!(plan.len(), 2, "a sentence each, the blank one dropped");
+        let mut keyboard = Recorded::default();
+        assert_eq!(type_steps(plan, &mut keyboard), Typed::Sent(2));
+        let texts = typed_texts(&keyboard.steps);
+        let pieces = messages(&[long], true);
+        assert!(pieces.len() > 1, "longer than one message");
+        assert_eq!(texts[..pieces.len()], pieces[..]);
+        assert_eq!(texts.last().map(String::as_str), Some("/all gg"));
+        for text in &texts {
+            assert!(text.starts_with(ALL_CHAT), "{text}");
+            assert!(text.encode_utf16().count() <= MESSAGE_LIMIT, "{text}");
+        }
+        use Pause::{Gap, Message, Open, Send};
+        let between = [Message, Gap(gap)];
+        let expected: Vec<Pause> = (0..texts.len())
+            .flat_map(|index| {
+                let wait: &[Pause] = if index > 0 { &between } else { &[] };
+                wait.iter().copied().chain([Open, Send])
+            })
+            .collect();
+        assert_eq!(
+            pauses(&keyboard.steps),
+            expected,
+            "every message after the first waits for the close and then the gap"
+        );
+        assert!(
+            plan_lines(&["  ".to_owned()], gap).is_empty(),
+            "nothing to type"
+        );
+    }
+
+    #[test]
+    fn the_post_game_sentences_stop_at_the_first_batch_something_else_is_in_front_for() {
+        // In front for the first sentence's three batches, not for the second's first: winer
+        // never brings the game back, and types nothing more.
+        let mut keyboard = Recorded {
+            front: [true, true, true, false].into(),
+            ..Recorded::default()
+        };
+        let typed = type_steps(
+            plan_lines(&post_game_lines(), Duration::from_millis(100)),
+            &mut keyboard,
+        );
+        assert_eq!(
+            typed,
+            Typed::Stopped {
+                sent: 1,
+                reason: CalloutSkip::NotInFront
+            }
+        );
+        assert_eq!(typed_texts(&keyboard.steps), ["/all gg"]);
+        assert_eq!(
+            post_game_notice(typed, 3),
+            NoticeKind::PostGameStopped {
+                sent: 1,
+                total: 3,
+                reason: CalloutSkip::NotInFront
+            }
+        );
+    }
+
+    #[test]
+    fn what_came_of_typing_the_post_game_sentences_is_put_in_the_activity_feed() {
+        assert_eq!(
+            post_game_notice(Typed::Sent(3), 3),
+            NoticeKind::PostGameSent { lines: 3 }
+        );
+        // A game started from WeGame runs elevated: typed by a winer without the rights, every key
+        // would be dropped, so nothing is typed and the feed says why.
+        for reason in [
+            CalloutSkip::NeedsAdmin,
+            CalloutSkip::NotInFront,
+            CalloutSkip::Blocked,
+            CalloutSkip::Unsupported,
+        ] {
+            assert_eq!(
+                post_game_notice(Typed::Nothing(reason), 3),
+                NoticeKind::PostGameSkipped { reason }
+            );
+        }
+    }
+
     #[cfg(not(windows))]
     #[test]
     fn nothing_is_typed_off_windows() {
@@ -1285,5 +1527,11 @@ mod tests {
                 Typed::Nothing(CalloutSkip::Unsupported)
             );
         }
+        assert_eq!(
+            type_post_game(&["gg".to_owned()], Duration::from_millis(100)),
+            NoticeKind::PostGameSkipped {
+                reason: CalloutSkip::Unsupported
+            }
+        );
     }
 }

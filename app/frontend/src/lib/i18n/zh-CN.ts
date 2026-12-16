@@ -1491,26 +1491,27 @@ export const zhCN = {
   "comeback.quickHotkeyHint": "按下就发这一条。默认不设置。",
   "postGame.title": "赛后喊话",
   "postGame.hint":
-    "对局结束后在结算页按一下下面的快捷键，这些句子按顺序逐条发到结算页的聊天，每句一条消息，不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
+    "游戏进行中按一下下面的快捷键，winer 替你在游戏聊天里把这些句子发给所有人：按顺序每句一条消息（太长的一句分成几条），前面加上 /all，比如对局快结束时说一句 gg。不在游戏里（大厅、英雄选择、结算页）按它什么也不发；不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
   "postGame.empty": "还没有赛后喊话",
-  "postGame.emptyHint": "写几句对局结束后想说的话，再给它设一个快捷键。",
+  "postGame.emptyHint": "写几句对局快结束时想对所有人说的话，再给它设一个快捷键。",
   "postGame.line": "第 {n} 句",
   "postGame.remove": "删除第 {n} 句",
   "postGame.new": "新的赛后喊话",
   "postGame.newPlaceholder": "写一句，按 Enter 添加",
   "postGame.hotkey": "发送赛后喊话",
-  "postGame.hotkeyHint": "只在结算页起作用，按一下发出上面所有句子。默认不设置。",
+  "postGame.hotkeyHint":
+    "只在游戏进行中、游戏窗口在前台时起作用，按一下把上面所有句子输入游戏的全体聊天。默认不设置。",
   "postGame.hotkeyTaken": "这个组合键已用于发送赛后喊话，请换一个。",
   "postGame.interval": "每句间隔",
   "postGame.intervalHint":
-    "两句之间隔多久，默认 0.1 秒，可设 0.1 到 3 秒。发得太快时聊天服务器可能吞掉部分句子，发现少了就调大一点。",
-  "postGame.notice.sent": "已把 {n} 句赛后喊话发到结算页聊天",
-  "postGame.notice.stopped": "赛后喊话只发出了 {sent}/{total} 句：客户端没有接受后面的消息",
-  "postGame.notice.skipped": "赛后喊话没有发出：{reason}",
-  "postGame.skip.notNow": "不在结算页",
-  "postGame.skip.noChat": "结算页的聊天还没打开，稍后再按",
+    "游戏里两条消息之间本来就至少隔 0.6 秒（等上一条的聊天框关上），这里设的时间再加在后面，太长的一句分成的几条之间也一样：默认 0.1 秒，可设 0.1 到 3 秒。发得太快时游戏聊天可能吞掉部分句子，发现少了就调大一点。",
+  "postGame.notice.sent": "已在游戏里把 {n} 句赛后喊话发给所有人",
+  "postGame.notice.stopped":
+    "赛后喊话在游戏里输入到一半停下了：{reason}（已发给所有人 {sent}/{total} 句）",
+  "postGame.notice.skipped": "赛后喊话没有在游戏里发给所有人：{reason}",
+  "postGame.skip.notNow": "只在游戏进行中可用，大厅、英雄选择和结算页里不发",
   "postGame.skip.noLines": "还没有写句子（快捷喊话 › 赛后喊话）",
-  "postGame.skip.busy": "上一句还没发完",
+  "postGame.skip.inGameOff": "快捷喊话 › 游戏内发送 里的「在游戏里输入」没有打开",
   "comeback.target.team": "队伍",
   "comeback.target.all": "全体",
   "comeback.lines": "随机语句",
@@ -1541,7 +1542,7 @@ export const zhCN = {
   "comeback.gameSection": "游戏内发送",
   "comeback.inGame": "在游戏里输入",
   "comeback.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息和随机语句都是这样。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息、随机语句和赛后喊话都是这样。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "comeback.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款；辱骂性的聊天会被举报。两者都可能让账号被禁言或封禁，使用风险由你自行承担。默认关闭。",
   // 自定义发送间隔 (custom spacing), experimental: the user's own spacing, shorter than 3 seconds.
@@ -1880,9 +1881,9 @@ export const zhCN = {
   "wn.0028.ability.line":
     "概览和战绩页新增能力评价：按你近期某一模式、某一职责的对局，画出击杀、生存、助攻、输出、防御、控制、金钱七项，和 winer 样本里同职责的平均比。只在腾讯大区可用。",
   "wn.0028.postGame.rail": "赛后喊话",
-  "wn.0028.postGame.title": "赛后喊话：结算页按一个快捷键逐句发出",
+  "wn.0028.postGame.title": "赛后喊话：游戏里按一个快捷键，逐句发给所有人",
   "wn.0028.postGame.line":
-    "在 快捷喊话 › 赛后喊话 写最多 6 句、设一个快捷键，对局结束后在结算页按一下，这些句子按顺序逐条发到结算页的聊天，每句间隔默认 0.1 秒。winer 不自带任何句子。",
+    "在 快捷喊话 › 赛后喊话 写最多 6 句、设一个快捷键，打开「在游戏里输入」，比如对局快结束时在游戏里按一下，这些句子按顺序逐条输入全体聊天，每句一条消息。winer 不自带任何句子。",
   "wn.0028.setups.title": "我的方案连同出装一起保存",
   "wn.0028.setups.line":
     "开着「自动应用我的方案」（默认打开）时，锁定英雄后方案里的出装和符文、召唤师技能一起换上；在 自动化 › 符文与召唤师技能 点「管理」，按英雄列出每一套。",
@@ -2022,6 +2023,7 @@ export const zhCN = {
   "active.block.noCalloutHotkey": "没有设置发送喊话的快捷键，游戏里按不出来",
   "active.block.noLines": "没有随机语句，在线语录也没打开",
   "active.block.noPostGameLines": "还没有赛后喊话的语句",
+  "active.block.postGameInGameOff": "「在游戏里输入」关着，赛后喊话只在游戏里发，按它什么也不会发",
   "active.block.hotkeyRefused": "系统拒绝了这个组合",
   "active.block.pluginOff": "客户端增强已停用，{n} 项客户端内功能不会生效",
   "active.block.refused": "客户端一直改回去，winer 已经停止重试",
@@ -2031,6 +2033,7 @@ export const zhCN = {
   "attention.noWishlist": "心愿英雄是空的：「{feature}」开着也不会换",
   "attention.noCalloutHotkey": "「{feature}」开着，但没有设置这个快捷键，游戏里按不出来。",
   "attention.noPostGameLines": "还没有赛后喊话的语句，按它什么也不会发",
+  "attention.postGameInGameOff": "关着时，上面设了快捷键的「{feature}」在游戏里按了也不会发。",
   "attention.pluginOff": "客户端增强已停用，这项不会生效",
   "attention.pluginOffPanel": "客户端增强已停用，下面开着的 {n} 项不会生效",
   // Where a notice came from, and what fixes it.
@@ -2045,6 +2048,7 @@ export const zhCN = {
   "deps.offOn": "关着时，{page}里开着的「{feature}」不会生效。",
   "related.calloutInGame": "战力喊话的游戏中喊话用另一个开关：",
   "related.comebackInGame": "快捷喊话在游戏里输入用另一个开关：",
+  "related.postGameInGame": "赛后喊话在游戏里输入，要先打开：",
   "notice.failedNamed": "{feature}没有成功：{message}",
   "overview.activityScope": "本次运行最近 30 条",
   "status.active": "{n} 项生效",

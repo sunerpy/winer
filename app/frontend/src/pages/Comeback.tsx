@@ -1,6 +1,6 @@
 // The Quick chat page (快捷喊话, the Comebacks page up to 0.0.24): the user's quick messages, each
-// sent whole by a shortcut of its own (快捷消息); the post-game sentences, posted all at once on the
-// end-of-game screen by one shortcut (赛后喊话); the user's random lines, which the page's two
+// sent whole by a shortcut of its own (快捷消息); the post-game sentences, typed all at once into the
+// game's chat for everyone by one shortcut (赛后喊话); the user's random lines, which the page's two
 // shortcuts send one at a time at random; typing them into the game; the experimental custom
 // spacing (自定义发送间隔); and the library a user may download (在线语录), opted into twice: a
 // confirmation before the download and a switch after it. Champ select's quick phrases have their
@@ -51,7 +51,7 @@ import {
 } from "../ui";
 import type { ComebackTab } from "../shell/navigation";
 import { GameRightsNote, PageBody } from "./common";
-import { RelatedLine } from "./related";
+import { AttentionLine, RelatedLine } from "./related";
 import { LibraryEditor } from "./LibraryEditor";
 import { PhrasesTab } from "./Phrases";
 import { Count, TextList } from "./TextList";
@@ -201,8 +201,9 @@ function QuickMessagesPanel() {
   );
 }
 
-/** 赛后喊话: the user's sentences, which one press of the shortcut posts in order on the end-of-game
- *  screen, each its own message; winer ships none. */
+/** 赛后喊话: the user's sentences, which one press of the shortcut types in order into the game's
+ *  chat for everyone while the game runs, each its own message; winer ships none. The typing is
+ *  游戏内发送's 在游戏里输入, linked below the hint with its value. */
 function PostGamePanel() {
   const t = useT();
   const save = useSave();
@@ -216,7 +217,8 @@ function PostGamePanel() {
       data-setting="comeback.postGame.lines"
       right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
     >
-      <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
+      <p className="text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
+      <RelatedLine lead="related.postGameInGame" target="comeback.inGame" className="mt-1 pb-2" />
       <TextList
         items={lines}
         limit={POST_GAME_LIMIT}
@@ -310,8 +312,9 @@ function ShortcutsPanel() {
   );
 }
 
-/** 游戏内发送: typing into the game, off until switched on, said to be third-party input; and the
- *  rights a game started from WeGame needs. */
+/** 游戏内发送: typing into the game, off until switched on, said to be third-party input; what it
+ *  keeps from working while off (赛后喊话's shortcut, typed in the game alone); and the rights a
+ *  game started from WeGame needs. */
 function GamePanel() {
   const t = useT();
   const save = useSave();
@@ -334,6 +337,7 @@ function GamePanel() {
               target="automation.callout.inGame"
               className="mt-1"
             />
+            <AttentionLine id="comeback.inGame" />
           </>
         }
       >

@@ -3151,6 +3151,64 @@ describe("comebacks", () => {
     fireEvent.keyDown(window, { key: "Escape" });
   });
 
+  it("says the post-game sentences are typed in the game for everyone, and that typing into the game must be on", async () => {
+    const backend = demoBackend();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: {
+        ...settings,
+        comeback: {
+          ...settings.comeback,
+          inGame: false,
+          postGame: { lines: ["gg"], hotkey: "Ctrl+Alt+G", intervalMs: 100 },
+        },
+      },
+    });
+    const { user } = await openComebacks(backend);
+    const panel = document.querySelector('[data-spot="comeback.postGame"]') as HTMLElement;
+    expect(panel).toHaveTextContent(zhCN["postGame.hint"]);
+    for (const words of ["游戏进行中", "所有人", "每句一条消息", "gg"])
+      expect(zhCN["postGame.hint"], words).toContain(words);
+    expect(zhCN["postGame.hint"]).not.toContain("结算页的聊天");
+    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too.
+    expect(zhCN["postGame.hint"]).toContain("太长的一句分成几条");
+    expect(en["postGame.hint"]).toContain("a long one in several");
+    expect(panel).toHaveTextContent(zhCN["postGame.intervalHint"]);
+    expect(zhCN["postGame.intervalHint"]).toContain("一句分成的几条之间也一样");
+    expect(en["postGame.intervalHint"]).toContain("between the pieces of a long sentence too");
+    // 在游戏里输入 is the consent for this typing too: its hint names it among what it types.
+    expect(document.body).toHaveTextContent(zhCN["comeback.inGameHint"]);
+    expect(zhCN["comeback.inGameHint"]).toContain("快捷消息、随机语句和赛后喊话都是这样");
+    expect(en["comeback.inGameHint"]).toContain(
+      "Quick messages, random lines and the after-game sentences alike",
+    );
+    expect(panel).toHaveTextContent(zhCN["postGame.hotkeyHint"]);
+    // The switch it needs, linked with its value.
+    const related = panel.querySelector('[data-related="comeback.inGame"]') as HTMLElement;
+    expect(related).toHaveTextContent(zhCN["related.postGameInGame"]);
+    expect(within(related).getByRole("button")).toHaveTextContent(zhCN["comeback.inGame"]);
+
+    // With 在游戏里输入 off, the shortcut is kept from working by another setting: a warning with
+    // the way to the switch, not the quiet line of its own setup.
+    const warning = panel.querySelector(
+      '[data-attention="comeback.postGame.hotkey"]',
+    ) as HTMLElement;
+    expect(warning).toHaveTextContent(zhCN["active.block.postGameInGameOff"]);
+    expect(warning).not.toHaveAttribute("data-quiet");
+    expect(within(warning).getByRole("button")).toHaveTextContent(zhCN["comeback.inGame"]);
+    // The switch's row says what it keeps from working, with the way back.
+    const fix = document.querySelector('[data-attention="comeback.inGame"]') as HTMLElement;
+    expect(fix).toHaveTextContent(
+      translate("zh-CN", "attention.postGameInGameOff", { feature: zhCN["postGame.hotkey"] }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.inGame"] }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-attention="comeback.postGame.hotkey"]')).toBeNull(),
+    );
+    expect(document.querySelector('[data-attention="comeback.inGame"]')).toBeNull();
+  });
+
   it("takes ten quick messages at most", async () => {
     const backend = demoBackend();
     const settings = await backend.call("get_settings");
