@@ -1906,7 +1906,6 @@ export const zhCN = {
   "star.go": "前往 GitHub Star",
   "star.goShort": "去 GitHub Star",
   "star.later": "以后再说",
-  "star.never": "不再提示",
   "star.foot":
     "会在浏览器里打开 github.com/sunerpy/winer，点 Star 需要登录 GitHub。不点也不影响任何功能。",
   "star.firstTitle": "第一局打完了",
@@ -1914,7 +1913,6 @@ export const zhCN = {
   "star.sharedTitle": "战报做好了",
   "star.sharedBody": "觉得好看的话，也给 winer 点个 Star 吧。开源项目靠 Star 被更多人看到。",
   "star.opened": "已在浏览器打开 GitHub，谢谢你的支持",
-  "star.neverSaid": "以后不再提示 Star。想支持的话，设置 › 关于 里随时能打开。",
   "star.failed": "没能打开浏览器。地址是 github.com/sunerpy/winer",
   "star.copyLink": "复制链接",
   "star.copied": "已复制链接",

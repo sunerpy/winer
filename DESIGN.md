@@ -733,13 +733,13 @@ record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothin
   outside the quiet phases, and lasts the run.
 - **Star toast.** 第一次成功使用 and 分享战报后 are a wide Toast (372px): a 32px GitHub tile (`inset`,
   hairline, radius 6, the mark at 18px in `fg`), a 13px title, the sentence in `fg-muted`, then 去 GitHub
-  Star (accent, a filled 13px star), 以后再说 (ghost) and 不再提示 (a `fg-subtle` word at the far end).
-  It stays 20 s, held while pointed at, and never takes the focus; ✕ is 以后再说.
+  Star (accent, a filled 13px star) and 以后再说 (ghost); no 不再提示 (the owner's choice: the caps,
+  two prompts at most and five days apart, end the asking). It stays 20 s, held while pointed at, and never takes the focus; ✕ is 以后再说.
 - **Star dialog.** 用了一段时间 is an xs `bare` Dialog, centred, 28px padding: the 52px GitHub tile
   (radius 10), winer 用得还顺手吗？ in 16px semibold, `这 9 天里，winer 陪你打了 23 局` in 12.5px
   `fg-muted` (the counts in mono), the body in 13px, a full-width 40px pill 前往 GitHub Star in `accent`
   (14px semibold, a filled star; the accent, never the brand gold), 以后再说 (the first focus, so Enter
-  opens nothing) and 不再提示 as 28px quiet buttons, and under a hairline the 11.5px `fg-subtle` foot
+  opens nothing) as a 28px quiet button, and under a hairline the 11.5px `fg-subtle` foot
   naming the address, the login a Star needs, and that not starring changes nothing.
 - **GitHub mark.** Octicons' `mark-github`, solid in `currentColor`, as GitHub's logo guidelines allow
   for a link to a project on GitHub: never reshaped, never in winer's own colours, only on the Star's

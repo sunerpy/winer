@@ -76,11 +76,6 @@ impl Service {
         self.inner.onboarding.ask_star(moment, now_ms())
     }
 
-    /// 不再提示.
-    pub fn star_never(&self) {
-        self.inner.onboarding.star_never();
-    }
-
     /// The browser opened the repository's page.
     pub fn star_opened(&self) {
         self.inner.onboarding.star_opened();

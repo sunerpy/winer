@@ -94,7 +94,6 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         mark_whats_new_seen,
         dismiss_welcome,
         record_star_prompt,
-        star_never,
         open_repo,
         // 使用统计: its one-time notice and 设置 › 关于's read-only rows.
         mark_telemetry_notice_seen,
@@ -625,17 +624,6 @@ async fn dismiss_welcome<R: Runtime>(app: AppHandle<R>) -> Result<()> {
 async fn record_star_prompt<R: Runtime>(app: AppHandle<R>, moment: StarMoment) -> Result<bool> {
     let service = service(&app);
     blocking(move || Ok(service.ask_star(moment))).await
-}
-
-/// 不再提示: no Star prompt ever again.
-#[tauri::command]
-async fn star_never<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    let service = service(&app);
-    blocking(move || {
-        service.star_never();
-        Ok(())
-    })
-    .await
 }
 
 /// The usage statistics' one-time notice showed: it is seen, however it was closed.
@@ -1171,11 +1159,10 @@ mod tests {
                     .unwrap()
                     .star_opened
             );
-            star_never(handle.clone()).await.unwrap();
             dismiss_welcome(handle.clone()).await.unwrap();
             mark_whats_new_seen(handle.clone()).await.unwrap();
             let view = get_onboarding(handle, manifests).await.unwrap();
-            assert!(view.star_stopped && !view.star_opened && !view.welcome);
+            assert!(!view.star_stopped && !view.star_opened && !view.welcome);
         });
     }
 

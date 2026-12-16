@@ -71,10 +71,10 @@ pub struct StarAsk {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StarRecord {
-    /// Every prompt shown, the oldest first.
+    /// Every prompt shown, the oldest first. There is no 不再提示 (the owner's choice, 2026-12-16):
+    /// the caps (`STAR_PROMPTS`, `STAR_GAP_MS`, a moment once) end the asking. A test build's
+    /// `never` in an older file is ignored.
     pub asked: Vec<StarAsk>,
-    /// 不再提示.
-    pub never: bool,
     /// 前往 GitHub Star was clicked and the browser opened, in a prompt or in 设置 › 关于. winer
     /// cannot know whether a Star followed, and does not look.
     pub opened: bool,
@@ -136,7 +136,7 @@ pub struct OnboardingView {
     pub games: u32,
     /// 前往 GitHub Star was clicked (设置 › 关于 then thanks).
     pub star_opened: bool,
-    /// 不再提示, or the Star was opened: no prompt ever again.
+    /// The Star was opened: no prompt ever again.
     pub star_stopped: bool,
     /// The moments the caps allow now; the window adds the phase, the focus and the run.
     pub star_moments: Vec<StarMoment>,
@@ -148,7 +148,7 @@ pub struct OnboardingView {
 /// Why a Star prompt may not show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StarBlock {
-    /// 不再提示, or the Star was opened.
+    /// The Star was opened.
     Stopped,
     /// `STAR_PROMPTS` shown already.
     Full,
@@ -259,7 +259,7 @@ pub fn star_check(
     first_game_this_run: bool,
 ) -> Result<(), StarBlock> {
     let star = &record.star;
-    if star.never || star.opened {
+    if star.opened {
         return Err(StarBlock::Stopped);
     }
     if star.asked.len() >= STAR_PROMPTS {
@@ -321,7 +321,7 @@ pub struct OnboardingStore {
     /// The first game ever counted ended in this run: a new install's first success.
     first_game_this_run: AtomicBool,
     /// The file is there but could not be read: this run's record stays in memory, so the user's
-    /// own (不再提示, the Star clicked, the versions seen) is there again at the next start.
+    /// own (the prompts shown, the Star clicked, the versions seen) is there again at the next start.
     memory_only: bool,
     /// The usage statistics' notice this build shows, by its number; 0 for a build that never
     /// sends, which shows none.
@@ -459,7 +459,7 @@ impl OnboardingStore {
                 days: record.days,
                 games: record.games,
                 star_opened: record.star.opened,
-                star_stopped: record.star.opened || record.star.never,
+                star_stopped: record.star.opened,
                 star_moments,
                 telemetry_notice: notice > record.telemetry_notice,
             };
@@ -536,15 +536,6 @@ impl OnboardingStore {
             }
             (allowed, allowed)
         })
-    }
-
-    /// 不再提示.
-    pub fn star_never(&self) {
-        self.change(|record| {
-            let changed = !record.star.never;
-            record.star.never = true;
-            (changed, ())
-        });
     }
 
     /// The browser opened GitHub's page for a Star.
@@ -823,26 +814,65 @@ mod tests {
     }
 
     #[test]
-    fn never_and_opened_stop_every_prompt_for_good() {
+    fn the_star_opened_stops_every_prompt_for_good() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("onboarding.json");
-        let store = OnboardingStore::open(&path, false);
-        store.record_day(NOW);
-        store.star_never();
-        assert!(!store.ask_star(StarMoment::Shared, NOW));
-        let again = OnboardingStore::open(&path, false);
-        assert_eq!(
-            star_check(&again.get(), StarMoment::Shared, NOW, false),
-            Err(StarBlock::Stopped)
-        );
-
-        let other = tempfile::tempdir().unwrap();
-        let opened = OnboardingStore::open(other.path().join("onboarding.json"), false);
+        let opened = OnboardingStore::open(&path, false);
         opened.record_day(NOW);
         opened.star_opened();
         let view = opened.view("0.0.28", &[], NOW);
         assert!(view.star_opened && view.star_stopped);
         assert!(view.star_moments.is_empty());
+        let again = OnboardingStore::open(&path, false);
+        assert_eq!(
+            star_check(&again.get(), StarMoment::Shared, NOW, false),
+            Err(StarBlock::Stopped)
+        );
+    }
+
+    #[test]
+    fn a_test_builds_never_is_ignored_and_the_caps_still_end_the_asking() {
+        // A 0.0.28 test build wrote `never` on 不再提示; that answer is gone, so it no longer stops.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        fs::write(
+            &path,
+            r#"{"install":"upgrade","days":7,"games":20,"lastDay":1,"star":{"asked":[],"never":true,"opened":false}}"#,
+        )
+        .unwrap();
+        let store = OnboardingStore::open(&path, false);
+        store.record_day(NOW);
+        assert!(
+            store.ask_star(StarMoment::Shared, NOW),
+            "never no longer stops"
+        );
+        // 以后再说 on that one: one more at most, from another moment, five days on.
+        let record = store.get();
+        let later = NOW + STAR_GAP_MS;
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, later, false),
+            Err(StarBlock::Asked),
+            "a moment asks once"
+        );
+        assert_eq!(
+            star_check(&record, StarMoment::LongUse, NOW + 1, false),
+            Err(StarBlock::TooSoon)
+        );
+        assert_eq!(
+            star_check(&record, StarMoment::LongUse, later, false),
+            Ok(())
+        );
+        assert!(store.ask_star(StarMoment::LongUse, later));
+        assert_eq!(
+            star_check(
+                &store.get(),
+                StarMoment::FirstSuccess,
+                later + STAR_GAP_MS,
+                true
+            ),
+            Err(StarBlock::Full),
+            "two in all"
+        );
     }
 
     // ---- The usage statistics' notice ----
@@ -1031,7 +1061,7 @@ mod tests {
             last_seen_version: Some("0.0.27".into()),
             ..Onboarding::default()
         };
-        kept.star.never = true;
+        kept.star.opened = true;
         let bytes = serde_json::to_vec_pretty(&kept).unwrap();
         fs::write(&path, &bytes).unwrap();
         // A backup or antivirus tool holds the file without read sharing.
@@ -1044,7 +1074,7 @@ mod tests {
         assert_eq!(
             fs::read(&path).unwrap(),
             bytes,
-            "不再提示 and the versions seen are still there for the next start"
+            "the Star opened and the versions seen are still there for the next start"
         );
         assert_eq!(OnboardingStore::open(&path, false).get(), kept);
     }

@@ -503,7 +503,7 @@ welcome: boolean, days: number, games: number,
  */
 starOpened: boolean, 
 /**
- * 不再提示, or the Star was opened: no prompt ever again.
+ * The Star was opened: no prompt ever again.
  */
 starStopped: boolean, 
 /**

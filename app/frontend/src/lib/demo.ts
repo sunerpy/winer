@@ -1211,7 +1211,6 @@ export interface DemoOnboarding {
   /** The Star moments the caps allow; a prompt shown takes them all (the five days' gap). */
   starMoments: StarMoment[];
   starOpened: boolean;
-  starNever: boolean;
   /** The usage statistics' one-time notice is due (a build that sends, not yet told). */
   telemetryNotice: boolean;
 }
@@ -1243,7 +1242,6 @@ const DEMO_ONBOARDING: DemoOnboarding = {
   games: 23,
   starMoments: [],
   starOpened: false,
-  starNever: false,
   telemetryNotice: false,
 };
 
@@ -1283,8 +1281,8 @@ export function demoBackend({
     days: onboarding.days,
     games: onboarding.games,
     starOpened: onboarding.starOpened,
-    starStopped: onboarding.starOpened || onboarding.starNever,
-    starMoments: onboarding.starOpened || onboarding.starNever ? [] : onboarding.starMoments,
+    starStopped: onboarding.starOpened,
+    starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
     telemetryNotice: telemetryServer && onboarding.telemetryNotice,
   });
   let settings = DEFAULT_SETTINGS;
@@ -1790,10 +1788,6 @@ export function demoBackend({
       const allowed = onboardingView([]).starMoments.includes(moment);
       if (allowed) onboarding = { ...onboarding, starMoments: [] };
       return allowed;
-    },
-    star_never: () => {
-      onboarding = { ...onboarding, starNever: true };
-      return null;
     },
     open_repo: () => {
       onboarding = { ...onboarding, starOpened: true };

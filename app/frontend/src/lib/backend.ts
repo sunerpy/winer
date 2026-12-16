@@ -147,7 +147,6 @@ export interface Commands {
   dismiss_welcome: Command<undefined, null>;
   /** A Star prompt is about to show: whether the caps allow it, recorded as shown when they do. */
   record_star_prompt: Command<{ moment: StarMoment }, boolean>;
-  star_never: Command<undefined, null>;
   /** Opens winer's repository in the browser (the shell holds the address) and, opened, counts the
    *  Star as clicked: no prompt comes again. */
   open_repo: Command<undefined, null>;

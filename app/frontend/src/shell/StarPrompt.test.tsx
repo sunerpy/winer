@@ -52,7 +52,7 @@ describe("the Star dialog", () => {
     fireEvent.click(screen.getByTestId("dialog-scrim"));
     await user.click(within(panel).getByRole("button", { name: zhCN["common.close"] }));
     expect(onClose).toHaveBeenCalledTimes(4);
-    expect(call).not.toHaveBeenCalledWith("star_never");
+    expect(call).not.toHaveBeenCalledWith("open_repo");
   });
 
   it("opens GitHub through the shell and thanks the user", async () => {
@@ -65,12 +65,16 @@ describe("the Star dialog", () => {
     await waitFor(() => expect(store.onboarding.get()?.starStopped).toBe(true));
   });
 
-  it("stops for good on 不再提示, and says where the Star still is", async () => {
-    const { call, dialog, user } = await mount();
+  it("offers the Star and 以后再说 alone: no 不再提示 (the caps end the asking)", async () => {
+    const { dialog } = await mount();
     dialog();
-    await user.click(screen.getByRole("button", { name: zhCN["star.never"] }));
-    expect(call).toHaveBeenCalledWith("star_never");
-    expect(await screen.findByText(zhCN["star.neverSaid"])).toBeVisible();
+    const panel = screen.getByRole("dialog", { name: zhCN["star.dialogTitle"] });
+    expect(
+      within(panel)
+        .getAllByRole("button")
+        .map((button) => button.textContent?.trim() || button.getAttribute("aria-label")),
+    ).toEqual([zhCN["common.close"], zhCN["star.go"], zhCN["star.later"]]);
+    expect(panel).not.toHaveTextContent("不再提示");
   });
 
   it("counts nothing when the browser did not open, and offers the address", async () => {
@@ -97,7 +101,7 @@ describe("the Star dialog", () => {
 });
 
 describe("the Star toast", () => {
-  it("has a title, three answers and no claim on the focus", async () => {
+  it("has a title, two answers and no claim on the focus", async () => {
     const { call, store, t, user } = await mount(
       demoBackend({ onboarding: { starMoments: ["shared"] } }),
     );
@@ -110,8 +114,8 @@ describe("the Star toast", () => {
     expect(shown).toHaveTextContent(zhCN["star.sharedBody"]);
     expect(document.activeElement).toBe(before);
     expect(within(shown).getByRole("button", { name: zhCN["star.later"] })).toBeVisible();
-    await user.click(within(shown).getByRole("button", { name: zhCN["star.never"] }));
-    expect(call).toHaveBeenCalledWith("star_never");
+    expect(within(shown).queryByRole("button", { name: "不再提示" })).toBeNull();
+    expect(within(shown).getByRole("button", { name: zhCN["star.goShort"] })).toBeVisible();
 
     act(() => {
       starToast(store, t, "firstSuccess");

@@ -43,17 +43,6 @@ export async function openRepo(store: AppStore, t: Translate): Promise<boolean> 
   return true;
 }
 
-/** 不再提示: said once, with where the Star still is. */
-export async function starNever(store: AppStore, t: Translate): Promise<void> {
-  try {
-    await store.backend.call("star_never");
-    toast(t("star.neverSaid"), "info");
-  } catch {
-    // Nothing recorded: the caps still hold, and the next prompt is days away.
-  }
-  void store.loadOnboarding(MANIFEST_ENTRIES);
-}
-
 /** The toast of 第一次成功使用 or 分享战报后: 20 s, held while pointed at, never taking the focus.
  *  ✕ and 以后再说 only close it (it counted as asked when it showed). Returns its id. */
 export function starToast(store: AppStore, t: Translate, moment: StarMoment): number {
@@ -71,7 +60,6 @@ export function starToast(store: AppStore, t: Translate, moment: StarMoment): nu
         onClick: () => void openRepo(store, t),
       },
       { label: t("star.later"), variant: "ghost", onClick: () => undefined },
-      { label: t("star.never"), variant: "quiet", onClick: () => void starNever(store, t) },
     ],
   });
 }
@@ -135,16 +123,6 @@ export function StarDialog({
             className="h-7 rounded-6 px-2.5 text-[12px] text-fg-muted hover:text-fg hover-wash"
           >
             {t("star.later")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              void starNever(store, t);
-            }}
-            className="h-7 rounded-6 px-2.5 text-[12px] text-fg-muted hover:text-fg hover-wash"
-          >
-            {t("star.never")}
           </button>
         </div>
         <p className="mt-3.5 w-full border-t border-border pt-3 text-[11.5px] leading-[17px] text-fg-subtle">

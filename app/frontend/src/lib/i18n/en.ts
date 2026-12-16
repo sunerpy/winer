@@ -1984,7 +1984,6 @@ export const en: Record<MessageKey, string> = {
   "star.go": "Star it on GitHub",
   "star.goShort": "Star on GitHub",
   "star.later": "Not now",
-  "star.never": "Don't ask again",
   "star.foot":
     "Opens github.com/sunerpy/winer in your browser; a Star needs a GitHub login. Not starring changes nothing in winer.",
   "star.firstTitle": "Your first game is done",
@@ -1993,7 +1992,6 @@ export const en: Record<MessageKey, string> = {
   "star.sharedBody":
     "Like how it looks? Give winer a Star too: open-source projects are found by their Stars.",
   "star.opened": "GitHub is open in your browser. Thank you for the support",
-  "star.neverSaid": "No more Star prompts. To support winer later, Settings › About has it.",
   "star.failed": "The browser did not open. The address is github.com/sunerpy/winer",
   "star.copyLink": "Copy link",
   "star.copied": "Link copied",
