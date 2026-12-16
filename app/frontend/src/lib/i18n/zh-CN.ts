@@ -1898,7 +1898,7 @@ export const zhCN = {
   "settings.supportHint": "winer 开源免费。喜欢的话，在 GitHub 点个 Star，能让更多玩家找到它。",
   "settings.supportThanks": "winer 开源免费。你已经打开过 GitHub 页面，谢谢支持。",
   "settings.supportStar": "GitHub Star",
-  // The GitHub Star invitation: two prompts at most, five days apart (crates/core/src/onboarding.rs).
+  // The GitHub Star invitation: two prompts at most in a version, fourteen days apart (crates/core/src/onboarding.rs).
   "star.dialogTitle": "winer 用得还顺手吗？",
   "star.dialogSub": "这 {days} 天里，winer 陪你打了 {games} 局",
   "star.dialogBody":

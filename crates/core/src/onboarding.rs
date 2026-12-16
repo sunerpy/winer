@@ -26,11 +26,13 @@ use crate::settings::write_atomic;
 /// Versions one introduction lists at most when versions were skipped; older ones are left to the
 /// release page.
 pub const MAX_WHATS_NEW_VERSIONS: usize = 3;
-/// Star prompts in all, whichever moments come first.
+/// Star prompts in one version of winer, whichever moments come first: an upgrade starts the
+/// count over (the owner's choice, 2026-12-16), each moment once more.
 pub const STAR_PROMPTS: usize = 2;
 const DAY_MS: i64 = 86_400_000;
-/// The least time between two Star prompts. One that comes sooner is not shown and not used up.
-pub const STAR_GAP_MS: i64 = 5 * DAY_MS;
+/// The least time between two Star prompts, across versions too (the owner's choice, 2026-12-16).
+/// One that comes sooner is not shown and not used up.
+pub const STAR_GAP_MS: i64 = 14 * DAY_MS;
 /// 用了一段时间: days winer was connected to the client, and games it watched to their end.
 pub const LONG_USE_DAYS: u32 = 7;
 pub const LONG_USE_GAMES: u32 = 20;
@@ -60,19 +62,22 @@ pub enum StarMoment {
     Shared,
 }
 
-/// One Star prompt shown, with when (epoch milliseconds).
+/// One Star prompt shown, with when (epoch milliseconds) and by which version of winer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StarAsk {
     pub moment: StarMoment,
     pub at: i64,
+    /// The version that asked; none in a test build's record, which counts as an earlier version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StarRecord {
     /// Every prompt shown, the oldest first. There is no 不再提示 (the owner's choice, 2026-12-16):
-    /// the caps (`STAR_PROMPTS`, `STAR_GAP_MS`, a moment once) end the asking. A test build's
+    /// the caps (`STAR_PROMPTS` and a moment once in each version, `STAR_GAP_MS`) end the asking. A test build's
     /// `never` in an older file is ignored.
     pub asked: Vec<StarAsk>,
     /// 前往 GitHub Star was clicked and the browser opened, in a prompt or in 设置 › 关于. winer
@@ -150,9 +155,9 @@ pub struct OnboardingView {
 pub enum StarBlock {
     /// The Star was opened.
     Stopped,
-    /// `STAR_PROMPTS` shown already.
+    /// `STAR_PROMPTS` shown already in this version.
     Full,
-    /// This moment had its prompt.
+    /// This moment had its prompt in this version.
     Asked,
     /// Within `STAR_GAP_MS` of the last prompt: not used up, it may come again.
     TooSoon,
@@ -257,15 +262,22 @@ pub fn star_check(
     moment: StarMoment,
     now: i64,
     first_game_this_run: bool,
+    running: &str,
 ) -> Result<(), StarBlock> {
     let star = &record.star;
     if star.opened {
         return Err(StarBlock::Stopped);
     }
-    if star.asked.len() >= STAR_PROMPTS {
+    // The count and the moments are this version's; the gap is every version's.
+    let this_version = || {
+        star.asked
+            .iter()
+            .filter(|ask| ask.version.as_deref() == Some(running))
+    };
+    if this_version().count() >= STAR_PROMPTS {
         return Err(StarBlock::Full);
     }
-    if star.asked.iter().any(|ask| ask.moment == moment) {
+    if this_version().any(|ask| ask.moment == moment) {
         return Err(StarBlock::Asked);
     }
     if star
@@ -449,7 +461,7 @@ impl OnboardingStore {
                 StarMoment::Shared,
             ]
             .into_iter()
-            .filter(|moment| star_check(record, *moment, now, first_game).is_ok())
+            .filter(|moment| star_check(record, *moment, now, first_game, running).is_ok())
             .collect();
             let view = OnboardingView {
                 whats_new,
@@ -527,12 +539,16 @@ impl OnboardingStore {
 
     /// A Star prompt for `moment` is about to show at `now`: allowed, it is recorded as shown
     /// (whatever the user answers), and `true` returned.
-    pub fn ask_star(&self, moment: StarMoment, now: i64) -> bool {
+    pub fn ask_star(&self, moment: StarMoment, now: i64, running: &str) -> bool {
         let first_game = self.first_game_this_run.load(AtomicOrdering::Relaxed);
         self.change(|record| {
-            let allowed = star_check(record, moment, now, first_game).is_ok();
+            let allowed = star_check(record, moment, now, first_game, running).is_ok();
             if allowed {
-                record.star.asked.push(StarAsk { moment, at: now });
+                record.star.asked.push(StarAsk {
+                    moment,
+                    at: now,
+                    version: Some(running.to_owned()),
+                });
             }
             (allowed, allowed)
         })
@@ -726,40 +742,86 @@ mod tests {
             ..Onboarding::default()
         };
         assert_eq!(
-            star_check(&fresh, StarMoment::FirstSuccess, NOW, true),
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, true, "0.0.28"),
             Ok(())
         );
         assert_eq!(
-            star_check(&fresh, StarMoment::FirstSuccess, NOW, false),
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, false, "0.0.28"),
             Err(StarBlock::NotYet),
             "the first game ended in another run"
         );
         assert_eq!(
-            star_check(&used(1, 1), StarMoment::FirstSuccess, NOW, true),
+            star_check(&used(1, 1), StarMoment::FirstSuccess, NOW, true, "0.0.28"),
             Err(StarBlock::NotYet),
             "an upgrade has no first success"
         );
         assert_eq!(
-            star_check(&used(7, 20), StarMoment::LongUse, NOW, false),
+            star_check(&used(7, 20), StarMoment::LongUse, NOW, false, "0.0.28"),
             Ok(())
         );
         assert_eq!(
-            star_check(&used(6, 40), StarMoment::LongUse, NOW, false),
+            star_check(&used(6, 40), StarMoment::LongUse, NOW, false, "0.0.28"),
             Err(StarBlock::NotYet)
         );
         assert_eq!(
-            star_check(&used(9, 19), StarMoment::LongUse, NOW, false),
+            star_check(&used(9, 19), StarMoment::LongUse, NOW, false, "0.0.28"),
             Err(StarBlock::NotYet)
         );
         assert_eq!(
-            star_check(&used(1, 0), StarMoment::Shared, NOW, false),
+            star_check(&used(1, 0), StarMoment::Shared, NOW, false, "0.0.28"),
             Ok(())
         );
         assert_eq!(
-            star_check(&used(0, 0), StarMoment::Shared, NOW, false),
+            star_check(&used(0, 0), StarMoment::Shared, NOW, false, "0.0.28"),
             Err(StarBlock::NeverConnected),
             "installed and never connected: never asked"
         );
+    }
+
+    #[test]
+    fn an_upgrade_starts_the_count_over_and_the_gap_holds_across_versions() {
+        let mut record = used(10, 30);
+        let ask = |moment, at, version: &str| StarAsk {
+            moment,
+            at,
+            version: Some(version.to_owned()),
+        };
+        record.star.asked = vec![
+            ask(StarMoment::Shared, NOW - 40 * DAY_MS, "0.0.28"),
+            ask(StarMoment::LongUse, NOW - 20 * DAY_MS, "0.0.28"),
+        ];
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, NOW, false, "0.0.28"),
+            Err(StarBlock::Full),
+            "two in one version"
+        );
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, NOW, false, "0.0.29"),
+            Ok(()),
+            "a new version asks again, each moment once more"
+        );
+        assert_eq!(
+            star_check(
+                &record,
+                StarMoment::LongUse,
+                NOW - 7 * DAY_MS,
+                false,
+                "0.0.29"
+            ),
+            Err(StarBlock::TooSoon),
+            "fourteen days from the last prompt, whichever version asked"
+        );
+        // A prompt of a test build, which kept no version, is an earlier version's.
+        record.star.asked = vec![StarAsk {
+            moment: StarMoment::Shared,
+            at: NOW - 30 * DAY_MS,
+            version: None,
+        }];
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, NOW, false, "0.0.28"),
+            Ok(())
+        );
+        assert_eq!(STAR_GAP_MS, 14 * DAY_MS);
     }
 
     #[test]
@@ -768,48 +830,59 @@ mod tests {
         record.star.asked.push(StarAsk {
             moment: StarMoment::Shared,
             at: NOW - 30 * DAY_MS,
+            version: Some("0.0.28".into()),
         });
         assert_eq!(
-            star_check(&record, StarMoment::Shared, NOW, false),
+            star_check(&record, StarMoment::Shared, NOW, false, "0.0.28"),
             Err(StarBlock::Asked)
         );
-        assert_eq!(star_check(&record, StarMoment::LongUse, NOW, false), Ok(()));
+        assert_eq!(
+            star_check(&record, StarMoment::LongUse, NOW, false, "0.0.28"),
+            Ok(())
+        );
         record.star.asked.push(StarAsk {
             moment: StarMoment::LongUse,
             at: NOW - 10 * DAY_MS,
+            version: Some("0.0.28".into()),
         });
         let fresh = Onboarding {
             install: Install::Fresh,
             ..record.clone()
         };
         assert_eq!(
-            star_check(&fresh, StarMoment::FirstSuccess, NOW, true),
+            star_check(&fresh, StarMoment::FirstSuccess, NOW, true, "0.0.28"),
             Err(StarBlock::Full),
             "the third moment comes too late"
         );
     }
 
     #[test]
-    fn two_prompts_are_five_days_apart_and_one_too_soon_is_not_used_up() {
+    fn two_prompts_are_fourteen_days_apart_and_one_too_soon_is_not_used_up() {
         let store_dir = tempfile::tempdir().unwrap();
         let store = OnboardingStore::open(store_dir.path().join("onboarding.json"), false);
         store.record_day(NOW);
-        assert!(store.ask_star(StarMoment::Shared, NOW));
+        assert!(store.ask_star(StarMoment::Shared, NOW, "0.0.28"));
         let mut record = store.get();
         record.days = 7;
         record.games = 20;
         assert_eq!(
-            star_check(&record, StarMoment::LongUse, NOW + STAR_GAP_MS - 1, false),
+            star_check(
+                &record,
+                StarMoment::LongUse,
+                NOW + STAR_GAP_MS - 1,
+                false,
+                "0.0.28"
+            ),
             Err(StarBlock::TooSoon)
         );
         *store.lock() = record;
-        assert!(!store.ask_star(StarMoment::LongUse, NOW + 2 * DAY_MS));
+        assert!(!store.ask_star(StarMoment::LongUse, NOW + 2 * DAY_MS, "0.0.28"));
         assert_eq!(
             store.get().star.asked.len(),
             1,
             "the early one is not recorded"
         );
-        assert!(store.ask_star(StarMoment::LongUse, NOW + STAR_GAP_MS));
+        assert!(store.ask_star(StarMoment::LongUse, NOW + STAR_GAP_MS, "0.0.28"));
         assert_eq!(store.get().star.asked.len(), 2);
     }
 
@@ -825,7 +898,7 @@ mod tests {
         assert!(view.star_moments.is_empty());
         let again = OnboardingStore::open(&path, false);
         assert_eq!(
-            star_check(&again.get(), StarMoment::Shared, NOW, false),
+            star_check(&again.get(), StarMoment::Shared, NOW, false, "0.0.28"),
             Err(StarBlock::Stopped)
         );
     }
@@ -843,32 +916,33 @@ mod tests {
         let store = OnboardingStore::open(&path, false);
         store.record_day(NOW);
         assert!(
-            store.ask_star(StarMoment::Shared, NOW),
+            store.ask_star(StarMoment::Shared, NOW, "0.0.28"),
             "never no longer stops"
         );
-        // 以后再说 on that one: one more at most, from another moment, five days on.
+        // 以后再说 on that one: one more at most in this version, from another moment, fourteen days on.
         let record = store.get();
         let later = NOW + STAR_GAP_MS;
         assert_eq!(
-            star_check(&record, StarMoment::Shared, later, false),
+            star_check(&record, StarMoment::Shared, later, false, "0.0.28"),
             Err(StarBlock::Asked),
             "a moment asks once"
         );
         assert_eq!(
-            star_check(&record, StarMoment::LongUse, NOW + 1, false),
+            star_check(&record, StarMoment::LongUse, NOW + 1, false, "0.0.28"),
             Err(StarBlock::TooSoon)
         );
         assert_eq!(
-            star_check(&record, StarMoment::LongUse, later, false),
+            star_check(&record, StarMoment::LongUse, later, false, "0.0.28"),
             Ok(())
         );
-        assert!(store.ask_star(StarMoment::LongUse, later));
+        assert!(store.ask_star(StarMoment::LongUse, later, "0.0.28"));
         assert_eq!(
             star_check(
                 &store.get(),
                 StarMoment::FirstSuccess,
                 later + STAR_GAP_MS,
-                true
+                true,
+                "0.0.28"
             ),
             Err(StarBlock::Full),
             "two in all"
@@ -1023,8 +1097,8 @@ mod tests {
             [StarMoment::Shared],
             "the next run has no first success"
         );
-        assert!(store.ask_star(StarMoment::FirstSuccess, NOW));
-        assert!(!store.ask_star(StarMoment::FirstSuccess, NOW + 6 * DAY_MS));
+        assert!(store.ask_star(StarMoment::FirstSuccess, NOW, "0.0.28"));
+        assert!(!store.ask_star(StarMoment::FirstSuccess, NOW + 6 * DAY_MS, "0.0.28"));
     }
 
     #[test]
@@ -1046,9 +1120,9 @@ mod tests {
         fs::create_dir(&path).unwrap();
         let store = OnboardingStore::open(&path, false);
         store.record_day(NOW);
-        assert!(store.ask_star(StarMoment::Shared, NOW));
+        assert!(store.ask_star(StarMoment::Shared, NOW, "0.0.28"));
         assert!(
-            !store.ask_star(StarMoment::Shared, NOW),
+            !store.ask_star(StarMoment::Shared, NOW, "0.0.28"),
             "this run remembers"
         );
     }
@@ -1093,10 +1167,12 @@ mod tests {
             StarAsk {
                 moment: StarMoment::FirstSuccess,
                 at: NOW,
+                version: Some("0.0.28".into()),
             },
             StarAsk {
                 moment: StarMoment::LongUse,
                 at: NOW,
+                version: Some("0.0.28".into()),
             },
         ];
         let text = serde_json::to_string_pretty(&record).unwrap();

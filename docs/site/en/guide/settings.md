@@ -184,7 +184,8 @@ from the network.
 browser; a Star needs a GitHub login. winer only opens the page: it does not know whether you
 starred it and does not check. After a while of use (7 days connected to the client and 20 games
 watched), or after your first game or a share card, winer may ask once whether you would star it:
-twice at most in all, at least 5 days apart, each moment once, never in the queue, champ select or a
+twice at most in each version, each moment once a version, at least 14 days apart (across versions
+too), never in the queue, champ select or a
 game. **Not now** only closes that one; once you press **Star it on GitHub**, it never asks again.
 
 **Storage** lists what winer keeps on your PC, how large each is and its limit: the history cache,

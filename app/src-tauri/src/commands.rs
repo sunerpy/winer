@@ -623,7 +623,7 @@ async fn dismiss_welcome<R: Runtime>(app: AppHandle<R>) -> Result<()> {
 #[tauri::command]
 async fn record_star_prompt<R: Runtime>(app: AppHandle<R>, moment: StarMoment) -> Result<bool> {
     let service = service(&app);
-    blocking(move || Ok(service.ask_star(moment))).await
+    blocking(move || Ok(service.ask_star(VERSION, moment))).await
 }
 
 /// The usage statistics' one-time notice showed: it is seen, however it was closed.

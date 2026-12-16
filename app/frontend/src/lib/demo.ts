@@ -1208,7 +1208,7 @@ export interface DemoOnboarding {
   welcome: boolean;
   days: number;
   games: number;
-  /** The Star moments the caps allow; a prompt shown takes them all (the five days' gap). */
+  /** The Star moments the caps allow; a prompt shown takes them all (the fourteen days' gap). */
   starMoments: StarMoment[];
   starOpened: boolean;
   /** The usage statistics' one-time notice is due (a build that sends, not yet told). */

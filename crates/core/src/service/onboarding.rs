@@ -70,10 +70,10 @@ impl Service {
         self.inner.onboarding.dismiss_welcome();
     }
 
-    /// A Star prompt for `moment` is about to show: whether the caps allow it, recorded as shown
-    /// when they do.
-    pub fn ask_star(&self, moment: StarMoment) -> bool {
-        self.inner.onboarding.ask_star(moment, now_ms())
+    /// A Star prompt for `moment` is about to show in app version `running`: whether the caps
+    /// allow it, recorded as shown when they do.
+    pub fn ask_star(&self, running: &str, moment: StarMoment) -> bool {
+        self.inner.onboarding.ask_star(moment, now_ms(), running)
     }
 
     /// The browser opened the repository's page.
@@ -155,10 +155,10 @@ mod tests {
         let view = service.onboarding("0.0.28", &manifests());
         assert!(!view.welcome, "the card goes after the first game");
         assert!(view.star_moments.contains(&StarMoment::FirstSuccess));
-        assert!(service.ask_star(StarMoment::FirstSuccess));
+        assert!(service.ask_star("0.0.28", StarMoment::FirstSuccess));
         assert!(
-            !service.ask_star(StarMoment::Shared),
-            "the next prompt waits five days"
+            !service.ask_star("0.0.28", StarMoment::Shared),
+            "the next prompt waits fourteen days"
         );
     }
 

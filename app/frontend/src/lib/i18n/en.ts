@@ -1976,7 +1976,7 @@ export const en: Record<MessageKey, string> = {
   "settings.supportThanks":
     "winer is free and open source. You have opened its GitHub page: thank you.",
   "settings.supportStar": "GitHub Star",
-  // The GitHub Star invitation: two prompts at most, five days apart (crates/core/src/onboarding.rs).
+  // The GitHub Star invitation: two prompts at most in a version, fourteen days apart (crates/core/src/onboarding.rs).
   "star.dialogTitle": "Is winer working well for you?",
   "star.dialogSub": "In these {days} days, winer was there for {games} of your games",
   "star.dialogBody":
