@@ -262,7 +262,7 @@ describe("App", () => {
     );
   });
 
-  it("opens a game on the player's own team, its side named, and switches to the other", async () => {
+  it("opens a game with the player's own team on the left, its side named, the other on the right", async () => {
     const seat = (puuid: string, isSelf = false): Seat => ({
       puuid,
       name: { gameName: puuid, tagLine: "1" },
@@ -295,13 +295,14 @@ describe("App", () => {
       phase: "InProgress",
       game,
     });
+    const navigate = vi.fn();
     const user = userEvent.setup();
     render(
       <StoreContext value={store}>
         <ShellContext
           value={{
             route: { page: "live" },
-            navigate: vi.fn(),
+            navigate,
             openSettings: vi.fn(),
             reveal: vi.fn(),
             openSearch: vi.fn(),
@@ -311,12 +312,15 @@ describe("App", () => {
         </ShellContext>
       </StoreContext>,
     );
-    const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
-    expect(within(teams).getByRole("radio", { name: "我方 · 红色方" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "查看 me#1 的战绩" })).toBeInTheDocument();
-    await user.click(within(teams).getByRole("radio", { name: "敌方 · 蓝色方" }));
-    expect(screen.getByRole("button", { name: "查看 blue-1#1 的战绩" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "查看 me#1 的战绩" })).toBeNull();
+    // Both teams side by side (jsdom measures no width: the board is taken as wide), the user's
+    // first though the client lists it second.
+    expect(screen.queryByRole("radiogroup", { name: zhCN["live.board"] })).toBeNull();
+    const [left, right] = screen.getAllByRole("region");
+    expect(left).toHaveAccessibleName("我方 · 红色方");
+    expect(right).toHaveAccessibleName("敌方 · 蓝色方");
+    expect(within(left!).getByRole("button", { name: "查看 me#1 的战绩" })).toBeInTheDocument();
+    await user.click(within(right!).getByRole("button", { name: "查看 blue-1#1 的战绩" }));
+    expect(navigate).toHaveBeenCalledWith({ page: "history", puuid: "blue-1" });
   });
 
   it("marks the callout as sent by itself only where its modes include this game", async () => {

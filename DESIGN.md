@@ -530,14 +530,40 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
   summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
   as a label or a tooltip; ranked wins and losses say they are the queue's.
-- **Team board.** Champ select and the running game show one team at a time in a Panel (对局分析),
-  the local player's team first; a Segmented switches to the other where both are known. One row
-  per player: champion, name, tier and party badges, rank, recent win rate, KDA and streak on the
-  left (a button that opens the player's history; a premade party's badge is led by its group's
-  colour), the latest games on the right as 64px tiles:
-  champion, K/D/A in mono, the mode's short name, tinted and underlined `win` / `loss` (a remake
-  neutral), the queue, result and age as the tooltip. Six tiles show, eight to twelve where the row
-  is wider (container queries). The local player's row carries the accent's inset edge.
+- **Team board.** Champ select and the running game show the teams in a Panel (对局分析). On a map
+  of two sides with both teams known, from 720px of board width (`pages/live/Teams.tsx`,
+  `SIDE_BY_SIDE`, measured: below it a card with the quick-phrase button wraps its champion line;
+  once narrower, back to two columns only from 732px, past the main view's 10px scroll bar, which
+  the taller two columns can bring and take away, so the board never flips between the two),
+  they sit side by side in two equal columns 12px apart, each under a 12px `fg-muted` heading with
+  its side's dot: the user's team left, the enemy right; a spectator's blue left, red right. The
+  columns share their rows (CSS subgrid), so the two seats on a row line up as a pair. Narrower,
+  and on maps without two sides, one team at a time, the local player's first, a Segmented
+  switching where both are known; with no enemy seat yet, the user's team alone with its heading
+  on the right.
+  Under the scope line, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
+  排列 where every seat of both teams has a lane (a row is then the lane matchup), else 按客户端里的
+  顺序 (champ select's cells, the game's list); after a change 按你调整后的顺序 with 恢复默认顺序 as
+  a link button. Each seat leads with a 20px-wide `GripVertical` handle (14px, `fg-subtle`,
+  `cursor-grab`), a button: held with the pointer, the seat follows it within its own column; from
+  the keyboard Space picks it up (`aria-pressed`), ↑ ↓ move it, Space puts it down and Esc puts it
+  back; Alt + ↑ ↓ moves it at once. The seat being moved is `raised` with a 2px `accent-text` ring;
+  an `aria-live` line says where it went. The order is held in memory for that game id only (not
+  saved): a page switch keeps it, a phase outside a game or another game id drops it. A quick
+  phrase keeps the seat's place in the client's list.
+  A row (one team at a time) per player: champion, name, tier and party badges, rank, recent win
+  rate, KDA and streak on the left (a button that opens the player's history; a premade party's
+  badge is led by its group's colour), the latest games on the right as 64px tiles: champion, K/D/A
+  in mono, the mode's short name, tinted and underlined `win` / `loss` (a remake neutral), the
+  queue, result and age as the tooltip. Six tiles show, eight to twelve where the row is wider
+  (container queries). Side by side, each seat is a card (`SeatCard`, radius 10, 6px padding): the
+  handle, a 36px champion, then the name with its badges and the tier (wrapping under the name where
+  they do not fit beside it), the rank and form line and the champion's games and mastery; under
+  them a 22px line of recent games as chips (an 18px champion and K/D/A in 10.5px mono on the
+  result's tint and 2px underline, the mode in the tooltip), as many as fit (five at the default width with the sidebar open, three at 720px), the quip in the history button's tooltip. A hidden player (ranked champ select's
+  enemies) shows the champion picked, 隐藏的玩家 and the lane as a neutral Badge where champ select
+  gives one, no history and no games. The local player's row or card carries the accent's inset
+  edge; the quick-phrase button stays on the user's team.
 - **Lobby.** While the client shows the lobby, the live page lists the party as the team board's
   rows: profile icon, name, 你 / 房主 badges and the lanes asked for, rank and recent form, the
   form score in mono, and the latest games as tiles on the right. A row opens the member's history.

@@ -33,9 +33,32 @@ One row per player:
   player's newest 50 games one at a time, many at once, and tiers can come half a minute to a minute later (an estimate); when a
   few games do not come, the default callout says how many it rests on.
 
-Choose a name to open that player's history. When both teams are known, a switch at the top right
-moves between them.
+Choose a name to open that player's history.
 
+- **Side by side**: on maps with a blue and a red side (Summoner's Rift, Howling Abyss), once both
+  teams are known your team is on the left and the enemy on the right, the two players on a row set
+  against each other; a spectator gets the blue side on the left and the red on the right. Side by
+  side, each player is a card: champion, name, party and note tags, tier and title, rank, recent win
+  rate, KDA and streak, then the champion's games and mastery, then a line of the latest games (as
+  many as fit, 3 at least); the tier's quip moves to the tooltip. Where the board is
+  narrower than 720 pixels (the narrowest window with the sidebar open, say), it goes back to one
+  team at a time, with the switch at the top right. Arena and other modes without sides also show
+  one team at a time.
+- **Default order**: when every player on both teams has a lane (as ranked champ select and the game
+  usually give), each team runs top, jungle, mid, bottom, support, so each row is a lane matchup; if
+  anyone has none, both teams keep the client's order (the seats in champ select, the client's list in
+  the game). The line under the board's title says which order it is.
+- **Reordering**: drag a card by the handle at its left to move it within its team, or use the
+  keyboard: Tab to the handle, Space to pick it up, the up and down arrows to move it, Space again to
+  put it down, Esc to cancel; Alt with the up and down arrows moves it at once. The order holds for
+  this game only: it is still there after another page; your team's order from champ select
+  carries into the game while the client gives both the same game id (a custom game's champ select
+  may give none, and the game then starts from the default); the next game starts from the default. Once changed, **Restore default
+  order** under the board's title puts it back. A quick phrase still calls a teammate by their seat
+  in the client ("2L"), however the board has them.
+- **Enemies in ranked champ select**: the client hides them, so the right column shows only what is
+  known: the champion picked, the lane where there is one and "Hidden player", with no history to
+  open; winer does not try to tell who they are. Until any enemy shows, only your team is listed.
 - **Sides**: on maps with a blue and a red side (Summoner's Rift, Howling Abyss), the heading says
   which one your team is on, and the callout's first line carries `[Blue side]` or `[Red side]`.
   Arena has no sides.

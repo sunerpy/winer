@@ -201,6 +201,23 @@ export const en: Record<MessageKey, string> = {
   "live.board": "Game analysis",
   "live.boardHint":
     "Each player's recent form on the left and latest games on the right; a player opens their history.",
+  "live.boardPairHint":
+    "Both teams side by side, the two players on a row set against each other; a player opens their history.",
+  "live.order.lanes":
+    "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support and each row is a lane matchup.",
+  "live.order.client": "In the client's order; lane order needs every player's lane on both teams.",
+  "live.order.hand": "In the order you set, for this game only.",
+  "live.order.drag": "Drag a seat by its handle to move it, for this game only.",
+  "live.order.reset": "Restore default order",
+  "live.order.handle": "Move {name}",
+  "live.order.handleTip": "Drag to reorder",
+  "live.order.keys":
+    "Space picks the seat up or puts it down, the up and down arrows move it, Esc puts it back; Alt with the up and down arrows moves it at once.",
+  "live.order.grabbed": "Picked up {name}, place {n} of {total}",
+  "live.order.moved": "{name} moved to place {n} of {total}",
+  "live.order.dropped": "{name} put down at place {n}",
+  "live.order.cancelled": "Cancelled; {name} is back at place {n}",
+  "live.order.restored": "Default order restored",
   "live.recentGames": "Recent games",
   "live.noGames": "No recent games",
   "live.openHistory": "Open {name}'s history",

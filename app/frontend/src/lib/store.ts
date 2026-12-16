@@ -11,6 +11,7 @@ import type {
   Notice,
   OnboardingView,
   Patch,
+  Phase,
   PluginStatus,
   QueueInfo,
   Settings,
@@ -101,6 +102,23 @@ export interface NoticeEntry extends Notice {
   id: number;
 }
 
+/** Live: the order the user put the team board's teams in by hand, for game `gameId` only: each
+ *  team's seats by key, by the team's name (`pages/live/seatOrder.ts`). */
+export interface SeatOrder {
+  gameId: number;
+  teams: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The phases outside a game and its champ select: the board's order by hand goes with them, so a
+ *  next game whose champ select gives no id (a custom game's can be 0) starts from the default. */
+const NO_GAME: readonly Phase[] = [
+  "None",
+  "Lobby",
+  "Matchmaking",
+  "ReadyCheck",
+  "CheckedIntoTournament",
+];
+
 export class AppStore {
   readonly live = new Observable<Snapshot>(EMPTY_SNAPSHOT);
   readonly settings = new Observable<Settings | null>(null);
@@ -123,6 +141,8 @@ export class AppStore {
   readonly history = new HistoryCache();
   /** The onboarding record (新功能介绍, 开始使用, the Star invitation); `null` until read. */
   readonly onboarding = new Observable<OnboardingView | null>(null);
+  /** Live: the team board's order by hand, in memory only, across page switches in one game. */
+  readonly seatOrder = new Observable<SeatOrder | null>(null);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
@@ -230,6 +250,7 @@ export class AppStore {
   #setLive(snapshot: Snapshot): void {
     const before = this.live.get().connection.status;
     this.history.scope(snapshot.me?.puuid ?? null);
+    if (NO_GAME.includes(snapshot.phase)) this.seatOrder.set(null);
     this.live.set(snapshot);
     if (this.#started && snapshot.connection.status !== before) void this.loadPlugin();
   }
