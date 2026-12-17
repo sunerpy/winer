@@ -22,18 +22,14 @@ import details028 from "./images/0.0.28/details.webp";
 import details028En from "./images/0.0.28/details.en.webp";
 import findability028 from "./images/0.0.28/findability.webp";
 import findability028En from "./images/0.0.28/findability.en.webp";
+import marks028 from "./images/0.0.28/marks.webp";
+import marks028En from "./images/0.0.28/marks.en.webp";
 import pills028 from "./images/0.0.28/pills.webp";
 import pills028En from "./images/0.0.28/pills.en.webp";
 import postGame028 from "./images/0.0.28/post-game.webp";
 import postGame028En from "./images/0.0.28/post-game.en.webp";
-
-// Not captured yet (`images/SHOTS.md`): a static import of a missing file stops the dev server and
-// every test that loads this module, where `new URL` only leaves the picture blank. Import them
-// like the others once the files are in the folder.
-const marks028 = new URL("./images/0.0.28/marks.webp", import.meta.url).href;
-const marks028En = new URL("./images/0.0.28/marks.en.webp", import.meta.url).href;
-const sideBySide028 = new URL("./images/0.0.28/side-by-side.webp", import.meta.url).href;
-const sideBySide028En = new URL("./images/0.0.28/side-by-side.en.webp", import.meta.url).href;
+import sideBySide028 from "./images/0.0.28/side-by-side.webp";
+import sideBySide028En from "./images/0.0.28/side-by-side.en.webp";
 
 /** Where 去看看 goes: a page or a settings section, and the element to light up there
  *  (`data-spot`). `path` names it in the window's own words, joined with ›. */
