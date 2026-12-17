@@ -234,6 +234,13 @@ fn newer(a: &str, than: &str) -> bool {
     compare_versions(a, than) == Some(Ordering::Greater)
 }
 
+/// Whether two versions are one, for the Star's and the WeChat card's once-a-version caps: by
+/// their numbers, so a test build (`0.0.28-qa.1`) is the version it builds; by their text when
+/// either does not parse.
+fn same_version(a: &str, b: &str) -> bool {
+    a == b || compare_versions(a, b) == Some(Ordering::Equal)
+}
+
 /// What the automatic introduction shows for `running`, the record having seen `seen` last:
 /// every bundled version with highlights after `seen` and up to `running`, newest first, at most
 /// `MAX_WHATS_NEW_VERSIONS`. Without a `seen` version (the first upgrade to a winer with this
@@ -314,11 +321,14 @@ pub fn star_check(
     if star.opened {
         return Err(StarBlock::Stopped);
     }
-    // The count and the moments are this version's; the gap is every version's.
+    // The count and the moments are this version's, its test builds' included; the gap is every
+    // version's.
     let this_version = || {
-        star.asked
-            .iter()
-            .filter(|ask| ask.version.as_deref() == Some(running))
+        star.asked.iter().filter(|ask| {
+            ask.version
+                .as_deref()
+                .is_some_and(|version| same_version(version, running))
+        })
     };
     if this_version().count() >= STAR_PROMPTS {
         return Err(StarBlock::Full);
@@ -369,9 +379,11 @@ pub fn wechat_check(record: &Onboarding, running: &str, now: i64) -> Result<(), 
     if wechat.followed {
         return Err(WechatBlock::Followed);
     }
-    if wechat.asked.iter().any(|ask| {
-        ask.version == running || compare_versions(&ask.version, running) == Some(Ordering::Equal)
-    }) {
+    if wechat
+        .asked
+        .iter()
+        .any(|ask| same_version(&ask.version, running))
+    {
         return Err(WechatBlock::Shown);
     }
     if wechat
@@ -1313,8 +1325,24 @@ mod tests {
             ),
             Err(StarBlock::Full)
         );
+        // A test build of it is the same version, as for the WeChat card.
+        assert_eq!(
+            star_check(
+                &record,
+                StarMoment::Shared,
+                at + 100 * DAY_MS,
+                false,
+                "0.0.31-qa.1"
+            ),
+            Err(StarBlock::Full)
+        );
         assert!(!store.ask_star(StarMoment::Shared, at, "0.0.31"));
-        assert!(store.ask_star(StarMoment::Shared, at, "0.0.32"));
+        assert!(store.ask_star(StarMoment::Shared, at, "0.0.32-qa.1"));
+        assert_eq!(
+            star_check(&store.get(), StarMoment::Shared, at, false, "0.0.32"),
+            Err(StarBlock::Asked),
+            "the release asks no moment its test build asked"
+        );
         assert_eq!(store.get().star.asked.len(), STAR_ASKS_KEPT);
     }
 
