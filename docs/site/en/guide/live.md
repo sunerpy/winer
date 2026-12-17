@@ -168,8 +168,8 @@ How the window behaves:
   was.
 - It never takes the focus: as it shows, the keyboard stays where it was (the client's chat, say).
   Once you click it, it has the focus, and `Esc` closes it too.
-- It goes by itself after its time; it waits while the pointer is over it, and stays 5 seconds at
-  least once the pointer leaves. After **Copy image** it goes within 5 seconds of the pointer
+- It goes by itself after its time; it waits while the pointer is over it or while it is being moved, and
+  stays 5 seconds at least once the pointer leaves. After **Copy image** it goes within 5 seconds of the pointer
   leaving. After **To WeChat** or **To QQ** it goes at once when the app's window came to the
   front; where it could not (the app in the tray with no window, say), it says where to paste
   ("Copied: open WeChat, then press Ctrl+V") and goes within 5 seconds of the pointer leaving too.

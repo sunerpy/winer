@@ -95,6 +95,9 @@ function useStay(ms: number, done: () => void) {
   const since = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const over = useRef(false);
+  // Pressed on its title row to be moved: the system's move loop takes the pointer, and the page
+  // may hear it leave though it is still on the window. Held until the page hears it again.
+  const moving = useRef(false);
   const finish = useRef(done);
   useEffect(() => {
     finish.current = done;
@@ -126,15 +129,29 @@ function useStay(ms: number, done: () => void) {
   }, [ms, run, stop]);
   return useMemo(
     () => ({
-      hold: () => {
-        over.current = true;
-        left.current = remaining();
-        stop();
-      },
       release: () => {
+        if (moving.current) return;
         over.current = false;
         left.current = Math.max(remaining(), AFTER_LEAVE_MS);
         run();
+      },
+      /** The title row pressed to move the window: held through the move. */
+      moving: () => {
+        moving.current = true;
+        if (!over.current) {
+          over.current = true;
+          left.current = remaining();
+          stop();
+        }
+      },
+      /** The pointer over the page: held while it is there, and a move it was in is over. */
+      over: () => {
+        moving.current = false;
+        if (!over.current) {
+          over.current = true;
+          left.current = remaining();
+          stop();
+        }
       },
       shorten: (to: number) => {
         left.current = Math.min(remaining(), to);
@@ -185,11 +202,17 @@ function Report({ report }: { report: PostGameView }) {
   const stay = useStay(settings.general.postGame.hideAfter * 1000, close);
   // The title row moves the window. Tauri's drag script starts the move on a mouse press anywhere
   // in it (`data-tauri-drag-region="deep"`) but on ✕, a button; it listens to the mouse only, so a
-  // touch or a pen starts it here, ✕ again left out. The shell keeps the window where it is put.
+  // touch or a pen starts it here, ✕ again left out. The shell keeps the window where it is put,
+  // and the timer holds through the move.
   const controls = useMemo(createWindowControls, []);
-  const dragByTouch = (event: PointerEvent) => {
-    if (event.pointerType === "mouse") return;
+  const pressTitle = (event: PointerEvent) => {
     if (event.target instanceof Element && event.target.closest("button")) return;
+    if (event.pointerType === "mouse") {
+      // Tauri's drag script moves it on this press of the main button.
+      if (event.button === 0) stay.moving();
+      return;
+    }
+    stay.moving();
     void controls?.startDragging().catch(() => undefined);
   };
   useEffect(() => {
@@ -303,13 +326,14 @@ function Report({ report }: { report: PostGameView }) {
   return (
     <div
       ref={root}
-      onPointerEnter={stay.hold}
+      onPointerEnter={stay.over}
+      onPointerMove={stay.over}
       onPointerLeave={stay.release}
       className="flex flex-col border border-border-strong bg-surface select-none"
     >
       <header
         data-tauri-drag-region="deep"
-        onPointerDown={dragByTouch}
+        onPointerDown={pressTitle}
         className="flex h-7 shrink-0 items-center gap-2 pr-1 pl-3"
       >
         <Logo size={16} />

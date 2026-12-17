@@ -522,8 +522,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   came of it (`ok-text`, `danger`, or `fg-muted` for an app to open by hand). The card is the share
   dialog's own (`useShareImage`), drawn as the report opens. The window never takes the focus as it
   shows and nothing in it autofocuses; a click gives it the keyboard, and Esc closes it then. It
-  stays 自动收起's seconds (15 by default), held while the pointer is over it and 5 seconds at least
-  once the pointer leaves. An image copied cuts what is left to 3 seconds, so it goes within 5
+  stays 自动收起's seconds (15 by default), held while the pointer is over it or its title row is moving it, and 5
+  seconds at least once the pointer leaves. An image copied cuts what is left to 3 seconds, so it goes within 5
   seconds of the pointer leaving; it goes at once after 发到微信 or 发到 QQ when the app's window came
   to the front (otherwise it says where to paste and goes as after a copy), after 更多, and with the
   match found, champ select or a game, in which it never shows.

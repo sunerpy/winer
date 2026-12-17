@@ -441,6 +441,78 @@ describe("the post-game report's window", () => {
     expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]);
   });
 
+  it("is held through a drag by its title row, whatever leave the move loop brings", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { main, asked } = await openReport();
+    const [line] = await rows(main);
+    await waitFor(() => expect(asked("post_game_drawn")).toHaveLength(1));
+    const title = within(main).getByRole("heading", { name: zhCN["postGameReport.title"] });
+    act(() => {
+      vi.advanceTimersByTime(13_000);
+    });
+    // Pressed to move it: the system's move loop takes the pointer, and the page may hear it
+    // leave though it never did.
+    fireEvent.pointerEnter(title);
+    fireEvent.pointerDown(title, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerLeave(title);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(asked("close_post_game"), "not gone while it is being moved").toHaveLength(0);
+    // Dropped where the user wants it: the pointer moves over it again, then really leaves.
+    fireEvent.pointerMove(line as HTMLElement);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(asked("close_post_game"), "held while the pointer is over it").toHaveLength(0);
+    fireEvent.pointerLeave(line as HTMLElement);
+    act(() => {
+      vi.advanceTimersByTime(4_700);
+    });
+    expect(asked("close_post_game")).toHaveLength(0);
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]);
+  });
+
+  it("is not held by a press on ✕", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { main, asked } = await openReport();
+    await rows(main);
+    await waitFor(() => expect(asked("post_game_drawn")).toHaveLength(1));
+    const close = within(main).getByRole("button", { name: zhCN["common.close"] });
+    act(() => {
+      vi.advanceTimersByTime(13_000);
+    });
+    // A press on ✕ starts no move: the leave after it counts.
+    fireEvent.pointerEnter(close);
+    fireEvent.pointerDown(close, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerLeave(close);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]);
+  });
+
+  it("is not held by a press below the title row", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { main, asked } = await openReport();
+    await rows(main);
+    await waitFor(() => expect(asked("post_game_drawn")).toHaveLength(1));
+    const victory = within(main).getByText(zhCN["history.victory"]);
+    act(() => {
+      vi.advanceTimersByTime(13_000);
+    });
+    fireEvent.pointerEnter(victory);
+    fireEvent.pointerDown(victory, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerLeave(victory);
+    act(() => {
+      vi.advanceTimersByTime(5_500);
+    });
+    expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]);
+  });
+
   it("stays as long as 自动收起 says", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { main, asked } = await openReport({ hideAfter: 30 });
