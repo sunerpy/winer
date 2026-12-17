@@ -1,5 +1,5 @@
-// The one seam between the window and the core: every command, typed end to end, and the four
-// event channels. The Tauri implementation is the product; `demo.ts` is the browser preview.
+// The one seam between the window and the core: every command, typed end to end, and the event
+// channels. The Tauri implementation is the product; `demo.ts` is the browser preview.
 import { invoke } from "@tauri-apps/api/core";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
 import type {
@@ -53,6 +53,7 @@ import type {
   PlayerNote,
   PluginStatus,
   Position,
+  PostGameView,
   Presence,
   PresetKey,
   RewardsView,
@@ -256,6 +257,22 @@ export interface Commands {
   get_chat_apps: Command<undefined, ChatApp[]>;
   /** Brings a running chat app's window to the front; never starts a program. */
   focus_chat_app: Command<{ app: ChatApp }, ChatFocus>;
+  // 赛后战报 (the post-game report, app/src-tauri/src/postgame.rs): its own window's page, and its
+  // ways into the main window.
+  /** The report of the game just ended; `null` before one is read, and from the next match found,
+   *  champ select or game on. */
+  get_post_game: Command<undefined, PostGameView | null>;
+  /** The page drew game `gameId`'s report, `height` CSS pixels tall: the window goes to its place
+   *  and shows, without taking the keyboard. Nothing for another game than the window's. */
+  post_game_drawn: Command<{ gameId: number; height: number }, null>;
+  /** Its timer, ✕, Esc or a share: the window goes. */
+  close_post_game: Command<{ gameId: number }, null>;
+  /** 更多: the main window comes up and opens game `gameId`'s share dialog (`onOpenShare`); the
+   *  report goes. */
+  open_post_game_share: Command<{ gameId: number }, null>;
+  /** The report sent its card out: the main window counts it for the Star invitation
+   *  (`onShared`). */
+  note_shared: Command<undefined, null>;
   // The experimental WeGame source (对局 › WeGame 生涯数据).
   /** Brings up WeGame's own page in winer's login window; it hides once the login is confirmed. */
   wegame_login: Command<undefined, null>;
@@ -297,6 +314,10 @@ export interface Backend {
   onHotkey(handler: (status: HotkeyStatus) => void): () => void;
   /** The plugin's state once the shell has set it up for a client that connected. */
   onPlugin(handler: (status: PluginStatus) => void): () => void;
+  /** The main window's: the post-game report sent a card out (`note_shared`). */
+  onShared(handler: () => void): () => void;
+  /** The main window's: the post-game report's 更多 asks for game `gameId`'s share dialog. */
+  onOpenShare(handler: (request: { gameId: number }) => void): () => void;
 }
 
 /** `UnlistenFn` is typed `() => void` but implemented async; a failure can arrive either way, and
@@ -331,6 +352,8 @@ export const tauriBackend: Backend = {
   onUpdate: (handler) => subscribe<UpdateStatus>("winer://update", handler),
   onHotkey: (handler) => subscribe<HotkeyStatus>("winer://hotkey", handler),
   onPlugin: (handler) => subscribe<PluginStatus>("winer://plugin", handler),
+  onShared: (handler) => subscribe<null>("winer://shared", () => handler()),
+  onOpenShare: (handler) => subscribe<{ gameId: number }>("winer://open-share", handler),
 };
 
 function isIpcError(error: unknown): error is IpcError {

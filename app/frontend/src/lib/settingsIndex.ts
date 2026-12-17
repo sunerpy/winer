@@ -151,6 +151,27 @@ const SPECS = {
     shown: (settings) => settings.general.detailsHotkey !== null,
     when: (t) => t("search.whenSet", { parent: t("details.hotkey") }),
   },
+  // 对局 › 赛后战报 (below 对局详情, outside the connection check)
+  "general.postGame": {
+    label: "postGameReport.switch",
+    place: LIVE,
+    section: "postGameReport.title",
+    help: "postGameReport.switchHint",
+    synonyms: "search.syn.postGameReport",
+    kind: "switch",
+    value: on((settings) => settings.general.postGame.enabled),
+  },
+  "general.postGameHide": {
+    label: "postGameReport.hide",
+    place: LIVE,
+    section: "postGameReport.title",
+    help: "postGameReport.hideHint",
+    kind: "choice",
+    value: text((settings, t) => t("common.seconds", { n: settings.general.postGame.hideAfter })),
+    parent: "general.postGame",
+    shown: (settings) => settings.general.postGame.enabled,
+    when: whenOn("postGameReport.switch"),
+  },
   // 对局 › WeGame 生涯数据 (experimental)
   "experimental.wegame": {
     label: "wegame.title",

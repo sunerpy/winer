@@ -45,6 +45,7 @@ import {
 } from "./navigation";
 import { useNoticeToasts } from "./notices";
 import { useOnboardingPrompts } from "./Onboarding";
+import { noteShared } from "./prompts";
 import { SettingsSearch } from "./SettingsSearch";
 import { SETTING_SPOT_MS, type SpotlightOptions, spotlight } from "./spotlight";
 import { Sidebar } from "./Sidebar";
@@ -169,6 +170,7 @@ function PageView({ route }: { route: Route }): ReactNode {
           regions={route.regions}
           riotId={route.riotId}
           openMore={route.open === "more" ? (route.jump ?? 0) : undefined}
+          openShare={route.share}
         />
       );
     case "automation":
@@ -205,6 +207,20 @@ export function Shell() {
     setSettings(null);
     setRoute({ page: "history", puuid: historyRequest.puuid });
   }, [historyRequest]);
+
+  // 赛后战报, its own window: a card it sent out counts here, where the Star invitation is decided;
+  // its 更多 opens 分享这一局 on its game (the shell has raised this window). Each such ask is
+  // counted, so a history already open opens the dialog again.
+  const shareAsks = useRef(0);
+  useEffect(() => store.backend.onShared(() => noteShared()), [store]);
+  useEffect(
+    () =>
+      store.backend.onOpenShare(({ gameId }) => {
+        setSettings(null);
+        setRoute({ page: "history", gameId, share: ++shareAsks.current });
+      }),
+    [store],
+  );
 
   // Every page scrolls in the one <main>: each opens at its top, not where the last was left.
   useLayoutEffect(() => {

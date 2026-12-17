@@ -38,6 +38,7 @@ function quiet(): Settings {
   settings.general.hotkey = null;
   settings.general.augmentDetails = false;
   settings.general.autoUpdate = false;
+  settings.general.postGame.enabled = false;
   settings.builds.enabled = false;
   return settings;
 }
@@ -331,6 +332,23 @@ describe("what winer does on its own", () => {
     // Its row's switch turns it off.
     const toggled = alert?.toggle?.(settings, false);
     expect(toggled?.marks.alert).toBe(false);
+  });
+
+  it("lists 赛后战报 among what acts as a game ends, with the time it stays, switched from its row", () => {
+    const settings = quiet();
+    settings.general.postGame = { enabled: true, hideAfter: 30 };
+    const report = byKey(facts(settings), "general.postGame");
+    expect(report).toMatchObject({ id: "general.postGame", group: "match", on: true, block: null });
+    expect(report?.label).toBe("每局结束后弹出赛后战报");
+    expect(report?.meta).toBe("自动收起 30 秒");
+    expect(working(judge(facts(settings))).map((feature) => feature.key)).toEqual([
+      "general.postGame",
+    ]);
+    const off = report?.toggle?.(settings, false);
+    expect(off?.general.postGame).toEqual({ enabled: false, hideAfter: 30 });
+    expect(off?.general.detailsHotkey).toBe(settings.general.detailsHotkey);
+    // Off, it is not in effect.
+    expect(byKey(facts(quiet()), "general.postGame")?.on).toBe(false);
   });
 
   it("switches a feature off and back on from its row, leaving the rest", () => {

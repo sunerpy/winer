@@ -3,17 +3,15 @@
 // the list) with the text beside it. The cards are worked out in ./model and drawn in ./render;
 // none prints a #tag, a game id, a puuid or a note.
 import type { MatchSummary } from "@winer/shared";
-import { Copy, Download, Flame, MessageCircle, TriangleAlert, Type } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Copy, Download, MessageCircle, TriangleAlert, Type } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { type ChatApp, errorMessage } from "../../../lib/backend";
 import { cx } from "../../../lib/cx";
-import { FEATS } from "../../../lib/feats";
 import { useCached } from "../../../lib/historyCache";
 import { type MessageKey, useLanguage, useT } from "../../../lib/i18n";
-import { type AppStore, useCatalog, useLive, useSettings, useStore } from "../../../lib/store";
+import { useCatalog, useLive, useSettings, useStore } from "../../../lib/store";
 import { useAsync } from "../../../lib/useAsync";
-import { Logo } from "../../../shell/Logo";
 import { noteShared } from "../../../shell/prompts";
 import {
   Button,
@@ -27,7 +25,7 @@ import {
 } from "../../../ui";
 import { exportStem } from "../records";
 import { regionArgs, regionName } from "../regions";
-import { SCALE, WIDTH, readKit } from "./canvas";
+import { SCALE, WIDTH } from "./canvas";
 import {
   type ShareCard,
   boardAvailable,
@@ -37,8 +35,9 @@ import {
   pickedGames,
   recordCard,
 } from "./model";
-import { HEIGHT, type Rendered, heightOf, pickedHeight, renderCard } from "./render";
+import { HEIGHT, heightOf, pickedHeight } from "./render";
 import { shareText } from "./text";
+import { base64, useShareImage } from "./useShareImage";
 
 export type ShareKind = "match" | "board" | "record" | "picked";
 
@@ -74,61 +73,6 @@ export function ShareDialog(props: ShareDialogProps) {
   if (props.kind === null) return null;
   return <OpenShare {...props} kind={props.kind} />;
 }
-
-/** Every champion's base splash by champion: one answer lists every skin (2,635 on the client
- *  measured), so it is read once a session and kept. A failed read is asked again next time. */
-const splashes = new WeakMap<AppStore, Promise<Map<number, string>>>();
-
-function baseSplashes(store: AppStore): Promise<Map<number, string>> {
-  let read = splashes.get(store);
-  if (!read) {
-    read = store.backend.call("get_skins").then(
-      (skins) =>
-        new Map(
-          skins
-            .filter((skin) => skin.base && skin.splash)
-            .map((skin) => [skin.championId, skin.splash] as const),
-        ),
-      (error: unknown) => {
-        splashes.delete(store);
-        throw error;
-      },
-    );
-    splashes.set(store, read);
-  }
-  return read;
-}
-
-/** The glyphs the cards draw, rendered into the probe so the renderer reads Lucide's own paths. */
-const GLYPHS = [
-  ["flame", Flame] as const,
-  ...Object.entries(FEATS).flatMap(([feat, look]) =>
-    typeof look.icon === "number" ? [] : [[feat, look.icon] as const],
-  ),
-];
-
-/** The PNG as a data URL, `data:image/png;base64,…`. The preview shows it: the window's CSP lets
- *  images come from data: URLs, not from blob: ones. */
-function dataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === "string"
-        ? resolve(reader.result)
-        : reject(new Error("the image could not be read"));
-    reader.onerror = () => reject(reader.error ?? new Error("the image could not be read"));
-    reader.readAsDataURL(blob);
-  });
-}
-
-/** What save_export takes: the base64 after the data URL's comma. */
-async function base64(blob: Blob): Promise<string> {
-  return (await dataUrl(blob)).replace(/^data:[^,]*,/u, "");
-}
-
-type Drawn =
-  | { card: ShareCard; rendered: Rendered; url: string }
-  | { card: ShareCard; error: unknown };
 
 /** The picked games as their rows, or as the recent card over them. */
 type PickedView = "list" | "summary";
@@ -308,45 +252,10 @@ function OpenShare({
         ? pickedHeight(chosen.length)
         : HEIGHT.record;
 
-  const art = card?.art ?? null;
-  const skins = useAsync(() => baseSplashes(store), [store], art !== null);
-  const splash = art !== null ? (skins.data?.get(art) ?? null) : null;
-  const splashRead = art === null || skins.data !== undefined || skins.error !== undefined;
-
-  // Drawn whenever what the card says changes; the newest drawing is what the buttons hand over,
-  // while the preview keeps the last one finished.
-  const probe = useRef<HTMLDivElement>(null);
-  const pending = useRef<Promise<Blob> | null>(null);
-  const [drawn, setDrawn] = useState<Drawn | null>(null);
-  const [nonce, setNonce] = useState(0);
-  const accent = settings.appearance.accent;
-  useEffect(() => {
-    const element = probe.current;
-    if (!card || !splashRead || !element) {
-      pending.current = null;
-      return undefined;
-    }
-    let live = true;
-    const job = Promise.resolve().then(() => renderCard(card, readKit(element), splash));
-    const blob = job.then((rendered) => rendered.blob);
-    blob.catch(() => undefined);
-    pending.current = blob;
-    job
-      .then((rendered) => dataUrl(rendered.blob).then((url) => ({ rendered, url })))
-      .then(
-        ({ rendered, url }) => {
-          if (live) setDrawn({ card, rendered, url });
-        },
-        (error: unknown) => {
-          if (live) setDrawn({ card, error });
-        },
-      );
-    return () => {
-      live = false;
-    };
-  }, [card, splash, splashRead, accent, nonce]);
-  const image = drawn && "url" in drawn ? drawn : null;
-  const failed = drawn && drawn.card === card && "error" in drawn ? drawn.error : null;
+  // Drawn whenever what the card says changes; the buttons hand over the newest drawing, the
+  // preview keeps the last one finished.
+  const share = useShareImage(card);
+  const { image, failed, drawable } = share;
 
   // The preview fits the well, or its width with the well scrolling.
   const well = useRef<HTMLDivElement>(null);
@@ -366,51 +275,31 @@ function OpenShare({
     : Math.min(box.width / WIDTH, box.height / imageHeight);
 
   const ready = card !== null;
-  // The image buttons hand over a drawing, which starts once the splashes have answered (or
-  // failed to); one that failed is the well's to say and to draw again.
-  const drawable = ready && splashRead && !failed;
-  /** Hands the newest drawing to the clipboard; `copied` follows once the clipboard has it. */
-  const writeImage = (copied: () => void) => {
-    const blob = pending.current;
-    if (!drawable || !blob) return;
-    try {
-      // The promise itself goes to the clipboard inside the click, so a card still being drawn
-      // keeps the click's permission to write.
-      navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
-        copied,
-        // Refused because the drawing failed, or by the clipboard itself.
-        () =>
-          blob.then(
-            () => toast(t("share.imageRefused"), "danger"),
-            () => toast(t("share.failed"), "danger"),
-          ),
-      );
-    } catch {
-      toast(t("share.imageRefused"), "danger");
-    }
-  };
   // Each image that went out counts for the Star invitation's 分享战报后 (`shell/prompts.ts`); the
-  // text alone does not.
+  // text alone does not. Refused by the clipboard, or never drawn: each says which.
+  const refused = (outcome: "refused" | "failed") =>
+    toast(t(outcome === "refused" ? "share.imageRefused" : "share.failed"), "danger");
   const copyImage = () =>
-    writeImage(() => {
-      toast(t("share.imageCopied"), "ok");
-      noteShared();
+    void share.copy()?.then((outcome) => {
+      if (outcome !== "copied") refused(outcome);
+      else {
+        toast(t("share.imageCopied"), "ok");
+        noteShared();
+      }
     });
   // 复制并切到微信 / QQ: the image as 复制图片 copies it, then the app's window comes forward. winer
   // starts no program: an app without a window to show is the user's to open.
   const copyTo = (app: ChatApp) =>
-    writeImage(() => {
-      noteShared();
-      store.backend.call("focus_chat_app", { app }).then(
-        (focus) =>
-          focus === "focused"
-            ? toast(t("share.pasteInChat"), "ok")
-            : toast(t(CHAT[app].open), "info"),
-        () => toast(t(CHAT[app].open), "info"),
-      );
+    void share.copyTo(app)?.then(({ outcome, focus }) => {
+      if (outcome !== "copied") refused(outcome);
+      else {
+        noteShared();
+        if (focus === "focused") toast(t("share.pasteInChat"), "ok");
+        else toast(t(CHAT[app].open), "info");
+      }
     });
   const saveImage = async () => {
-    const blob = pending.current;
+    const blob = share.blob();
     if (!card || !drawable || !blob || saving) return;
     setSaving(true);
     try {
@@ -542,7 +431,7 @@ function OpenShare({
                   detail={errorMessage(failed ?? loadError)}
                   retryLabel={t("common.retry")}
                   onRetry={() => {
-                    if (failed) setNonce((value) => value + 1);
+                    if (failed) share.redraw();
                     else if (single) detail.reload();
                     else summary.reload();
                   }}
@@ -643,26 +532,7 @@ function OpenShare({
           </p>
         </aside>
       </div>
-      {/* The card's palette (Hextech with the user's accent, dark), and the glyphs and logo the
-          renderer reads from the app's own SVG instead of copies of their values. */}
-      <div
-        ref={probe}
-        hidden
-        aria-hidden
-        data-theme="hextech"
-        data-mode="dark"
-        data-accent={accent}
-      >
-        <span data-ink />
-        <span data-logo>
-          <Logo size={20} />
-        </span>
-        {GLYPHS.map(([name, Icon]) => (
-          <span key={name} data-glyph={name}>
-            <Icon />
-          </span>
-        ))}
-      </div>
+      {share.probe}
     </Dialog>
   );
 }

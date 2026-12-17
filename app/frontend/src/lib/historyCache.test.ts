@@ -155,6 +155,8 @@ describe("history cache", () => {
       onUpdate: () => () => undefined,
       onHotkey: () => () => undefined,
       onPlugin: () => () => undefined,
+      onShared: () => () => undefined,
+      onOpenShare: () => () => undefined,
     };
     const store = new AppStore(backend);
     await store.start();

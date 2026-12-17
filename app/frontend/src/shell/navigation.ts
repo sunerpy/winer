@@ -65,6 +65,9 @@ export type Route = (
       /** A jump to one of 更多's rows (`ShellApi.reveal`): the list shown again and the popover
        *  opened, so the row is drawn. A jump to the page alone never sets it. */
       open?: "more";
+      /** 赛后战报's 更多, counted: each one selects `gameId` and opens 分享这一局 on it, the
+       *  report's own line standing in while the list does not hold the game. */
+      share?: number;
     }
 ) & { jump?: number };
 

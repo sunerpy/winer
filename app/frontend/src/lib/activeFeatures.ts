@@ -332,6 +332,18 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       toggle: (value, playAgain) => ({ ...value, automation: { ...value.automation, playAgain } }),
       block: noModes("playAgain", "automation.playAgain.modes"),
     }),
+    // 赛后战报 acts as a game ends, as 自动再来一局 does: its window comes by itself.
+    feature({
+      id: "general.postGame",
+      group: "match",
+      label: "postGameReport.switch",
+      on: settings.general.postGame.enabled,
+      meta: t("postGameReport.hideMeta", { n: settings.general.postGame.hideAfter }),
+      toggle: (value, enabled) => ({
+        ...value,
+        general: { ...value.general, postGame: { ...value.general.postGame, enabled } },
+      }),
+    }),
     feature({
       id: "comeback.trade.onAsk",
       group: "match",

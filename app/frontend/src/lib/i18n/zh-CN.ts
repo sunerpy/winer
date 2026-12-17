@@ -1486,6 +1486,33 @@ export const zhCN = {
     "对局详情不再在全屏游戏上弹出：弹出时游戏退出了全屏或最小化。把游戏的窗口模式改成「无边框」后就能用，重启 winer 后会再试一次全屏。",
   "details.title": "对局详情",
   "details.waiting": "对局开始后，这里会显示双方玩家。",
+  // 赛后战报 (game/PostGameReport.tsx, 对局 › 赛后战报): the report's own window after a matched
+  // game. Not 赛后喊话 (`postGame.*`), which types into the game.
+  "postGameReport.title": "赛后战报",
+  "postGameReport.switch": "每局结束后弹出赛后战报",
+  "postGameReport.switchHint":
+    "在客户端所在屏幕的右下角显示本队五人的评分和 MVP/SVP，可一键复制分享图或发到微信、QQ。不抢焦点，到时自动收起；游戏中、选人时不弹。只弹匹配来的两队对局。",
+  "postGameReport.hide": "自动收起",
+  "postGameReport.hideHint": "鼠标停在上面时不收起。",
+  "postGameReport.hideMeta": "自动收起 {n} 秒",
+  "postGameReport.kills": "双方击杀",
+  "postGameReport.fromClient": "评分按客户端数据计算，战绩页里稍后可能不同",
+  "postGameReport.copy": "复制图片",
+  "postGameReport.toWechat": "发到微信",
+  "postGameReport.toQq": "发到 QQ",
+  "postGameReport.more": "更多",
+  "postGameReport.moreHint": "在 winer 里打开这一局的分享：换卡片、改名字开关、复制文字、保存图片",
+  "postGameReport.copied": "已复制，去聊天里粘贴",
+  "postGameReport.openWechat": "已复制，请打开微信后按 Ctrl+V",
+  "postGameReport.openQq": "已复制，请打开 QQ 后按 Ctrl+V",
+  "postGameReport.refused": "剪贴板拒绝了图片，可以点「更多」保存图片",
+  "postGameReport.card.personal": "个人卡片",
+  "postGameReport.card.full": "全场卡片",
+  "postGameReport.mine.on": "显示我的名字",
+  "postGameReport.mine.off": "不显示我的名字",
+  "postGameReport.others.on": "显示其他玩家名字",
+  "postGameReport.others.off": "不显示其他玩家名字",
+  "postGameReport.defaultsHint": "在 战绩 › 更多 › 分享图 修改",
 
   // The history panel in the client.
   "overlay.historyInClient": "在客户端里查看战绩",
@@ -2114,6 +2141,7 @@ export const zhCN = {
   "search.syn.update": "更新 升级 版本",
   "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 wechat official account qr",
   "search.syn.marks": "黑名单 白名单 拉黑 备注 大神 带不动 标记 blacklist whitelist note mark",
+  "search.syn.postGameReport": "赛后 结算 战报 弹窗 右下角 评分 MVP SVP 分享",
   // What winer does on its own: the judgement's words (`lib/activeFeatures.ts`).
   "active.wait": "等 {s} 秒",
   "active.wishlist": "心愿 {n} 个",

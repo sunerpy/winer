@@ -170,3 +170,49 @@ describe("对局 › WeGame 生涯数据", () => {
     expect(order.indexOf("wegame_logout")).toBeLessThan(order.indexOf("set_settings"));
   });
 });
+
+describe("对局 › 赛后战报", () => {
+  it("sits between 对局详情 and WeGame, on by default for 15 s, and keeps the time chosen", async () => {
+    const user = userEvent.setup();
+    const { call, store, page } = await openLive();
+    const heading = (name: string) => within(page).getByRole("heading", { level: 2, name });
+    const report = heading(zhCN["postGameReport.title"]);
+    const follows = (first: Element, then: Element) =>
+      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(heading(zhCN["details.title"]), report)).toBe(true);
+    expect(follows(report, heading(zhCN["wegame.title"]))).toBe(true);
+    for (const id of ["general.postGame", "general.postGameHide"])
+      expect(page.querySelector(`[data-setting="${id}"]`), id).not.toBeNull();
+
+    const toggle = within(page).getByRole("switch", { name: zhCN["postGameReport.switch"] });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(within(page).getByText(zhCN["postGameReport.switchHint"])).toBeVisible();
+    const times = within(page).getByRole("radiogroup", { name: zhCN["postGameReport.hide"] });
+    expect(
+      within(times)
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent),
+    ).toEqual(["10 秒", "15 秒", "30 秒", "60 秒"]);
+    expect(within(times).getByRole("radio", { name: "15 秒" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await user.click(within(times).getByRole("radio", { name: "30 秒" }));
+    await waitFor(() => expect(store.settings.get()?.general.postGame.hideAfter).toBe(30));
+    expect(call).toHaveBeenCalledWith("set_settings", {
+      settings: expect.objectContaining({
+        general: expect.objectContaining({ postGame: { enabled: true, hideAfter: 30 } }),
+      }),
+    });
+
+    // Off, the report never shows: how long it would stay is not asked.
+    await user.click(toggle);
+    await waitFor(() =>
+      expect(store.settings.get()?.general.postGame).toEqual({ enabled: false, hideAfter: 30 }),
+    );
+    expect(
+      within(page).queryByRole("radiogroup", { name: zhCN["postGameReport.hide"] }),
+    ).toBeNull();
+  });
+});

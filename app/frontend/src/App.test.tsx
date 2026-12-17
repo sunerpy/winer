@@ -20,10 +20,11 @@ import type {
 
 import { App } from "./App";
 import type { Backend, CommandName } from "./lib/backend";
-import { demoBackend, demoGame, demoLobby } from "./lib/demo";
+import { demoBackend, demoGame, demoLobby, demoPostGame } from "./lib/demo";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "./lib/store";
 import { LivePage } from "./pages/Live";
 import { ShellContext } from "./shell/navigation";
+import { shares } from "./shell/prompts";
 import { translate } from "./lib/i18n";
 import { en } from "./lib/i18n/en";
 import { zhCN } from "./lib/i18n/zh-CN";
@@ -3893,5 +3894,115 @@ describe("comebacks", () => {
     writeText.mockRejectedValue(new Error("denied"));
     await user.click(within(dialog).getByRole("button", { name: zhCN["settings.communityCopy"] }));
     expect(await screen.findByText("无法写入剪贴板，群号是 1109319256")).toBeInTheDocument();
+  });
+});
+
+// 赛后战报: the report's own window, and what it asks of the main window: a card it sent out counts
+// for the Star invitation there, and its 更多 opens 分享这一局 on its game in the history.
+describe("the post-game report", () => {
+  /** The demo client, its main window hearing the report's two events when the test says. */
+  function reported(answers: Partial<Record<CommandName, (args: never) => unknown>> = {}) {
+    const base = demoWith(answers);
+    const shared = new Set<() => void>();
+    const opened = new Set<(request: { gameId: number }) => void>();
+    const backend: Backend = {
+      ...base,
+      onShared: (handler) => {
+        shared.add(handler);
+        return () => shared.delete(handler);
+      },
+      onOpenShare: (handler) => {
+        opened.add(handler);
+        return () => opened.delete(handler);
+      },
+    };
+    const call = vi.spyOn(backend, "call");
+    return {
+      backend,
+      call,
+      shared: () => act(() => shared.forEach((handler) => handler())),
+      openShare: (gameId: number) => act(() => opened.forEach((handler) => handler({ gameId }))),
+    };
+  }
+
+  it("is the whole page of its own window: the report alone, no navigation, no title bar", async () => {
+    render(<App backend={demoBackend({ postGame: { result: "win" } })} view="postgame" />);
+    const main = await screen.findByRole("main", { name: zhCN["postGameReport.title"] });
+    const team = await within(main).findByRole("list", { name: zhCN["live.myTeam"] });
+    expect(within(team).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(main).getByText(zhCN["history.victory"])).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    // The title bar's controls: the report's own ✕ is all it has.
+    expect(screen.queryByRole("button", { name: zhCN["window.minimize"] })).toBeNull();
+    expect(screen.getAllByRole("button", { name: zhCN["common.close"] })).toHaveLength(1);
+    expect(screen.queryByRole("contentinfo"), "no status bar").toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      zhCN["postGameReport.title"],
+    );
+  });
+
+  it("counts a card the report sent out for the Star invitation, in the main window", async () => {
+    const { backend, shared } = reported();
+    await renderApp(backend);
+    const before = shares.get();
+    shared();
+    expect(shares.get()).toBe(before + 1);
+  });
+
+  it("opens 分享这一局 on the report's game, selected in the history", async () => {
+    const { backend, call, openShare } = reported();
+    await renderApp(backend);
+    const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });
+    const game = page.games.filter((entry) => entry.kind === "matched")[3]!;
+    openShare(game.gameId);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
+    // Selected in the list, its scoreboard beside it.
+    const panel = screen.getByLabelText(zhCN["history.detail"]);
+    expect(await within(panel).findByText(`#${game.gameId}`)).toBeInTheDocument();
+    const selected = within(screen.getByRole("listbox", { name: zhCN["history.list"] })).getByRole(
+      "option",
+      { selected: true },
+    );
+    expect(selected.id.endsWith(`-${game.gameId}`)).toBe(true);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("get_match_detail", { gameId: game.gameId }),
+    );
+  });
+
+  it("opens it on a game the list does not hold yet, from the report's own line", async () => {
+    const report = demoPostGame("win");
+    const unseen = {
+      ...report,
+      game: { ...report.game, gameId: 42 },
+      detail: { ...report.detail, gameId: 42 },
+    };
+    const { backend, call, openShare } = reported({ get_post_game: () => unseen });
+    await renderApp(backend);
+    openShare(42);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(call).toHaveBeenCalledWith("get_match_detail", { gameId: 42 }));
+    expect(call).toHaveBeenCalledWith("get_post_game");
+  });
+
+  it("opens 分享这一局 again from a history already open", async () => {
+    const { backend, openShare } = reported();
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+    const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });
+    const game = page.games.filter((entry) => entry.kind === "matched")[1]!;
+    openShare(game.gameId);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    openShare(game.gameId);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
   });
 });

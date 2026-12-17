@@ -151,6 +151,8 @@ function fakeBackend(answers: Partial<Record<string, unknown>> = {}) {
     onUpdate: () => () => undefined,
     onHotkey: () => () => undefined,
     onPlugin: () => () => undefined,
+    onShared: () => () => undefined,
+    onOpenShare: () => () => undefined,
   };
   return { backend, calls, emit: (event: Event) => emit(event) };
 }

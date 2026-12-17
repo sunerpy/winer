@@ -1,14 +1,15 @@
 // The Live page's own settings, under the board and outside the connection check, so they can be
 // changed (and jumped to) with no client: 对局详情, both teams above the game while its shortcut is
-// held, and WeGame 生涯数据, the experimental career numbers beside each player's champion.
-import type { Settings, WegameStatus } from "@winer/shared";
+// held; 赛后战报, the user's team and the share card in a window of its own as each game ends; and
+// WeGame 生涯数据, the experimental career numbers beside each player's champion.
+import type { PostGameSettings, Settings, WegameStatus } from "@winer/shared";
 import { LogIn, LogOut, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { useLive, useSettings, useStore } from "../../lib/store";
-import { Badge, Button, Lamp, type LampTone, Panel, Row, Toggle, toast } from "../../ui";
+import { Badge, Button, Lamp, type LampTone, Panel, Row, Segmented, Toggle, toast } from "../../ui";
 import { DetailsHotkeyRows } from "../settings/HotkeyRow";
 
 function useSave() {
@@ -26,6 +27,57 @@ export function DetailsPanel() {
   return (
     <Panel eyebrow={t("details.title")}>
       <DetailsHotkeyRows />
+    </Panel>
+  );
+}
+
+/** How long the report stays, as the core keeps it (`PostGameSettings::HIDE_AFTER`). */
+const HIDE_AFTER = ["10", "15", "30", "60"] as const;
+type HideAfter = (typeof HIDE_AFTER)[number];
+
+/** 对局 › 赛后战报: its switch (on by default), and how long the report stays once it is on. */
+export function PostGamePanel() {
+  const t = useT();
+  const save = useSave();
+  const { enabled, hideAfter } = useSettings().general.postGame;
+  const set = (change: Partial<PostGameSettings>) =>
+    save((settings) => ({
+      ...settings,
+      general: { ...settings.general, postGame: { ...settings.general.postGame, ...change } },
+    }));
+  const shown = String(hideAfter);
+  return (
+    <Panel eyebrow={t("postGameReport.title")}>
+      <Row
+        label={t("postGameReport.switch")}
+        help={t("postGameReport.switchHint")}
+        spot="general.postGame"
+        setting="general.postGame"
+      >
+        <Toggle
+          checked={enabled}
+          onChange={(on) => set({ enabled: on })}
+          label={t("postGameReport.switch")}
+        />
+      </Row>
+      {enabled && (
+        <Row
+          setting="general.postGameHide"
+          label={t("postGameReport.hide")}
+          help={t("postGameReport.hideHint")}
+        >
+          <Segmented<HideAfter>
+            size="sm"
+            label={t("postGameReport.hide")}
+            value={HIDE_AFTER.find((value) => value === shown) ?? null}
+            onChange={(value) => set({ hideAfter: Number(value) })}
+            options={HIDE_AFTER.map((value) => ({
+              value,
+              label: t("common.seconds", { n: value }),
+            }))}
+          />
+        </Row>
+      )}
     </Panel>
   );
 }

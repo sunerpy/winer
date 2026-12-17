@@ -40,10 +40,10 @@ describe("settings registry", () => {
       // A row that may be missing says why a jump landed above it.
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
-    // Each feature's settings on its page: 3 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
+    // Each feature's settings on its page: 5 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
     // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 15 in the dialog (外观 5, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
-      live: 3,
+      live: 5,
       history: 4,
       automation: 46,
       tools: 9,
@@ -64,6 +64,31 @@ describe("settings registry", () => {
       expect(settingEntry(id).place, id).toEqual({ page: "history" });
       expect(settingEntry(id).when?.(zh), id).toBe(zhCN["search.whenHistory"]);
     }
+  });
+
+  it("puts 赛后战报 on 对局, under 对局详情, its time drawn while its switch is on", () => {
+    expect(pathOf("general.postGame", zh)).toEqual(["对局", "赛后战报", "每局结束后弹出赛后战报"]);
+    expect(pathOf("general.postGameHide", zh)).toEqual(["对局", "赛后战报", "自动收起"]);
+    expect(settingEntry("general.postGame").synonyms).toBe("search.syn.postGameReport");
+    const off = settingsWith((value) => ({
+      ...value,
+      general: { ...value.general, postGame: { ...value.general.postGame, enabled: false } },
+    }));
+    expect(landingOf("general.postGameHide", off)).toEqual(["general.postGame"]);
+    expect(landingOf("general.postGameHide", DEFAULT_SETTINGS)[0]).toBe("general.postGameHide");
+    expect(settingEntry("general.postGameHide").when?.(zh)).toBe(
+      "打开「每局结束后弹出赛后战报」后才显示",
+    );
+    expect(valueOf("general.postGame", DEFAULT_SETTINGS, zh)).toEqual({ kind: "switch", on: true });
+    expect(valueOf("general.postGameHide", DEFAULT_SETTINGS, zh)).toEqual({
+      kind: "text",
+      text: "15 秒",
+    });
+    // Found by the words people use for it.
+    expect(searchSettings("右下角", zh).map((hit) => hit.entry.id)).toContain("general.postGame");
+    expect(searchSettings("popup", english).map((hit) => hit.entry.id)).toContain(
+      "general.postGame",
+    );
   });
 
   it("gives every synonym list in both languages, never empty", () => {

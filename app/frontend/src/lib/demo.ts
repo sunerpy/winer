@@ -34,6 +34,7 @@ import type {
   PlayerStanding,
   PlayerSummary,
   PluginStatus,
+  PostGameView,
   Presence,
   Rank,
   RecentMatch,
@@ -626,6 +627,22 @@ const seedOf = (puuid: string): number => {
 const SUMMARIES = new Map(
   TEAM.map(([puuid, name, tierRank]) => [puuid, summary(puuid, name, seedOf(puuid), tierRank)]),
 );
+
+// ---- 赛后战报 (the post-game report) ----
+
+/** The report the browser preview shows (`?postgame`, `?postgame&loss`; `&client` for one scored
+ *  from the client's own copy): the demo player's newest ranked game won, or lost, from their
+ *  history, with the demo's names. */
+export function demoPostGame(result: "win" | "loss", fromClient = false): PostGameView {
+  const games = history(DEMO_PLAYER, "暗夜里的光", seedOf(DEMO_PLAYER), 60);
+  const game =
+    games.find(
+      (entry) =>
+        entry.kind === "matched" && entry.queueId === 420 && entry.line.win === (result === "win"),
+    ) ?? games[0];
+  if (!game) throw new Error("the demo player has games");
+  return { game, detail: scoreboard(game.gameId), fromClient };
+}
 
 // ---- The history cache (战绩缓存) ----
 
@@ -1273,6 +1290,7 @@ const DEMO_TELEMETRY_ID = "7f3c9a2e-5b1d-4c8e-9a0f-3e6b2d1c41d8";
 
 export function demoBackend({
   inGame = false,
+  postGame,
   idle = false,
   setups = false,
   offline = false,
@@ -1281,6 +1299,8 @@ export function demoBackend({
   telemetryServer = true,
 }: {
   inGame?: boolean;
+  /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
+  postGame?: { result: "win" | "loss"; fromClient?: boolean };
   /** The client idle rather than in champ select: where the onboarding prompts may show. */
   idle?: boolean;
   /** A few setups of the user's own already saved (我的方案), as the browser preview shows. */
@@ -1398,8 +1418,16 @@ export function demoBackend({
           iconId: 29,
           ranked: { solo: rank("DIAMOND", "II", 56), flex: rank("PLATINUM", "I", 75) },
         },
-    phase: offline ? "None" : inGame ? "InProgress" : idle ? "None" : "ChampSelect",
-    champSelect: offline || inGame || idle ? null : champSelect(),
+    phase: offline
+      ? "None"
+      : inGame
+        ? "InProgress"
+        : postGame
+          ? "EndOfGame"
+          : idle
+            ? "None"
+            : "ChampSelect",
+    champSelect: offline || inGame || postGame || idle ? null : champSelect(),
     game: !offline && inGame ? demoGame() : null,
     friends: offline ? null : friends(),
     // The client shows no lobby during champ select.
@@ -1758,6 +1786,13 @@ export function demoBackend({
     refresh_player: () => null,
     get_chat_apps: () => ["wechat", "qq"],
     focus_chat_app: () => "focused",
+    // 赛后战报: the preview's report; its window's own commands have no window to act on.
+    get_post_game: () =>
+      postGame ? demoPostGame(postGame.result, postGame.fromClient ?? false) : null,
+    post_game_drawn: () => null,
+    close_post_game: () => null,
+    open_post_game_share: () => null,
+    note_shared: () => null,
     // The demo has no WeGame to log in to.
     wegame_login: () => null,
     wegame_logout: () => true,
@@ -2056,5 +2091,8 @@ export function demoBackend({
     },
     // The demo's loader is set up already: nothing to announce.
     onPlugin: () => () => undefined,
+    // The preview has one window: no report to ask anything of it.
+    onShared: () => () => undefined,
+    onOpenShare: () => () => undefined,
   };
 }

@@ -189,7 +189,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 110 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 112 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -480,7 +480,7 @@ describe("the settings search (Ctrl K)", () => {
       within(elsewhere)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["对局3", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19", "玩家标记4"]);
+    ).toEqual(["对局5", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19", "玩家标记4"]);
     await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*46/ }));
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
@@ -713,6 +713,8 @@ describe("the overview's summary and the status bar", () => {
       quiet.experimental.wegame = false;
       // 玩家标记: the demo has a marked player, so the alert would act.
       quiet.marks.alert = false;
+      // 赛后战报 acts at each game's end by itself.
+      quiet.general.postGame.enabled = false;
       quiet.general.hotkey = "Alt+Backquote";
       quiet.general.autoUpdate = true;
       return quiet;

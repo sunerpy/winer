@@ -1556,6 +1556,35 @@ export const en: Record<MessageKey, string> = {
     "Match details no longer shows over the game in full screen: the game left full screen or minimized as it showed. Set the game's window mode to borderless to use it; winer tries full screen again once restarted.",
   "details.title": "Match details",
   "details.waiting": "Both teams show here once a game starts.",
+  // 赛后战报 (game/PostGameReport.tsx, Live › Post-game report): the report's own window after a
+  // matched game. Not 赛后喊话 (`postGame.*`), which types into the game.
+  "postGameReport.title": "Post-game report",
+  "postGameReport.switch": "Show the post-game report after each game",
+  "postGameReport.switchHint":
+    "At the bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share image a click from the clipboard, WeChat or QQ. It never takes the focus and goes by itself; never in a game or in champ select. Matchmade games of two teams only.",
+  "postGameReport.hide": "Hide after",
+  "postGameReport.hideHint": "It stays while the pointer is over it.",
+  "postGameReport.hideMeta": "hides after {n} s",
+  "postGameReport.kills": "Kills, both teams",
+  "postGameReport.fromClient":
+    "Scored from the client's own data; History may score it differently later",
+  "postGameReport.copy": "Copy image",
+  "postGameReport.toWechat": "To WeChat",
+  "postGameReport.toQq": "To QQ",
+  "postGameReport.more": "More",
+  "postGameReport.moreHint":
+    "Open this game's share in winer: another card, the name switches, the text, saving the image",
+  "postGameReport.copied": "Copied: paste it into a chat",
+  "postGameReport.openWechat": "Copied: open WeChat, then press Ctrl+V",
+  "postGameReport.openQq": "Copied: open QQ, then press Ctrl+V",
+  "postGameReport.refused": "The clipboard refused the image: save it from More",
+  "postGameReport.card.personal": "Personal card",
+  "postGameReport.card.full": "Full-game card",
+  "postGameReport.mine.on": "my name shown",
+  "postGameReport.mine.off": "my name hidden",
+  "postGameReport.others.on": "other names shown",
+  "postGameReport.others.off": "other names hidden",
+  "postGameReport.defaultsHint": "Change it in History › More › Share images",
 
   // The history panel in the client.
   "overlay.historyInClient": "Recent games inside the client",
@@ -2211,6 +2240,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.update": "update upgrade version",
   "search.syn.wechat": "wechat official account follow qr code 公众号 微信 关注 二维码",
   "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
+  "search.syn.postGameReport": "post-game popup end of game report score share MVP SVP",
   "active.wait": "waits {s} s",
   "active.wishlist": "{n} wished",
   "active.pluginFeatures": "{n} in-client features: {names}",

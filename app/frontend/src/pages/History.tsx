@@ -4,7 +4,7 @@
 // choosing a game swaps the list for it. What was shown is kept for the next visit (historyCache),
 // the filters and the game selected with it. A player the history cache keeps (战绩缓存) is drawn
 // from it at once, and with no client it is what the page shows, as of its last confirmation.
-import { type ExportFormat, type StoredPlayer, riotId } from "@winer/shared";
+import { type ExportFormat, type MatchSummary, type StoredPlayer, riotId } from "@winer/shared";
 import { ChevronLeft, ListFilter } from "lucide-react";
 import {
   type RefObject,
@@ -112,6 +112,8 @@ interface ViewProps {
   from?: HistoryOrigin;
   /** A jump to one of 更多's rows, counted: each one shows the list and opens the popover. */
   openMore?: number;
+  /** 赛后战报's 更多, counted: each one selects `gameId` and opens 分享这一局 on it. */
+  openShare?: number;
   split: boolean;
   wide: boolean;
   frame: RefObject<HTMLDivElement | null>;
@@ -133,6 +135,7 @@ function HistoryView({
   gameId,
   from,
   openMore,
+  openShare,
   split,
   wide,
   frame,
@@ -179,6 +182,10 @@ function HistoryView({
   // 更多's popover, opened by a jump to one of its rows as well as by its button.
   const [more, setMore] = useState(false);
   const [share, setShare] = useState<ShareKind | null>(null);
+  // 赛后战报's 更多: the game 分享这一局 opened on, whichever is selected, and the report's own line
+  // of it, which stands in while the list does not hold the game (still reading, or a busy server).
+  const [sharing, setSharing] = useState<number | null>(null);
+  const [reported, setReported] = useState<MatchSummary | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   // One column: where the page was left for a game, and the game, for going back.
   const left = useRef<{ at: number; game: number | null } | null>(null);
@@ -411,6 +418,34 @@ function HistoryView({
     setDrilled(false);
     setMore(true);
   }, [openMore]);
+
+  // 赛后战报's 更多: the game selected (the list waits for it as for any route's game) and 分享这一局
+  // opened on it; the report's line is asked for at once, in case the list does not hold it.
+  useEffect(() => {
+    if (openShare === undefined || gameId === undefined) return undefined;
+    touched.current = true;
+    arriving.current = gameId;
+    setSelection({ selected: gameId, page: null });
+    setView("games");
+    setDrilled(true);
+    setSharing(gameId);
+    setShare("match");
+    let live = true;
+    store.backend.call("get_post_game").then(
+      (report) => {
+        if (live && report?.game.gameId === gameId) setReported(report.game);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [openShare, gameId, store]);
+  const shared =
+    sharing === null
+      ? game
+      : (games.find((entry) => entry.gameId === sharing) ??
+        (reported?.gameId === sharing ? reported : null));
 
   const step = (delta: number) => {
     const next = stepFrom(shown, selected, delta);
@@ -959,11 +994,14 @@ function HistoryView({
       )}
       <ShareDialog
         kind={share}
-        onClose={() => setShare(null)}
+        onClose={() => {
+          setShare(null);
+          setSharing(null);
+        }}
         puuid={puuid}
         platformId={platformId}
         isMe={isMe}
-        game={game}
+        game={shared}
         games={shown}
         scope={shareScope(parts, totals.games, shown.length, t)}
         champion={filters.champion}
@@ -980,6 +1018,7 @@ export function HistoryPage({
   regions: searched,
   riotId,
   openMore,
+  openShare,
 }: {
   puuid?: string;
   platformId?: string;
@@ -987,6 +1026,8 @@ export function HistoryPage({
   riotId?: string;
   /** A jump to one of 更多's rows, counted (`Route`'s `open`). */
   openMore?: number;
+  /** 赛后战报's 更多, counted (`Route`'s `share`). */
+  openShare?: number;
 }) {
   const t = useT();
   const store = useStore();
@@ -1065,6 +1106,7 @@ export function HistoryPage({
           gameId={arrival?.gameId}
           from={arrival?.from}
           openMore={openMore}
+          openShare={openShare}
           split={split}
           wide={wide}
           frame={frame}
