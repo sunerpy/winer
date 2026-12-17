@@ -12,13 +12,14 @@
 //!
 //! One report a game, by its id, remembered in memory alone: a winer started again on the same end
 //! screen may show it again. The next match found, champ select, a game, the client going, another
-//! account or the switch turned off stop the reads at once: champ select reads ten players'
-//! histories from the same server. The report of the game ended stays until the next match, champ
-//! select or game; the client going leaves it, so a report shown can still be shared.
+//! account or the switch turned off stop the reads at once, the one under way dropped with its
+//! requests: champ select reads ten players' histories from the same server. The report of the
+//! game ended stays until the next match, champ select or game; the client going leaves it, so a
+//! report shown can still be shared.
 
 use std::{sync::Arc, time::Duration};
 
-use tokio::time::{Instant, sleep_until, timeout_at};
+use tokio::time::{Instant, sleep, sleep_until, timeout_at};
 use tracing::{debug, info};
 
 use super::{Client, ClientCopy, CoreError, GAMEFLOW, ScoreboardSource, Service, lock, shard};
@@ -44,6 +45,9 @@ pub(super) const READS: [Duration; 6] = [
 pub(super) const CLIENT_FROM: Duration = Duration::from_secs(20);
 /// When the reads give up, the one under way too.
 pub(super) const GIVE_UP: Duration = Duration::from_secs(60);
+/// How often a read under way looks whether the reads must stop, to be dropped then with its
+/// requests: a server busy at peak keeps one going, try after try, for up to a minute.
+const STOP_CHECK: Duration = Duration::from_millis(250);
 
 /// The report of the game just ended, and what the reads for one go by (`Inner::post_game`).
 #[derive(Default)]
@@ -224,6 +228,17 @@ impl Service {
             && self.same_account(client, me).is_ok()
     }
 
+    /// Ends once the reads of the report started at `generation` for `me` on `client` may not go
+    /// on ([`Self::post_game_current`]), looked at every [`STOP_CHECK`].
+    async fn post_game_stopped(&self, client: &Client, me: &str, generation: u64) {
+        loop {
+            sleep(STOP_CHECK).await;
+            if !self.post_game_current(client, me, generation) {
+                return;
+            }
+        }
+    }
+
     /// The report of the game in the gameflow `session` (read now when the connection has none
     /// yet), for `me` on `client`, the end screen having started at `started`: read from
     /// `scoreboards` at [`READS`]' turns until it comes or [`GIVE_UP`], and announced unless it
@@ -282,12 +297,18 @@ impl Service {
                 return;
             }
             reads += 1;
-            match timeout_at(
+            let read = timeout_at(
                 deadline,
                 scoreboards.read(game_id, ClientCopy::After(started)),
-            )
-            .await
-            {
+            );
+            let answer = tokio::select! {
+                answer = read => answer,
+                () = self.post_game_stopped(client, me, generation) => {
+                    debug!(game_id, reads, "post-game report: stopped during a read");
+                    return;
+                }
+            };
+            match answer {
                 Ok(Ok(read)) => break Some(read),
                 Ok(Err(error)) => failure = Some(error.to_string()),
                 Err(_) => break None,
@@ -794,15 +815,122 @@ mod tests {
         assert_eq!(service.post_game(), None);
     }
 
+    /// The ways the reads stop, by name ([`stop_reads`]).
+    const STOPS: [&str; 4] = [
+        "champ select",
+        "the client gone",
+        "another account",
+        "switched off",
+    ];
+
+    /// Stops the reads for `service` on `client` the way `stop` names.
+    fn stop_reads(service: &Service, client: &Client, stop: &str) {
+        match stop {
+            "champ select" => {
+                service.follow_post_game(client, Phase::EndOfGame, Phase::ChampSelect);
+            }
+            "the client gone" => {
+                *service
+                    .inner
+                    .client
+                    .write()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+            }
+            "another account" => lock(&client.live).me = "PUUID-0099".into(),
+            "switched off" => {
+                let mut settings = service.settings();
+                settings.general.post_game.enabled = false;
+                service.set_settings(settings).unwrap();
+            }
+            other => panic!("no such stop: {other}"),
+        }
+    }
+
+    /// How many reads started, ran to their end, and went, whether they ended or were dropped.
+    #[derive(Debug, Default, PartialEq, Eq)]
+    struct UnderWay {
+        started: usize,
+        ended: usize,
+        gone: usize,
+    }
+
+    /// Counts a read gone as it is dropped, at its end or before.
+    struct Gone(Arc<Mutex<UnderWay>>);
+
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            lock(&self.0).gone += 1;
+        }
+    }
+
+    /// A server that takes `takes` to refuse each read, as one trying again while busy does.
+    struct Slow {
+        takes: Duration,
+        seen: Arc<Mutex<UnderWay>>,
+    }
+
+    impl Scoreboards for Slow {
+        async fn read(
+            &self,
+            _: i64,
+            _: ClientCopy,
+        ) -> Result<(Arc<Game>, ScoreboardSource), CoreError> {
+            lock(&self.seen).started += 1;
+            let _gone = Gone(self.seen.clone());
+            tokio::time::sleep(self.takes).await;
+            lock(&self.seen).ended += 1;
+            Err(CoreError::Unavailable(
+                "the match-history server is busy".into(),
+            ))
+        }
+    }
+
+    /// The read under way when the reads stop is dropped, its requests with it: nothing asks the
+    /// server, nor the client, on through champ select.
+    #[tokio::test(start_paused = true)]
+    async fn the_read_under_way_is_dropped_as_the_reads_stop() {
+        let game = healing_game();
+        for stop in STOPS {
+            let dir = tempfile::tempdir().unwrap();
+            let (service, client) = ended(&dir, &game);
+            let mut events = service.subscribe();
+            let slow = Slow {
+                takes: s(30),
+                seen: Arc::default(),
+            };
+            let seen = slow.seen.clone();
+            service.start_post_game(&client, slow);
+            tokio::time::sleep(s(5)).await;
+            assert_eq!(
+                *lock(&seen),
+                UnderWay {
+                    started: 1,
+                    ..UnderWay::default()
+                },
+                "{stop}: the first read under way"
+            );
+
+            stop_reads(&service, &client, stop);
+            tokio::time::sleep(s(1)).await;
+            let dropped = UnderWay {
+                started: 1,
+                ended: 0,
+                gone: 1,
+            };
+            assert_eq!(*lock(&seen), dropped, "{stop}: dropped within a second");
+            assert_eq!(
+                announced(&mut events, s(120)).await,
+                Vec::<i64>::new(),
+                "{stop}"
+            );
+            assert_eq!(*lock(&seen), dropped, "{stop}: no read after it");
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn champ_select_the_client_gone_another_account_or_the_switch_off_stop_the_reads() {
         let game = healing_game();
-        for stop in [
-            "champ select",
-            "the client gone",
-            "another account",
-            "switched off",
-        ] {
+        for stop in STOPS {
             let dir = tempfile::tempdir().unwrap();
             let (service, client) = ended(&dir, &game);
             let mut events = service.subscribe();
@@ -813,24 +941,7 @@ mod tests {
             tokio::time::sleep(s(5)).await;
             assert_eq!(lock(&reads).len(), 2, "{stop}: the reads at 0 s and 3 s");
 
-            match stop {
-                "champ select" => {
-                    service.follow_post_game(&client, Phase::EndOfGame, Phase::ChampSelect);
-                }
-                "the client gone" => {
-                    *service
-                        .inner
-                        .client
-                        .write()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-                }
-                "another account" => lock(&client.live).me = "PUUID-0099".into(),
-                _ => {
-                    let mut settings = service.settings();
-                    settings.general.post_game.enabled = false;
-                    service.set_settings(settings).unwrap();
-                }
-            }
+            stop_reads(&service, &client, stop);
             assert_eq!(
                 announced(&mut events, s(120)).await,
                 Vec::<i64>::new(),
