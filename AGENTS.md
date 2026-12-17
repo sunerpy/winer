@@ -91,6 +91,12 @@ scripts/windows/qa.sh log 40
   local process can then script the window: it is for this loop only and never in a release.
 - The match details panel (`details.rs`, a game with its shortcut set) is a second page on the same
   port; `cdp.mjs` skips it unless `WINER_CDP_MATCH=details` is set.
+- The post-game report (`postgame.rs`, `index.html?postgame`, after a matched game) is a third page
+  on the port; `cdp.mjs` skips it unless `WINER_CDP_MATCH=postgame` is set. A QA build shows the
+  report of any game without playing one: `qa.sh eval` in the main window with
+  `window.__TAURI_INTERNALS__.invoke("qa_post_game", { gameId })`, a `gameId` from
+  `qa.sh lcu GET /lol-match-history/v1/products/lol/current-summoner/matches`. The report shows
+  always on top at the bottom right of the client's screen, so the human at the console sees it.
 - `custom-protocol` is not optional for a Windows build: without it the frontend is not embedded
   and the window renders blank (every pixel rgb(45,45,45)).
 

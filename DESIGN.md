@@ -496,6 +496,32 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   no card counts or draws MVP and SVP, and an empty score is —. When WeChat or QQ runs, the footer
   offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
   front, to be pasted with Ctrl+V; winer never starts a program for it.
+- **Post-game report (赛后战报).** A window of winer's own after a matchmade game of two teams
+  (`app/src-tauri/src/postgame.rs`, its page `game/PostGameReport.tsx`, `index.html?postgame`), at
+  the bottom right of the work area of the client's screen, 16px from its right and bottom edges,
+  above the taskbar and sized for that screen's scale; where it would cover the client's window it
+  narrows beside it (320–372px), or else rises until its bottom edge is 120px above the client's,
+  clear of the end screen's buttons, back to the corner where that leaves the screen. 372px wide,
+  as the wide Toast, and as tall as its page measures itself; `surface` with a 1px `border-strong`
+  edge, square and without a shadow, in the user's theme, hidden until it is drawn. Top to bottom:
+  a 28px title line (the 16px `Logo`, 赛后战报 as the 11px mono eyebrow, a 24px ✕ IconButton at the
+  right); a 24px result line (胜利 or 失败 at 14px semibold in `win` / `loss`, the short queue name in
+  12px `fg-muted`, the length and both teams' kills, `36 : 16`, in 12px mono); the user's team
+  alone, five 36px lines between hairlines: the 28px champion at radius 4, the game name in 13px
+  `fg` cut to fit (the Riot ID its tooltip), the MVP or SVP chip of `marks.tsx`, K/D/A in 12px mono
+  with the deaths in `loss`, and the score in 13px mono beside its 20px grade hexagon, coloured as
+  on the scoreboard (the MVP's in `brand-text`, under 4.5 `fg-subtle`); the user's line is
+  `accent-soft` with a 3px accent rail. Nothing of the other team shows, its award included. An 11px
+  `fg-subtle` line says when the scores are the client's own copy. Then the 28px buttons: 复制图片
+  (primary), 发到微信 and 发到 QQ while each runs, and 更多 (ghost) at the right, which opens
+  分享这一局 on the game in the main window; under them one 11px line says how the card is made
+  (个人卡片 · 显示我的名字, in `fg-subtle`, 战绩 › 更多 › 分享图 as its tooltip), and after a share what
+  came of it (`ok-text`, `danger`, or `fg-muted` for an app to open by hand). The card is the share
+  dialog's own (`useShareImage`), drawn as the report opens. The window never takes the focus as it
+  shows and nothing in it autofocuses; a click gives it the keyboard, and Esc closes it then. It
+  stays 自动收起's seconds (15 by default), held while the pointer is over it and 5 seconds at least
+  once the pointer leaves; 3 seconds after an image is copied, and it goes at once after 发到微信, 发到
+  QQ or 更多, and with the match found, champ select or a game, in which it never shows.
 - **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
   role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
   full-width row under 召唤师 and 近期状态; on 战绩 the 能力 view, the player shown. Its title says 近 N
@@ -684,7 +710,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
 - **The Live page's settings.** Under the page's content (the board, or the idle page's empty state
   and build lookup), 16px below it, 12px apart, and outside the connection check, so they can be
   changed and jumped to with no client: a 对局详情 Panel (its shortcut row, how it shows once one is
-  set, and the rights note while winer is not elevated) and a WeGame 生涯数据 Panel with a `warning` 实验性
+  set, and the rights note while winer is not elevated), a 赛后战报 Panel (its switch, on by default,
+  and while it is on 自动收起 as a small Segmented of 10 / 15 / 30 / 60 秒) and a WeGame 生涯数据 Panel with a `warning` 实验性
   Badge (what it does, its `warning` risk line, the switch that asks first, then the login's state
   as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game they sit below
   the board, to be scrolled to; they never cover it.

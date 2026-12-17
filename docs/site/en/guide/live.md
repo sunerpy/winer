@@ -114,6 +114,59 @@ The panel and its rules:
   administrator; it never raises its own rights. The **Match details** panel says so too, with
   **Restart as administrator**.
 
+## Post-game report
+
+After each matchmade game, as the client reaches its end screen, winer shows a small window at the
+bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share card
+a click away. Its settings are in the **Post-game report** panel at the bottom of this page (under
+**Match details**), which can be changed with no client:
+
+- **Show the post-game report after each game**: on by default.
+- **Hide after**: **10 s**, **15 s** (the default), **30 s** or **60 s**, shown while the switch
+  above is on.
+
+When it shows:
+
+- Only after matchmade games of two teams: ranked, normal, swiftplay, ARAM, Hextech ARAM and the
+  rotating modes. Custom games, games against bots, Arena, modes of one team, spectating and
+  remakes have none. Once a game at most.
+- winer reads the game's scoreboard from the match-history server, again every few seconds while
+  there is none. Still none after 20 seconds, it takes the client's own copy and says so in the
+  window ("Scored from the client's own data; History may score it differently later"): the
+  client's copy has no healing and shielding on teammates, so a support's and a tank's scores, and
+  the MVP, may differ from what History shows later. Still nothing after 60 seconds, no report
+  shows; the game is in History as always.
+- Never in a game. The match found, champ select or the next game take a report away at once. With
+  **Return to the lobby** on, it still shows in the lobby and the queue. While a program in full
+  screen is in front it waits, a minute at most.
+
+What it holds:
+
+- A title line with winer's mark and "Post-game report", and ✕ at its right, which closes it.
+- Victory or defeat, the mode, the length and both teams' kills.
+- Your team, a line a player: the champion, the name (the game name; point at it for the whole
+  Riot ID), K/D/A, the score and its grade. Your own line is highlighted; the MVP or SVP is marked
+  on the line of the teammate who holds it. Nobody of the other team shows, and neither does an
+  MVP or SVP they hold.
+- **Copy image**: the game's share card to the clipboard, and "Copied: paste it into a chat" under
+  the buttons.
+- **To WeChat**, **To QQ**: shown only while WeChat or QQ runs. The image is copied, then the app's
+  window comes to the front; press `Ctrl` + `V` in the chat to send it. winer never starts them.
+- **More**: opens History in winer's window, the game selected and **Share this game** open on it,
+  for another card, the name switches, the text or saving the image.
+- The last line says how the image is made, such as "Personal card · my name shown": the card and
+  the names follow [History › More › Share images](/en/guide/history#names).
+
+How the window behaves:
+
+- At the bottom right of the client's screen, above the taskbar; lifted where it would cover the
+  buttons along the bottom of the client's end screen.
+- It never takes the focus: as it shows, the keyboard stays where it was (the client's chat, say).
+  Once you click it, it has the focus, and `Esc` closes it too.
+- It goes by itself after its time; it waits while the pointer is over it, and stays 5 seconds at
+  least once the pointer leaves. After **Copy image** it goes 3 seconds later; after **To WeChat**
+  or **To QQ**, and after **More**, at once.
+
 ## WeGame career figures
 
 Turned on in the **WeGame career figures** panel at the bottom of this page (marked

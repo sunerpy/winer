@@ -338,6 +338,10 @@ options and the card's text on the right.
 - **Share** in the bar of **Select games** (Share picked games): **List** gives each selected game a
   row, **Summary** puts them on one **Recent games** card.
 
+The [post-game report](/en/guide/live#post-game-report) shown after each game shares the same card
+of the game, its card and names from the defaults under [Names](#names); its **More** opens this
+dialog here, the game selected, even before the list has read the game.
+
 ### What each card shows
 
 - **Personal**: the champion's art at the top, with the mode, the start time and the patch; then
