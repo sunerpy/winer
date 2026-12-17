@@ -1072,6 +1072,7 @@ export const DEFAULT_SETTINGS: Settings = {
     autoUpdate: true,
     detailsHotkey: null,
     detailsMode: "hold",
+    postGame: { enabled: true, hideAfter: 15 },
   },
   automation: {
     accept: { enabled: true, delayMs: 1500 },

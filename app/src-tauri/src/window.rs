@@ -70,15 +70,30 @@ pub(crate) fn show<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// The windows a close asked of only hides, whatever the settings say: the match details panel
+/// and the post-game report have no close button of the system's, and the WeGame login window's
+/// close button keeps its page loaded, and the login with it. None of them ends winer.
+fn hides_on_close(label: &str) -> bool {
+    [
+        crate::details::LABEL,
+        crate::postgame::LABEL,
+        crate::wegame::LABEL,
+    ]
+    .contains(&label)
+}
+
 /// The close button's contract: with "close to tray" on, the window hides and the process stays
-/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit). The
-/// match details panel has no close button; a close asked of it some other way only hides it.
+/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit). A close
+/// asked of the windows of [`hides_on_close`] some other way (Alt+F4 on a report clicked) only
+/// hides them; the report then goes as its page would have closed it.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
-    // The WeGame login window's close button hides it: the page stays loaded, and keeps the login.
-    if window.label() == crate::details::LABEL || window.label() == crate::wegame::LABEL {
+    if hides_on_close(window.label()) {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let _ = window.hide();
+            if window.label() == crate::postgame::LABEL {
+                crate::postgame::close(window.app_handle(), None);
+            }
         }
         return;
     }
@@ -116,6 +131,17 @@ mod tests {
         assert!(
             !isolated_browser_args().contains("remote-debugging"),
             "the WeGame window never opens the DevTools port"
+        );
+    }
+
+    #[test]
+    fn a_close_asked_of_the_panel_the_report_or_the_wegame_window_only_hides_it() {
+        for label in ["details", "postgame", "wegame"] {
+            assert!(hides_on_close(label), "{label}");
+        }
+        assert!(
+            !hides_on_close(MAIN),
+            "the main window follows close to tray"
         );
     }
 }

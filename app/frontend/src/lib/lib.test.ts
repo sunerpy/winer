@@ -38,6 +38,7 @@ const SETTINGS = {
     autoUpdate: true,
     detailsHotkey: null,
     detailsMode: "hold",
+    postGame: { enabled: true, hideAfter: 15 },
   },
   automation: {
     accept: { enabled: false, delayMs: 1500 },

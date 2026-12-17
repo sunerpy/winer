@@ -68,6 +68,13 @@ pub enum Event {
     OpenHistory {
         puuid: String,
     },
+    /// 赛后战报: the report of the game just ended is ready (`Service::post_game` holds it); the
+    /// shell shows it in a window of its own. Only the id goes out, to the plugin as well, which
+    /// ignores it: not the scoreboard's dozen kilobytes.
+    #[serde(rename_all = "camelCase")]
+    PostGame {
+        game_id: i64,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, TS)]
@@ -723,6 +730,21 @@ pub struct MatchDetail {
     pub started_at: i64,
     pub duration: i64,
     pub teams: Vec<TeamDetail>,
+}
+
+/// 赛后战报: the game just ended as its report shows it (`Service::post_game`).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PostGameView {
+    /// The local player's line, with the game's kind, which the share card's queue name reads.
+    pub game: MatchSummary,
+    /// Both teams, as History's scoreboard holds them: the report shows the user's own team alone,
+    /// while the share card the user picks may show both.
+    pub detail: MatchDetail,
+    /// The scoreboard is the client's own copy, read because the shard's server had none in time:
+    /// it says nothing of healing and shielding on teammates, so a support's and a tank's scores,
+    /// and the award, may differ from what History shows of the game later.
+    pub from_client: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -1911,6 +1933,14 @@ mod tests {
         assert_eq!(
             serde_json::to_value(status).unwrap(),
             serde_json::json!({"state": "inGame", "mode": "极地大乱斗", "queueId": 450, "startedAt": 5, "observable": true})
+        );
+    }
+
+    #[test]
+    fn a_post_game_report_names_its_game_alone() {
+        assert_eq!(
+            serde_json::to_value(Event::PostGame { game_id: 42 }).unwrap(),
+            serde_json::json!({"type": "postGame", "data": {"gameId": 42}})
         );
     }
 

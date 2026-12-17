@@ -11,7 +11,9 @@ use winer_core::{
     view::{CheckStatus, Connection, Event, NoticeKind, Patch},
 };
 
-use crate::{details, diagnostics, elevation, hotkey, plugin_host, tray, updater, wegame, window};
+use crate::{
+    details, diagnostics, elevation, hotkey, plugin_host, postgame, tray, updater, wegame, window,
+};
 
 /// Every core [`Event`], unchanged.
 pub(crate) const EVENT: &str = "winer://event";
@@ -135,6 +137,7 @@ pub(crate) fn forward<R: Runtime>(app: AppHandle<R>, service: Service, bridge: B
                     react(&app, &service, &bridge, &settings);
                     hotkey::on_phase(&app, service.phase());
                     details::on_phase(&app, service.phase());
+                    postgame::on_phase(&app, service.phase());
                     let _ = app.emit(RESYNC, ());
                 }
                 Err(RecvError::Closed) => break,
@@ -212,6 +215,8 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
             // Match details: its shortcut, heard in the game, and its panel during one.
             hotkey::apply_details(app, settings.general.details_hotkey.clone());
             details::on_settings(app, settings);
+            // 赛后战报: turned off, the report shown goes.
+            postgame::on_settings(app, settings);
             // Typing into the game, set up just now while connected to a client that outranks
             // winer: its games will too.
             elevate_for_the_game(app, service, settings);
@@ -223,10 +228,13 @@ fn react<R: Runtime>(app: &AppHandle<R>, service: &Service, bridge: &Bridge, eve
         }
         // Social: a click in the client asked for a player's history, which the window opens.
         Event::OpenHistory { .. } => window::show(app),
+        // 赛后战报: the report of the game just ended is read; its window comes up.
+        Event::PostGame { game_id } => postgame::on_report(app, *game_id),
         Event::Update(update) => {
             if let Patch::Phase(phase) = update.patch {
                 hotkey::on_phase(app, phase);
                 details::on_phase(app, phase);
+                postgame::on_phase(app, phase);
             }
         }
         _ => {}

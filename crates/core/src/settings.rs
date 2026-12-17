@@ -201,6 +201,8 @@ pub struct General {
     pub details_hotkey: Option<String>,
     /// Whether the panel shows while the shortcut is held, or from one press to the next.
     pub details_mode: DetailsMode,
+    /// 赛后战报: the report of each game just ended, in a small window of winer's own.
+    pub post_game: PostGameSettings,
 }
 
 impl Default for General {
@@ -214,6 +216,7 @@ impl Default for General {
             auto_update: true,
             details_hotkey: None,
             details_mode: DetailsMode::Hold,
+            post_game: PostGameSettings::default(),
         }
     }
 }
@@ -227,6 +230,43 @@ pub enum DetailsMode {
     Hold,
     /// One press shows it, the next hides it.
     Toggle,
+}
+
+/// 赛后战报: once a game matched against other players ends, its report (the user's team's five
+/// lines, their scores and the MVP or SVP among them, and the share card a click away) shows in a
+/// small window of winer's own at the bottom right of the client's screen, then goes by itself
+/// (`Service::post_game`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PostGameSettings {
+    /// 每局结束后弹出赛后战报. On by default (the owner's choice, 2026-12-17), for a file from
+    /// before it too.
+    pub enabled: bool,
+    /// 自动收起: the seconds the report stays before it goes, one of
+    /// [`PostGameSettings::HIDE_AFTER`]; the pointer over it holds it.
+    pub hide_after: u32,
+}
+
+impl PostGameSettings {
+    /// 10 s, 15 s, 30 s and 60 s.
+    pub const HIDE_AFTER: [u32; 4] = [10, 15, 30, 60];
+    pub const DEFAULT_HIDE_AFTER: u32 = 15;
+
+    /// A time that is not one of the choices becomes the default.
+    fn normalize(&mut self) {
+        if !Self::HIDE_AFTER.contains(&self.hide_after) {
+            self.hide_after = Self::DEFAULT_HIDE_AFTER;
+        }
+    }
+}
+
+impl Default for PostGameSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            hide_after: Self::DEFAULT_HIDE_AFTER,
+        }
+    }
 }
 
 // ---- Social: the hotkey's combinations ----
@@ -1419,6 +1459,7 @@ impl Settings {
     /// Clamps every value into range. Applied to anything read from disk or sent by the window.
     pub fn normalized(mut self) -> Self {
         self.history.store.normalize();
+        self.general.post_game.normalize();
         let appearance = &mut self.appearance;
         appearance.font_size = appearance.font_size.clamp(12, 16);
         let automation = &mut self.automation;
@@ -2910,6 +2951,57 @@ mod tests {
         let toggle: Settings =
             serde_json::from_str(r#"{"general":{"detailsMode":"toggle"}}"#).unwrap();
         assert_eq!(toggle.general.details_mode, DetailsMode::Toggle);
+    }
+
+    /// 赛后战报 is on by default and goes after 15 s, for a file from before it too; a time that is
+    /// not one of the choices becomes 15 s.
+    #[test]
+    fn the_post_game_report_is_on_and_goes_after_one_of_its_choices() {
+        let defaults = Settings::default().general.post_game;
+        assert_eq!(
+            defaults,
+            PostGameSettings {
+                enabled: true,
+                hide_after: 15
+            }
+        );
+        let older: Settings = serde_json::from_str(r#"{"general":{"hotkey":"Alt+Q"}}"#).unwrap();
+        assert_eq!(
+            older.normalized().general.post_game,
+            defaults,
+            "a 0.0.27 file"
+        );
+        for (asked, kept) in [
+            (10, 10),
+            (15, 15),
+            (30, 30),
+            (60, 60),
+            (0, 15),
+            (20, 15),
+            (600, 15),
+        ] {
+            let mut settings = Settings::default();
+            settings.general.post_game.hide_after = asked;
+            assert_eq!(
+                settings.normalized().general.post_game.hide_after,
+                kept,
+                "{asked}"
+            );
+        }
+        let off: Settings =
+            serde_json::from_str(r#"{"general":{"postGame":{"enabled":false}}}"#).unwrap();
+        assert_eq!(
+            off.normalized().general.post_game,
+            PostGameSettings {
+                enabled: false,
+                hide_after: 15
+            }
+        );
+        let written = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            written["general"]["postGame"],
+            serde_json::json!({ "enabled": true, "hideAfter": 15 })
+        );
     }
 
     #[test]

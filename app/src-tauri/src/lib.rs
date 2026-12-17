@@ -12,7 +12,9 @@ mod game_chat;
 mod game_keys;
 mod hotkey;
 mod logging;
+mod overlay;
 mod plugin_host;
+mod postgame;
 mod storage;
 mod telemetry;
 mod tray;
@@ -158,6 +160,7 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     app.manage(plugin_host::Host::new(local.join(storage::PENGU)));
     app.manage(hotkey::Hotkey::default());
     app.manage(details::Details::default());
+    app.manage(postgame::PostGame::default());
     app.manage(wegame::Wegame::new(local.join(wegame::ROOT)));
     // On the main thread here, so it is registered before the window shows.
     hotkey::apply(app.handle(), service.settings().general.hotkey);

@@ -14,14 +14,11 @@
 //! Over full screen, the log records what is in front as the panel shows, and a second on.
 //!
 //! How the window keeps out of the game's way, by what tauri 2.11.5 and tao 0.35.3 do on Windows:
-//! built with `focused(false)`, every `show()` is `ShowWindow(SW_SHOWNOACTIVATE)` and its page never
-//! takes the focus as it loads; `focusable(false)` is `WS_EX_NOACTIVATE`, kept through every style
-//! tao writes; and a hidden window of winer's own owns it, which keeps it off the taskbar and out
-//! of Alt+Tab (tao gives every window without an owner `WS_EX_APPWINDOW`, and rewrites the style at
-//! each show). Owned by the main window instead, it would be taken off the top whenever the main
-//! window is (`hotkey::unpin`), and hidden while that one is minimized. Disabled once it is up
-//! (tao's rewrite at each show clears `WS_DISABLED`), it takes no click, nor does its page: a click
-//! meant for the game lands nowhere rather than giving the page the keyboard.
+//! built as every window of winer's above the others is (`overlay.rs`: never activated as it shows,
+//! owned by winer's hidden window, off the taskbar and out of Alt+Tab), and `focusable(false)`
+//! besides, which is `WS_EX_NOACTIVATE`, kept through every style tao writes. Disabled once it is
+//! up (tao's rewrite at each show clears `WS_DISABLED`), it takes no click, nor does its page: a
+//! click meant for the game lands nowhere rather than giving the page the keyboard.
 
 use std::{
     fmt,
@@ -29,10 +26,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindowBuilder,
-    window::Color,
-};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Runtime};
 use tracing::{debug, info, warn};
 use winer_core::{
     Service, Settings,
@@ -41,7 +35,10 @@ use winer_core::{
     view::{NoticeKind, Phase},
 };
 
-use crate::{game_keys::Motion, window};
+use crate::{
+    game_keys::Motion,
+    overlay::{self, Area},
+};
 
 /// The panel's window.
 pub(crate) const LABEL: &str = "details";
@@ -56,8 +53,6 @@ const WATCH: Duration = Duration::from_millis(150);
 /// takes its release as lost (the keyboard hook removed, say). Another key pressed meanwhile also
 /// stops the repeats, so this is far longer than a glance at the panel.
 const HELD_LIMIT: Duration = Duration::from_secs(15);
-/// The main window's own background, painted before the page is.
-const BACKGROUND: Color = Color(0x0b, 0x11, 0x18, 0xff);
 /// A game in full screen that leaves the front this soon after the panel showed over it left it
 /// for the panel (it left full screen, or minimized), not for the user.
 const FULL_SCREEN_GRACE: Duration = Duration::from_secs(2);
@@ -221,26 +216,10 @@ fn prepare<R: Runtime>(app: &AppHandle<R>) {
 
 /// Makes the panel, hidden. Main thread.
 fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(URL.into()))
-        .title("winer")
-        .inner_size(WIDTH, HEIGHT)
-        .visible(false)
-        // Every show is SW_SHOWNOACTIVATE, and the page does not take the focus as it loads.
-        .focused(false)
+    overlay::builder(app, LABEL, URL, WIDTH, HEIGHT)
         // WS_EX_NOACTIVATE.
         .focusable(false)
-        .always_on_top(true)
-        // Without it tao puts the window on the taskbar as it makes it.
-        .skip_taskbar(true)
-        .decorations(false)
-        // Nor a resize border, whose drag would start a move loop that takes the focus.
-        .resizable(false)
-        .shadow(false)
-        .background_color(BACKGROUND)
-        // The same as the main window's: one browser process serves both, and refuses a WebView
-        // that asks for other arguments.
-        .additional_browser_args(&window::browser_args_now());
-    imp::owned(builder).build()?;
+        .build()?;
     info!("match details panel ready");
     Ok(())
 }
@@ -319,11 +298,11 @@ fn show<R: Runtime>(app: &AppHandle<R>) {
     let _ = panel.set_position(position);
     let _ = panel.set_size(size);
     let _ = panel.set_position(position);
-    imp::raise(&panel);
+    overlay::raise(&panel);
     let _ = panel.show();
     // Once up: the style tao wrote as it showed the window let it take clicks again.
     imp::take_no_input(&panel);
-    imp::raise(&panel);
+    overlay::raise(&panel);
     let watched = Watched {
         showing,
         mode: service.settings().general.details_mode,
@@ -512,15 +491,6 @@ fn fail_full_screen<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// The game's window, in physical pixels: its edges.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Area {
-    pub(crate) left: i32,
-    pub(crate) top: i32,
-    pub(crate) right: i32,
-    pub(crate) bottom: i32,
-}
-
 /// An area as the log writes it: left, top, right and bottom; `-` for none.
 struct Edges(Option<Area>);
 
@@ -585,76 +555,27 @@ fn layout(game: Area, scale: f64) -> (PhysicalPosition<i32>, PhysicalSize<u32>) 
 mod imp {
     #![allow(unsafe_code)]
 
-    use std::{ptr::null, sync::OnceLock};
-
-    use tauri::{Runtime, WebviewWindow, WebviewWindowBuilder};
-    use tracing::warn;
+    use tauri::{Runtime, WebviewWindow};
     use windows_sys::Win32::{
         Foundation::{CloseHandle, HWND, RECT},
         Graphics::Gdi::{
             GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
         },
-        System::{
-            LibraryLoader::GetModuleHandleW,
-            Threading::{
-                OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-                QueryFullProcessImageNameW,
-            },
+        System::Threading::{
+            OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+            QueryFullProcessImageNameW,
         },
         UI::{
             Input::KeyboardAndMouse::EnableWindow,
             WindowsAndMessaging::{
-                CreateWindowExW, GetClassNameW, GetForegroundWindow, GetWindowRect,
-                GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, SWP_NOACTIVATE, SWP_NOMOVE,
-                SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos, WS_EX_TOOLWINDOW, WS_POPUP,
+                GetClassNameW, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
+                IsIconic,
             },
         },
     };
 
     use super::{Area, Front, base_name};
     use crate::game_chat;
-
-    /// The panel's owner, made once and never shown, as a window handle's address: `None` when
-    /// the system refused it.
-    static OWNER: OnceLock<Option<usize>> = OnceLock::new();
-
-    /// `builder` owned by a window of winer's own that is never shown. Main thread: the owner is
-    /// that thread's, as the panel is.
-    pub(super) fn owned<R: Runtime, M: tauri::Manager<R>>(
-        builder: WebviewWindowBuilder<'_, R, M>,
-    ) -> WebviewWindowBuilder<'_, R, M> {
-        let owner = *OWNER.get_or_init(|| {
-            let class: Vec<u16> = "STATIC".encode_utf16().chain([0]).collect();
-            // SAFETY: a plain window of a system class, never shown; the class name outlives the
-            // call, and a refusal yields null, checked here.
-            let window = unsafe {
-                CreateWindowExW(
-                    WS_EX_TOOLWINDOW,
-                    class.as_ptr(),
-                    null(),
-                    WS_POPUP,
-                    0,
-                    0,
-                    0,
-                    0,
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    GetModuleHandleW(null()),
-                    null(),
-                )
-            };
-            if window.is_null() {
-                warn!(error = %std::io::Error::last_os_error(), "the match details panel has no owner");
-                None
-            } else {
-                Some(window as usize)
-            }
-        });
-        match owner {
-            Some(owner) => builder.owner_raw(windows::Win32::Foundation::HWND(owner as *mut _)),
-            None => builder,
-        }
-    }
 
     fn hwnd<R: Runtime>(panel: &WebviewWindow<R>) -> Option<HWND> {
         panel.hwnd().ok().map(|hwnd| hwnd.0)
@@ -670,25 +591,6 @@ mod imp {
         if let Some(hwnd) = hwnd(panel) {
             // SAFETY: the panel's own window, alive while `panel` is.
             unsafe { EnableWindow(hwnd, 0) };
-        }
-    }
-
-    /// Puts the panel at the top of the windows kept above the others, without activating it or
-    /// moving its owner: tao sets the place once, as the window is made.
-    pub(super) fn raise<R: Runtime>(panel: &WebviewWindow<R>) {
-        if let Some(hwnd) = hwnd(panel) {
-            // SAFETY: the panel's own window, alive while `panel` is.
-            unsafe {
-                SetWindowPos(
-                    hwnd,
-                    HWND_TOPMOST,
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-                );
-            }
         }
     }
 
@@ -806,23 +708,15 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use tauri::{Runtime, WebviewWindow, WebviewWindowBuilder};
+    use tauri::{Runtime, WebviewWindow};
 
     use super::{Area, Front};
-
-    pub(super) fn owned<R: Runtime, M: tauri::Manager<R>>(
-        builder: WebviewWindowBuilder<'_, R, M>,
-    ) -> WebviewWindowBuilder<'_, R, M> {
-        builder
-    }
 
     pub(super) fn address<R: Runtime>(_: &WebviewWindow<R>) -> usize {
         0
     }
 
     pub(super) fn take_no_input<R: Runtime>(_: &WebviewWindow<R>) {}
-
-    pub(super) fn raise<R: Runtime>(_: &WebviewWindow<R>) {}
 
     pub(super) fn game_area() -> Option<(Area, usize)> {
         None

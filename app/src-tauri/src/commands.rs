@@ -27,15 +27,15 @@ use winer_core::{
         AppInfo, AugmentDetail, CleanupReport, ComebackLibrary, ComebackLibraryLines,
         ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HistorySource,
         HistoryStoreReport, HistoryTrim, HotkeyStatus, IpcError, MatchDetail, MatchPage,
-        OfflineHistory, PlayerProfile, PlayerStanding, PlayerSummary, Position, Presence, RiotId,
-        Snapshot, StorageReport, StoredPlayer, TelemetryStatus, UpdateStatus,
+        OfflineHistory, PlayerProfile, PlayerStanding, PlayerSummary, Position, PostGameView,
+        Presence, RiotId, Snapshot, StorageReport, StoredPlayer, TelemetryStatus, UpdateStatus,
     },
 };
 
 use crate::{
     COMMUNITY_URL, Paths, RELEASES_URL, REPO_URL, VERSION,
     chat_apps::{self, ChatApp, ChatFocus},
-    diagnostics, elevation, hotkey, plugin_host,
+    diagnostics, elevation, hotkey, plugin_host, postgame,
     storage::Storage,
     telemetry::{Facts, Telemetry},
     updater, wegame,
@@ -171,6 +171,16 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         // A share card pasted into WeChat or QQ: the apps running, and one brought to the front.
         get_chat_apps,
         focus_chat_app,
+        // 赛后战报: the report of the game just ended, its window's showing and close, its 更多,
+        // and its shares counted in the main window.
+        get_post_game,
+        post_game_drawn,
+        close_post_game,
+        open_post_game_share,
+        note_shared,
+        // A QA build's report of any game, without playing one.
+        #[cfg(feature = "qa")]
+        qa_post_game,
         // The experimental WeGame source's login window.
         wegame_login,
         wegame_logout,
@@ -1707,4 +1717,50 @@ async fn focus_chat_app(app: ChatApp) -> Result<ChatFocus> {
     tauri::async_runtime::spawn_blocking(move || chat_apps::focus(app))
         .await
         .map_err(internal)
+}
+
+/// 赛后战报: the report of the game just ended, which its window draws; `None` before one is read,
+/// and from the next match found, champ select or game on.
+#[tauri::command]
+async fn get_post_game<R: Runtime>(app: AppHandle<R>) -> Result<Option<PostGameView>> {
+    Ok(service(&app).post_game())
+}
+
+/// The report's page drew game `game_id`'s report, `height` logical pixels tall: its window goes
+/// to its place and shows, without taking the keyboard.
+#[tauri::command]
+async fn post_game_drawn<R: Runtime>(app: AppHandle<R>, game_id: i64, height: f64) -> Result<()> {
+    postgame::drawn(&app, game_id, height);
+    Ok(())
+}
+
+/// The report's page closed game `game_id`'s report (its timer, ✕, Esc, a share): the window goes.
+#[tauri::command]
+async fn close_post_game<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    postgame::close(&app, Some(game_id));
+    Ok(())
+}
+
+/// The report's 更多: the main window comes up and opens game `game_id`'s share dialog
+/// (`winer://open-share`), and the report goes.
+#[tauri::command]
+async fn open_post_game_share<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    postgame::open_share(&app, game_id);
+    Ok(())
+}
+
+/// The report sent its share card out (copied, or brought to WeChat or QQ): the main window counts
+/// it for the Star invitation (`winer://shared`).
+#[tauri::command]
+async fn note_shared<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    postgame::note_shared(&app);
+    Ok(())
+}
+
+/// QA builds only: the report of game `game_id`, read as History's scoreboard reads it and
+/// announced as if the game had just ended, so its window can be looked at without playing one.
+#[cfg(feature = "qa")]
+#[tauri::command]
+async fn qa_post_game<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    Ok(service(&app).replay_post_game(game_id).await?)
 }

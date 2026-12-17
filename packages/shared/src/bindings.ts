@@ -23,7 +23,7 @@ export type Update = { rev: number, patch: Patch, };
 
 export type Patch = { "key": "connection", "value": Connection } | { "key": "me", "value": Me | null } | { "key": "phase", "value": Phase } | { "key": "champSelect", "value": ChampSelectView | null } | { "key": "game", "value": GameView | null } | { "key": "friends", "value": FriendsView | null } | { "key": "lobby", "value": LobbyView | null } | { "key": "wegame", "value": WegameStatus | null };
 
-export type Event = { "type": "update", "data": Update } | { "type": "notice", "data": Notice } | { "type": "settings", "data": Settings } | { "type": "gameData" } | { "type": "openHistory", "data": { puuid: string, } };
+export type Event = { "type": "update", "data": Update } | { "type": "notice", "data": Notice } | { "type": "settings", "data": Settings } | { "type": "gameData" } | { "type": "openHistory", "data": { puuid: string, } } | { "type": "postGame", "data": { gameId: number, } };
 
 export type Connection = { "status": "searching" } | { "status": "accessDenied" } | { "status": "connecting", port: number, } | { "status": "connected", port: number, platformId: string, };
 
@@ -356,6 +356,23 @@ duration: number, line: PlayerLine,
 kind: GameKind, };
 
 export type MatchDetail = { gameId: number, queueId: number, gameMode: string, gameVersion: string, startedAt: number, duration: number, teams: Array<TeamDetail>, };
+
+export type PostGameView = { 
+/**
+ * The local player's line, with the game's kind, which the share card's queue name reads.
+ */
+game: MatchSummary, 
+/**
+ * Both teams, as History's scoreboard holds them: the report shows the user's own team alone,
+ * while the share card the user picks may show both.
+ */
+detail: MatchDetail, 
+/**
+ * The scoreboard is the client's own copy, read because the shard's server had none in time:
+ * it says nothing of healing and shielding on teammates, so a support's and a tank's scores,
+ * and the award, may differ from what History shows of the game later.
+ */
+fromClient: boolean, };
 
 export type TeamDetail = { teamId: number, win: boolean, bans: Array<number>, kills: number, gold: number, towers: number, dragons: number, barons: number, players: Array<PlayerLine>, };
 
@@ -803,9 +820,25 @@ detailsHotkey: string | null,
 /**
  * Whether the panel shows while the shortcut is held, or from one press to the next.
  */
-detailsMode: DetailsMode, };
+detailsMode: DetailsMode, 
+/**
+ * 赛后战报: the report of each game just ended, in a small window of winer's own.
+ */
+postGame: PostGameSettings, };
 
 export type DetailsMode = "hold" | "toggle";
+
+export type PostGameSettings = { 
+/**
+ * 每局结束后弹出赛后战报. On by default (the owner's choice, 2026-12-17), for a file from
+ * before it too.
+ */
+enabled: boolean, 
+/**
+ * 自动收起: the seconds the report stays before it goes, one of
+ * [`PostGameSettings::HIDE_AFTER`]; the pointer over it holds it.
+ */
+hideAfter: number, };
 
 export type Language = "zh-CN" | "en";
 

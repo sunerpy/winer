@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "postgame",
+  "description": "The post-game report's window (postgame.rs): it only listens to the event bus. winer's own commands need no capability.",
+  "windows": ["postgame"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

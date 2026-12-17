@@ -8,6 +8,7 @@ mod cross_region;
 mod loadout;
 mod marks;
 mod onboarding;
+mod postgame;
 mod rewards;
 mod stored;
 mod ux;
@@ -267,6 +268,8 @@ struct Inner {
     /// The new-features introduction, the 开始使用 card and the Star invitation, with the days and
     /// games they count (`crate::onboarding`, `service/onboarding.rs`).
     onboarding: crate::onboarding::OnboardingStore,
+    /// 赛后战报: the report of the game just ended, and the reads for it (`service/postgame.rs`).
+    post_game: Mutex<postgame::PostGameState>,
     /// Claims the rewards the client holds, one run at a time (`rewards`).
     rewards: rewards::RewardsClaimer,
     /// The Comebacks page: what went out last, and the downloaded library (`comeback`).
@@ -812,6 +815,7 @@ impl Service {
                 notes,
                 marks_seen: Mutex::default(),
                 onboarding,
+                post_game: Mutex::default(),
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
                 wegame: crate::wegame::State::default(),
@@ -848,6 +852,10 @@ impl Service {
         let saved = self.inner.settings.set(settings)?;
         // 在本机保存战绩: on opens the history cache, off removes it.
         self.follow_history_store(previous.history.store, saved.history.store);
+        // 赛后战报 turned off: the reads under way stop, and the report shown goes.
+        if !saved.general.post_game.enabled {
+            self.stop_post_game();
+        }
         let _ = self
             .inner
             .events
@@ -1048,28 +1056,9 @@ impl Service {
         };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        let mut kept = lock(&self.inner.history).game(&me, game_id);
-        if kept.is_none() {
-            kept = self.kept_game(&me, &client.platform_id, game_id).await;
-        }
-        let game = match kept {
-            Some(game) => game,
-            None => {
-                let server = match shard(&client).await {
-                    None => None,
-                    Some(Err(error)) => Some(Err(error)),
-                    Some(Ok(shard)) => {
-                        Some(shard_game(&self.inner.history_server, &shard, game_id).await)
-                    }
-                };
-                let keep = !matches!(server, Some(Err(_)));
-                let game = Arc::new(fetch_game(&client, server, game_id).await?);
-                if keep {
-                    lock(&self.inner.history).put_game(&me, game.clone(), Instant::now());
-                }
-                game
-            }
-        };
+        let (game, _) = self
+            .scoreboard(&client, &me, game_id, ClientCopy::Allowed, shard(&client))
+            .await?;
         self.same_account(&client, &me)?;
         let data = lock(&client.data).clone();
         let no_roles = crate::role::Roles::new();
@@ -1077,6 +1066,47 @@ impl Service {
             &game,
             data.as_deref().map_or(&no_roles, |data| &data.roles),
         ))
+    }
+
+    /// Game `game_id` for `me`'s scoreboard, and where it came from: a kept page's copy or the
+    /// history cache's, else the shard's server's (`server` finds the shard, and is awaited only
+    /// then), the client's where the shard has no server, and the client's standing in for the
+    /// server's where the server cannot answer and `copy` allows it. What is read is kept, but for
+    /// that stand-in: the next look asks the server again.
+    async fn scoreboard(
+        &self,
+        client: &Client,
+        me: &str,
+        game_id: i64,
+        copy: ClientCopy,
+        server: impl Future<Output = Option<Result<Shard, CoreError>>>,
+    ) -> Result<(Arc<Game>, ScoreboardSource), CoreError> {
+        let mut kept = lock(&self.inner.history).game(me, game_id);
+        if kept.is_none() {
+            kept = self.kept_game(me, &client.platform_id, game_id).await;
+        }
+        if let Some(game) = kept {
+            return Ok((game, ScoreboardSource::Kept));
+        }
+        let server = match server.await {
+            None => None,
+            Some(Err(error)) => Some(Err(error)),
+            Some(Ok(shard)) => Some(shard_game(&self.inner.history_server, &shard, game_id).await),
+        };
+        let source = match &server {
+            Some(Ok(_)) => ScoreboardSource::Server,
+            None => ScoreboardSource::Client,
+            Some(Err(_)) => ScoreboardSource::StandIn,
+        };
+        let server = match server {
+            Some(Err(error)) if !copy.allows() => return Err(error),
+            server => server,
+        };
+        let game = Arc::new(fetch_game(client, server, game_id).await?);
+        if source != ScoreboardSource::StandIn {
+            lock(&self.inner.history).put_game(me, game.clone(), Instant::now());
+        }
+        Ok((game, source))
     }
 
     /// Looks a player up by Riot ID, `name#tag`; the same ID again within a few minutes is not
@@ -1847,6 +1877,11 @@ impl Service {
         self.follow_watched_game(client, phase);
         self.forget_marked(phase);
         self.patch(Patch::Phase(phase));
+        // 赛后战报: the end screen starts the report of the game just ended, from the gameflow
+        // session the branches below may clear, and once the phase is out: the shell shows a
+        // report only on the end screen and after it. The next match, champ select or a game
+        // stops it.
+        self.follow_post_game(client, previous, phase);
         if profile::after_a_game(previous, phase) {
             self.open_presence_window(client);
         }
@@ -4501,6 +4536,40 @@ async fn shard_game(
             answer => return answer,
         }
     }
+}
+
+/// Whether a scoreboard may be the client's own copy of a game where the shard's server cannot give
+/// its own ([`Service::scoreboard`]).
+#[derive(Clone, Copy, Debug)]
+enum ClientCopy {
+    /// Whenever the server cannot, as History's scoreboards are.
+    Allowed,
+    /// Only from [`postgame::CLIENT_FROM`] after this instant, the end screen's start, on: before
+    /// it, the server's failure is the answer (赛后战报 waits for the server's copy a while).
+    After(tokio::time::Instant),
+}
+
+impl ClientCopy {
+    /// Whether the client's copy may stand in now.
+    fn allows(self) -> bool {
+        match self {
+            Self::Allowed => true,
+            Self::After(start) => postgame::client_allowed(start.elapsed()),
+        }
+    }
+}
+
+/// Where a scoreboard's game came from ([`Service::scoreboard`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScoreboardSource {
+    /// A kept page's copy, or the history cache's.
+    Kept,
+    /// The shard's server.
+    Server,
+    /// The client, on a shard without a server here: the copy its history pages are too.
+    Client,
+    /// The client, standing in for a server that could not answer.
+    StandIn,
 }
 
 /// The shard's match-history server, with what a request to it needs. The token stays in memory.
@@ -7354,7 +7423,7 @@ mod tests {
     /// server sent it with a page (`sgp-match-history-healing.json`). The owner's Seraphine,
     /// [`HEALER`], lost it and healed and shielded teammates for 10,385, which only that copy says;
     /// the client's copy of the same game is [`CLIENT_COPY`].
-    fn healing_game() -> Game {
+    pub(super) fn healing_game() -> Game {
         crate::test_support::fixture::<sgp::History>(
             "live/responses/sgp-match-history-healing.json",
         )
@@ -7366,11 +7435,11 @@ mod tests {
         .expect("the server's game")
     }
 
-    const HEALER: &str = "PUUID-0002";
-    const CLIENT_COPY: &str = "live/responses/match-history-game-healing-twin.json";
+    pub(super) const HEALER: &str = "PUUID-0002";
+    pub(super) const CLIENT_COPY: &str = "live/responses/match-history-game-healing-twin.json";
 
     /// A fixture's text, as a stand-in for the client sends it.
-    fn fixture_text(relative: &str) -> String {
+    pub(super) fn fixture_text(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../fixtures")
             .join(relative);
@@ -7381,7 +7450,7 @@ mod tests {
     /// its champion's first role, so the healer's Seraphine is a support and her healing on
     /// teammates, which only the server's copy of a game holds, counts. (Her build, every item of
     /// it ability power, reads as a mage's.)
-    fn first_roles() -> crate::role::Roles {
+    pub(super) fn first_roles() -> crate::role::Roles {
         let champions: Vec<crate::model::ChampionSummary> =
             crate::test_support::fixture("live/static/champion-summary.json");
         crate::role::Roles::from_champions(
@@ -7393,7 +7462,9 @@ mod tests {
 
     /// A stand-in for the client over plain HTTP (`Lcu::plain`): it answers each of `answers`'
     /// paths with its body and anything else with 404, and keeps the paths it was asked for.
-    fn stand_in(answers: Vec<(String, String)>) -> (Credentials, Arc<Mutex<Vec<String>>>) {
+    pub(super) fn stand_in(
+        answers: Vec<(String, String)>,
+    ) -> (Credentials, Arc<Mutex<Vec<String>>>) {
         use std::io::{BufRead as _, Write as _};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
@@ -7430,7 +7501,7 @@ mod tests {
 
     /// A connection to `credentials`' stand-in on GZ100, signed in as [`HEALER`], with the
     /// client's champion roles.
-    fn healer_client(credentials: Credentials) -> Client {
+    pub(super) fn healer_client(credentials: Credentials) -> Client {
         Client {
             lcu: Lcu::plain(&credentials).unwrap(),
             credentials,
@@ -7447,7 +7518,7 @@ mod tests {
     }
 
     /// A service connected through `client`.
-    fn connected(dir: &tempfile::TempDir, client: Client) -> Service {
+    pub(super) fn connected(dir: &tempfile::TempDir, client: Client) -> Service {
         let service = Service::new(dir.path().join("settings.json"), Handle::current());
         *service
             .inner
@@ -7617,7 +7688,7 @@ mod tests {
     }
 
     /// The shard's answer for one game, `{metadata, json}`, as its single-game endpoint sends it.
-    fn healing_entry() -> String {
+    pub(super) fn healing_entry() -> String {
         let page: serde_json::Value = serde_json::from_str(&fixture_text(
             "live/responses/sgp-match-history-healing.json",
         ))
@@ -7627,7 +7698,9 @@ mod tests {
 
     /// A stand-in for the shard's server over plain HTTP: it answers its requests with `replies`
     /// in turn, the last of them again after that, and keeps each request's method and path.
-    fn server_stand_in(replies: Vec<(u16, String)>) -> (&'static str, Arc<Mutex<Vec<String>>>) {
+    pub(super) fn server_stand_in(
+        replies: Vec<(u16, String)>,
+    ) -> (&'static str, Arc<Mutex<Vec<String>>>) {
         use std::io::{BufRead as _, Write as _};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -7665,7 +7738,7 @@ mod tests {
     }
 
     /// GZ100's server as a request to it needs it, at `base`.
-    fn stand_in_shard(base: &'static str) -> Shard {
+    pub(super) fn stand_in_shard(base: &'static str) -> Shard {
         Shard {
             base,
             platform: "GZ100".into(),
