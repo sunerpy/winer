@@ -2101,6 +2101,28 @@ export const en: Record<MessageKey, string> = {
   "star.copyLink": "Copy link",
   "star.copied": "Link copied",
   "star.copyFailed": "Could not copy. The address is github.com/sunerpy/winer",
+  // winer's WeChat account: the card at rest and Settings › About's row (shell/WechatPrompt.tsx).
+  // Following is never asked for anything, and every place that suggests it says so.
+  "wechat.title": "Follow winer on WeChat",
+  "wechat.body":
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account too.",
+  "wechat.bodyNamed":
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account, {name}, too.",
+  "wechat.scan": "Scan the code with WeChat to follow winer's account.",
+  "wechat.scanNamed": "Scan the code with WeChat, or search WeChat for {name}.",
+  "wechat.free": "Following or not changes nothing in winer: every feature works either way.",
+  "wechat.later": "Not now",
+  "wechat.followed": "Already following",
+  "wechat.followedSaid":
+    "Thanks for following. This won't ask again; the code stays in Settings › About › WeChat.",
+  "wechat.qrAlt": "QR code of winer's WeChat official account",
+  "wechat.qrAltNamed": "QR code of winer's WeChat official account, {name}",
+  "settings.wechat": "WeChat",
+  "settings.wechatHint":
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account too. Following or not changes nothing in winer.",
+  "settings.wechatHintNamed":
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account, {name}, too. Following or not changes nothing in winer.",
+  "settings.wechatShow": "Show the QR code",
   // The overview's Get started card, for a new install until its first game.
   "welcome.eyebrow": "Get started",
   "welcome.title": "winer in three steps",
@@ -2186,6 +2208,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
+  "search.syn.wechat": "wechat official account follow qr code 公众号 微信 关注 二维码",
   "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
   "active.wait": "waits {s} s",
   "active.wishlist": "{n} wished",

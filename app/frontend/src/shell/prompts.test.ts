@@ -23,6 +23,7 @@ const AT_REST: PromptState = {
   whatsNewDue: false,
   starMoments: [],
   shared: false,
+  wechatDue: false,
 };
 
 const state = (change: Partial<PromptState>): PromptState => ({ ...AT_REST, ...change });
@@ -144,6 +145,53 @@ describe("the prompt schedule", () => {
     // Shown, it was this run's prompt: the introduction waits for the next run.
     expect(nextPrompt(state({ ...due, shownThisRun: true }))).toBeNull();
     expect(nextPrompt(state({ ...due, telemetryNoticeDue: false }))).toEqual({ kind: "whatsNew" });
+  });
+
+  it("suggests the WeChat account idle alone, a minute after the start, with nothing else open", () => {
+    expect(nextPrompt(state({ wechatDue: true }))).toEqual({ kind: "wechat" });
+    expect(nextPrompt(state({ wechatDue: false })), "the caps say no").toBeNull();
+    expect(
+      nextPrompt(state({ wechatDue: true, uptimeMs: LONG_USE_UPTIME_MS - 1 })),
+      "not as winer starts",
+    ).toBeNull();
+    const elsewhere: Phase[] = [
+      "Lobby",
+      "EndOfGame",
+      "Matchmaking",
+      "ReadyCheck",
+      "ChampSelect",
+      "GameStart",
+      "InProgress",
+      "Reconnect",
+      "WaitingForStats",
+      "PreEndOfGame",
+    ];
+    for (const phase of elsewhere)
+      expect(nextPrompt(state({ wechatDue: true, phase })), phase).toBeNull();
+    expect(nextPrompt(state({ wechatDue: true, focused: false })), "in the tray").toBeNull();
+    expect(nextPrompt(state({ wechatDue: true, busy: true })), "another dialog").toBeNull();
+    expect(nextPrompt(state({ wechatDue: true, known: false })), "the phase unread").toBeNull();
+  });
+
+  it("puts the WeChat card after the notice, the introduction and the Star, one prompt a run", () => {
+    const wechatDue = true;
+    expect(nextPrompt(state({ wechatDue, telemetryNoticeDue: true }))).toEqual({
+      kind: "telemetry",
+    });
+    expect(nextPrompt(state({ wechatDue, whatsNewDue: true }))).toEqual({ kind: "whatsNew" });
+    expect(nextPrompt(state({ wechatDue, starMoments: ["longUse"] }))).toEqual({
+      kind: "star",
+      moment: "longUse",
+      form: "dialog",
+    });
+    expect(nextPrompt(state({ wechatDue, starMoments: ["shared"], shared: true }))).toEqual({
+      kind: "star",
+      moment: "shared",
+      form: "toast",
+    });
+    // A Star moment that cannot show now (no card went out) leaves the WeChat card its turn.
+    expect(nextPrompt(state({ wechatDue, starMoments: ["shared"] }))).toEqual({ kind: "wechat" });
+    expect(nextPrompt(state({ wechatDue, shownThisRun: true })), "one a run").toBeNull();
   });
 
   it("resumes the introduction after the page left, or on it when champ select cut it short", () => {

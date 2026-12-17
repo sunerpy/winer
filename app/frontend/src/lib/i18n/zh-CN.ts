@@ -2009,6 +2009,25 @@ export const zhCN = {
   "star.copyLink": "复制链接",
   "star.copied": "已复制链接",
   "star.copyFailed": "没能复制。地址是 github.com/sunerpy/winer",
+  // winer's WeChat account (公众号): the card at rest and 设置 › 关于's row (shell/WechatPrompt.tsx).
+  // Following is never asked for anything, and every place that suggests it says so (运营规范 3.3.2).
+  "wechat.title": "关注 winer 的公众号",
+  "wechat.body": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。",
+  "wechat.bodyNamed": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。",
+  "wechat.scan": "用微信扫码关注 winer 的公众号。",
+  "wechat.scanNamed": "用微信扫码关注，或在微信里搜索「{name}」。",
+  "wechat.free": "关注与否不影响 winer 的任何功能。",
+  "wechat.later": "以后再说",
+  "wechat.followed": "已关注",
+  "wechat.followedSaid": "谢谢关注，以后不再提示。二维码一直在 设置 › 关于 › 公众号。",
+  "wechat.qrAlt": "winer 公众号的二维码",
+  "wechat.qrAltNamed": "winer 公众号「{name}」的二维码",
+  "settings.wechat": "公众号",
+  "settings.wechatHint":
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。关注与否不影响 winer 的任何功能。",
+  "settings.wechatHintNamed":
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。关注与否不影响 winer 的任何功能。",
+  "settings.wechatShow": "显示二维码",
   // The overview's 开始使用 card, for a new install until its first game.
   "welcome.eyebrow": "开始使用",
   "welcome.title": "三步用上 winer",
@@ -2093,6 +2112,7 @@ export const zhCN = {
   "search.syn.cache": "缓存 清理 空间 磁盘",
   "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
+  "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 wechat official account qr",
   "search.syn.marks": "黑名单 白名单 拉黑 备注 大神 带不动 标记 blacklist whitelist note mark",
   // What winer does on its own: the judgement's words (`lib/activeFeatures.ts`).
   "active.wait": "等 {s} 秒",

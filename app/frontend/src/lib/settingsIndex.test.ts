@@ -229,6 +229,16 @@ describe("settings search", () => {
     expect(valueOf("about.telemetry", DEFAULT_SETTINGS, zh), "nothing to set").toBeNull();
   });
 
+  it("finds 设置 › 关于 › 公众号 by the words people use, an action and not a setting", () => {
+    for (const query of ["公众号", "微信", "关注", "二维码"])
+      expect(ids(query), query).toContain("action.wechat");
+    for (const query of ["wechat", "official account", "qr"])
+      expect(ids(query, english), query).toContain("action.wechat");
+    expect(settingEntry("action.wechat").kind).toBe("action");
+    expect(pathOf("action.wechat", zh)).toEqual(["设置", "关于", "公众号"]);
+    expect(valueOf("action.wechat", DEFAULT_SETTINGS, zh), "nothing to set").toBeNull();
+  });
+
   it("finds nothing for an empty query, a page's own name alone, or a word it does not hold", () => {
     expect(searchSettings("   ", zh)).toEqual([]);
     expect(ids("不存在的设置")).toEqual([]);

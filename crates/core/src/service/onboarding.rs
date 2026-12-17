@@ -1,6 +1,6 @@
 //! The service's side of `crate::onboarding`: the games it watched from champ select to their end
-//! and the days it was connected, counted for the Star invitation, and the window's reads and
-//! answers, which the shell passes on with the app's version.
+//! and the days it was connected, counted for the Star invitation and the WeChat card, and the
+//! window's reads and answers, which the shell passes on with the app's version.
 
 use super::{Client, Service, lock, now_ms};
 use crate::{
@@ -79,6 +79,17 @@ impl Service {
     /// The browser opened the repository's page.
     pub fn star_opened(&self) {
         self.inner.onboarding.star_opened();
+    }
+
+    /// The WeChat card is about to show in app version `running`: whether the caps allow it,
+    /// recorded as shown when they do.
+    pub fn ask_wechat(&self, running: &str) -> bool {
+        self.inner.onboarding.ask_wechat(running, now_ms())
+    }
+
+    /// 已关注, as the user says it: the WeChat card never comes again.
+    pub fn wechat_followed(&self) {
+        self.inner.onboarding.wechat_followed();
     }
 }
 

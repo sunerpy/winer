@@ -9,6 +9,7 @@ import {
   Info,
   Medal,
   Palette,
+  QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -16,7 +17,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
@@ -28,6 +29,7 @@ import { SCHEMES, TIER_NAMES } from "../../lib/tiers";
 import { useAsync } from "../../lib/useAsync";
 import { NAV_GROUPS, type Page, type SettingsSection } from "../../shell/navigation";
 import { openRepo } from "../../shell/StarPrompt";
+import { WECHAT_NAME, WechatQrDialog } from "../../shell/WechatPrompt";
 import {
   Button,
   CommitInput,
@@ -535,6 +537,35 @@ function CommunityRow() {
   );
 }
 
+/** 关于 › 公众号: winer's WeChat account, its QR code a click away. Showing it is never a prompt:
+ *  nothing is recorded, and the card at rest keeps its own caps. */
+function WechatRow() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Row
+      setting="action.wechat"
+      label={t("settings.wechat")}
+      help={
+        WECHAT_NAME
+          ? t("settings.wechatHintNamed", { name: WECHAT_NAME })
+          : t("settings.wechatHint")
+      }
+    >
+      <Button size="sm" icon={QrCode} onClick={() => setOpen(true)}>
+        {t("settings.wechatShow")}
+      </Button>
+      {open && (
+        // Keys pressed in the QR code's dialog stay there: Esc closes it alone, and Tab does not
+        // land in the settings under it.
+        <div className="contents" onKeyDown={(event) => event.stopPropagation()}>
+          <WechatQrDialog onClose={() => setOpen(false)} />
+        </div>
+      )}
+    </Row>
+  );
+}
+
 /** 关于 › 支持 winer: the Star's lasting place, as plain as 发布页. Pressed and opened, it thanks
  *  the user from then on and no prompt asks again. */
 function SupportRow() {
@@ -649,6 +680,7 @@ function AboutSection({
         />
       </Row>
       <CommunityRow />
+      <WechatRow />
       <SupportRow />
       <DiagnosticsRow version={info.data?.version ?? ""} />
       <Row label={t("settings.notices")} help={t("settings.noticesHint")}>

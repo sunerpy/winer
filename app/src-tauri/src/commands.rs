@@ -89,12 +89,15 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         open_docs,
         // The QQ group, from Settings › About.
         open_community,
-        // The new-features introduction, the 开始使用 card and the Star invitation.
+        // The new-features introduction, the 开始使用 card, the Star invitation and the WeChat
+        // card.
         get_onboarding,
         mark_whats_new_seen,
         dismiss_welcome,
         record_star_prompt,
         open_repo,
+        record_wechat_prompt,
+        wechat_followed,
         // 使用统计: its one-time notice and 设置 › 关于's read-only rows.
         mark_telemetry_notice_seen,
         telemetry_status,
@@ -629,6 +632,25 @@ async fn dismiss_welcome<R: Runtime>(app: AppHandle<R>) -> Result<()> {
 async fn record_star_prompt<R: Runtime>(app: AppHandle<R>, moment: StarMoment) -> Result<bool> {
     let service = service(&app);
     blocking(move || Ok(service.ask_star(VERSION, moment))).await
+}
+
+/// The WeChat card (关注 winer 的公众号) is about to show: whether its caps allow it now for this
+/// version (it is then recorded as shown, whatever the answer). 设置 › 关于's QR code never asks.
+#[tauri::command]
+async fn record_wechat_prompt<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let service = service(&app);
+    blocking(move || Ok(service.ask_wechat(VERSION))).await
+}
+
+/// 已关注, as the user says it: the WeChat card never comes again. winer cannot check it.
+#[tauri::command]
+async fn wechat_followed<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.wechat_followed();
+        Ok(())
+    })
+    .await
 }
 
 /// The usage statistics' one-time notice showed: it is seen, however it was closed.
@@ -1169,6 +1191,29 @@ mod tests {
             let view = get_onboarding(handle, manifests).await.unwrap();
             assert!(!view.star_stopped && !view.star_opened && !view.welcome);
         });
+    }
+
+    #[test]
+    fn the_wechat_card_asks_through_its_commands_and_stops_when_followed() {
+        let (app, dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            assert!(
+                !get_onboarding(handle.clone(), Vec::new())
+                    .await
+                    .unwrap()
+                    .wechat
+            );
+            assert!(
+                !record_wechat_prompt(handle.clone()).await.unwrap(),
+                "never connected: never asked"
+            );
+            wechat_followed(handle.clone()).await.unwrap();
+            assert!(!record_wechat_prompt(handle.clone()).await.unwrap());
+            assert!(!get_onboarding(handle, Vec::new()).await.unwrap().wechat);
+        });
+        let record = std::fs::read_to_string(dir.path().join("onboarding.json")).unwrap();
+        assert!(record.contains("\"followed\": true"), "{record}");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // The shell's side of onboarding: reads the record, shows the usage statistics' one-time notice, the
-// new-features introduction or a Star prompt when `nextPrompt` says one may show, closes them when
-// champ select or a game begins, and keeps the title bar's 还有 N 项新功能 for the rest of the run.
-// `prompts.ts` holds the rules.
+// new-features introduction, a Star prompt or the WeChat card when `nextPrompt` says one may show,
+// closes them when champ select or a game begins, and keeps the title bar's 还有 N 项新功能 for the
+// rest of the run. `prompts.ts` holds the rules.
 import { Sparkles, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
@@ -32,6 +32,7 @@ import {
 } from "./prompts";
 import { StarDialog, starToast } from "./StarPrompt";
 import { TelemetryNotice } from "./TelemetryNotice";
+import { WechatCard } from "./WechatPrompt";
 
 interface Introduction {
   /** Tells two openings apart: each starts over at `start`. */
@@ -56,12 +57,12 @@ function occupied(): boolean {
 export interface OnboardingPrompts {
   /** The title bar's note, while the introduction was left unfinished. */
   pill: ReactNode;
-  /** The usage statistics' notice, the introduction and the Star dialog. */
+  /** The usage statistics' notice, the introduction, the Star dialog and the WeChat card. */
   layers: ReactNode;
   /** 设置 › 关于 › 新功能介绍: every bundled version, on the running one's first page. */
   openAll: () => void;
   /** A jump elsewhere (the search, a toast's link): the introduction is left as by 去看看, its
-   *  note resuming after the page it was on, and the Star dialog closes. */
+   *  note resuming after the page it was on, and the Star dialog and the WeChat card close. */
   close: () => void;
 }
 
@@ -81,6 +82,7 @@ export function useOnboardingPrompts({
   const [pill, setPill] = useState<(Introduction & { total: number }) | null>(null);
   const [starDialog, setStarDialog] = useState(false);
   const [notice, setNotice] = useState(false);
+  const [wechatCard, setWechatCard] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const openings = useRef(0);
@@ -163,6 +165,7 @@ export function useOnboardingPrompts({
     if (open) leave(page.current, entriesOf(open.releases).length, "interrupted");
     setStarDialog(false);
     setNotice(false);
+    setWechatCard(false);
     if (starToastId.current !== null) dismissToast(starToastId.current);
     starToastId.current = null;
   }, [phase, leave]);
@@ -176,7 +179,7 @@ export function useOnboardingPrompts({
 
   // The decision.
   useEffect(() => {
-    if (!onboarding || intro || starDialog || notice || asking.current) return;
+    if (!onboarding || intro || starDialog || notice || wechatCard || asking.current) return;
     if (
       sharePending.current &&
       (shownThisRun.current || !onboarding.starMoments.includes("shared"))
@@ -193,6 +196,7 @@ export function useOnboardingPrompts({
       whatsNewDue: onboarding.whatsNew.versions.some((due) => releaseOf(due)),
       starMoments: onboarding.starMoments,
       shared: sharePending.current,
+      wechatDue: onboarding.wechat,
     });
     if (!prompt) return;
     if (prompt.kind === "telemetry") {
@@ -226,6 +230,21 @@ export function useOnboardingPrompts({
         .finally(reload);
       return;
     }
+    if (prompt.kind === "wechat") {
+      // Recorded as shown the moment the caps allow it, whatever the answer.
+      asking.current = true;
+      void store.backend
+        .call("record_wechat_prompt")
+        .catch(() => false)
+        .then((allowed) => {
+          asking.current = false;
+          reload();
+          if (!allowed || interrupts(store.live.get().phase)) return;
+          shownThisRun.current = true;
+          setWechatCard(true);
+        });
+      return;
+    }
     const { moment, form } = prompt;
     asking.current = true;
     void store.backend
@@ -242,13 +261,14 @@ export function useOnboardingPrompts({
       });
     // `tick` stands for everything read from the page itself: focus, dialogs, typing, the clock.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `titleOf` follows `t`
-  }, [onboarding, phase, known, tick, intro, starDialog, notice, store, t, reload]);
+  }, [onboarding, phase, known, tick, intro, starDialog, notice, wechatCard, store, t, reload]);
 
   const close = useCallback(() => {
     const open = introNow.current;
     if (open) leave(page.current, entriesOf(open.releases).length, "go");
     setStarDialog(false);
     setNotice(false);
+    setWechatCard(false);
   }, [leave]);
 
   const openAll = useCallback(() => {
@@ -337,6 +357,7 @@ export function useOnboardingPrompts({
             onClose={() => setStarDialog(false)}
           />
         )}
+        {wechatCard && <WechatCard onClose={() => setWechatCard(false)} />}
       </>
     ),
     openAll,

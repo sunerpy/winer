@@ -1,5 +1,6 @@
-// The whole window's onboarding against the demo client: when the introduction and the Star prompts
-// show, what closes them, the title bar's note, 去看看's jump, 设置 › 关于's rows and the 开始使用 card.
+// The whole window's onboarding against the demo client: when the introduction, the Star prompts and
+// the WeChat card show, what closes them, the title bar's note, 去看看's jump, 设置 › 关于's rows and
+// the 开始使用 card.
 import type { Connection, Event, Phase } from "@winer/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Backend } from "../lib/backend";
 import { type DemoOnboarding, demoBackend } from "../lib/demo";
+import { translate } from "../lib/i18n";
 import { zhCN } from "../lib/i18n/zh-CN";
 import { clearToasts } from "../ui";
 import { RELEASES } from "../whats-new/releases";
@@ -23,7 +25,14 @@ let rev = 10_000;
  *  a statistics server. */
 function demo(onboarding: Partial<DemoOnboarding> = {}, telemetryServer = true) {
   const base = demoBackend({ onboarding, telemetryServer });
+  const through = base.call.bind(base) as (command: string, ...args: unknown[]) => Promise<unknown>;
   const call = vi.spyOn(base, "call");
+  /** `command` allowed with the demo's record left as it was: the other prompt stays due, as if the
+   *  core's three days between two asks did not hold it back, so only the window's one prompt a run
+   *  does. */
+  const allowAlone = (command: "record_star_prompt" | "record_wechat_prompt") =>
+    call.mockImplementation(((name: string, ...args: unknown[]) =>
+      name === command ? Promise.resolve(true) : through(name, ...args)) as never);
   const handlers = new Set<(event: Event) => void>();
   const backend: Backend = {
     ...base,
@@ -48,7 +57,7 @@ function demo(onboarding: Partial<DemoOnboarding> = {}, telemetryServer = true) 
         handler({ type: "update", data: { rev: ++rev, patch: { key: "connection", value } } }),
       );
     });
-  return { backend, call, phase, connection };
+  return { backend, call, allowAlone, phase, connection };
 }
 
 async function start(
@@ -270,6 +279,143 @@ describe("the Star invitation by itself", () => {
   });
 });
 
+describe("the WeChat card by itself", () => {
+  const CARD = zhCN["wechat.title"];
+  /** A minute after the window started, as the card waits for, and the window asked again. */
+  const aMinuteOn = () =>
+    act(async () => {
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+
+  it("shows idle a minute after the start, counted as shown, its focus on 以后再说", async () => {
+    const { call } = await start({ wechat: true });
+    await settle();
+    expect(screen.queryByRole("dialog", { name: CARD }), "not as winer starts").toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+    await aMinuteOn();
+    const dialog = await screen.findByRole("dialog", { name: CARD });
+    expect(call).toHaveBeenCalledWith("record_wechat_prompt");
+    expect(within(dialog).getByText(zhCN["wechat.free"])).toBeVisible();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: zhCN["wechat.later"] })).toHaveFocus(),
+    );
+  });
+
+  it("never comes in a lobby, at the end of a game, in the queue, champ select or a game", async () => {
+    const { call, phase } = await start({ wechat: true }, "ChampSelect");
+    await aMinuteOn();
+    for (const value of [
+      "ChampSelect",
+      "Lobby",
+      "Matchmaking",
+      "ReadyCheck",
+      "InProgress",
+      "EndOfGame",
+    ] as const) {
+      await phase(value);
+      await settle();
+      expect(screen.queryByRole("dialog", { name: CARD }), value).toBeNull();
+    }
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+    await phase("None");
+    expect(await screen.findByRole("dialog", { name: CARD })).toBeVisible();
+  });
+
+  it("closes when the queue starts, and has counted as shown", async () => {
+    const { call, phase } = await start({ wechat: true });
+    await aMinuteOn();
+    await screen.findByRole("dialog", { name: CARD });
+    await phase("Matchmaking");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: CARD })).toBeNull());
+    await phase("None");
+    await settle();
+    expect(screen.queryByRole("dialog", { name: CARD }), "one a run").toBeNull();
+    expect(call.mock.calls.filter(([command]) => command === "record_wechat_prompt")).toHaveLength(
+      1,
+    );
+  });
+
+  it("stops for good on 已关注, and only closes on 以后再说", async () => {
+    const { call, user } = await start({ wechat: true });
+    await aMinuteOn();
+    const dialog = await screen.findByRole("dialog", { name: CARD });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["wechat.followed"] }));
+    expect(screen.queryByRole("dialog", { name: CARD })).toBeNull();
+    expect(call).toHaveBeenCalledWith("wechat_followed");
+    expect(await screen.findByText(zhCN["wechat.followedSaid"])).toBeVisible();
+  });
+
+  it("waits for the next run where the introduction showed", async () => {
+    const { call, user } = await start({ whatsNew: [VERSION], wechat: true });
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    await aMinuteOn();
+    await settle();
+    expect(screen.queryByRole("dialog", { name: CARD })).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+  });
+
+  it("waits for the next run where the Star's dialog showed", async () => {
+    const { call, user } = await start({ starMoments: ["longUse"], wechat: true });
+    await aMinuteOn();
+    const star = await screen.findByRole("dialog", { name: zhCN["star.dialogTitle"] });
+    await user.click(within(star).getByRole("button", { name: zhCN["star.later"] }));
+    await act(async () => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    await settle();
+    expect(screen.queryByRole("dialog", { name: CARD })).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+  });
+
+  it("does not ask for a Star in the run it showed", async () => {
+    const { call } = await start({ wechat: true, starMoments: ["shared"] });
+    await aMinuteOn();
+    const dialog = await screen.findByRole("dialog", { name: CARD });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: CARD })).toBeNull();
+    act(() => noteShared());
+    await act(async () => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    await settle();
+    expect(screen.queryByText(zhCN["star.sharedTitle"])).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_star_prompt", expect.anything());
+    expect(call).not.toHaveBeenCalledWith("wechat_followed");
+  });
+
+  it("holds a Star prompt back in the run it showed, even where the record would allow one", async () => {
+    const { allowAlone, call } = await start({ wechat: true, starMoments: ["shared"] });
+    allowAlone("record_wechat_prompt");
+    await aMinuteOn();
+    const dialog = await screen.findByRole("dialog", { name: CARD });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    act(() => noteShared());
+    await act(async () => {
+      window.dispatchEvent(new FocusEvent("focus"));
+    });
+    await settle();
+    expect(screen.queryByText(zhCN["star.sharedTitle"])).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_star_prompt", expect.anything());
+    expect(screen.queryByRole("dialog", { name: CARD }), "one a run").toBeNull();
+    expect(call.mock.calls.filter(([command]) => command === "record_wechat_prompt")).toHaveLength(
+      1,
+    );
+  });
+
+  it("waits for the next run where a Star prompt showed, even where the record would allow it", async () => {
+    const { allowAlone, call } = await start({ starMoments: ["shared"], wechat: true });
+    allowAlone("record_star_prompt");
+    act(() => noteShared());
+    expect(await screen.findByText(zhCN["star.sharedTitle"])).toBeVisible();
+    await aMinuteOn();
+    await settle();
+    expect(screen.queryByRole("dialog", { name: CARD })).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+  });
+});
+
 describe("设置 › 关于", () => {
   it("opens the introduction again, with no note left when it closes", async () => {
     const { user } = await start({});
@@ -284,6 +430,45 @@ describe("设置 › 关于", () => {
     expect(within(dialog).queryByText(zhCN["whatsNew.again"])).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
     expect(screen.queryByRole("button", { name: /项新功能/ })).toBeNull();
+  });
+
+  it("shows the WeChat account's QR code between 交流群 and 支持 winer, never as a prompt", async () => {
+    const { call, user } = await start({});
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    const settings = screen.getByRole("dialog", { name: zhCN["settings.title"] });
+    await user.click(within(settings).getByRole("tab", { name: zhCN["settings.about"] }));
+    const row = await waitFor(() => {
+      const found = settings.querySelector<HTMLElement>('[data-setting="action.wechat"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(within(row).getByText(zhCN["settings.wechat"])).toBeVisible();
+    expect(
+      within(row).getByText(translate("zh-CN", "settings.wechatHintNamed", { name: "六月水蓝" })),
+    ).toBeVisible();
+    const community = settings.querySelector('[data-setting="action.community"]') as HTMLElement;
+    const support = within(settings).getByText(zhCN["settings.support"]);
+    expect(community.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(within(row).getByRole("button", { name: zhCN["settings.wechatShow"] }));
+    const qr = await screen.findByRole("dialog", { name: zhCN["wechat.title"] });
+    expect(
+      within(qr).getByRole("img", {
+        name: translate("zh-CN", "wechat.qrAltNamed", { name: "六月水蓝" }),
+      }),
+    ).toBeVisible();
+    expect(within(qr).getByText(zhCN["wechat.free"])).toBeVisible();
+    // Nothing to answer, and nothing recorded.
+    expect(within(qr).queryByRole("button", { name: zhCN["wechat.followed"] })).toBeNull();
+    // Tab stays in it; Esc closes it alone, the settings stay open under it.
+    await user.tab();
+    expect(qr.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: zhCN["wechat.title"] })).toBeNull();
+    expect(screen.getByRole("dialog", { name: zhCN["settings.title"] })).toBeVisible();
+    expect(call).not.toHaveBeenCalledWith("record_wechat_prompt");
+    expect(call).not.toHaveBeenCalledWith("wechat_followed");
   });
 
   it("keeps 支持 winer, which thanks the user once GitHub opened", async () => {

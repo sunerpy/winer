@@ -1,14 +1,15 @@
 // The schedule of winer's interruptions, the usage statistics' one-time notice (使用统计), the
-// new-features introduction (新功能介绍) and the GitHub Star invitation: at most one shows by itself in
-// a run, the notice first and the introduction next, only while the window is in front, nothing
-// else is open or being typed in, and the client is idle, in a lobby or at the end of a game (the
-// notice at rest alone: idle, no client, or a lobby). The core keeps the caps
-// (crates/core/src/onboarding.rs); this decides the moment.
+// new-features introduction (新功能介绍), the GitHub Star invitation and the WeChat card (关注 winer
+// 的公众号): at most one shows by itself in a run, in that order, only while the window is in front,
+// nothing else is open or being typed in, and the client is idle, in a lobby or at the end of a game
+// (the notice at rest alone: idle, no client, or a lobby; the Star's dialog and the WeChat card idle
+// alone, a minute after the start). The core keeps the caps (crates/core/src/onboarding.rs); this
+// decides the moment.
 import type { Phase, Snapshot, StarMoment } from "@winer/shared";
 
 import { Observable } from "../lib/observable";
 
-/** 用了一段时间's dialog waits this long after the window started. */
+/** 用了一段时间's dialog and the WeChat card wait this long after the window started. */
 export const LONG_USE_UPTIME_MS = 60_000;
 /** The Star toasts stay this long, held while the pointer is over them. */
 export const STAR_TOAST_MS = 20_000;
@@ -58,12 +59,15 @@ export interface PromptState {
   starMoments: readonly StarMoment[];
   /** A share card went out (copied, saved, or copied for WeChat or QQ) and has not been answered. */
   shared: boolean;
+  /** The WeChat card's caps allow it now. */
+  wechatDue: boolean;
 }
 
 export type Prompt =
   | { kind: "telemetry" }
   | { kind: "whatsNew" }
-  | { kind: "star"; moment: StarMoment; form: "toast" | "dialog" };
+  | { kind: "star"; moment: StarMoment; form: "toast" | "dialog" }
+  | { kind: "wechat" };
 
 /** What may show now, if anything. */
 export function nextPrompt(state: PromptState): Prompt | null {
@@ -77,8 +81,10 @@ export function nextPrompt(state: PromptState): Prompt | null {
   if (state.shared && allowed("shared")) return { kind: "star", moment: "shared", form: "toast" };
   if (allowed("firstSuccess")) return { kind: "star", moment: "firstSuccess", form: "toast" };
   // The dialog, the one that asks properly, only at rest: idle, and not as winer starts.
-  if (allowed("longUse") && state.phase === "None" && state.uptimeMs >= LONG_USE_UPTIME_MS)
-    return { kind: "star", moment: "longUse", form: "dialog" };
+  const settled = state.phase === "None" && state.uptimeMs >= LONG_USE_UPTIME_MS;
+  if (allowed("longUse") && settled) return { kind: "star", moment: "longUse", form: "dialog" };
+  // The WeChat card last, at rest alone, like the Star's dialog: never in a lobby or at a game's end.
+  if (state.wechatDue && settled) return { kind: "wechat" };
   return null;
 }
 

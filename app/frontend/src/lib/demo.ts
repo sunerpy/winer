@@ -1226,11 +1226,17 @@ export interface DemoOnboarding {
   starOpened: boolean;
   /** The usage statistics' one-time notice is due (a build that sends, not yet told). */
   telemetryNotice: boolean;
+  /** The WeChat card's caps allow it; a card shown takes it (once a version), and a Star prompt
+   *  shown takes it too (three days apart), as the card takes the Star's moments. */
+  wechat: boolean;
+  /** 已关注. */
+  wechatFollowed: boolean;
 }
 
 /** The browser preview's onboarding, from its address: `?whatsnew` (0.0.28's introduction),
  *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?telemetry`
- *  (the usage statistics' notice; `?telemetry=none` is a build without a server, which has none). */
+ *  (the usage statistics' notice; `?telemetry=none` is a build without a server, which has none),
+ *  `?wechat` (the WeChat card, idle a minute after the start). */
 export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
   const params = new URLSearchParams(search);
   const star = params.get("star");
@@ -1243,6 +1249,7 @@ export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
     ...(star === "firstSuccess" || star === "longUse" || star === "shared"
       ? { starMoments: [star] }
       : {}),
+    ...(params.has("wechat") ? { wechat: true } : {}),
   };
 }
 
@@ -1256,6 +1263,8 @@ const DEMO_ONBOARDING: DemoOnboarding = {
   starMoments: [],
   starOpened: false,
   telemetryNotice: false,
+  wechat: false,
+  wechatFollowed: false,
 };
 
 /** The demo's usage statistics: a sending build's, its server the design's placeholder. */
@@ -1297,6 +1306,7 @@ export function demoBackend({
     starStopped: onboarding.starOpened,
     starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
     telemetryNotice: telemetryServer && onboarding.telemetryNotice,
+    wechat: onboarding.wechat && !onboarding.wechatFollowed,
   });
   let settings = DEFAULT_SETTINGS;
   // Browser-only sample identities; these never represent a real server lookup.
@@ -1835,11 +1845,20 @@ export function demoBackend({
     },
     record_star_prompt: ({ moment }) => {
       const allowed = onboardingView([]).starMoments.includes(moment);
-      if (allowed) onboarding = { ...onboarding, starMoments: [] };
+      if (allowed) onboarding = { ...onboarding, starMoments: [], wechat: false };
       return allowed;
     },
     open_repo: () => {
       onboarding = { ...onboarding, starOpened: true };
+      return null;
+    },
+    record_wechat_prompt: () => {
+      const allowed = onboardingView([]).wechat;
+      if (allowed) onboarding = { ...onboarding, wechat: false, starMoments: [] };
+      return allowed;
+    },
+    wechat_followed: () => {
+      onboarding = { ...onboarding, wechatFollowed: true };
       return null;
     },
     mark_telemetry_notice_seen: () => {

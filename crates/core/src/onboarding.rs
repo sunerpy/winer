@@ -1,12 +1,21 @@
 //! What winer remembers about introducing itself: the last version whose new features were shown
 //! (新功能介绍), whether this copy began as a new install (the overview's 开始使用 card), the days
-//! and games counted since, the GitHub Star invitation's record, and the usage statistics' notice
-//! (使用统计) last shown. `onboarding.json`, beside the
-//! settings, a few hundred bytes; nothing here leaves the PC, and nothing asks GitHub anything.
+//! and games counted since, the GitHub Star invitation's record, the usage statistics' notice
+//! (使用统计) last shown, and the WeChat account's card (关注 winer 的公众号). `onboarding.json`,
+//! beside the settings, about 1 KB at most; nothing here leaves the PC, and nothing asks GitHub or
+//! WeChat anything.
 //!
 //! The rules are pure functions over the record, so each is tested on its own; the store only
 //! reads, applies and writes. A write that fails is logged and the change kept in memory: the worst
 //! a lost write costs is one prompt shown again at the next start.
+//!
+//! The record came with 0.0.28: 0.0.27, the release before, neither reads nor writes the file, so a
+//! downgrade to it leaves the record as it is for the way back, and its users arrive as an upgrade
+//! with nothing asked yet. A field a later winer adds is ignored here (serde's defaults), so its
+//! file is never moved aside; saving it again keeps the fields this version knows. A 0.0.28 test
+//! build's record (`never`, Star prompts without a version, no WeChat card) opens whole. Once a
+//! later version changes the record, this file as 0.0.28 shipped it is the code a downgrade test
+//! runs (as `notes/v0027.rs` is for the marks).
 
 use std::{
     cmp::Ordering,
@@ -40,6 +49,18 @@ pub const LONG_USE_GAMES: u32 = 20;
 const DAY_OFFSET_MS: i64 = 8 * 3_600_000;
 /// Game ids kept to count a game once, however many times its end is seen.
 const RECENT_GAMES: usize = 10;
+/// The WeChat card comes once winer was connected to the client on this many days.
+pub const WECHAT_DAYS: u32 = 3;
+/// The least time between two WeChat cards. One that comes sooner is not shown and not used up.
+pub const WECHAT_GAP_MS: i64 = 14 * DAY_MS;
+/// The least time between a WeChat card and a Star prompt, whichever came first, so that two asks
+/// never come one after the other. One that comes sooner is not shown and not used up.
+pub const ASK_GAP_MS: i64 = 3 * DAY_MS;
+/// WeChat cards remembered, the newest: a version among them is not asked again.
+const WECHAT_ASKS_KEPT: usize = 5;
+/// Star prompts remembered, the newest: two versions' worth, enough for this version's count and
+/// moments and for every gap, so the record stays small however many versions ask.
+const STAR_ASKS_KEPT: usize = 2 * STAR_PROMPTS;
 
 /// How this copy's record began. `Fresh`: neither settings.json nor diagnostics.json was there,
 /// so nothing had run before; `Upgrade`: an older winer without this record had.
@@ -76,13 +97,33 @@ pub struct StarAsk {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StarRecord {
-    /// Every prompt shown, the oldest first. There is no 不再提示 (the owner's choice, 2026-12-16):
-    /// the caps (`STAR_PROMPTS` and a moment once in each version, `STAR_GAP_MS`) end the asking. A test build's
-    /// `never` in an older file is ignored.
+    /// The newest prompts shown (`STAR_ASKS_KEPT`), the oldest first. There is no 不再提示 (the
+    /// owner's choice, 2026-12-16): the caps (`STAR_PROMPTS` and a moment once in each version,
+    /// `STAR_GAP_MS`) end the asking. A test build's `never` in an older file is ignored.
     pub asked: Vec<StarAsk>,
     /// 前往 GitHub Star was clicked and the browser opened, in a prompt or in 设置 › 关于. winer
     /// cannot know whether a Star followed, and does not look.
     pub opened: bool,
+}
+
+/// One WeChat card shown: by which version of winer, and when (epoch milliseconds).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WechatAsk {
+    pub version: String,
+    pub at: i64,
+}
+
+/// The WeChat account's card. Following is never asked for anything: nothing in winer waits on it,
+/// and nothing is offered for it (WeChat's 运营规范 3.3.2). There is no 不再提示: each version may
+/// ask once (the owner's choice, as for the Star), until 已关注.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WechatRecord {
+    /// The newest cards shown, the oldest first, `WECHAT_ASKS_KEPT` at most.
+    pub asked: Vec<WechatAsk>,
+    /// 已关注, as the user said it: winer cannot check whether they follow, and does not look.
+    pub followed: bool,
 }
 
 /// `onboarding.json`.
@@ -107,6 +148,8 @@ pub struct Onboarding {
     /// The usage statistics' notice (winer 会发送使用统计) last shown, by its number; 0 for none.
     /// The notice's number goes up when what is sent changes, so everyone sees it again.
     pub telemetry_notice: u32,
+    /// The WeChat card; a record without it (a 0.0.28 test build's) has shown none.
+    pub wechat: WechatRecord,
 }
 
 /// A manifest the window bundles: its version and whether it has highlights (a version of fixes
@@ -148,6 +191,8 @@ pub struct OnboardingView {
     /// The usage statistics' notice is due: this build sends, and its notice was not shown yet.
     /// It goes before the introduction (`shell/prompts.ts`).
     pub telemetry_notice: bool,
+    /// The WeChat card's caps allow it now; the window adds the phase, the focus and the run.
+    pub wechat: bool,
 }
 
 /// Why a Star prompt may not show.
@@ -159,7 +204,8 @@ pub enum StarBlock {
     Full,
     /// This moment had its prompt in this version.
     Asked,
-    /// Within `STAR_GAP_MS` of the last prompt: not used up, it may come again.
+    /// Within `STAR_GAP_MS` of the last prompt, or `ASK_GAP_MS` of a WeChat card: not used up,
+    /// it may come again.
     TooSoon,
     /// winer has never been connected to the client.
     NeverConnected,
@@ -284,6 +330,11 @@ pub fn star_check(
         .asked
         .iter()
         .any(|ask| now.saturating_sub(ask.at) < STAR_GAP_MS)
+        || record
+            .wechat
+            .asked
+            .iter()
+            .any(|ask| now.saturating_sub(ask.at) < ASK_GAP_MS)
     {
         return Err(StarBlock::TooSoon);
     }
@@ -296,6 +347,49 @@ pub fn star_check(
         StarMoment::Shared => true,
     };
     if met { Ok(()) } else { Err(StarBlock::NotYet) }
+}
+
+/// Why the WeChat card may not show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WechatBlock {
+    /// 已关注.
+    Followed,
+    /// This version showed it already.
+    Shown,
+    /// Within `WECHAT_GAP_MS` of the last card, or `ASK_GAP_MS` of a Star prompt: not used up, it
+    /// may come again.
+    TooSoon,
+    /// winer was connected to the client on fewer than `WECHAT_DAYS` days.
+    NotYet,
+}
+
+/// Whether the WeChat card may show at `now` in version `running`.
+pub fn wechat_check(record: &Onboarding, running: &str, now: i64) -> Result<(), WechatBlock> {
+    let wechat = &record.wechat;
+    if wechat.followed {
+        return Err(WechatBlock::Followed);
+    }
+    if wechat.asked.iter().any(|ask| {
+        ask.version == running || compare_versions(&ask.version, running) == Some(Ordering::Equal)
+    }) {
+        return Err(WechatBlock::Shown);
+    }
+    if wechat
+        .asked
+        .iter()
+        .any(|ask| now.saturating_sub(ask.at) < WECHAT_GAP_MS)
+        || record
+            .star
+            .asked
+            .iter()
+            .any(|ask| now.saturating_sub(ask.at) < ASK_GAP_MS)
+    {
+        return Err(WechatBlock::TooSoon);
+    }
+    if record.days < WECHAT_DAYS {
+        return Err(WechatBlock::NotYet);
+    }
+    Ok(())
 }
 
 /// Counts the day `now` falls on, once. Returns whether it was a new one.
@@ -474,6 +568,7 @@ impl OnboardingStore {
                 star_stopped: record.star.opened,
                 star_moments,
                 telemetry_notice: notice > record.telemetry_notice,
+                wechat: wechat_check(record, running, now).is_ok(),
             };
             (changed, view)
         })
@@ -544,11 +639,14 @@ impl OnboardingStore {
         self.change(|record| {
             let allowed = star_check(record, moment, now, first_game, running).is_ok();
             if allowed {
-                record.star.asked.push(StarAsk {
+                let asked = &mut record.star.asked;
+                asked.push(StarAsk {
                     moment,
                     at: now,
                     version: Some(running.to_owned()),
                 });
+                let excess = asked.len().saturating_sub(STAR_ASKS_KEPT);
+                asked.drain(..excess);
             }
             (allowed, allowed)
         })
@@ -559,6 +657,33 @@ impl OnboardingStore {
         self.change(|record| {
             let changed = !record.star.opened;
             record.star.opened = true;
+            (changed, ())
+        });
+    }
+
+    /// The WeChat card is about to show at `now` in version `running`: allowed, it is recorded as
+    /// shown (whatever the user answers), and `true` returned.
+    pub fn ask_wechat(&self, running: &str, now: i64) -> bool {
+        self.change(|record| {
+            let allowed = wechat_check(record, running, now).is_ok();
+            if allowed {
+                let asked = &mut record.wechat.asked;
+                asked.push(WechatAsk {
+                    version: running.to_owned(),
+                    at: now,
+                });
+                let excess = asked.len().saturating_sub(WECHAT_ASKS_KEPT);
+                asked.drain(..excess);
+            }
+            (allowed, allowed)
+        })
+    }
+
+    /// 已关注, as the user says it: the card never comes again.
+    pub fn wechat_followed(&self) {
+        self.change(|record| {
+            let changed = !record.wechat.followed;
+            record.wechat.followed = true;
             (changed, ())
         });
     }
@@ -946,6 +1071,365 @@ mod tests {
             ),
             Err(StarBlock::Full),
             "two in all"
+        );
+    }
+
+    // ---- The WeChat card ----
+
+    fn asked_star(at: i64) -> StarAsk {
+        StarAsk {
+            moment: StarMoment::Shared,
+            at,
+            version: Some("0.0.28".into()),
+        }
+    }
+
+    fn asked_wechat(version: &str, at: i64) -> WechatAsk {
+        WechatAsk {
+            version: version.to_owned(),
+            at,
+        }
+    }
+
+    #[test]
+    fn the_wechat_card_waits_for_three_days_connected() {
+        assert_eq!(
+            wechat_check(&used(0, 0), "0.0.28", NOW),
+            Err(WechatBlock::NotYet),
+            "installed and never connected"
+        );
+        assert_eq!(
+            wechat_check(&used(2, 50), "0.0.28", NOW),
+            Err(WechatBlock::NotYet),
+            "games do not count, days do"
+        );
+        assert_eq!(wechat_check(&used(3, 0), "0.0.28", NOW), Ok(()));
+        let fresh = Onboarding {
+            install: Install::Fresh,
+            ..used(3, 0)
+        };
+        assert_eq!(
+            wechat_check(&fresh, "0.0.28", NOW),
+            Ok(()),
+            "a new install alike"
+        );
+    }
+
+    #[test]
+    fn the_wechat_card_comes_once_a_version_and_fourteen_days_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), false);
+        for day in 0..3 {
+            store.record_day(NOW - (3 - day) * DAY_MS);
+        }
+        assert!(store.view("0.0.28", &[], NOW).wechat);
+        assert!(store.ask_wechat("0.0.28", NOW));
+        assert!(!store.view("0.0.28", &[], NOW).wechat);
+        // The same version never again, however long after; a test build of it is the same version.
+        assert!(!store.ask_wechat("0.0.28", NOW + 60 * DAY_MS));
+        assert_eq!(
+            wechat_check(&store.get(), "0.0.28-qa.1", NOW + 60 * DAY_MS),
+            Err(WechatBlock::Shown)
+        );
+        // The next version counts again, but not within fourteen days of the last card.
+        assert_eq!(
+            wechat_check(&store.get(), "0.0.29", NOW + WECHAT_GAP_MS - 1),
+            Err(WechatBlock::TooSoon)
+        );
+        assert!(!store.ask_wechat("0.0.29", NOW + 13 * DAY_MS));
+        assert_eq!(
+            store.get().wechat.asked,
+            [asked_wechat("0.0.28", NOW)],
+            "the early one is not recorded"
+        );
+        assert!(store.view("0.0.29", &[], NOW + WECHAT_GAP_MS).wechat);
+        assert!(store.ask_wechat("0.0.29", NOW + WECHAT_GAP_MS));
+        assert_eq!(
+            store.get().wechat.asked,
+            [
+                asked_wechat("0.0.28", NOW),
+                asked_wechat("0.0.29", NOW + WECHAT_GAP_MS)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_wechat_card_and_a_star_prompt_are_three_days_apart_either_way() {
+        // A Star prompt, then the WeChat card.
+        let mut record = used(10, 30);
+        record.star.asked.push(asked_star(NOW));
+        assert_eq!(
+            wechat_check(&record, "0.0.28", NOW + ASK_GAP_MS - 1),
+            Err(WechatBlock::TooSoon)
+        );
+        assert_eq!(wechat_check(&record, "0.0.28", NOW + ASK_GAP_MS), Ok(()));
+
+        // The WeChat card, then a Star prompt: neither the toasts nor the dialog for three days.
+        let mut record = used(10, 30);
+        record.wechat.asked.push(asked_wechat("0.0.28", NOW));
+        for moment in [StarMoment::Shared, StarMoment::LongUse] {
+            assert_eq!(
+                star_check(&record, moment, NOW + ASK_GAP_MS - 1, false, "0.0.28"),
+                Err(StarBlock::TooSoon),
+                "{moment:?}"
+            );
+            assert_eq!(
+                star_check(&record, moment, NOW + ASK_GAP_MS, false, "0.0.28"),
+                Ok(()),
+                "{moment:?}"
+            );
+        }
+        // A card shown by another version holds the Star back alike.
+        assert_eq!(
+            star_check(&record, StarMoment::Shared, NOW + DAY_MS, false, "0.0.29"),
+            Err(StarBlock::TooSoon)
+        );
+
+        // Through the store: the one too soon is not used up.
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), false);
+        for day in 0..3 {
+            store.record_day(NOW - (3 - day) * DAY_MS);
+        }
+        assert!(store.ask_star(StarMoment::Shared, NOW, "0.0.28"));
+        assert!(!store.view("0.0.28", &[], NOW + DAY_MS).wechat);
+        assert!(!store.ask_wechat("0.0.28", NOW + DAY_MS));
+        assert!(store.get().wechat.asked.is_empty());
+        assert_eq!(
+            wechat_check(&store.get(), "0.0.28", NOW + ASK_GAP_MS),
+            Ok(())
+        );
+        // The card two days before the Star's own fourteen days are up.
+        let card = NOW + STAR_GAP_MS - 2 * DAY_MS;
+        assert!(store.ask_wechat("0.0.28", card));
+        let mut longer = store.get();
+        longer.days = LONG_USE_DAYS;
+        longer.games = LONG_USE_GAMES;
+        *store.lock() = longer;
+        assert!(
+            !store.ask_star(StarMoment::LongUse, NOW + STAR_GAP_MS, "0.0.28"),
+            "the Star's own fourteen days are past, not the WeChat card's three"
+        );
+        assert_eq!(store.get().star.asked.len(), 1);
+        assert!(store.ask_star(StarMoment::LongUse, card + ASK_GAP_MS, "0.0.28"));
+    }
+
+    #[test]
+    fn followed_stops_the_wechat_card_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, false);
+        for day in 0..3 {
+            store.record_day(NOW - (3 - day) * DAY_MS);
+        }
+        assert!(store.ask_wechat("0.0.28", NOW));
+        store.wechat_followed();
+        let again = OnboardingStore::open(&path, false);
+        assert!(again.get().wechat.followed, "kept across starts");
+        for (version, at) in [("0.0.29", NOW + 30 * DAY_MS), ("0.1.0", NOW + 400 * DAY_MS)] {
+            assert_eq!(
+                wechat_check(&again.get(), version, at),
+                Err(WechatBlock::Followed)
+            );
+            assert!(!again.view(version, &[], at).wechat);
+            assert!(!again.ask_wechat(version, at));
+        }
+        // It stops the WeChat card only: the Star keeps its own record.
+        assert!(again.ask_star(StarMoment::Shared, NOW + 30 * DAY_MS, "0.0.29"));
+    }
+
+    #[test]
+    fn the_wechat_record_keeps_the_newest_five_cards() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), false);
+        for day in 0..3 {
+            store.record_day(NOW - (3 - day) * DAY_MS);
+        }
+        for patch in 28..35 {
+            let at = NOW + i64::from(patch - 28) * WECHAT_GAP_MS;
+            assert!(store.ask_wechat(&format!("0.0.{patch}"), at), "0.0.{patch}");
+        }
+        let versions: Vec<String> = store
+            .get()
+            .wechat
+            .asked
+            .into_iter()
+            .map(|ask| ask.version)
+            .collect();
+        assert_eq!(versions, ["0.0.30", "0.0.31", "0.0.32", "0.0.33", "0.0.34"]);
+        let mut full = store.get();
+        full.install = Install::Fresh;
+        full.last_seen_version = Some("0.0.34".into());
+        for id in 0..RECENT_GAMES as i64 {
+            count_game(&mut full, 9_000_000_000 + id, NOW);
+        }
+        // The Star's record at its most: two versions' two prompts (`STAR_ASKS_KEPT`).
+        full.star.asked = ["0.0.33", "0.0.33", "0.0.34", "0.0.34"]
+            .map(|version| StarAsk {
+                moment: StarMoment::LongUse,
+                at: NOW,
+                version: Some(version.into()),
+            })
+            .into();
+        full.telemetry_notice = 1;
+        let text = serde_json::to_string_pretty(&full).unwrap();
+        assert!(
+            text.len() < 1536,
+            "everything at its most: {} bytes",
+            text.len()
+        );
+        assert!(text.contains("\"wechat\"") && text.contains("\"followed\""));
+    }
+
+    #[test]
+    fn the_star_record_keeps_two_versions_prompts_and_the_caps_still_hold() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), false);
+        *store.lock() = used(LONG_USE_DAYS, LONG_USE_GAMES);
+        let mut at = NOW;
+        for patch in 28..32 {
+            let version = format!("0.0.{patch}");
+            for moment in [StarMoment::Shared, StarMoment::LongUse] {
+                assert!(store.ask_star(moment, at, &version), "{version} {moment:?}");
+                at += STAR_GAP_MS;
+            }
+        }
+        let record = store.get();
+        let kept: Vec<_> = record
+            .star
+            .asked
+            .iter()
+            .map(|ask| ask.version.as_deref().unwrap())
+            .collect();
+        assert_eq!(kept, ["0.0.30", "0.0.30", "0.0.31", "0.0.31"]);
+        // This version's two are among them: it asks no more, however long after.
+        assert_eq!(
+            star_check(
+                &record,
+                StarMoment::Shared,
+                at + 100 * DAY_MS,
+                false,
+                "0.0.31"
+            ),
+            Err(StarBlock::Full)
+        );
+        assert!(!store.ask_star(StarMoment::Shared, at, "0.0.31"));
+        assert!(store.ask_star(StarMoment::Shared, at, "0.0.32"));
+        assert_eq!(store.get().star.asked.len(), STAR_ASKS_KEPT);
+    }
+
+    // ---- Downgrades ----
+
+    #[test]
+    fn a_field_from_a_later_version_is_ignored_and_the_file_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        fs::write(
+            &path,
+            br#"{"install":"fresh","days":4,"wechat":{"followed":true,"later":[1]},"later":{"a":1}}"#,
+        )
+        .unwrap();
+        let store = OnboardingStore::open(&path, false);
+        assert!(
+            !path.with_extension("json.invalid").exists(),
+            "not moved aside"
+        );
+        let record = store.get();
+        assert_eq!((record.install, record.days), (Install::Fresh, 4));
+        assert!(record.wechat.followed);
+        // Saved again (a new day), the file keeps what this version knows.
+        store.record_day(NOW);
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("later"), "{saved}");
+        assert_eq!(OnboardingStore::open(&path, false).get(), store.get());
+    }
+
+    #[test]
+    fn a_downgrade_to_0027_leaves_the_record_whole_for_the_way_back() {
+        // 0.0.27 has no record: its user, settings.json there, arrives as an upgrade with nothing
+        // asked, the WeChat card included.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        let store = OnboardingStore::open(&path, false);
+        let arrived = store.get();
+        assert_eq!(arrived.install, Install::Upgrade);
+        assert!(arrived.star.asked.is_empty());
+        assert_eq!(arrived.wechat, WechatRecord::default());
+
+        // Every field this version writes, the Star's versions and the WeChat card among them.
+        store.view("0.0.28", &[], NOW);
+        for day in 0..LONG_USE_DAYS {
+            store.record_day(NOW - i64::from(LONG_USE_DAYS - day) * DAY_MS);
+        }
+        for game in 0..LONG_USE_GAMES {
+            assert!(store.record_game(50 + i64::from(game), NOW - DAY_MS));
+        }
+        assert!(store.ask_star(StarMoment::Shared, NOW - 20 * DAY_MS, "0.0.28"));
+        assert!(store.ask_wechat("0.0.28", NOW - 4 * DAY_MS));
+        store.wechat_followed();
+        store.set_telemetry_notice(1);
+        store.mark_telemetry_notice_seen();
+        store.star_opened();
+        let written = store.get();
+        assert_eq!(written.star.asked[0].version.as_deref(), Some("0.0.28"));
+        assert!(!written.wechat.asked.is_empty() && written.wechat.followed);
+        let bytes = fs::read(&path).unwrap();
+
+        // 0.0.27 never touches the file; back on this version it opens as written.
+        let back = OnboardingStore::open(&path, false);
+        assert!(!path.with_extension("json.invalid").exists());
+        assert_eq!(back.get(), written);
+        assert_eq!(fs::read(&path).unwrap(), bytes, "opening it writes nothing");
+    }
+
+    #[test]
+    fn a_0028_test_builds_record_opens_whole_its_prompts_an_earlier_versions() {
+        // What a 0.0.28 test build before the versions and the WeChat card wrote: 不再提示 pressed,
+        // a Star prompt with no version, no `wechat`.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        fs::write(
+            &path,
+            r#"{"install":"fresh","days":7,"games":20,"lastDay":1,"star":{"asked":[{"moment":"shared","at":1765700000000}],"never":true,"opened":false}}"#,
+        )
+        .unwrap();
+        let store = OnboardingStore::open(&path, false);
+        assert!(!path.with_extension("json.invalid").exists());
+        let record = store.get();
+        assert_eq!(record.install, Install::Fresh);
+        assert_eq!(
+            record.star.asked,
+            [StarAsk {
+                moment: StarMoment::Shared,
+                at: NOW,
+                version: None,
+            }]
+        );
+        assert_eq!(record.wechat, WechatRecord::default());
+        // Its prompt holds both asks back for their gaps, yet counts as an earlier version's.
+        assert_eq!(
+            wechat_check(&record, "0.0.28", NOW + ASK_GAP_MS - 1),
+            Err(WechatBlock::TooSoon)
+        );
+        assert_eq!(
+            star_check(
+                &record,
+                StarMoment::Shared,
+                NOW + STAR_GAP_MS - 1,
+                false,
+                "0.0.28"
+            ),
+            Err(StarBlock::TooSoon)
+        );
+        assert_eq!(
+            star_check(
+                &record,
+                StarMoment::Shared,
+                NOW + STAR_GAP_MS,
+                false,
+                "0.0.28"
+            ),
+            Ok(())
         );
     }
 

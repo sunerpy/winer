@@ -244,6 +244,16 @@ from the network.
 **Community**: the QQ group winer交流群 (number 1109319256), for reports and questions.
 **Join the QQ group** opens its invitation link, **Copy the number** copies the number.
 
+**WeChat**: winer's WeChat official account 六月水蓝, where release news, how-to guides and community group
+messages are posted too. **Show the QR code** opens the code to scan with WeChat. Following or not
+changes nothing in winer; the code comes with winer and showing it reads nothing from the network,
+and winer does not know whether you follow. Once winer was connected to the client on 3 days, it may
+suggest the account once when it is at rest (not in the queue, champ select or a game, the window in
+front, no other window open, a minute after it started): once a version at most, at least 14 days
+apart, at least 3 days from a Star invitation, and never in a run that showed the usage statistics'
+notice, the new-features introduction or a Star invitation. **Already following** stops it for
+good; **Not now**, ✕ and `Esc` only close it.
+
 **Support winer**: winer is free and open source. **GitHub Star** opens winer's GitHub page in your
 browser; a Star needs a GitHub login. winer only opens the page: it does not know whether you
 starred it and does not check. After a while of use (7 days connected to the client and 20 games

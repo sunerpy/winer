@@ -141,7 +141,7 @@ export interface Commands {
   /** Opens winer's QQ group (交流群); the shell holds the address, the window never passes one. */
   open_community: Command<undefined, null>;
   open_docs: Command<{ page: "home" | "rating" | "quickStart" | "privacy" }, null>;
-  // The new-features introduction, the 开始使用 card and the Star invitation
+  // The new-features introduction, the 开始使用 card, the Star invitation and the WeChat card
   // (crates/core/src/onboarding.rs); nothing of it goes on the network.
   /** The record for the running version, the window bundling `manifests`. */
   get_onboarding: Command<{ manifests: ManifestEntry[] }, OnboardingView>;
@@ -153,6 +153,11 @@ export interface Commands {
   /** Opens winer's repository in the browser (the shell holds the address) and, opened, counts the
    *  Star as clicked: no prompt comes again. */
   open_repo: Command<undefined, null>;
+  /** The WeChat card is about to show: whether its caps allow it for the running version, recorded
+   *  as shown when they do. 设置 › 关于's QR code never calls it. */
+  record_wechat_prompt: Command<undefined, boolean>;
+  /** 已关注, as the user says it (winer cannot check): the WeChat card never comes again. */
+  wechat_followed: Command<undefined, null>;
   // 使用统计 (app/src-tauri/src/telemetry.rs): on by default with no switch; the window tells once
   // and shows what is sent, read-only.
   /** The one-time notice showed: it is seen, however it was closed. */

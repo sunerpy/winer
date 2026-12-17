@@ -1190,6 +1190,15 @@ const SPECS = {
     section: "settings.about",
     kind: "action",
   },
+  // 设置 › 关于 › 公众号: 显示二维码, never a prompt.
+  "action.wechat": {
+    label: "settings.wechat",
+    place: ABOUT,
+    section: "settings.about",
+    help: "settings.wechatHint",
+    synonyms: "search.syn.wechat",
+    kind: "action",
+  },
   "action.diagnostics": {
     label: "diag.title",
     place: ABOUT,

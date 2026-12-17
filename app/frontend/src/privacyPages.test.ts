@@ -97,6 +97,36 @@ describe("the privacy pages on 玩家标记", () => {
   }
 });
 
+describe("the privacy pages on the WeChat account", () => {
+  const WECHAT = {
+    "zh-CN": {
+      file: "docs/site/privacy.md",
+      facts: [
+        "**设置 › 关于 › 公众号** 和公众号提示里的二维码是随 winer 安装的图片，显示时不联网",
+        "winer 不知道、也不去查你有没有\n关注",
+        "公众号提示在哪几个版本、何时出现过（最近 5 次）和是否点过「已关注」",
+        "关注与否不影响 winer 的任何\n功能",
+      ],
+    },
+    en: {
+      file: "docs/site/en/privacy.md",
+      facts: [
+        "is a picture that comes with\nwiner: showing it reads nothing from the network",
+        "winer does not know or check whether you follow",
+        `the WeChat card showed (the last 5) and whether **${en["wechat.followed"]}** was pressed`,
+        `**${en["wechat.followed"]}** is only what you tell winer on this PC`,
+        "Following or not changes nothing in winer.",
+      ],
+    },
+  } as const;
+  for (const [language, page] of Object.entries(WECHAT)) {
+    it(`${language}: says the QR code is bundled, nothing is checked, and what the record keeps`, () => {
+      const text = readFileSync(join(ROOT, page.file), "utf8");
+      for (const fact of page.facts) expect(text, fact).toContain(fact);
+    });
+  }
+});
+
 describe("the window's own text on 使用统计", () => {
   for (const [language, table] of Object.entries({ "zh-CN": zhCN, en })) {
     it(`${language}: no string says nothing is collected, or that a signature proves winer sent it`, () => {

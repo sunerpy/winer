@@ -591,7 +591,11 @@ starMoments: Array<StarMoment>,
  * The usage statistics' notice is due: this build sends, and its notice was not shown yet.
  * It goes before the introduction (`shell/prompts.ts`).
  */
-telemetryNotice: boolean, };
+telemetryNotice: boolean, 
+/**
+ * The WeChat card's caps allow it now; the window adds the phase, the focus and the run.
+ */
+wechat: boolean, };
 
 export type Recommendation = { championId: number, 
 /**

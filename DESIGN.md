@@ -213,7 +213,10 @@ over a hairline, with a 12px `fg-muted` line, an Info glyph and three PlaceLinks
 moved 配装推荐 and its data sources (自动化 › 配装推荐), the share card's defaults (战绩 › 更多 › 分享图)
 and match details (对局 › 对局详情), for whoever comes from 0.0.27; it goes in 0.0.30. 关于's 版本 row
 ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
-and 复制群号), under it 支持 winer (a line of help and a ghost GitHub Star ↗ with the GitHub mark, as
+and 复制群号), under it 公众号 (a line of help ending 关注与否不影响 winer 的任何功能, and 显示二维码,
+outline with a QrCode glyph, which opens the WeChat card's body in an sm Dialog with nothing to
+answer, never counted as a prompt; keys pressed in it stay there, so Esc closes it alone), under it
+支持 winer (a line of help and a ghost GitHub Star ↗ with the GitHub mark, as
 plain as 发布页: no badge, no colour; once the page was opened the help thanks instead), and 诊断: 立即检查 lists
 one line a check (a lamp by status, the check's name, why, and in mono the routes a client lost), and
 复制 copies the report as text, falling back to a read-only text box when the clipboard refuses.
@@ -771,11 +774,12 @@ players, a file on this PC, never in a chat line, a share card or the statistics
 
 ### Onboarding
 
-The interruptions winer allows itself, the usage statistics' notice, the new-features introduction
-and the GitHub Star invitation, share one schedule (`shell/prompts.ts`): at most one shows by itself
-in a run, the notice first and the introduction next, only while the window is in front with no
+The interruptions winer allows itself, the usage statistics' notice, the new-features introduction,
+the GitHub Star invitation and the WeChat card, share one schedule (`shell/prompts.ts`): at most one
+shows by itself in a run, in that order, only while the window is in front with no
 other dialog open and no field being typed in, and only while the client is idle, in a lobby or at
-the end of a game (the notice at rest alone: idle, no client or a lobby). From the queue on
+the end of a game (the notice at rest alone: idle, no client or a lobby; the Star's dialog and the
+WeChat card idle alone, a minute after the start). From the queue on
 (ready check, champ select, the game, a reconnect) an open one closes and counts as shown. The
 record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothing goes on the network.
 
@@ -828,6 +832,18 @@ record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothin
   (14px semibold, a filled star; the accent, never the brand gold), 以后再说 (the first focus, so Enter
   opens nothing) as a 28px quiet button, and under a hairline the 11.5px `fg-subtle` foot
   naming the address, the login a Star needs, and that not starring changes nothing.
+- **公众号提示.** An sm Dialog titled 关注 winer 的公众号, idle alone (no client or idle, never a lobby
+  or a game's end) a minute after the start, once winer was connected to the client on 3 days; once
+  a version, 14 days apart, 3 days from any Star prompt in either direction (`onboarding.json`'s
+  `wechat`, recorded the moment it shows), and never again after 已关注. The body, 18px apart: the
+  QR code on white whatever the theme (radius 6, hairline, 6px padding; the bundled 258px image
+  drawn at 129px, 3px a module, `image-rendering: pixelated`), then what the account posts in 13px
+  `fg`, how to follow in 12px `fg-muted`, and 关注与否不影响 winer 的任何功能 in 12px `fg-muted` after
+  a 13px `fg-subtle` Info glyph. The footer: 以后再说 (outline, the first focus, so Enter records
+  nothing) and 已关注 (accent), the user's own word, which a toast thanks with where the code stays.
+  ✕, Esc and the scrim are 以后再说; there is no 不再提示. The copy names no account until
+  `WECHAT_NAME` holds one, offers nothing for following and locks nothing behind it (WeChat's
+  运营规范 3.3.2; a test reads both languages). The image is bundled: nothing is fetched to show it.
 - **GitHub mark.** Octicons' `mark-github`, solid in `currentColor`, as GitHub's logo guidelines allow
   for a link to a project on GitHub: never reshaped, never in winer's own colours, only on the Star's
   buttons and tiles.
