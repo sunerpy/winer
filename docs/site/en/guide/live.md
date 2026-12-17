@@ -160,8 +160,9 @@ What it holds:
 
 How the window behaves:
 
-- In the bottom right corner of the client's screen: against the screen's right edge and against
-  the taskbar (the screen's bottom edge where the taskbar is elsewhere).
+- In the bottom right corner of the client's screen, with no gap at the right or the bottom:
+  against the taskbar on whichever of those sides it is, against the screen's edge on the other
+  (both the screen's edges when the taskbar is on the left or at the top).
 - Dragged elsewhere, that game's report stays where you put it, growing upward when it gets
   taller; the next game's report starts at the corner again, and winer keeps nothing of where it
   was.

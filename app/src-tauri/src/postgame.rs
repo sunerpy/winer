@@ -696,7 +696,7 @@ mod tests {
             place(area(0, 0, 2560, 1400), 1.0, HEIGHT),
             at(2188, 1084, 372, 316)
         );
-        // 1366×768: always as wide, never lifted.
+        // 1366×768: the same width, in the corner.
         assert_eq!(
             place(area(0, 0, 1366, 728), 1.0, HEIGHT),
             at(994, 412, 372, 316)
