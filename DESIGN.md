@@ -520,8 +520,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   dialog's own (`useShareImage`), drawn as the report opens. The window never takes the focus as it
   shows and nothing in it autofocuses; a click gives it the keyboard, and Esc closes it then. It
   stays 自动收起's seconds (15 by default), held while the pointer is over it and 5 seconds at least
-  once the pointer leaves; 3 seconds after an image is copied, and it goes at once after 发到微信, 发到
-  QQ or 更多, and with the match found, champ select or a game, in which it never shows.
+  once the pointer leaves. An image copied cuts what is left to 3 seconds, so it goes within 5
+  seconds of the pointer leaving; it goes at once after 发到微信 or 发到 QQ when the app's window came
+  to the front (otherwise it says where to paste and goes as after a copy), after 更多, and with the
+  match found, champ select or a game, in which it never shows.
 - **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
   role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
   full-width row under 召唤师 and 近期状态; on 战绩 the 能力 view, the player shown. Its title says 近 N

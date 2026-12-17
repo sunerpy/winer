@@ -96,7 +96,10 @@ scripts/windows/qa.sh log 40
   report of any game without playing one: `qa.sh eval` in the main window with
   `window.__TAURI_INTERNALS__.invoke("qa_post_game", { gameId })`, a `gameId` from
   `qa.sh lcu GET /lol-match-history/v1/products/lol/current-summoner/matches`. The report shows
-  always on top at the bottom right of the client's screen, so the human at the console sees it.
+  always on top at the bottom right of the console session's screen, in front of the human working
+  there: run the QA build on a desktop of its own (`CreateDesktop`, `STARTUPINFO.lpDesktop`, as
+  Muuli's `-HiddenDesktop` does; `run-in-session.ps1` does not do this yet), or ask the user before
+  triggering it.
 - `custom-protocol` is not optional for a Windows build: without it the frontend is not embedded
   and the window renders blank (every pixel rgb(45,45,45)).
 

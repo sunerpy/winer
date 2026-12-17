@@ -118,8 +118,8 @@ The panel and its rules:
 
 After each matchmade game, as the client reaches its end screen, winer shows a small window at the
 bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share card
-a click away. Its settings are in the **Post-game report** panel at the bottom of this page (under
-**Match details**), which can be changed with no client:
+a click away. Its settings are in the **Post-game report** panel near the bottom of this page
+(between **Match details** and **WeGame career figures**), which can be changed with no client:
 
 - **Show the post-game report after each game**: on by default.
 - **Hide after**: **10 s**, **15 s** (the default), **30 s** or **60 s**, shown while the switch
@@ -164,8 +164,11 @@ How the window behaves:
 - It never takes the focus: as it shows, the keyboard stays where it was (the client's chat, say).
   Once you click it, it has the focus, and `Esc` closes it too.
 - It goes by itself after its time; it waits while the pointer is over it, and stays 5 seconds at
-  least once the pointer leaves. After **Copy image** it goes 3 seconds later; after **To WeChat**
-  or **To QQ**, and after **More**, at once.
+  least once the pointer leaves. After **Copy image** it goes within 5 seconds of the pointer
+  leaving. After **To WeChat** or **To QQ** it goes at once when the app's window came to the
+  front; where it could not (the app in the tray with no window, say), it says where to paste
+  ("Copied: open WeChat, then press Ctrl+V") and goes within 5 seconds of the pointer leaving too.
+  After **More**, at once.
 
 ## WeGame career figures
 
