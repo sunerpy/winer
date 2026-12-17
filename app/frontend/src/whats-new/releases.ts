@@ -5,31 +5,35 @@
 import type { Language, ManifestEntry } from "@winer/shared";
 import {
   Bookmark,
+  Columns2,
   DatabaseZap,
-  FlaskConical,
   type LucideIcon,
   MessagesSquare,
   Radar,
   Search,
-  Shuffle,
+  Swords,
   Tags,
   UsersRound,
 } from "lucide-react";
 
 import type { MessageKey } from "../lib/i18n";
 import type { Route, SettingsSection } from "../shell/navigation";
-import ability028 from "./images/0.0.28/ability.webp";
-import ability028En from "./images/0.0.28/ability.en.webp";
 import details028 from "./images/0.0.28/details.webp";
 import details028En from "./images/0.0.28/details.en.webp";
 import findability028 from "./images/0.0.28/findability.webp";
 import findability028En from "./images/0.0.28/findability.en.webp";
-import historyCache028 from "./images/0.0.28/history-cache.webp";
-import historyCache028En from "./images/0.0.28/history-cache.en.webp";
 import pills028 from "./images/0.0.28/pills.webp";
 import pills028En from "./images/0.0.28/pills.en.webp";
 import postGame028 from "./images/0.0.28/post-game.webp";
 import postGame028En from "./images/0.0.28/post-game.en.webp";
+
+// Not captured yet (`images/SHOTS.md`): a static import of a missing file stops the dev server and
+// every test that loads this module, where `new URL` only leaves the picture blank. Import them
+// like the others once the files are in the folder.
+const marks028 = new URL("./images/0.0.28/marks.webp", import.meta.url).href;
+const marks028En = new URL("./images/0.0.28/marks.en.webp", import.meta.url).href;
+const sideBySide028 = new URL("./images/0.0.28/side-by-side.webp", import.meta.url).href;
+const sideBySide028En = new URL("./images/0.0.28/side-by-side.en.webp", import.meta.url).href;
 
 /** Where 去看看 goes: a page or a settings section, and the element to light up there
  *  (`data-spot`). `path` names it in the window's own words, joined with ›. */
@@ -101,6 +105,34 @@ export const RELEASES: ReleaseNotes[] = [
         },
       },
       {
+        id: "marks",
+        icon: Bookmark,
+        rail: "wn.0028.marks.rail",
+        title: "wn.0028.marks.title",
+        line: "wn.0028.marks.line",
+        image: { "zh-CN": marks028, en: marks028En },
+        target: {
+          kind: "page",
+          route: { page: "marks" },
+          spot: "marks.list",
+          path: ["nav.marks", "marks.list"],
+        },
+      },
+      {
+        id: "sideBySide",
+        icon: Columns2,
+        rail: "wn.0028.sideBySide.rail",
+        title: "wn.0028.sideBySide.title",
+        line: "wn.0028.sideBySide.line",
+        image: { "zh-CN": sideBySide028, en: sideBySide028En },
+        target: {
+          kind: "page",
+          route: { page: "live" },
+          spot: "live.board",
+          path: ["nav.live", "live.board"],
+        },
+      },
+      {
         id: "findability",
         icon: Search,
         rail: "wn.0028.findability.rail",
@@ -112,20 +144,6 @@ export const RELEASES: ReleaseNotes[] = [
           route: { page: "automation" },
           spot: "general.builds",
           path: ["nav.automation", "loadout.builds"],
-        },
-      },
-      {
-        id: "historyCache",
-        icon: DatabaseZap,
-        rail: "wn.0028.historyCache.rail",
-        title: "wn.0028.historyCache.title",
-        line: "wn.0028.historyCache.line",
-        image: { "zh-CN": historyCache028, en: historyCache028En },
-        target: {
-          kind: "settings",
-          section: "about",
-          spot: "history.store",
-          path: ["settings.title", "settings.about", "storage.title"],
         },
       },
       {
@@ -142,13 +160,13 @@ export const RELEASES: ReleaseNotes[] = [
           path: ["nav.comeback", "postGame.title"],
         },
       },
+    ],
+    improvements: [
       {
         id: "ability",
         icon: Radar,
-        rail: "wn.0028.ability.rail",
         title: "wn.0028.ability.title",
         line: "wn.0028.ability.line",
-        image: { "zh-CN": ability028, en: ability028En },
         target: {
           kind: "page",
           route: { page: "overview" },
@@ -156,42 +174,28 @@ export const RELEASES: ReleaseNotes[] = [
           path: ["nav.overview", "ability.title"],
         },
       },
-    ],
-    improvements: [
       {
-        id: "setups",
-        icon: Bookmark,
-        title: "wn.0028.setups.title",
-        line: "wn.0028.setups.line",
+        id: "historyCache",
+        icon: DatabaseZap,
+        title: "wn.0028.historyCache.title",
+        line: "wn.0028.historyCache.line",
+        target: {
+          kind: "settings",
+          section: "about",
+          spot: "history.store",
+          path: ["settings.title", "settings.about", "storage.title"],
+        },
+      },
+      {
+        id: "champSelect",
+        icon: Swords,
+        title: "wn.0028.champSelect.title",
+        line: "wn.0028.champSelect.line",
         target: {
           kind: "page",
           route: { page: "automation" },
           spot: "action.forgetSetups",
           path: ["nav.automation", "loadout.section"],
-        },
-      },
-      {
-        id: "bench",
-        icon: Shuffle,
-        title: "wn.0028.bench.title",
-        line: "wn.0028.bench.line",
-        target: {
-          kind: "page",
-          route: { page: "automation" },
-          spot: "automation.bench",
-          path: ["nav.automation", "auto.bench"],
-        },
-      },
-      {
-        id: "wegame",
-        icon: FlaskConical,
-        title: "wn.0028.wegame.title",
-        line: "wn.0028.wegame.line",
-        target: {
-          kind: "page",
-          route: { page: "live" },
-          spot: "experimental.wegame",
-          path: ["nav.live", "wegame.title"],
         },
       },
     ],

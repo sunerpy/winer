@@ -576,6 +576,7 @@ function MarksList() {
       eyebrow={t("marks.list")}
       title={list.data ? t("marks.count", { n: all.length }) : undefined}
       className="col-span-12 @[880px]:col-span-8"
+      data-spot="marks.list"
       right={
         <>
           <span className="flex items-center gap-1 text-fg-subtle">

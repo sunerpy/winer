@@ -199,8 +199,11 @@ describe("新功能介绍 by itself", () => {
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     const rail = within(dialog).getByRole("navigation", { name: zhCN["whatsNew.list"] });
     await user.click(within(rail).getAllByRole("button").at(-1) as HTMLElement);
-    // 我的方案连同出装一起保存, the first of the other improvements.
-    await user.click(within(dialog).getAllByRole("button", { name: zhCN["whatsNew.go"] })[0]!);
+    // 我的方案、自动换心愿英雄和 WeGame 生涯数据, one of the other improvements: its 去看看.
+    const setups = within(dialog)
+      .getByText(zhCN["wn.0028.champSelect.title"])
+      .closest("li") as HTMLElement;
+    await user.click(within(setups).getByRole("button", { name: zhCN["whatsNew.go"] }));
     await waitFor(() =>
       expect(document.querySelector('[data-spot="action.forgetSetups"]')).toHaveAttribute(
         "data-spotlit",

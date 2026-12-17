@@ -313,6 +313,7 @@ export function Teams({
   return (
     <Panel
       eyebrow={t("live.board")}
+      data-spot="live.board"
       title={
         teams.length === 1 ? undefined : t(sideBySide ? "live.boardPairHint" : "live.boardHint")
       }

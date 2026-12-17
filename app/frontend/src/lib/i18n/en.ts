@@ -2048,31 +2048,32 @@ export const en: Record<MessageKey, string> = {
   "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
   "wn.0028.details.line":
     "Hold a shortcut set on the Live game page in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
+  "wn.0028.marks.rail": "Player marks",
+  "wn.0028.marks.title":
+    "Player marks: tag players Ace or Can't carry, and know when one is your teammate again",
+  "wn.0028.marks.line":
+    "Mark a player wherever winer shows one: Ace, Reliable, Can't carry, Toxic, Troll, or just a note. When a teammate you marked joins your game you are told once (a note alone never alerts), and in the client's champ select their row gets a coloured bar; enemies are not alerted unless you turn it on on the Player marks page (Ctrl 8), where you also search, edit, import and export marks. Marks stay on this PC.",
+  "wn.0028.sideBySide.rail": "Side by side",
+  "wn.0028.sideBySide.title": "Both teams side by side: each row is a lane matchup",
+  "wn.0028.sideBySide.line":
+    "Once the enemy shows, in champ select or in game, Game analysis on the Live game page puts your team on the left and the enemy on the right; when every player has a lane, both teams run top, jungle, mid, bottom, support, so each row is a matchup. Drag a card by its handle to reorder it, for this game only; a narrow window, or a mode without sides such as Arena, shows one team at a time.",
   "wn.0028.findability.rail": "Settings by feature",
   "wn.0028.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
   "wn.0028.findability.line":
     "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview and status bar count what works and what needs you, and the overview holds no switches.",
-  "wn.0028.historyCache.rail": "History cache",
-  "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
-  "wn.0028.historyCache.line":
-    "Your games and viewed players open at once, even offline, marked Offline · as of. On by default, up to 256 MB; change or clear it in Settings › About › Storage.",
-  "wn.0028.ability.rail": "Ability radar",
-  "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
-  "wn.0028.ability.line":
-    "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
   "wn.0028.postGame.rail": "After the game",
   "wn.0028.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
   "wn.0028.postGame.line":
     "Write up to 6 lines in Quick chat › After the game, set a shortcut and switch on Type in the game; one press in the game, as it ends for example, types them in order into the all chat, each its own message. winer ships no lines.",
-  "wn.0028.setups.title": "My setups now keep their item builds",
-  "wn.0028.setups.line":
-    "At lock-in, Apply my setup automatically (on by default) puts up a setup's items with its runes and spells; Manage in Automation › Runes and summoner spells lists them by champion.",
-  "wn.0028.bench.title": "Wishlist champions are taken more reliably",
-  "wn.0028.bench.line":
-    "Swaps are timed on the bench's 3 s cooldown, every 0.15 s as it ends, and count once the champion is yours; after you change champions yourself, none follow in that champ select.",
-  "wn.0028.wegame.title": "WeGame career figures (experimental)",
-  "wn.0028.wegame.line":
-    "WeGame's career games and win rate (no ARAM) by each pick, for your team in champ select and all ten in game. Off by default: turn it on from the Live game page after its risk note, then log in by QR code.",
+  "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
+  "wn.0028.ability.line":
+    "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
+  "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
+  "wn.0028.historyCache.line":
+    "Your games and viewed players open at once, even offline, marked Offline · as of. On by default, up to 256 MB; change or clear it in Settings › About › Storage.",
+  "wn.0028.champSelect.title": "My setups, wishlist swaps and WeGame career figures",
+  "wn.0028.champSelect.line":
+    "At lock-in a setup now puts up its items with its runes and spells; wishlist swaps are timed on the bench's cooldown and succeed more often; WeGame career figures (experimental, off by default) show each pick's career games and win rate, turned on from the Live game page after its risk note.",
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
   "settings.support": "Support winer",
