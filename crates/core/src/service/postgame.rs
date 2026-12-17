@@ -25,9 +25,9 @@ use tracing::{debug, info};
 use super::{Client, ClientCopy, CoreError, GAMEFLOW, ScoreboardSource, Service, lock, shard};
 use crate::{
     analysis::{self, QueueKinds},
+    live,
     model::{self, Game, GameflowSession},
     role::Roles,
-    settings::Mode,
     view::{Event, GameKind, MatchDetail, MatchSummary, ModeFamily, Phase, PostGameView},
 };
 
@@ -82,9 +82,10 @@ fn stops(phase: Phase) -> bool {
 
 /// Whether the game the gameflow session `data` holds gets a report, before anything is read: one
 /// that `me` played in (not one watched), matched against other players (not a custom game, nor
-/// one against the computer by the catalog's `kinds`), and not Arena, whose eight teams of two
-/// have no team of five. A session that names neither team leaves who played to the scoreboard
-/// read ([`report_of`]).
+/// one against the computer by the catalog's `kinds`), and played between two sides
+/// ([`live::has_sides`]): not Arena, whose eight teams of two have no team of five, nor Swarm,
+/// one team against the computer's waves though its queues are filed as PvP. A session that names
+/// neither team leaves who played to the scoreboard read ([`report_of`]).
 pub(super) fn qualifies(data: &model::GameData, me: &str, kinds: &QueueKinds) -> bool {
     let mut players = data.team_one.iter().chain(&data.team_two).peekable();
     let named = players.peek().is_some();
@@ -96,12 +97,13 @@ pub(super) fn qualifies(data: &model::GameData, me: &str, kinds: &QueueKinds) ->
             kinds.get(&data.queue.id),
             Some(GameKind::Custom | GameKind::Bots)
         )
-        && Mode::of(&data.queue.game_mode, data.queue.is_ranked) != Mode::Arena
+        && live::has_sides(&data.queue.game_mode)
 }
 
 /// `me`'s line and the scoreboard of `game`, scored with `roles`, when the game read is one the
-/// report covers: two teams (not a mode of one), against other players by the game's own type and
-/// the catalog's `kinds`, not Arena, and scored, as a remake is not.
+/// report covers: two teams, each with players (not a mode of one, even where its record lists a
+/// second team row), against other players by the game's own type and the catalog's `kinds`, not
+/// Arena, and scored, as a remake is not.
 pub(super) fn report_of(
     me: &str,
     game: &Game,
@@ -113,6 +115,7 @@ pub(super) fn report_of(
     let summary = analysis::match_summary(me, game, roles, kinds)?;
     let detail = analysis::match_detail(game, roles);
     let fits = detail.teams.len() == 2
+        && detail.teams.iter().all(|team| !team.players.is_empty())
         && summary.kind == GameKind::Matched
         && ModeFamily::of(&detail.game_mode) != ModeFamily::Arena
         && !summary.line.remake
@@ -561,6 +564,12 @@ mod tests {
             !qualifies(&arena, HEALER, &none),
             "Arena: eight teams of two"
         );
+        let mut swarm = data.clone();
+        swarm.queue.game_mode = "STRAWBERRY".into();
+        assert!(
+            !qualifies(&swarm, HEALER, &none),
+            "Swarm: one team against the computer's waves, though its queues are PvP"
+        );
         let mut custom = data.clone();
         custom.is_custom_game = true;
         assert!(!qualifies(&custom, HEALER, &none), "a custom game");
@@ -604,6 +613,16 @@ mod tests {
         assert!(
             report_of(HEALER, &one_team, &roles, &none).is_none(),
             "a mode of one team"
+        );
+        let mine = game.participant_of(HEALER).unwrap().team_id;
+        let mut empty_side = game.clone();
+        empty_side
+            .participants
+            .retain(|participant| participant.team_id == mine);
+        assert_eq!(empty_side.teams.len(), 2);
+        assert!(
+            report_of(HEALER, &empty_side, &roles, &none).is_none(),
+            "a mode of one team whose record lists a second team without players"
         );
         let mut remake = game.clone();
         remake.game_duration = 180;
