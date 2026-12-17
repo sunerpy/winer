@@ -1,5 +1,6 @@
-// 赛后战报 (the post-game report): the page of the small window at the bottom right of the client's
-// screen after a matched game (app/src-tauri/src/postgame.rs, DESIGN.md › Post-game report). The
+// 赛后战报 (the post-game report): the page of the small window in the bottom right corner of the
+// client's screen after a matched game (app/src-tauri/src/postgame.rs, DESIGN.md › Post-game
+// report), which its title row drags elsewhere for the rest of its life. The
 // user's own team alone: its five lines with their K/D/A, scores and grades, the award one of them
 // holds, the user's own line marked; then 复制图片, 发到微信 / 发到 QQ while they run, and 更多, which
 // opens 分享这一局 in the main window. Nothing of the other team shows, its award included; the card
@@ -8,7 +9,15 @@
 // goes by itself after 自动收起's seconds, held while the pointer is over it.
 import { duration, riotId, type PlayerLine, type PostGameView } from "@winer/shared";
 import { Copy, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { ChatApp } from "../lib/backend";
 import { cx } from "../lib/cx";
@@ -16,6 +25,7 @@ import { type MessageKey, useLanguage, useT } from "../lib/i18n";
 import { queueShort } from "../lib/queues";
 import { useCatalog, useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
+import { createWindowControls } from "../lib/window";
 import {
   type GameContext,
   boardAvailable,
@@ -173,6 +183,15 @@ function Report({ report }: { report: PostGameView }) {
     void store.backend.call("close_post_game", { gameId }).catch(() => undefined);
   }, [store, gameId]);
   const stay = useStay(settings.general.postGame.hideAfter * 1000, close);
+  // The title row moves the window. Tauri's drag script starts the move on a mouse press anywhere
+  // in it (`data-tauri-drag-region="deep"`) but on ✕, a button; it listens to the mouse only, so a
+  // touch or a pen starts it here, ✕ again left out. The shell keeps the window where it is put.
+  const controls = useMemo(createWindowControls, []);
+  const dragByTouch = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") return;
+    if (event.target instanceof Element && event.target.closest("button")) return;
+    void controls?.startDragging().catch(() => undefined);
+  };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -288,7 +307,11 @@ function Report({ report }: { report: PostGameView }) {
       onPointerLeave={stay.release}
       className="flex flex-col border border-border-strong bg-surface select-none"
     >
-      <header className="flex h-7 shrink-0 items-center gap-2 pr-1 pl-3">
+      <header
+        data-tauri-drag-region="deep"
+        onPointerDown={dragByTouch}
+        className="flex h-7 shrink-0 items-center gap-2 pr-1 pl-3"
+      >
         <Logo size={16} />
         <h1 className="eyebrow">{t("postGameReport.title")}</h1>
         <IconButton

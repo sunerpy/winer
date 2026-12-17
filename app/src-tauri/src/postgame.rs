@@ -1,16 +1,21 @@
 //! 赛后战报 (the post-game report): the report of the game just ended (`Service::post_game`) in a
-//! small window of winer's own at the bottom right of the client's screen, above the taskbar. It
-//! comes once the core announces the report (`Event::PostGame`), on the end screen, in the lobby,
-//! the queue or with no client phase at all, never with the match found's dialog, in champ select
-//! or a game, which take it away; nor over a program in full screen, for which it waits a while.
+//! small window of winer's own, flush with the bottom right corner of the work area of the
+//! client's screen: against the taskbar where that is at the bottom. It comes once the core
+//! announces the report (`Event::PostGame`), on the end screen, in the lobby, the queue or with no
+//! client phase at all, never with the match found's dialog, in champ select or a game, which take
+//! it away; nor over a program in full screen, for which it waits a while.
 //!
 //! The window is built as the match details panel is (`overlay.rs`): above every other, off the
 //! taskbar and out of Alt+Tab, and never activated as it shows, so the keyboard stays where it was
 //! (the client's chat, say). Unlike the panel it takes clicks, and a click activates it: the page's
 //! clipboard wants a focused document, and only the foreground process may bring WeChat or QQ to
-//! the front (`chat_apps.rs`). Made hidden as the report is announced, it shows once its page has
-//! drawn and measured the report (`post_game_drawn`), and it is gone, its WebView with it, when
-//! the page closes it (its timer, ✕, Esc, a share), or the phase or the switch takes it away.
+//! the front (`chat_apps.rs`). Its title row moves it (the page's `data-tauri-drag-region`, and
+//! `core:window:allow-start-dragging` in `capabilities/postgame.json`), a drag activating it as a
+//! click does; once moved it stays where the user left it for the rest of its life, and the next
+//! report starts at the corner again. Made hidden as the report is announced, it shows once its
+//! page has drawn and measured the report (`post_game_drawn`), and it is gone, its WebView with
+//! it, when the page closes it (its timer, ✕, Esc, a share), or the phase or the switch takes it
+//! away.
 
 use std::{
     sync::{Mutex, MutexGuard},
@@ -18,7 +23,9 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter as _, Manager, PhysicalPosition, PhysicalSize, Runtime};
+use tauri::{
+    AppHandle, Emitter as _, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow,
+};
 use tracing::{debug, info, warn};
 use winer_core::{Service, Settings, view::Phase};
 
@@ -31,18 +38,12 @@ use crate::{
 pub(crate) const LABEL: &str = "postgame";
 /// The page it loads: the window's own, which draws the report alone when asked so.
 const URL: &str = "index.html?postgame";
-/// Its width in logical pixels, as DESIGN.md's wide toast; at narrowest, beside the client.
+/// Its width in logical pixels, as DESIGN.md's wide toast.
 const WIDTH: f64 = 372.0;
-const MIN_WIDTH: f64 = 320.0;
 /// Its height until the page says its own: the title, the result, five lines and the buttons.
 const HEIGHT: f64 = 316.0;
 /// The heights a page may ask for, in logical pixels.
 const HEIGHTS: (f64, f64) = (120.0, 720.0);
-/// From the work area's right and bottom edges, and from the client beside it.
-const MARGIN: f64 = 16.0;
-/// How far above the client's bottom edge the report stays where it would cover the client, clear
-/// of the end screen's buttons along it (再来一局 and the rest; where exactly, not measured yet).
-const CLEAR_OF_BUTTONS: f64 = 120.0;
 /// A screen taken by a program in full screen is looked at again this often, so long at most.
 const RECHECK: Duration = Duration::from_secs(2);
 const RECHECK_LIMIT: Duration = Duration::from_secs(60);
@@ -63,6 +64,19 @@ struct State {
     /// Counts the reports and the closes: a wait or a making for one that is no longer the latest
     /// stops.
     turn: u64,
+    /// Where the shell put the window for the game's report, and whether the user moved it since.
+    placement: Placement,
+}
+
+/// Where the shell last put the report's window and whether the user moved it since, which a new
+/// height from its page goes by ([`show`]). Each report starts anew, at the corner; nothing of it
+/// is stored.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Placement {
+    /// The outer position the shell last gave the window; `None` before it first placed it.
+    set: Option<PhysicalPosition<i32>>,
+    /// The user moved it: it stays where they left it.
+    moved: bool,
 }
 
 impl PostGame {
@@ -161,68 +175,59 @@ fn gate(state: Option<UserState>, client_in_front: bool) -> Gate {
     }
 }
 
-/// The client's window as the report is placed by it: its edges, `None` while it is minimized, and
-/// the screen it is on, or was on before it was minimized.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ClientScreen {
-    window: Option<Area>,
-    monitor: Area,
+/// The point whose screen the report goes on: the middle of the screen the client's window is on,
+/// or was on before it was minimized, `client`; `None` with no client window, for the primary
+/// screen, where the tray is. The client's window picks the screen and nothing else: the report
+/// goes into its corner whatever the window covers.
+fn screen_point(client: Option<Area>) -> Option<(f64, f64)> {
+    client.map(|screen| {
+        (
+            (f64::from(screen.left) + f64::from(screen.right)) / 2.0,
+            (f64::from(screen.top) + f64::from(screen.bottom)) / 2.0,
+        )
+    })
 }
 
-/// Whether `a` and `b` share any pixel.
-fn overlaps(a: Area, b: Area) -> bool {
-    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+/// The report's size in physical pixels: [`WIDTH`] wide and `height` logical pixels tall on a
+/// screen of `scale`.
+fn size_on(scale: f64, height: f64) -> PhysicalSize<u32> {
+    PhysicalSize::new(
+        (WIDTH * scale).round() as u32,
+        (height * scale).round() as u32,
+    )
 }
 
 /// Where the report of `height` logical pixels goes in the work area `work` (the screen less its
-/// taskbar, wherever that is), by the client's window `client` where it is on that screen and not
-/// minimized, on a screen of `scale`:
-///
-/// 1. At the bottom right, [`MARGIN`] from either edge.
-/// 2. So, where it does not cover the client.
-/// 3. Where it would, but the room right of the client holds [`MIN_WIDTH`] and a margin either
-///    side: as wide as that room allows, up to [`WIDTH`], still at the bottom right.
-/// 4. Otherwise [`WIDTH`] wide at the right, lifted until its bottom is [`CLEAR_OF_BUTTONS`] above
-///    the client's, clear of the end screen's buttons; lifted past the work area's top, as 1.
-fn place(
-    work: Area,
-    client: Option<Area>,
-    scale: f64,
-    height: f64,
-) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
-    let scaled = |logical: f64| (logical * scale).round();
-    let (margin, width, height) = (scaled(MARGIN), scaled(WIDTH), scaled(height));
-    let right = f64::from(work.right) - margin;
-    let bottom = f64::from(work.bottom) - margin;
-    let at = |left: f64, top: f64, width: f64| {
-        (
-            PhysicalPosition::new(left as i32, top as i32),
-            PhysicalSize::new(width as u32, height as u32),
-        )
-    };
-    let corner = at(right - width, bottom - height, width);
-    let Some(client) = client else {
-        return corner;
-    };
-    let report = Area {
-        left: (right - width) as i32,
-        top: (bottom - height) as i32,
-        right: right as i32,
-        bottom: bottom as i32,
-    };
-    if !overlaps(report, client) {
-        return corner;
-    }
-    let room = f64::from(work.right) - f64::from(client.right);
-    if room >= scaled(MIN_WIDTH) + 2.0 * margin {
-        let narrow = (room - 2.0 * margin).min(width);
-        return at(right - narrow, bottom - height, narrow);
-    }
-    let lifted = bottom.min(f64::from(client.bottom) - scaled(CLEAR_OF_BUTTONS));
-    if lifted - height < f64::from(work.top) + margin {
-        return corner;
-    }
-    at(right - width, lifted - height, width)
+/// taskbar, wherever that is) of a screen of `scale`: flush with its bottom right corner, against
+/// the taskbar where that is at the bottom, with no margin.
+fn place(work: Area, scale: f64, height: f64) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+    let size = size_on(scale, height);
+    (
+        PhysicalPosition::new(
+            work.right - size.width as i32,
+            work.bottom - size.height as i32,
+        ),
+        size,
+    )
+}
+
+/// Whether the user moved the report: they did before, or its window, now at `now` (`None` where
+/// the system did not say), is not where the shell last put it. Each of the shell's own moves
+/// records where it put the window, so none of them counts, whatever the window heard of them; nor
+/// does the place of a window not placed yet, made hidden wherever the system put it.
+fn moved_by_user(placement: Placement, now: Option<PhysicalPosition<i32>>) -> bool {
+    placement.moved || matches!((placement.set, now), (Some(set), Some(now)) if set != now)
+}
+
+/// Where the report the user moved goes for `height` logical pixels on a screen of `scale`, its
+/// window now at `window`: its left and bottom edges stay where they are, so a new height grows or
+/// shrinks it upward.
+fn kept(window: Area, scale: f64, height: f64) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+    let size = size_on(scale, height);
+    (
+        PhysicalPosition::new(window.left, window.bottom - size.height as i32),
+        size,
+    )
 }
 
 /// A height the page asked for, within [`HEIGHTS`]; [`HEIGHT`] for one that is no number.
@@ -253,6 +258,8 @@ pub(crate) fn on_report<R: Runtime>(app: &AppHandle<R>, game_id: i64) {
         let mut state = postgame.lock();
         state.game_id = Some(game_id);
         state.turn += 1;
+        // Its window starts at the corner, wherever the last report's was left.
+        state.placement = Placement::default();
         state.turn
     };
     let app = app.clone();
@@ -333,9 +340,10 @@ fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The page drew the report of game `game_id`, `height` logical pixels tall: the window goes to its
-/// place ([`place`]) and shows, without taking the keyboard. Not for another game than the
-/// window's, nor once the phase or the switch no longer wants it.
+/// The page drew the report of game `game_id`, `height` logical pixels tall: the window goes to the
+/// corner ([`place`]), or stays where the user moved it ([`kept`]), and shows without taking the
+/// keyboard. Not for another game than the window's, nor once the phase or the switch no longer
+/// wants it.
 pub(crate) fn drawn<R: Runtime>(app: &AppHandle<R>, game_id: i64, height: f64) {
     let handle = app.clone();
     let queued = app.run_on_main_thread(move || show(&handle, game_id, height_of(height)));
@@ -345,50 +353,89 @@ pub(crate) fn drawn<R: Runtime>(app: &AppHandle<R>, game_id: i64, height: f64) {
 }
 
 /// [`drawn`]'s work. Main thread.
+///
+/// Where the user moved the window is told from where the shell last put it ([`Placement`]),
+/// compared with the window's place now as each new height comes ([`moved_by_user`]); nothing
+/// listens to the window's moves, which the shell's own placing makes too.
 fn show<R: Runtime>(app: &AppHandle<R>, game_id: i64, height: f64) {
-    let Some(service) = app.try_state::<Service>() else {
+    let (Some(service), Some(postgame)) = (app.try_state::<Service>(), app.try_state::<PostGame>())
+    else {
         return;
     };
-    if !is_for(app, game_id) || !wanted_now(&service) {
+    if !wanted_now(&service) {
         return;
     }
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
     };
-    let screen = service.client_pid().and_then(imp::client_screen);
-    let monitor = screen
-        .and_then(|screen| {
-            let center = (
-                f64::from(screen.monitor.left + screen.monitor.right) / 2.0,
-                f64::from(screen.monitor.top + screen.monitor.bottom) / 2.0,
-            );
-            app.monitor_from_point(center.0, center.1).ok().flatten()
-        })
-        // No client window to go by: the primary screen, where the tray is.
-        .or_else(|| app.primary_monitor().ok().flatten());
-    if let Some(monitor) = monitor {
-        let work = monitor.work_area();
-        let work = Area {
-            left: work.position.x,
-            top: work.position.y,
-            right: work.position.x + work.size.width as i32,
-            bottom: work.position.y + work.size.height as i32,
-        };
-        // The client's window counts only on the screen the report goes to.
-        let client = screen
-            .and_then(|screen| screen.window)
-            .filter(|client| overlaps(*client, work));
-        let (position, size) = place(work, client, monitor.scale_factor(), height);
+    let now = window.outer_position().ok();
+    let moved = {
+        let mut state = postgame.lock();
+        if state.game_id != Some(game_id) {
+            return;
+        }
+        state.placement.moved = moved_by_user(state.placement, now);
+        state.placement.moved
+    };
+    let spot = if moved {
+        where_left(&window, now, height)
+    } else {
+        corner(app, &service, height)
+    };
+    if let Some((position, size)) = spot {
         // Moved before it is sized, and once more after: a move onto a screen of another scale
         // has tao resize the window for that screen.
         let _ = window.set_position(position);
         let _ = window.set_size(size);
         let _ = window.set_position(position);
+        let mut state = postgame.lock();
+        if state.game_id == Some(game_id) {
+            state.placement.set = Some(position);
+        }
     }
     overlay::raise(&window);
     let _ = window.show();
     overlay::raise(&window);
-    info!("post-game report shown");
+    info!(moved, "post-game report shown");
+}
+
+/// The corner of the work area of the client's screen, or of the primary screen with no client
+/// window, for the report of `height` logical pixels ([`place`]); `None` where no screen is known.
+fn corner<R: Runtime>(
+    app: &AppHandle<R>,
+    service: &Service,
+    height: f64,
+) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
+    let monitor = screen_point(service.client_pid().and_then(imp::client_monitor))
+        .and_then(|(x, y)| app.monitor_from_point(x, y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())?;
+    let work = monitor.work_area();
+    let work = Area {
+        left: work.position.x,
+        top: work.position.y,
+        right: work.position.x + work.size.width as i32,
+        bottom: work.position.y + work.size.height as i32,
+    };
+    Some(place(work, monitor.scale_factor(), height))
+}
+
+/// Where the window the user moved, now at `now`, stays for the report of `height` logical pixels
+/// ([`kept`]), sized for the screen it is on now; `None` where the system did not say.
+fn where_left<R: Runtime>(
+    window: &WebviewWindow<R>,
+    now: Option<PhysicalPosition<i32>>,
+    height: f64,
+) -> Option<(PhysicalPosition<i32>, PhysicalSize<u32>)> {
+    let now = now?;
+    let size = window.outer_size().ok()?;
+    let scale = window.scale_factor().ok()?;
+    let edges = Area {
+        left: now.x,
+        top: now.y,
+        right: now.x + size.width as i32,
+        bottom: now.y + size.height as i32,
+    };
+    Some(kept(edges, scale, height))
 }
 
 /// Takes the window away, hidden and then destroyed, if it is for `game_id` (any game's with
@@ -466,15 +513,14 @@ mod imp {
                 Shell::{QUERY_USER_NOTIFICATION_STATE, SHQueryUserNotificationState},
                 WindowsAndMessaging::{
                     EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowPlacement,
-                    GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-                    WINDOWPLACEMENT,
+                    GetWindowThreadProcessId, IsWindowVisible, WINDOWPLACEMENT,
                 },
             },
         },
         core::BOOL,
     };
 
-    use super::{Area, ClientScreen};
+    use super::Area;
 
     /// What `SHQueryUserNotificationState` says, as its number; `None` when the call failed.
     pub(super) fn user_state() -> Option<i32> {
@@ -501,7 +547,7 @@ mod imp {
 
     /// `EnumWindows`' callback: each top-level window onto the `Vec<HWND>` that `list` points to.
     unsafe extern "system" fn collect(window: HWND, list: LPARAM) -> BOOL {
-        // SAFETY: `list` is the vector `client_screen` handed to EnumWindows, alive for the call.
+        // SAFETY: `list` is the vector `client_monitor` handed to EnumWindows, alive for the call.
         let list = unsafe { &mut *(list as *mut Vec<HWND>) };
         list.push(window);
         1
@@ -516,9 +562,9 @@ mod imp {
         }
     }
 
-    /// The client's window, process `pid`'s largest visible top-level window that no other owns,
-    /// and the screen it is on; `None` when it has none.
-    pub(super) fn client_screen(pid: u32) -> Option<ClientScreen> {
+    /// The screen of the client's window, process `pid`'s largest visible top-level window that no
+    /// other owns: the one it is on, or was on before it was minimized; `None` when it has none.
+    pub(super) fn client_monitor(pid: u32) -> Option<Area> {
         let mut all: Vec<HWND> = Vec::new();
         // SAFETY: `collect` only pushes onto the vector the parameter points to, which outlives
         // the call and is used by nothing else meanwhile.
@@ -560,19 +606,14 @@ mod imp {
             if GetMonitorInfoW(monitor, &mut info) == 0 {
                 return None;
             }
-            let mut rect = RECT::default();
-            let shown = IsIconic(window) == 0 && GetWindowRect(window, &mut rect) != 0;
-            Some(ClientScreen {
-                window: shown.then(|| area(rect)),
-                monitor: area(info.rcMonitor),
-            })
+            Some(area(info.rcMonitor))
         }
     }
 }
 
 #[cfg(not(windows))]
 mod imp {
-    use super::ClientScreen;
+    use super::Area;
 
     pub(super) fn user_state() -> Option<i32> {
         None
@@ -582,7 +623,7 @@ mod imp {
         false
     }
 
-    pub(super) fn client_screen(_: u32) -> Option<ClientScreen> {
+    pub(super) fn client_monitor(_: u32) -> Option<Area> {
         None
     }
 }
@@ -643,62 +684,36 @@ mod tests {
     }
 
     #[test]
-    fn the_report_goes_bottom_right_clear_of_the_client_and_its_buttons() {
-        // 1920×1080 at 100%, the taskbar 40 px at the bottom.
+    fn the_report_goes_flush_into_the_work_areas_bottom_right_corner() {
+        // 1920×1080 at 100%, the taskbar 40 px at the bottom: against the taskbar and the right
+        // edge, whatever the client's window covers.
         let work = area(0, 0, 1920, 1040);
-        assert_eq!(
-            place(work, None, 1.0, HEIGHT),
-            at(1532, 708, 372, 316),
-            "no client window: the work area's corner"
-        );
-        // A 1280×720 client in the middle covers the corner, with 320 px right of it: lifted, its
-        // bottom 120 px above the client's, over the client's right 68 px.
-        let client = area(320, 180, 1600, 900);
-        assert_eq!(
-            place(work, Some(client), 1.0, HEIGHT),
-            at(1532, 464, 372, 316)
-        );
-        // 370 px right of it: as narrow as the room, at the corner.
-        let left_of_centre = area(270, 180, 1550, 900);
-        assert_eq!(
-            place(work, Some(left_of_centre), 1.0, HEIGHT),
-            at(1566, 708, 338, 316)
-        );
-        // A client the corner does not reach: the corner.
-        let top = area(320, 0, 1600, 400);
-        assert_eq!(place(work, Some(top), 1.0, HEIGHT), at(1532, 708, 372, 316));
-
-        // 2560×1440 at 100%: the client in the middle leaves the corner free.
-        let wide = area(0, 0, 2560, 1400);
-        let client = area(640, 360, 1920, 1080);
-        assert_eq!(
-            place(wide, Some(client), 1.0, HEIGHT),
-            at(2172, 1068, 372, 316)
-        );
-
+        assert_eq!(place(work, 1.0, HEIGHT), at(1548, 724, 372, 316));
         // The page's own height.
-        assert_eq!(place(work, None, 1.0, 334.0), at(1532, 690, 372, 334));
+        assert_eq!(place(work, 1.0, 334.0), at(1548, 706, 372, 334));
+        // 2560×1440 at 100%.
+        assert_eq!(
+            place(area(0, 0, 2560, 1400), 1.0, HEIGHT),
+            at(2188, 1084, 372, 316)
+        );
+        // 1366×768: always as wide, never lifted.
+        assert_eq!(
+            place(area(0, 0, 1366, 728), 1.0, HEIGHT),
+            at(994, 412, 372, 316)
+        );
     }
 
     #[test]
     fn the_report_is_sized_for_its_screens_scale() {
-        // 2560×1440 at 125%, a 48 px taskbar, a 1600×900 client in the middle: 480 px right of
-        // it, room for the report at 440 of its 465.
-        let work = area(0, 0, 2560, 1392);
-        let client = area(480, 270, 2080, 1170);
-        assert_eq!(place(work, None, 1.25, HEIGHT), at(2075, 977, 465, 395));
+        // 2560×1440 at 125%, a 48 px taskbar.
         assert_eq!(
-            place(work, Some(client), 1.25, HEIGHT),
-            at(2100, 977, 440, 395)
+            place(area(0, 0, 2560, 1392), 1.25, HEIGHT),
+            at(2095, 997, 465, 395)
         );
-
-        // 1920×1080 at 150%, a 1024×576 client in the middle: lifted.
-        let work = area(0, 0, 1920, 1032);
-        let client = area(192, 108, 1728, 972);
-        assert_eq!(place(work, None, 1.5, HEIGHT), at(1338, 534, 558, 474));
+        // 1920×1080 at 150%, a 48 px taskbar.
         assert_eq!(
-            place(work, Some(client), 1.5, HEIGHT),
-            at(1338, 318, 558, 474)
+            place(area(0, 0, 1920, 1032), 1.5, HEIGHT),
+            at(1362, 558, 558, 474)
         );
     }
 
@@ -706,42 +721,116 @@ mod tests {
     fn the_report_goes_to_any_screen_whatever_its_coordinates_and_its_taskbar() {
         // A screen left of the primary one.
         let left = area(-1920, 0, 0, 1040);
-        assert_eq!(place(left, None, 1.0, HEIGHT), at(-388, 708, 372, 316));
-        let client = area(-1600, 180, -320, 900);
-        assert_eq!(
-            place(left, Some(client), 1.0, HEIGHT),
-            at(-388, 464, 372, 316)
-        );
+        assert_eq!(place(left, 1.0, HEIGHT), at(-372, 724, 372, 316));
         // One above it.
         let above = area(0, -1080, 1920, -40);
-        assert_eq!(place(above, None, 1.0, HEIGHT), at(1532, -372, 372, 316));
-        // The taskbar on the left or at the top: only the work area says so.
+        assert_eq!(place(above, 1.0, HEIGHT), at(1548, -356, 372, 316));
+        // The taskbar on the left, at the top or on the right: only the work area says so, and
+        // the report goes down to the screen's bottom edge.
         assert_eq!(
-            place(area(48, 0, 1920, 1080), None, 1.0, HEIGHT),
-            at(1532, 748, 372, 316)
+            place(area(48, 0, 1920, 1080), 1.0, HEIGHT),
+            at(1548, 764, 372, 316)
         );
         assert_eq!(
-            place(area(0, 40, 1920, 1080), None, 1.0, HEIGHT),
-            at(1532, 748, 372, 316)
+            place(area(0, 40, 1920, 1080), 1.0, HEIGHT),
+            at(1548, 764, 372, 316)
+        );
+        assert_eq!(
+            place(area(0, 0, 1872, 1080), 1.0, HEIGHT),
+            at(1500, 764, 372, 316)
         );
     }
 
     #[test]
-    fn a_report_lifted_past_the_screens_top_goes_back_to_the_corner() {
-        // 1366×768, a client whose bottom is near the top: lifted, the report would leave the
-        // screen.
-        let work = area(0, 0, 1366, 728);
-        let client = area(100, 0, 1300, 420);
+    fn the_report_goes_on_the_clients_screen_or_with_no_client_window_on_the_primary_one() {
         assert_eq!(
-            place(work, Some(client), 1.0, HEIGHT),
-            at(978, 396, 372, 316)
+            screen_point(None),
+            None,
+            "no client window: the primary screen"
         );
-        // A lower one leaves room to lift it.
-        let client = area(43, 4, 1323, 724);
         assert_eq!(
-            place(work, Some(client), 1.0, HEIGHT),
-            at(978, 288, 372, 316)
+            screen_point(Some(area(0, 0, 1920, 1080))),
+            Some((960.0, 540.0))
         );
+        assert_eq!(
+            screen_point(Some(area(-1920, -200, 0, 880))),
+            Some((-960.0, 340.0))
+        );
+    }
+
+    #[test]
+    fn a_report_counts_as_moved_once_it_is_not_where_the_shell_last_put_it() {
+        let corner = PhysicalPosition::new(1548, 724);
+        let elsewhere = PhysicalPosition::new(600, 300);
+        let placed = |set, moved| Placement { set, moved };
+        for (placement, now, moved, why) in [
+            (
+                placed(None, false),
+                Some(elsewhere),
+                false,
+                "not placed yet: made hidden wherever the system put it",
+            ),
+            (placed(None, false), None, false, "not placed yet"),
+            (
+                placed(Some(corner), false),
+                Some(corner),
+                false,
+                "where the shell put it",
+            ),
+            (
+                placed(Some(corner), false),
+                Some(elsewhere),
+                true,
+                "dragged away",
+            ),
+            (
+                placed(Some(corner), false),
+                Some(PhysicalPosition::new(1547, 724)),
+                true,
+                "a pixel counts",
+            ),
+            (
+                placed(Some(corner), false),
+                None,
+                false,
+                "the system did not say",
+            ),
+            (
+                placed(Some(elsewhere), true),
+                Some(elsewhere),
+                true,
+                "kept where the user left it, it stays theirs",
+            ),
+            (
+                placed(Some(corner), true),
+                Some(corner),
+                true,
+                "dragged back to the corner by hand, it stays theirs",
+            ),
+            (placed(Some(elsewhere), true), None, true, "moved before"),
+        ] {
+            assert_eq!(moved_by_user(placement, now), moved, "{why}");
+        }
+    }
+
+    #[test]
+    fn a_moved_report_keeps_its_left_and_bottom_edges_as_its_height_changes() {
+        // Dragged to the middle of a screen at 100%: 已复制 makes it 18 px taller, upward.
+        let window = area(600, 300, 972, 616);
+        assert_eq!(kept(window, 1.0, 334.0), at(600, 282, 372, 334));
+        assert_eq!(
+            kept(window, 1.0, HEIGHT),
+            at(600, 300, 372, 316),
+            "as tall: where it is"
+        );
+        assert_eq!(
+            kept(window, 1.0, 300.0),
+            at(600, 316, 372, 300),
+            "shorter: down to its bottom edge"
+        );
+        // On a screen left of the primary one, at 150%.
+        let window = area(-1500, 300, -942, 774);
+        assert_eq!(kept(window, 1.5, 334.0), at(-1500, 273, 558, 501));
     }
 
     #[test]
@@ -896,5 +985,22 @@ mod tests {
         assert!(!is_turn(app, turn), "the wait and the making stop");
         on_report(app, 8);
         assert!(is_turn(app, turn + 2), "the next report is its own turn");
+    }
+
+    #[test]
+    fn each_report_starts_at_the_corner_again() {
+        let (app, _dir) = app();
+        let app = app.handle();
+        on_report(app, 7);
+        let moved = Placement {
+            set: Some(PhysicalPosition::new(600, 300)),
+            moved: true,
+        };
+        app.state::<PostGame>().lock().placement = moved;
+        on_report(app, 8);
+        assert_eq!(
+            app.state::<PostGame>().lock().placement,
+            Placement::default()
+        );
     }
 }

@@ -497,15 +497,18 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   offers 复制并切到微信 / 复制并切到 QQ: the image goes to the clipboard and the app's window to the
   front, to be pasted with Ctrl+V; winer never starts a program for it.
 - **Post-game report (赛后战报).** A window of winer's own after a matchmade game of two teams
-  (`app/src-tauri/src/postgame.rs`, its page `game/PostGameReport.tsx`, `index.html?postgame`), at
-  the bottom right of the work area of the client's screen, 16px from its right and bottom edges,
-  above the taskbar and sized for that screen's scale; where it would cover the client's window it
-  narrows beside it (320–372px), or else rises until its bottom edge is 120px above the client's,
-  clear of the end screen's buttons, back to the corner where that leaves the screen. 372px wide,
-  as the wide Toast, and as tall as its page measures itself; `surface` with a 1px `border-strong`
-  edge, square and without a shadow, in the user's theme, hidden until it is drawn. Top to bottom:
-  a 28px title line (the 16px `Logo`, 赛后战报 as the 11px mono eyebrow, a 24px ✕ IconButton at the
-  right); a 24px result line (胜利 or 失败 at 14px semibold in `win` / `loss`, the short queue name in
+  (`app/src-tauri/src/postgame.rs`, its page `game/PostGameReport.tsx`, `index.html?postgame`),
+  flush with the bottom right corner of the work area of the client's screen (the primary screen
+  with no client window), with no margin: its right edge on the work area's, its bottom edge on the
+  taskbar where that is at the bottom, sized for that screen's scale. The client's window picks the
+  screen and nothing else; the report never narrows or rises for it. 372px wide, as the wide Toast,
+  and as tall as its page measures itself; `surface` with a 1px `border-strong` edge, square and
+  without a shadow, in the user's theme, hidden until it is drawn. Pressed and dragged by its title
+  line (`data-tauri-drag-region="deep"`, with touch and pen too; ✕ stays a button), it moves, and
+  stays where it is put for the rest of that report: a new height keeps its left and bottom edges
+  and grows it upward. The next game's report starts at the corner again; nothing of where one was
+  is kept. Top to bottom: a 28px title line (the 16px `Logo`, 赛后战报 as the 11px mono eyebrow, a
+  24px ✕ IconButton at the right); a 24px result line (胜利 or 失败 at 14px semibold in `win` / `loss`, the short queue name in
   12px `fg-muted`, the length and both teams' kills, `36 : 16`, in 12px mono); the user's team
   alone, five 36px lines between hairlines: the 28px champion at radius 4, the game name in 13px
   `fg` cut to fit (the Riot ID its tooltip), the MVP or SVP chip of `marks.tsx`, K/D/A in 12px mono

@@ -22,6 +22,11 @@ import {
 import { type Rendered, renderCard } from "../pages/history/share/render";
 import { PostGameReport } from "./PostGameReport";
 
+// The report's own window, as Tauri's API hands it over: only its drag is asked of it.
+const { startDragging } = vi.hoisted(() => ({
+  startDragging: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ startDragging }) }));
 vi.mock("../pages/history/share/render", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../pages/history/share/render")>()),
   renderCard: vi.fn(),
@@ -58,6 +63,7 @@ beforeEach(() => {
   vi.mocked(renderCard).mockReset();
   vi.mocked(renderCard).mockResolvedValue(DRAWN);
   clipboard.write.mockClear();
+  startDragging.mockClear();
   vi.stubGlobal("ClipboardItem", Item);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
 });
@@ -470,5 +476,37 @@ describe("the post-game report's window", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(within(main).getByRole("button", { name: zhCN["common.close"] }));
     await waitFor(() => expect(asked("close_post_game")).toHaveLength(1));
+  });
+
+  it("moves by its title row, whose ✕ stays a button", async () => {
+    const { main, asked } = await openReport();
+    await rows(main);
+    const title = within(main).getByRole("heading", { name: zhCN["postGameReport.title"] });
+    const row = title.closest("header") as HTMLElement;
+    const close = within(row).getByRole("button", { name: zhCN["common.close"] });
+    // Tauri's drag script moves the window on a mouse press anywhere in the row but in a button
+    // that carries no drag attribute of its own.
+    expect(row).toHaveAttribute("data-tauri-drag-region", "deep");
+    expect(close).not.toHaveAttribute("data-tauri-drag-region");
+    expect(main.querySelectorAll("[data-tauri-drag-region]")).toHaveLength(1);
+
+    // The mouse is that script's; a touch or a pen, which it does not hear, starts the drag here.
+    fireEvent.pointerDown(title, { pointerType: "mouse" });
+    expect(startDragging).not.toHaveBeenCalled();
+    fireEvent.pointerDown(title, { pointerType: "touch" });
+    expect(startDragging).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(row, { pointerType: "pen" });
+    expect(startDragging).toHaveBeenCalledTimes(2);
+    // Not on ✕, nor on its icon: ✕ closes.
+    fireEvent.pointerDown(close, { pointerType: "touch" });
+    fireEvent.pointerDown(close.firstElementChild as Element, { pointerType: "pen" });
+    expect(startDragging).toHaveBeenCalledTimes(2);
+    // Nothing below the title row moves it.
+    fireEvent.pointerDown(within(main).getByText(zhCN["history.victory"]), {
+      pointerType: "touch",
+    });
+    expect(startDragging).toHaveBeenCalledTimes(2);
+    fireEvent.click(close);
+    await waitFor(() => expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]));
   });
 });

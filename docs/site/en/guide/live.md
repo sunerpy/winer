@@ -143,6 +143,7 @@ When it shows:
 What it holds:
 
 - A title line with winer's mark and "Post-game report", and ✕ at its right, which closes it.
+  Press anywhere else on the title line and drag to move the window.
 - Victory or defeat, the mode, the length and both teams' kills.
 - Your team, a line a player: the champion, the name (the game name; point at it for the whole
   Riot ID), K/D/A, the score and its grade. Your own line is highlighted; the MVP or SVP is marked
@@ -159,8 +160,11 @@ What it holds:
 
 How the window behaves:
 
-- At the bottom right of the client's screen, above the taskbar; lifted where it would cover the
-  buttons along the bottom of the client's end screen.
+- In the bottom right corner of the client's screen: against the screen's right edge and against
+  the taskbar (the screen's bottom edge where the taskbar is elsewhere).
+- Dragged elsewhere, that game's report stays where you put it, growing upward when it gets
+  taller; the next game's report starts at the corner again, and winer keeps nothing of where it
+  was.
 - It never takes the focus: as it shows, the keyboard stays where it was (the client's chat, say).
   Once you click it, it has the focus, and `Esc` closes it too.
 - It goes by itself after its time; it waits while the pointer is over it, and stays 5 seconds at
