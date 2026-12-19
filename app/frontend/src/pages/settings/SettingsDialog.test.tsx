@@ -54,7 +54,7 @@ describe("settings › 通用", () => {
     ]);
     // Drawn alone, out of the shell, the places are named rather than linked.
     expect(dialog).toHaveTextContent(
-      "0.0.28 起，配装推荐和数据源在自动化 › 配装推荐，分享图在战绩 › 更多 › 分享图，对局详情在对局 › 对局详情",
+      "0.0.29 起，配装推荐和数据源在自动化 › 配装推荐，分享图在战绩 › 更多 › 分享图，对局详情在对局 › 对局详情",
     );
   });
 });

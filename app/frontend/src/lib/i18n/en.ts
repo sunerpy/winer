@@ -850,7 +850,7 @@ export const en: Record<MessageKey, string> = {
   "settings.share.card": "Default card for Share this game",
   "settings.share.cardHint":
     "Each share starts here and a switch in the dialog changes that share only; Arena has the personal card only.",
-  "settings.moved.builds": "Since 0.0.28, builds and data sources are in",
+  "settings.moved.builds": "Since 0.0.29, builds and data sources are in",
   "settings.moved.share": "share image defaults in",
   "settings.moved.details": "match details in",
   "settings.moved.comma": ",",
@@ -2069,39 +2069,39 @@ export const en: Record<MessageKey, string> = {
   "whatsNew.done": "Done",
   "whatsNew.remaining": "{n} more new features",
   "whatsNew.remainingHide": "Hide the new-features note",
-  "wn.0028.pills.rail": "Champ select tags",
-  "wn.0028.pills.title": "Champ select in the client: coloured tags and player cards",
-  "wn.0028.pills.line":
+  "wn.0029.pills.rail": "Champ select tags",
+  "wn.0029.pills.title": "Champ select in the client: coloured tags and player cards",
+  "wn.0029.pills.line":
     "Each teammate's line is now coloured tags: tier, recent win rate and KDA, then games, win rate and mastery on their pick. Point at it for a card; pin the card to keep it.",
-  "wn.0028.details.rail": "Match details",
-  "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
-  "wn.0028.details.line":
+  "wn.0029.details.rail": "Match details",
+  "wn.0029.details.title": "Match details: hold a shortcut in the game to see all ten players",
+  "wn.0029.details.line":
     "Hold a shortcut set on the Live game page in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
-  "wn.0028.marks.rail": "Player marks",
-  "wn.0028.marks.title":
+  "wn.0029.marks.rail": "Player marks",
+  "wn.0029.marks.title":
     "Player marks: tag players Ace or Can't carry, and know when one is your teammate again",
-  "wn.0028.marks.line":
+  "wn.0029.marks.line":
     "Mark a player wherever winer shows one: Ace, Reliable, Can't carry, Toxic, Troll, or just a note. When a teammate you marked joins your game you are told once (a note alone never alerts), and in the client's champ select their row gets a coloured bar; enemies are not alerted unless you turn it on on the Player marks page (Ctrl 8), where you also search, edit, import and export marks. Marks stay on this PC.",
-  "wn.0028.sideBySide.rail": "Side by side",
-  "wn.0028.sideBySide.title": "Both teams side by side: each row is a lane matchup",
-  "wn.0028.sideBySide.line":
+  "wn.0029.sideBySide.rail": "Side by side",
+  "wn.0029.sideBySide.title": "Both teams side by side: each row is a lane matchup",
+  "wn.0029.sideBySide.line":
     "Once the enemy shows, in champ select or in game, Game analysis on the Live game page puts your team on the left and the enemy on the right; when every player has a lane, both teams run top, jungle, mid, bottom, support, so each row is a matchup. Drag a card by its handle to reorder it, for this game only; a narrow window, or a mode without sides such as Arena, shows one team at a time.",
-  "wn.0028.findability.rail": "Settings by feature",
-  "wn.0028.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
-  "wn.0028.findability.line":
+  "wn.0029.findability.rail": "Settings by feature",
+  "wn.0029.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
+  "wn.0029.findability.line":
     "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview and status bar count what works and what needs you, and the overview holds no switches.",
-  "wn.0028.postGame.rail": "After the game",
-  "wn.0028.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
-  "wn.0028.postGame.line":
+  "wn.0029.postGame.rail": "After the game",
+  "wn.0029.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
+  "wn.0029.postGame.line":
     "Write up to 6 lines in Quick chat › After the game, set a shortcut and switch on Type in the game; one press in the game, as it ends for example, types them in order into the all chat, each its own message. winer ships no lines.",
-  "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
-  "wn.0028.ability.line":
+  "wn.0029.ability.title": "Abilities: seven measures against players of the same role",
+  "wn.0029.ability.line":
     "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
-  "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
-  "wn.0028.historyCache.line":
+  "wn.0029.historyCache.title": "History cache: the games you viewed stay on this PC",
+  "wn.0029.historyCache.line":
     "Your games and viewed players open at once, even offline, marked Offline · as of. On by default, up to 256 MB; change or clear it in Settings › About › Storage.",
-  "wn.0028.champSelect.title": "My setups, wishlist swaps and WeGame career figures",
-  "wn.0028.champSelect.line":
+  "wn.0029.champSelect.title": "My setups, wishlist swaps and WeGame career figures",
+  "wn.0029.champSelect.line":
     "At lock-in a setup now puts up its items with its runes and spells; wishlist swaps are timed on the bench's cooldown and succeed more often; WeGame career figures (experimental, off by default) show each pick's career games and win rate, turned on from the Live game page after its risk note.",
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
@@ -2234,7 +2234,6 @@ export const en: Record<MessageKey, string> = {
   "search.syn.rating": "rating tiers horses",
   "search.syn.titles": "titles roast",
   "search.syn.relaunch": "administrator elevated rights wegame",
-  "search.syn.telemetry": "telemetry statistics usage privacy install id device online heartbeat",
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
@@ -2302,48 +2301,4 @@ export const en: Record<MessageKey, string> = {
   "summary.waiting": "{n} on, in effect once the client connects",
   "summary.view": "View",
   "summary.goAutomation": "Go to Automation",
-
-  "telemetry.title": "Usage statistics",
-  "telemetry.noticeTitle": "winer sends usage statistics",
-  "telemetry.noticeBody":
-    "From this version on, winer sends a device record to its author's statistics server while it runs, to learn how many PCs use winer and how many still run each version, so as to decide what to fix first and how long to support old versions. It sends only:",
-  "telemetry.sendId": "A random install id",
-  "telemetry.sendIdHint":
-    "Made at random on this PC, unrelated to its hardware, QQ, WeChat or game account",
-  "telemetry.sendVersions": "winer's version, Windows' version number, the display languages",
-  "telemetry.sendVersionsHint": "For example 0.0.28, 10.0.26100, Simplified Chinese",
-  "telemetry.sendClient": "Whether the client is connected",
-  "telemetry.sendClientHint": "Only yes or no",
-  "telemetry.noSend":
-    "It does not send your game account, summoner name, history, games, friends, notes or settings.",
-  "telemetry.noticeWhen":
-    "It sends at start, every 10 minutes while running and at exit. The server is in mainland China (Aliyun); the statistics keep no IP, only the province worked out from it, and a PC's records are deleted 180 days after it last sent. Settings › About › Usage statistics shows exactly what is sent, at any time.",
-  "telemetry.showPayload": "See exactly what is sent",
-  "telemetry.hidePayload": "Hide what is sent",
-  "telemetry.privacy": "Data and privacy",
-  "telemetry.gotIt": "Got it",
-  "telemetry.intro":
-    "While it runs, winer sends a device record that tells its author how many PCs use winer and how many still run each version. No game account, summoner, history or game is in it. The server, {host}, is on Aliyun in mainland China, and only the author looks at it.",
-  "telemetry.last": "Last sent",
-  "telemetry.lastHint": "At start, every 10 minutes while running and at exit.",
-  "telemetry.lastNone": "Nothing sent yet: the first goes 30 seconds after start",
-  "telemetry.delivered": "Delivered",
-  "telemetry.unreachable": "Could not connect",
-  "telemetry.refused": "Refused by the server (HTTP {status})",
-  "telemetry.failedNote": "A failed one is not sent again, and nothing else in winer is affected.",
-  "telemetry.today": "Today {time}",
-  "telemetry.payload": "What is sent",
-  "telemetry.payloadHint": "This PC's next report, exactly as it goes out.",
-  "telemetry.expand": "Show",
-  "telemetry.collapse": "Hide",
-  "telemetry.ipNote":
-    "The server sees your IP address; the statistics keep only the province worked out from it. The signature only shows the request was signed with this version's key, which can be extracted from winer, so it does not prove the request came from winer.",
-  "telemetry.id": "Install id",
-  "telemetry.idHint":
-    "Made at random on this PC, unrelated to its hardware, QQ or game account; quote it to have this PC's records deleted.",
-  "telemetry.copyId": "Copy the install id",
-  "telemetry.idCopied": "Install id copied",
-  "telemetry.idCopyFailed": "Could not copy; the install id is {id}",
-  "telemetry.none": "This build has no statistics server and sends nothing",
-  "telemetry.loadFailed": "Could not read the usage statistics' status",
 };

@@ -21,10 +21,9 @@ const TOTAL = (RELEASES[0]?.highlights.length ?? 0) + 1;
 
 let rev = 10_000;
 
-/** The demo client with its events in the test's hand; `telemetryServer` false is a build without
- *  a statistics server. */
-function demo(onboarding: Partial<DemoOnboarding> = {}, telemetryServer = true) {
-  const base = demoBackend({ onboarding, telemetryServer });
+/** The demo client with its events in the test's hand. */
+function demo(onboarding: Partial<DemoOnboarding> = {}) {
+  const base = demoBackend({ onboarding });
   const through = base.call.bind(base) as (command: string, ...args: unknown[]) => Promise<unknown>;
   const call = vi.spyOn(base, "call");
   /** `command` allowed with the demo's record left as it was: the other prompt stays due, as if the
@@ -60,12 +59,8 @@ function demo(onboarding: Partial<DemoOnboarding> = {}, telemetryServer = true) 
   return { backend, call, allowAlone, phase, connection };
 }
 
-async function start(
-  onboarding: Partial<DemoOnboarding>,
-  phase: Phase = "None",
-  telemetryServer = true,
-) {
-  const client = demo(onboarding, telemetryServer);
+async function start(onboarding: Partial<DemoOnboarding>, phase: Phase = "None") {
+  const client = demo(onboarding);
   const user = userEvent.setup();
   render(<App backend={client.backend} />);
   await screen.findByRole("navigation", { name: zhCN["nav.label"] });
@@ -201,7 +196,7 @@ describe("新功能介绍 by itself", () => {
     await user.click(within(rail).getAllByRole("button").at(-1) as HTMLElement);
     // 我的方案、自动换心愿英雄和 WeGame 生涯数据, one of the other improvements: its 去看看.
     const setups = within(dialog)
-      .getByText(zhCN["wn.0028.champSelect.title"])
+      .getByText(zhCN["wn.0029.champSelect.title"])
       .closest("li") as HTMLElement;
     await user.click(within(setups).getByRole("button", { name: zhCN["whatsNew.go"] }));
     await waitFor(() =>
@@ -509,71 +504,5 @@ describe("开始使用", () => {
     await start({});
     await screen.findByRole("heading", { name: zhCN["overview.me"] });
     expect(screen.queryByRole("heading", { name: zhCN["welcome.eyebrow"] })).toBeNull();
-  });
-});
-
-describe("使用统计's one-time notice", () => {
-  const NOTICE = zhCN["telemetry.noticeTitle"];
-
-  it("comes before 新功能介绍 at rest, counts as seen at once, and the introduction follows it", async () => {
-    const { call, user } = await start({ whatsNew: [VERSION], telemetryNotice: true });
-    const dialog = await screen.findByRole("dialog", { name: NOTICE });
-    await waitFor(() => expect(call).toHaveBeenCalledWith("mark_telemetry_notice_seen"));
-    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
-    expect(within(dialog).getByText(zhCN["telemetry.sendId"])).toBeVisible();
-    expect(within(dialog).getByText(zhCN["telemetry.noSend"])).toBeVisible();
-    // It tells, it does not ask: 知道了 is its one button besides its links and the ✕.
-    expect(within(dialog).queryByRole("switch")).toBeNull();
-    expect(within(dialog).getByRole("button", { name: zhCN["telemetry.gotIt"] })).toHaveFocus();
-
-    await user.click(within(dialog).getByRole("button", { name: zhCN["telemetry.showPayload"] }));
-    const payload = await within(dialog).findByTestId("telemetry-payload");
-    expect(payload).toHaveTextContent("POST https://stats.example.com/v1/beat");
-    expect(payload).toHaveTextContent('"event":"beat"');
-    await user.click(within(dialog).getByRole("button", { name: zhCN["telemetry.privacy"] }));
-    expect(call).toHaveBeenCalledWith("open_docs", { page: "privacy" });
-
-    await user.click(within(dialog).getByRole("button", { name: zhCN["telemetry.gotIt"] }));
-    expect(screen.queryByRole("dialog", { name: NOTICE })).toBeNull();
-    // The owner's choice (2026-12-19): the introduction comes in the same run, not at the next
-    // start, which for a window in the tray may be days away.
-    expect(
-      await screen.findByRole("dialog", { name: TITLE }),
-      "the introduction next",
-    ).toBeVisible();
-    await waitFor(() => expect(call).toHaveBeenCalledWith("mark_whats_new_seen"));
-  });
-
-  it("waits through champ select and the end of a game, then shows in a lobby", async () => {
-    const { phase } = await start({ whatsNew: [VERSION], telemetryNotice: true }, "ChampSelect");
-    await settle();
-    expect(screen.queryByRole("dialog", { name: NOTICE })).toBeNull();
-    await phase("EndOfGame");
-    await settle();
-    expect(screen.queryByRole("dialog", { name: NOTICE }), "not at the end of a game").toBeNull();
-    expect(
-      screen.queryByRole("dialog", { name: TITLE }),
-      "nor the introduction in its place",
-    ).toBeNull();
-    await phase("Lobby");
-    expect(await screen.findByRole("dialog", { name: NOTICE })).toBeVisible();
-  });
-
-  it("closes when champ select begins, seen all the same", async () => {
-    const { call, phase } = await start({ telemetryNotice: true });
-    await screen.findByRole("dialog", { name: NOTICE });
-    await phase("ChampSelect");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: NOTICE })).toBeNull());
-    expect(call).toHaveBeenCalledWith("mark_telemetry_notice_seen");
-  });
-
-  it("never shows in a build without a statistics server", async () => {
-    const { call } = await start({ whatsNew: [VERSION], telemetryNotice: true }, "None", false);
-    expect(
-      await screen.findByRole("dialog", { name: TITLE }),
-      "the introduction as before",
-    ).toBeVisible();
-    expect(screen.queryByRole("dialog", { name: NOTICE })).toBeNull();
-    expect(call).not.toHaveBeenCalledWith("mark_telemetry_notice_seen");
   });
 });

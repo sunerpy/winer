@@ -1,7 +1,7 @@
 //! 使用统计: a report of seven fields (`winer_telemetry::Payload`) to the author's statistics
 //! server, signed with this release's key. On by default with no switch (the owner's decision,
-//! 2026-12-14); the window says so once (`shell/TelemetryNotice.tsx`) and 设置 › 关于 › 使用统计
-//! shows the next report byte for byte.
+//! 2026-12-14); the window says nothing of it (the owner's decision, 2026-12-19: no notice, no
+//! row in 设置 › 关于, no word in the user's documentation).
 //!
 //! - **What.** The install id (a random UUID v4 made on the first run and kept in `telemetry.json`
 //!   beside the settings, never derived from the hardware, the system or an account), the event,
@@ -13,7 +13,7 @@
 //!   is read. A 401 whose `X-Server-Time` shows this PC's clock is off signs once more with the
 //!   server's time, and later reports keep the correction.
 //! - **Which builds.** Only a release whose workflow had both secrets (`build.rs`); every other
-//!   build has no server, sends nothing, makes no install id and shows no notice.
+//!   build has no server, sends nothing and makes no install id.
 
 use std::{
     fs,
@@ -39,9 +39,6 @@ use winer_telemetry::{
 
 use crate::VERSION;
 
-/// The notice's number (`onboarding.json`'s `telemetryNotice`). Raise it when a report gains a
-/// field, so everyone is told again.
-pub(crate) const NOTICE: u32 = 1;
 /// The install id's file, beside the settings.
 pub(crate) const FILE: &str = "telemetry.json";
 /// `start` waits this long after start, clear of the update check (20 s).
@@ -206,7 +203,9 @@ impl Telemetry {
         }
     }
 
-    /// 设置 › 关于 › 使用统计.
+    /// Where the reports go, the install id, the last report and the next one byte for byte. The
+    /// window no longer shows it (2026-12-19); the tests read the sender through it.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn status(&self, facts: Facts) -> TelemetryStatus {
         let Some(sender) = &self.sender else {
             return TelemetryStatus {

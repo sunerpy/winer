@@ -18,17 +18,17 @@ import {
 
 import type { MessageKey } from "../lib/i18n";
 import type { Route, SettingsSection } from "../shell/navigation";
-import details028 from "./images/0.0.28/details.webp";
-import details028En from "./images/0.0.28/details.en.webp";
-import findability028 from "./images/0.0.28/findability.webp";
-import findability028En from "./images/0.0.28/findability.en.webp";
-import marks028 from "./images/0.0.28/marks.webp";
-import marks028En from "./images/0.0.28/marks.en.webp";
-import pills028 from "./images/0.0.28/pills.webp";
-import postGame028 from "./images/0.0.28/post-game.webp";
-import postGame028En from "./images/0.0.28/post-game.en.webp";
-import sideBySide028 from "./images/0.0.28/side-by-side.webp";
-import sideBySide028En from "./images/0.0.28/side-by-side.en.webp";
+import details029 from "./images/0.0.29/details.webp";
+import details029En from "./images/0.0.29/details.en.webp";
+import findability029 from "./images/0.0.29/findability.webp";
+import findability029En from "./images/0.0.29/findability.en.webp";
+import marks029 from "./images/0.0.29/marks.webp";
+import marks029En from "./images/0.0.29/marks.en.webp";
+import pills029 from "./images/0.0.29/pills.webp";
+import postGame029 from "./images/0.0.29/post-game.webp";
+import postGame029En from "./images/0.0.29/post-game.en.webp";
+import sideBySide029 from "./images/0.0.29/side-by-side.webp";
+import sideBySide029En from "./images/0.0.29/side-by-side.en.webp";
 
 /** Where 去看看 goes: a page or a settings section, and the element to light up there
  *  (`data-spot`). `path` names it in the window's own words, joined with ›. */
@@ -69,15 +69,15 @@ export interface ReleaseNotes {
 /** The newest first; the bundle keeps the newest 5. */
 export const RELEASES: ReleaseNotes[] = [
   {
-    version: "0.0.28",
+    version: "0.0.29",
     highlights: [
       {
         id: "pills",
         icon: Tags,
-        rail: "wn.0028.pills.rail",
-        title: "wn.0028.pills.title",
-        line: "wn.0028.pills.line",
-        image: { "zh-CN": pills028 },
+        rail: "wn.0029.pills.rail",
+        title: "wn.0029.pills.title",
+        line: "wn.0029.pills.line",
+        image: { "zh-CN": pills029 },
         target: {
           kind: "page",
           route: { page: "plugin" },
@@ -88,10 +88,10 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "details",
         icon: UsersRound,
-        rail: "wn.0028.details.rail",
-        title: "wn.0028.details.title",
-        line: "wn.0028.details.line",
-        image: { "zh-CN": details028, en: details028En },
+        rail: "wn.0029.details.rail",
+        title: "wn.0029.details.title",
+        line: "wn.0029.details.line",
+        image: { "zh-CN": details029, en: details029En },
         target: {
           kind: "page",
           route: { page: "live" },
@@ -102,10 +102,10 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "marks",
         icon: Bookmark,
-        rail: "wn.0028.marks.rail",
-        title: "wn.0028.marks.title",
-        line: "wn.0028.marks.line",
-        image: { "zh-CN": marks028, en: marks028En },
+        rail: "wn.0029.marks.rail",
+        title: "wn.0029.marks.title",
+        line: "wn.0029.marks.line",
+        image: { "zh-CN": marks029, en: marks029En },
         target: {
           kind: "page",
           route: { page: "marks" },
@@ -116,10 +116,10 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "sideBySide",
         icon: Columns2,
-        rail: "wn.0028.sideBySide.rail",
-        title: "wn.0028.sideBySide.title",
-        line: "wn.0028.sideBySide.line",
-        image: { "zh-CN": sideBySide028, en: sideBySide028En },
+        rail: "wn.0029.sideBySide.rail",
+        title: "wn.0029.sideBySide.title",
+        line: "wn.0029.sideBySide.line",
+        image: { "zh-CN": sideBySide029, en: sideBySide029En },
         target: {
           kind: "page",
           route: { page: "live" },
@@ -130,10 +130,10 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "findability",
         icon: Search,
-        rail: "wn.0028.findability.rail",
-        title: "wn.0028.findability.title",
-        line: "wn.0028.findability.line",
-        image: { "zh-CN": findability028, en: findability028En },
+        rail: "wn.0029.findability.rail",
+        title: "wn.0029.findability.title",
+        line: "wn.0029.findability.line",
+        image: { "zh-CN": findability029, en: findability029En },
         target: {
           kind: "page",
           route: { page: "automation" },
@@ -144,10 +144,10 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "postGame",
         icon: MessagesSquare,
-        rail: "wn.0028.postGame.rail",
-        title: "wn.0028.postGame.title",
-        line: "wn.0028.postGame.line",
-        image: { "zh-CN": postGame028, en: postGame028En },
+        rail: "wn.0029.postGame.rail",
+        title: "wn.0029.postGame.title",
+        line: "wn.0029.postGame.line",
+        image: { "zh-CN": postGame029, en: postGame029En },
         target: {
           kind: "page",
           route: { page: "comeback", tab: "quick" },
@@ -160,8 +160,8 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "ability",
         icon: Radar,
-        title: "wn.0028.ability.title",
-        line: "wn.0028.ability.line",
+        title: "wn.0029.ability.title",
+        line: "wn.0029.ability.line",
         target: {
           kind: "page",
           route: { page: "overview" },
@@ -172,8 +172,8 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "historyCache",
         icon: DatabaseZap,
-        title: "wn.0028.historyCache.title",
-        line: "wn.0028.historyCache.line",
+        title: "wn.0029.historyCache.title",
+        line: "wn.0029.historyCache.line",
         target: {
           kind: "settings",
           section: "about",
@@ -184,8 +184,8 @@ export const RELEASES: ReleaseNotes[] = [
       {
         id: "champSelect",
         icon: Swords,
-        title: "wn.0028.champSelect.title",
-        line: "wn.0028.champSelect.line",
+        title: "wn.0029.champSelect.title",
+        line: "wn.0029.champSelect.line",
         target: {
           kind: "page",
           route: { page: "automation" },

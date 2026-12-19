@@ -19,8 +19,6 @@ const AT_REST: PromptState = {
   busy: false,
   uptimeMs: LONG_USE_UPTIME_MS,
   shownThisRun: false,
-  noticeShownThisRun: false,
-  telemetryNoticeDue: false,
   whatsNewDue: false,
   starMoments: [],
   shared: false,
@@ -126,59 +124,6 @@ describe("the prompt schedule", () => {
     expect(nextPrompt(state({ starMoments: ["longUse"], phase: "EndOfGame" }))).toBeNull();
   });
 
-  it("tells about the usage statistics first, at rest only, and nothing else takes its turn", () => {
-    const due = {
-      telemetryNoticeDue: true,
-      whatsNewDue: true,
-      starMoments: ["longUse", "shared"] as const,
-    };
-    expect(nextPrompt(state({ ...due, shared: true }))).toEqual({ kind: "telemetry" });
-    expect(nextPrompt(state({ ...due, phase: "Lobby" }))).toEqual({ kind: "telemetry" });
-    expect(
-      nextPrompt(state({ ...due, phase: "EndOfGame", shared: true })),
-      "not at the end of a game, nor anything in its place",
-    ).toBeNull();
-    for (const phase of ["ChampSelect", "InProgress", "ReadyCheck"] as const)
-      expect(nextPrompt(state({ ...due, phase })), phase).toBeNull();
-    expect(nextPrompt(state({ ...due, focused: false })), "the window in the tray").toBeNull();
-    expect(nextPrompt(state({ ...due, known: false }))).toBeNull();
-    expect(nextPrompt(state({ ...due, busy: true }))).toBeNull();
-    // Another prompt shown this run keeps everything for the next run.
-    expect(nextPrompt(state({ ...due, shownThisRun: true }))).toBeNull();
-    expect(nextPrompt(state({ ...due, telemetryNoticeDue: false }))).toEqual({ kind: "whatsNew" });
-  });
-
-  it("brings the introduction on right after the notice, in the same run, and nothing else", () => {
-    // The notice closed: an upgrade's introduction follows at once rather than at the next start,
-    // which for a window that lives in the tray may be days later, or after the next update.
-    const after = { noticeShownThisRun: true, telemetryNoticeDue: false };
-    expect(nextPrompt(state({ ...after, whatsNewDue: true }))).toEqual({ kind: "whatsNew" });
-    expect(
-      nextPrompt(state({ ...after, whatsNewDue: true, phase: "ChampSelect" })),
-      "still only where a prompt may come",
-    ).toBeNull();
-    // The Star's and the WeChat card's turns stay for a later run.
-    const uptimeMs = LONG_USE_UPTIME_MS;
-    expect(
-      nextPrompt(
-        state({
-          ...after,
-          starMoments: ["firstSuccess", "longUse", "shared"],
-          shared: true,
-          uptimeMs,
-        }),
-      ),
-    ).toBeNull();
-    expect(nextPrompt(state({ ...after, wechatDue: true, uptimeMs }))).toBeNull();
-    // The core's record may not have caught up yet: the notice, shown, never comes twice.
-    expect(nextPrompt(state({ ...after, telemetryNoticeDue: true, whatsNewDue: true }))).toEqual({
-      kind: "whatsNew",
-    });
-    expect(nextPrompt(state({ ...after, telemetryNoticeDue: true }))).toBeNull();
-    // Once the introduction has shown too, this run has had its prompt.
-    expect(nextPrompt(state({ ...after, whatsNewDue: true, shownThisRun: true }))).toBeNull();
-  });
-
   it("suggests the WeChat account idle alone, a minute after the start, with nothing else open", () => {
     expect(nextPrompt(state({ wechatDue: true }))).toEqual({ kind: "wechat" });
     expect(nextPrompt(state({ wechatDue: false })), "the caps say no").toBeNull();
@@ -205,11 +150,8 @@ describe("the prompt schedule", () => {
     expect(nextPrompt(state({ wechatDue: true, known: false })), "the phase unread").toBeNull();
   });
 
-  it("puts the WeChat card after the notice, the introduction and the Star, one prompt a run", () => {
+  it("puts the WeChat card after the introduction and the Star, one prompt a run", () => {
     const wechatDue = true;
-    expect(nextPrompt(state({ wechatDue, telemetryNoticeDue: true }))).toEqual({
-      kind: "telemetry",
-    });
     expect(nextPrompt(state({ wechatDue, whatsNewDue: true }))).toEqual({ kind: "whatsNew" });
     expect(nextPrompt(state({ wechatDue, starMoments: ["longUse"] }))).toEqual({
       kind: "star",

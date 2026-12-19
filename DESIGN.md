@@ -209,7 +209,7 @@ lines saying what the copy replaces or leaves behind, and 取消 and 复制. 通
 holds the global shortcut that summons the window: its keys as `Kbd` caps, 更改快捷键 (a recorder
 that takes the next combination, Esc cancelling, while the shell lets the old one go) and a ✕ that
 turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. 通用 ends,
-over a hairline, with a 12px `fg-muted` line, an Info glyph and three PlaceLinks saying where 0.0.28
+over a hairline, with a 12px `fg-muted` line, an Info glyph and three PlaceLinks saying where 0.0.29
 moved 配装推荐 and its data sources (自动化 › 配装推荐), the share card's defaults (战绩 › 更多 › 分享图)
 and match details (对局 › 对局详情), for whoever comes from 0.0.27; it goes in 0.0.30. 关于's 版本 row
 ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
@@ -232,17 +232,7 @@ what it removes, as 我的方案's delete does; and the eviction rule in 11.5px 
 switch off asks in a line first (取消 · 关掉并删除, danger); a lower cap removes at once and says
 what went in a status line with an `ok` lamp; a file made again, a newer winer's set aside or a
 failure during the run is one line with a `warn` lamp at the block's top. 清理缓存 never touches it,
-and its hint says so. Under 存储空间, 使用统计 is read-only, with no switch, reset or delete (the owner's
-decision, 2026-12-14; search finds it as an `info` row, counted as no setting): a 14px title over a
-12px `fg-muted` intro naming the server's host and ending in a 数据与隐私 link (the site's privacy page);
-上次发送, its help the schedule and under it a 6px lamp (`ok` delivered, `idle` failed), the time in mono
-(今天 15:42) and the result, a failure adding that it is not sent again; 会发送的内容, an outline small
-展开/收起 (`aria-expanded`) that opens, under a hairline, the request in an `inset` hairline block in
-11.5px mono (`POST https://<host>/v1/beat` in `fg-subtle`, then the body byte for byte as the shell
-makes it, wrapping) over a 12px `fg-muted` line with an Eye glyph saying the server sees the IP and
-keeps the province alone; and 安装 ID, its first 8 and last 4 characters in mono (`7f3c9a2e…41d8`)
-with a 24px copy IconButton that copies the whole id. A build without a statistics server shows the
-title and one line, 这个版本没有内置统计服务器，不会发送, and nothing else. 评级
+and its hint says so. 评级
 holds the rating scheme as radio cards (name, one-line hint, the tiers best to worst; two columns
 from 520px), the custom names as five inputs while 自定义 is chosen, the titles switch, and 评价依据
 in an inset block whose 完整说明 opens the site's rating page (`docs/site/rating.md`). 自动化 › 喊话 shows the scheme by
@@ -806,30 +796,15 @@ players, a file on this PC, never in a chat line, a share card or the statistics
 
 ### Onboarding
 
-The interruptions winer allows itself, the usage statistics' notice, the new-features introduction,
-the GitHub Star invitation and the WeChat card, share one schedule (`shell/prompts.ts`): at most one
-shows by itself in a run, in that order, only while the window is in front with no
-other dialog open and no field being typed in, and only while the client is idle, in a lobby or at
-the end of a game (the notice at rest alone: idle, no client or a lobby; the Star's dialog and the
+The interruptions winer allows itself, the new-features introduction, the GitHub Star invitation and
+the WeChat card, share one schedule (`shell/prompts.ts`): at most one shows by itself in a run, in
+that order, only while the window is in front with no other dialog open and no field being typed in,
+and only while the client is idle, in a lobby or at the end of a game (the Star's dialog and the
 WeChat card idle alone, a minute after the start). From the queue on
 (ready check, champ select, the game, a reconnect) an open one closes and counts as shown. The
 record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothing goes on the network.
 
-- **使用统计的告知.** An sm Dialog titled winer 会发送使用统计, shown once to a new install and to an
-  upgrade alike, in a build that sends; winer already sends, so it tells and asks nothing. The body:
-  the purpose in 13px; an `inset` hairline list (radius 6) of the three things sent, each a 14px
-  `accent-text` Check, a 13px medium title and a 12px `fg-muted` example (随机安装 ID; winer 版本、
-  Windows 版本号、界面语言; 是否连着客户端), hairlines between; a 12px `fg-muted` line with a Ban glyph
-  of what is not sent; the schedule, the server's place, no IP and 180 days in 12px `fg-muted`; then
-  two links in `accent-text`: 查看会发送的原样内容 (Eye), which opens the request in place as 设置 ›
-  关于 shows it, and 数据与隐私 (ExternalLink), the site's privacy page. The footer holds one button,
-  知道了 (accent, 88px at least, the first focus); ✕, Esc and the scrim close it too. It is recorded
-  as seen the moment it shows (`onboarding.json`'s `telemetryNotice`, the notice's number, raised
-  when a report gains a field so everyone sees it again); while it waits, at the end of a game, the
-  introduction does not take its turn, and once it is closed the introduction follows in the same
-  run, alone (the Star invitation and the WeChat card wait for a later run). From
-  the queue on it closes as the others do. A build without a statistics server never shows it.
-- **新功能介绍.** A large Dialog titled `winer 0.0.28 新功能` (or 自 0.0.25 以来的新功能 over skipped
+- **新功能介绍.** A large Dialog titled `winer 0.0.29 新功能` (or 自 0.0.25 以来的新功能 over skipped
   versions, at most three, newest first), the page as `1 / 7` in 11px mono before the ✕. A 220px rail
   on the left: per version an eyebrow (the version, and 本次更新 for the running one or the release's
   date), then one 36px entry a page (30px over several versions): the highlight's Lucide glyph, its

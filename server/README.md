@@ -1,6 +1,6 @@
 # winer-stats：winer 的统计服务器
 
-winer 运行时会发送使用统计（「数据与隐私」的「使用统计」一节）。这个目录是接收它的服务器：一个 Rust 写的单文件程序
+winer 的发布版运行时会发送使用统计（`crates/telemetry`、`app/src-tauri/src/telemetry.rs`）。这个目录是接收它的服务器：一个 Rust 写的单文件程序
 `winer-stats`，前面放 Caddy（服务器上已经有 nginx 时用 nginx，见「已有 nginx 时」），数据存在 SQLite 里。它是一个
 独立的 Cargo workspace，winer 自己的构建不编译它；CI 的 `server` 任务检查它。
 
@@ -200,7 +200,7 @@ ssh -L 8081:127.0.0.1:8081 ecs   # 然后打开 http://127.0.0.1:8081/
 
 ### 按安装 ID 删除
 
-用户把 设置 › 关于 › 使用统计 里的安装 ID 发到隐私页上的联系邮箱后：在后台最下面输入**完整的** 36 位安装 ID，点删除。
+收到一台电脑完整的安装 ID 后（在那台电脑的 `%APPDATA%\app.winer.desktop\telemetry.json` 里）：在后台最下面输入**完整的** 36 位安装 ID，点删除。
 它删除这台设备在 `devices` 和 `device_days` 里的全部记录；每日汇总里不含安装 ID，不受影响。注意：winer 的发送停不下来，
 那台电脑下一次心跳时会以同一个安装 ID 重新出现；用户要的是删除过去的记录，这一点在回复里说明。
 

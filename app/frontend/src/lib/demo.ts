@@ -1242,8 +1242,6 @@ export interface DemoOnboarding {
   /** The Star moments the caps allow; a prompt shown takes them all (the fourteen days' gap). */
   starMoments: StarMoment[];
   starOpened: boolean;
-  /** The usage statistics' one-time notice is due (a build that sends, not yet told). */
-  telemetryNotice: boolean;
   /** The WeChat card's caps allow it; a card shown takes it (once a version), and a Star prompt
    *  shown takes it too (three days apart), as the card takes the Star's moments. */
   wechat: boolean;
@@ -1251,18 +1249,14 @@ export interface DemoOnboarding {
   wechatFollowed: boolean;
 }
 
-/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.28's introduction),
- *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?telemetry`
- *  (the usage statistics' notice; `?telemetry=none` is a build without a server, which has none),
- *  `?wechat` (the WeChat card, idle a minute after the start). */
+/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.29's introduction),
+ *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?wechat` (the
+ *  WeChat card, idle a minute after the start). */
 export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
   const params = new URLSearchParams(search);
   const star = params.get("star");
   return {
-    ...(params.has("telemetry") && params.get("telemetry") !== "none"
-      ? { telemetryNotice: true }
-      : {}),
-    ...(params.has("whatsnew") ? { whatsNew: ["0.0.28"] } : {}),
+    ...(params.has("whatsnew") ? { whatsNew: ["0.0.29"] } : {}),
     ...(params.has("welcome") ? { welcome: true, games: 0 } : {}),
     ...(star === "firstSuccess" || star === "longUse" || star === "shared"
       ? { starMoments: [star] }
@@ -1280,13 +1274,9 @@ const DEMO_ONBOARDING: DemoOnboarding = {
   games: 23,
   starMoments: [],
   starOpened: false,
-  telemetryNotice: false,
   wechat: false,
   wechatFollowed: false,
 };
-
-/** The demo's usage statistics: a sending build's, its server the design's placeholder. */
-const DEMO_TELEMETRY_ID = "7f3c9a2e-5b1d-4c8e-9a0f-3e6b2d1c41d8";
 
 export function demoBackend({
   inGame = false,
@@ -1296,7 +1286,6 @@ export function demoBackend({
   offline = false,
   kept: keptHistory = offline,
   onboarding: onboardingStart,
-  telemetryServer = true,
 }: {
   inGame?: boolean;
   /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
@@ -1310,8 +1299,6 @@ export function demoBackend({
   /** The history cache keeps the user's history and two players' (`?kept`; always offline). */
   kept?: boolean;
   onboarding?: Partial<DemoOnboarding>;
-  /** A build with a statistics server (the release's); off, a build that never sends. */
-  telemetryServer?: boolean;
 } = {}): Backend {
   let onboarding: DemoOnboarding = { ...DEMO_ONBOARDING, ...onboardingStart };
   const onboardingView = (bundled: string[]): OnboardingView => ({
@@ -1326,7 +1313,6 @@ export function demoBackend({
     starOpened: onboarding.starOpened,
     starStopped: onboarding.starOpened,
     starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
-    telemetryNotice: telemetryServer && onboarding.telemetryNotice,
     wechat: onboarding.wechat && !onboarding.wechatFollowed,
   });
   let settings = DEFAULT_SETTINGS;
@@ -1897,27 +1883,6 @@ export function demoBackend({
       onboarding = { ...onboarding, wechatFollowed: true };
       return null;
     },
-    mark_telemetry_notice_seen: () => {
-      onboarding = { ...onboarding, telemetryNotice: false };
-      return null;
-    },
-    telemetry_status: () =>
-      telemetryServer
-        ? {
-            endpoint: "https://stats.example.com",
-            id: DEMO_TELEMETRY_ID,
-            last: { at: NOW - 3 * 60_000, event: "beat", outcome: { kind: "delivered" } },
-            next: JSON.stringify({
-              id: DEMO_TELEMETRY_ID,
-              event: "beat",
-              version: "0.0.28",
-              os: "10.0.26100",
-              lang: settings.general.language,
-              osLang: "zh-CN",
-              client: !offline,
-            }),
-          }
-        : { endpoint: null, id: null, last: null, next: null },
     get_skins: () => SKINS,
     get_profile_background: () => background,
     // As the server does with a skin the player does not own: the background stays.

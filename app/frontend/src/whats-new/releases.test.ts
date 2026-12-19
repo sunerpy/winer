@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { en } from "../lib/i18n/en";
-import type { MessageKey } from "../lib/i18n";
+import { type MessageKey, translate } from "../lib/i18n";
 import { zhCN } from "../lib/i18n/zh-CN";
 import {
   MANIFEST_ENTRIES,
@@ -17,6 +17,7 @@ import {
   entriesOf,
   imageOf,
   parseVersion,
+  releaseOf,
 } from "./releases";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,29 @@ describe("the bundled release notes", () => {
     expect(MANIFEST_ENTRIES.map((entry) => entry.version)).toEqual(
       RELEASES.map((release) => release.version),
     );
+  });
+
+  it("introduce 0.0.28's features as 0.0.29's, 0.0.28 being withdrawn", () => {
+    // 0.0.28 was released and withdrawn on 2026-12-19, its tag never to be used again: 0.0.29
+    // carries everything it had, so a 0.0.27 user who updates is shown winer 0.0.29 新功能 with
+    // these pages (the core's side: `an_update_from_0027_to_0029_introduces_0029_alone`).
+    expect(MANIFEST_ENTRIES.map((entry) => entry.version)).not.toContain("0.0.28");
+    expect(MANIFEST_ENTRIES).toContainEqual({ version: "0.0.29", highlights: true });
+    const release = releaseOf("0.0.29");
+    expect(release?.highlights.map((highlight) => highlight.id)).toEqual([
+      "pills",
+      "details",
+      "marks",
+      "sideBySide",
+      "findability",
+      "postGame",
+    ]);
+    expect(release?.improvements.map((improvement) => improvement.id)).toEqual([
+      "ability",
+      "historyCache",
+      "champSelect",
+    ]);
+    expect(translate("zh-CN", "whatsNew.title", { version: "0.0.29" })).toBe("winer 0.0.29 新功能");
   });
 
   it("hold 3 to 6 highlights and at most 3 other improvements a version", () => {
