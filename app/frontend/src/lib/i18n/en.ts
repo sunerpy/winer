@@ -2105,6 +2105,9 @@ export const en: Record<MessageKey, string> = {
     "At lock-in a setup now puts up its items with its runes and spells; wishlist swaps are timed on the bench's cooldown and succeed more often; WeGame career figures (experimental, off by default) show each pick's career games and win rate, turned on from the Live game page after its risk note.",
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
+  "settings.whatsNewHint":
+    "This version's new features and how to use them; it also opens by itself the first time winer starts after an update.",
+  "settings.whatsNewOpen": "Open",
   "settings.support": "Support winer",
   "settings.supportHint":
     "winer is free and open source. If you like it, a Star on GitHub helps more players find it.",

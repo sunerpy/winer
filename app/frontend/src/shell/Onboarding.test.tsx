@@ -415,14 +415,27 @@ describe("the WeChat card by itself", () => {
 });
 
 describe("设置 › 关于", () => {
-  it("opens the introduction again, with no note left when it closes", async () => {
+  it("has 新功能介绍 as its own row under 版本, whose 查看 opens the introduction again, with no note left when it closes", async () => {
     const { user } = await start({});
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     const settings = screen.getByRole("dialog", { name: zhCN["settings.title"] });
     await user.click(within(settings).getByRole("tab", { name: zhCN["settings.about"] }));
-    await user.click(
-      await within(settings).findByRole("button", { name: zhCN["settings.whatsNew"] }),
-    );
+    const row = await waitFor(() => {
+      const found = settings.querySelector<HTMLElement>('[data-setting="action.whatsNew"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(row.querySelector("label")).toHaveTextContent(/^新功能介绍$/);
+    expect(within(row).getByText(zhCN["settings.whatsNewHint"])).toBeVisible();
+    // 版本, right above it, holds the version number alone.
+    const version = row.previousElementSibling as HTMLElement;
+    expect(within(version).getByText(zhCN["settings.version"])).toBeVisible();
+    expect(within(version).queryAllByRole("button")).toEqual([]);
+    expect(version).not.toHaveAttribute("data-setting");
+
+    const open = within(row).getByRole("button", { name: zhCN["settings.whatsNewOpen"] });
+    expect(open).toHaveTextContent("查看");
+    await user.click(open);
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(within(dialog).queryByText(zhCN["whatsNew.again"])).toBeNull();

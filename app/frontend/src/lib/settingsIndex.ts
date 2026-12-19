@@ -1112,6 +1112,7 @@ const SPECS = {
     label: "settings.whatsNew",
     place: ABOUT,
     section: "settings.about",
+    help: "settings.whatsNewHint",
     kind: "action",
   },
   "action.relaunch": {

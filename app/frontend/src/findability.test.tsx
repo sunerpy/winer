@@ -469,6 +469,27 @@ describe("the settings search (Ctrl K)", () => {
     await lit("automation.accept");
   });
 
+  it("lands on 关于 › 新功能介绍, a row of its own with its 查看", async () => {
+    const { backend } = await demo();
+    const { user } = await renderApp(backend);
+    await search(user, zhCN["settings.whatsNew"]);
+    const results = screen.getByRole("dialog", { name: zhCN["search.open"] });
+    expect(within(results).getByRole("option", { name: /^新功能介绍/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    expect(within(dialog).getByRole("tab", { name: zhCN["settings.about"] })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const row = await lit("action.whatsNew");
+    // The row is named 新功能介绍 itself, not 版本 with a button at its end.
+    expect(row.querySelector("label")).toHaveTextContent(/^新功能介绍$/);
+    expect(within(row).getByRole("button", { name: "查看" })).toBeVisible();
+  });
+
   it("lists the settings on other pages in the dialog's rail, each opening its page", async () => {
     const { backend } = await demo();
     const { user } = await renderApp(backend);

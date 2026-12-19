@@ -231,15 +231,15 @@ it starts and every 6 hours while it runs, downloads a new version in the backgr
 ready, **Restart to update** in the title bar installs it; see [Update](/en/guide/install#update).
 When it is off, winer connects to the update server only when you click **Check for updates**.
 
-**What's new** (on the **Version** row) opens the new-features window: the highlights of each
-version winer carries, each with a picture, one sentence and **Take a look**, which goes to the page
-or setting the feature lives in and lights its row up for a moment. After an update to a version
-with new features, winer opens it once by itself, the first time it is at rest (not in the queue,
-champ select or a game, the window in front and no other window open); a version of fixes alone
-does not, and neither does a new install, which gets a **Get started** card on the Overview instead
-until its first game or its ✕. Closed before the end, it leaves **N more new features** in the title
-bar to go on with, for this run. Its words and pictures are in winer's own files: nothing is read
-from the network.
+**What's new**, the row under **Version**, opens the new-features window with **Open**: the
+highlights of each version winer carries, each with a picture, one sentence and **Take a look**,
+which goes to the page or setting the feature lives in and lights its row up for a moment. After an
+update to a version with new features, winer opens it once by itself, the first time it is at rest
+(not in the queue, champ select or a game, the window in front and no other window open); a version
+of fixes alone does not, and neither does a new install, which gets a **Get started** card on the
+Overview instead until its first game or its ✕. Closed before the end, it leaves **N more new
+features** in the title bar to go on with, for this run. Its words and pictures are in winer's own
+files: nothing is read from the network.
 
 **Community**: the QQ group winer交流群 (number 1109319256), for reports and questions.
 **Join the QQ group** opens its invitation link, **Copy the number** copies the number.
