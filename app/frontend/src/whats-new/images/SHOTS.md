@@ -6,7 +6,7 @@ the Chinese window, `<id>.en.webp` the English one; a highlight without an Engli
 Chinese one. Capture from `pnpm dev` (the demo data: no real Riot ID, `docs/site` style), Hextech
 theme, dark, at a window of 1280 × 800, then crop or scale to 1104 × 622.
 
-## 0.0.28 — one picture still needs a capture
+## 0.0.28
 
 `details`, `findability`, `post-game`, `marks` and `side-by-side` (both languages) are captures of the demo window. The match
 details panel was taken at its own width (1080, `details.rs`) in a 1080 × 608 tab. A browser tab has
@@ -37,15 +37,14 @@ passed `inGame: true` to `demoBackend` for a `?qagame` query, and `demoGame` in 
 lane (blue 86 top, 64 jungle, 103 middle, 222 bottom, 412 utility; red 157 top, 121 jungle, 238 middle, 81 bottom, 89
 utility) with the red seats listed out of lane order, so the picture shows the board sorting them.
 
-`pills(.en).webp` is still a plain placeholder (the Hextech canvas with the highlight's title and
-where it lives): it cannot be captured honestly from `pnpm dev`.
+`pills.webp` is the client's own champ select, the one picture here that is not the demo window: the owner's
+screenshot of a Hextech ARAM champ select with winer 0.0.28's plugin (2000 × 1126, given for this on 2026-12-19, 「可以用截图打码」).
+Every player name in the team list, the pinned card's Riot ID and #tag and the card's WeGame cell are covered with opaque
+blocks (#010A13, a 1 px #463714 edge; no blur, which short text survives), and the chat (another player's nickname) and the
+runes panel are cropped away: crop (0, 158, 1308, 895) of the original, scaled to 1104 × 622, WebP quality 50 (49 KB).
+Champion names, winer's titles and the figures stay. It has no English file: a capture of the Chinese client is all
+there is, and one file at quality 50 reads better than two at the quality two would leave in the budget.
 
-| file                     | needs a real capture of                                                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `0.0.28/pills(.en).webp` | the client's champ select (a custom game; the plugin has no test page that renders its rows with `plugin/src/style.css`): teammates' tag rows under their names, one player card pinned beside its row |
+The folder holds 296 KB of its 300 KB budget (`releases.test.ts`).
 
-The folder holds 278 KB of its 300 KB budget (`releases.test.ts`), `pills` 24 KB of it as placeholders. A
-real `pills` capture at about 15 KB a language (WebP quality 25, like `findability`) leaves about 23 KB.
-
-Replace a file under the same name and run `pnpm --filter @winer/desktop test` for the size and budget checks;
-then drop its row here.
+Replace a file under the same name and run `pnpm --filter @winer/desktop test` for the size and budget checks.

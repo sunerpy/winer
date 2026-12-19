@@ -25,7 +25,6 @@ import findability028En from "./images/0.0.28/findability.en.webp";
 import marks028 from "./images/0.0.28/marks.webp";
 import marks028En from "./images/0.0.28/marks.en.webp";
 import pills028 from "./images/0.0.28/pills.webp";
-import pills028En from "./images/0.0.28/pills.en.webp";
 import postGame028 from "./images/0.0.28/post-game.webp";
 import postGame028En from "./images/0.0.28/post-game.en.webp";
 import sideBySide028 from "./images/0.0.28/side-by-side.webp";
@@ -78,7 +77,7 @@ export const RELEASES: ReleaseNotes[] = [
         rail: "wn.0028.pills.rail",
         title: "wn.0028.pills.title",
         line: "wn.0028.pills.line",
-        image: { "zh-CN": pills028, en: pills028En },
+        image: { "zh-CN": pills028 },
         target: {
           kind: "page",
           route: { page: "plugin" },
