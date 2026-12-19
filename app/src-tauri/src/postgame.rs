@@ -52,9 +52,20 @@ pub(crate) const OPEN_SHARE: &str = "winer://open-share";
 /// To the main window: the report sent its share card out, which the Star invitation counts.
 pub(crate) const SHARED: &str = "winer://shared";
 
-#[derive(Default)]
 pub(crate) struct PostGame {
     state: Mutex<State>,
+    /// What the system says of the user now (`SHQueryUserNotificationState`). Tests stand in for
+    /// it: the system answers for the session that runs them, busy in session 0, where SSH runs.
+    user_state: fn() -> Option<UserState>,
+}
+
+impl Default for PostGame {
+    fn default() -> Self {
+        Self {
+            state: Mutex::default(),
+            user_state: || imp::user_state().and_then(UserState::from_quns),
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -262,6 +273,7 @@ pub(crate) fn on_report<R: Runtime>(app: &AppHandle<R>, game_id: i64) {
         state.placement = Placement::default();
         state.turn
     };
+    let user_state = postgame.user_state;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut waited = Duration::ZERO;
@@ -270,7 +282,7 @@ pub(crate) fn on_report<R: Runtime>(app: &AppHandle<R>, game_id: i64) {
                 info!("post-game report: no longer wanted before it showed");
                 return;
             }
-            let state = imp::user_state().and_then(UserState::from_quns);
+            let state = user_state();
             let in_front = service.client_pid().is_some_and(imp::in_front);
             match gate(state, in_front) {
                 Gate::Show => break,
@@ -636,7 +648,8 @@ mod tests {
 
     use super::*;
 
-    /// A mock app with the core's service and the report's state, as the shell manages them.
+    /// A mock app with the core's service and the report's state, as the shell manages them, the
+    /// user at a screen free for the report.
     fn app() -> (tauri::App<MockRuntime>, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let app = mock_builder()
@@ -646,7 +659,10 @@ mod tests {
             dir.path().join("settings.json"),
             tauri::async_runtime::handle().inner().clone(),
         ));
-        app.manage(PostGame::default());
+        app.manage(PostGame {
+            user_state: || Some(UserState::AcceptsNotifications),
+            ..PostGame::default()
+        });
         (app, dir)
     }
 
