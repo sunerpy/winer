@@ -515,7 +515,7 @@ describe("开始使用", () => {
 describe("使用统计's one-time notice", () => {
   const NOTICE = zhCN["telemetry.noticeTitle"];
 
-  it("comes before 新功能介绍 at rest, counts as seen at once, and the introduction waits for the next run", async () => {
+  it("comes before 新功能介绍 at rest, counts as seen at once, and the introduction follows it", async () => {
     const { call, user } = await start({ whatsNew: [VERSION], telemetryNotice: true });
     const dialog = await screen.findByRole("dialog", { name: NOTICE });
     await waitFor(() => expect(call).toHaveBeenCalledWith("mark_telemetry_notice_seen"));
@@ -535,8 +535,13 @@ describe("使用统计's one-time notice", () => {
 
     await user.click(within(dialog).getByRole("button", { name: zhCN["telemetry.gotIt"] }));
     expect(screen.queryByRole("dialog", { name: NOTICE })).toBeNull();
-    await settle();
-    expect(screen.queryByRole("dialog", { name: TITLE }), "one prompt a run").toBeNull();
+    // The owner's choice (2026-12-19): the introduction comes in the same run, not at the next
+    // start, which for a window in the tray may be days away.
+    expect(
+      await screen.findByRole("dialog", { name: TITLE }),
+      "the introduction next",
+    ).toBeVisible();
+    await waitFor(() => expect(call).toHaveBeenCalledWith("mark_whats_new_seen"));
   });
 
   it("waits through champ select and the end of a game, then shows in a lobby", async () => {

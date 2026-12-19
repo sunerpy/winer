@@ -90,6 +90,8 @@ export function useOnboardingPrompts({
   const started = useRef(Date.now());
   // One prompt by itself a run; `asking` covers the wait for the core's answer.
   const shownThisRun = useRef(false);
+  // The statistics notice showed this run: only the introduction may still follow it.
+  const noticeShownThisRun = useRef(false);
   const asking = useRef(false);
   const starToastId = useRef<number | null>(null);
   // A share card went out and has not been answered by a prompt or the caps.
@@ -192,6 +194,7 @@ export function useOnboardingPrompts({
       busy: occupied(),
       uptimeMs: Date.now() - started.current,
       shownThisRun: shownThisRun.current,
+      noticeShownThisRun: noticeShownThisRun.current,
       telemetryNoticeDue: onboarding.telemetryNotice,
       whatsNewDue: onboarding.whatsNew.versions.some((due) => releaseOf(due)),
       starMoments: onboarding.starMoments,
@@ -200,7 +203,7 @@ export function useOnboardingPrompts({
     });
     if (!prompt) return;
     if (prompt.kind === "telemetry") {
-      shownThisRun.current = true;
+      noticeShownThisRun.current = true;
       setNotice(true);
       // Seen the moment it shows, however it is closed: ✕, Esc and the scrim count as 知道了.
       void store.backend

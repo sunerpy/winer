@@ -826,7 +826,8 @@ record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothin
   知道了 (accent, 88px at least, the first focus); ✕, Esc and the scrim close it too. It is recorded
   as seen the moment it shows (`onboarding.json`'s `telemetryNotice`, the notice's number, raised
   when a report gains a field so everyone sees it again); while it waits, at the end of a game, the
-  introduction does not take its turn, and once shown the introduction waits for the next run. From
+  introduction does not take its turn, and once it is closed the introduction follows in the same
+  run, alone (the Star invitation and the WeChat card wait for a later run). From
   the queue on it closes as the others do. A build without a statistics server never shows it.
 - **新功能介绍.** A large Dialog titled `winer 0.0.28 新功能` (or 自 0.0.25 以来的新功能 over skipped
   versions, at most three, newest first), the page as `1 / 7` in 11px mono before the ✕. A 220px rail

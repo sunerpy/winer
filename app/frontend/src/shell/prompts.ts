@@ -1,6 +1,7 @@
 // The schedule of winer's interruptions, the usage statistics' one-time notice (使用统计), the
 // new-features introduction (新功能介绍), the GitHub Star invitation and the WeChat card (关注 winer
-// 的公众号): at most one shows by itself in a run, in that order, only while the window is in front,
+// 的公众号): at most one shows by itself in a run, in that order (the notice alone lets the
+// introduction follow it in the same run), only while the window is in front,
 // nothing else is open or being typed in, and the client is idle, in a lobby or at the end of a game
 // (the notice at rest alone: idle, no client, or a lobby; the Star's dialog and the WeChat card idle
 // alone, a minute after the start). The core keeps the caps (crates/core/src/onboarding.rs); this
@@ -49,8 +50,11 @@ export interface PromptState {
   busy: boolean;
   /** Since the window started. */
   uptimeMs: number;
-  /** A prompt has shown by itself in this run already. */
+  /** A prompt other than the statistics notice has shown by itself in this run already. */
   shownThisRun: boolean;
+  /** The statistics notice has shown in this run: the introduction may still follow it, nothing
+   *  else. */
+  noticeShownThisRun: boolean;
   /** The usage statistics' notice is due: a build that sends, its notice not shown yet. */
   telemetryNoticeDue: boolean;
   /** The core has versions to introduce. */
@@ -74,8 +78,12 @@ export function nextPrompt(state: PromptState): Prompt | null {
   if (state.shownThisRun || !state.focused || state.busy) return null;
   if (!state.known || !quietPhase(state.phase)) return null;
   // The notice goes before everything else, at rest; while it waits, nothing takes its turn.
-  if (state.telemetryNoticeDue) return restPhase(state.phase) ? { kind: "telemetry" } : null;
+  // Shown once a run at most, whether or not the core's record of it has caught up yet.
+  if (state.telemetryNoticeDue && !state.noticeShownThisRun)
+    return restPhase(state.phase) ? { kind: "telemetry" } : null;
   if (state.whatsNewDue) return { kind: "whatsNew" };
+  // After the notice the introduction alone, so an upgrade is not met by a third prompt.
+  if (state.noticeShownThisRun) return null;
   const allowed = (moment: StarMoment) => state.starMoments.includes(moment);
   // The two toasts come while the user looks at what just happened: a card sent, a first game.
   if (state.shared && allowed("shared")) return { kind: "star", moment: "shared", form: "toast" };
