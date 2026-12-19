@@ -15,7 +15,7 @@ import {
   TrendingDown,
   VenetianMask,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
@@ -125,10 +125,14 @@ export function NoteEditor({
   const [tag, setTag] = useState<NoteTag | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // Filled from the saved note in the render it arrives in: through an effect, the form would show
+  // one frame with no mark chosen first.
+  const [filledFrom, setFilledFrom] = useState(saved.data);
+  if (saved.data !== filledFrom) {
+    setFilledFrom(saved.data);
     setTag(saved.data?.tag ?? null);
     setText(saved.data?.text ?? "");
-  }, [saved.data]);
+  }
   const length = Array.from(text.trim()).length;
   const changed = tag !== (saved.data?.tag ?? null) || text.trim() !== (saved.data?.text ?? "");
   const changedMarks = () => store.marksChanged.update((count) => count + 1);
