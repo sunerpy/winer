@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.0.28](https://github.com/sunerpy/winer/compare/v0.0.27...v0.0.28) (2026-12-19)
+
+
+### 新功能
+
+* 「快捷喊话」新增实验性的「自定义发送间隔」（0.1–3 秒） ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 「我的备注」改为侧栏的「玩家标记」（Ctrl 8）：可以把玩家标记为大神、靠谱、带不动（原「坑」）、喷子或演员，标记过的队友进到你的对局时提醒你（对面的玩家默认不提醒），客户端选人界面里高亮显示；标记只存在本机，可以导出、导入和清空 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 「我的方案」可以逐套管理（自动化 › 符文与召唤师技能 › 管理）：方案连同出装一起保存，可以改召唤师技能、复制到别的模式或分路、删除 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 「自动应用我的方案」（原「自动配置符文和召唤师技能」）更新后对所有人默认打开，锁定英雄后换上你保存的方案；「没有我的方案时用推荐」改为默认关闭 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 单局评分改为按这一局的职责来评，各职责的平均分更接近，峡谷的辅助更容易评上 MVP；战绩和记分板标出每局的职责，近期战力随之重新标定 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 客户端选人界面：队友名字下改为彩色标签（档位、近期胜率、KDA），选了英雄后换成本英雄的场次胜率和熟练度 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 客户端选人界面：鼠标放到队友那一行上立刻弹出信息卡（段位、战力、近期数据、本英雄和熟练度），点图钉可以固定，方便截图 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 客户端选人界面的符文面板改为按「当前、我的方案、推荐」排列，我的方案那一行直接列出符文、召唤师技能和出装件数，点「应用」一键换上；每次选人默认展开 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 对局页：每位玩家显示所用英雄的场次胜率和熟练度，召唤师峡谷对局显示排位场次和胜率，并写明近期战绩算的是哪个模式 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 对局页的双方改为左右并排对比，同一行就是对位（双方都有分路时按上野中下辅排），可以拖动调整顺序，只对这一局有效 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 开着却不起作用的设置会在它那一行写明原因和去修的链接，概览和状态栏显示「N 项生效 · M 项需处理」；按 Ctrl K 可以搜索全部设置；每条动态和提示都写明来自哪个开关，点一下就跳过去 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 新增「对局详情」：游戏中按住快捷键，查看双方十人的段位、排位战绩、近期数据和所选英雄数据；在「对局」页设置快捷键，从 WeGame 启动的游戏需要 winer 以管理员身份运行，那里会提示 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 新增「能力评价」（概览页、战绩页）：按职责画出击杀、生存、输出等七项能力的雷达图，和同模式、同职责的抽样玩家比较 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 新增「赛后喊话」（快捷喊话页）：写几句话、设一个快捷键，游戏里按一下逐句发到所有人聊天，每句间隔默认 0.1 秒；需要打开本页的「在游戏里输入」 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 新增「赛后战报」：匹配来的对局结束后，在客户端所在屏幕的右下角弹出本队五人的评分和 MVP/SVP，可以一键复制分享图或发到微信、QQ，按住标题可以拖动，不抢焦点，到时自动收起（自定义、人机和斗魂竞技场不弹）；在「对局」页设置，默认打开 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 新增实验功能「WeGame 生涯数据」（默认关闭，在「对局」页）：扫码登录 WeGame 后，选人和对局中显示玩家所选英雄的生涯场次和胜率（WeGame 的数据不含大乱斗） ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 更新后打开 winer 时会介绍本版新功能，以后也可以在 设置 › 关于 里再看 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 每个功能的设置只放在它自己的页面：配装推荐、选人推荐和数据源从「设置 › 通用」搬到「自动化」，分享图的默认值搬到「战绩 › 更多」；概览上不再放开关，只留一行汇总 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 看过的战绩保存在本机（默认最多 256 MB，在 设置 › 关于 › 存储空间 调整或清除），看过的玩家直接从本机打开，不开客户端也能查看自己和看过的玩家 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 设置 › 关于 新增「公众号」，可以扫码关注 winer 的公众号「六月水蓝」；winer 每个版本最多提示一次，关注与否不影响任何功能 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 设置 › 关于 新增「支持 winer」，可以去 GitHub 给 winer 点 Star；winer 每个版本最多提示两次，相隔至少 14 天，不点不影响任何功能 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 选人中你自己改过的符文和召唤师技能不会被换掉，英雄换走再换回时也换回你改的 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+
+
+### 问题修复
+
+* 「自动换心愿英雄」更可靠：英雄真的到手才算换成，冷却中不再请求一两次就放弃，你自己换了英雄后这次选人不再自动换回去 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 单双排和灵活组排的选人和游戏中，对局页显示这个队列自己的段位 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 同一局在战绩列表、记分板和分享卡上的评分和 MVP、SVP 保持一致；打开记分板时战绩服务器繁忙会自动重试 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 在结算页关掉客户端时，不再弹出「自动操作失败」 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 游戏里按着空格、Tab 等键时，快捷喊话和战力喊话也能发出；发送前会先松开还按着的 Ctrl、Alt、Shift，之后要用这些组合键请重新按下；上一句没发完时再按，「动态」里会写明 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 点备选席上还在冷却的英雄，冷却一过就换上；这个开关改名为「在客户端里随时点换备选席英雄」，和自动换心愿英雄一起放在「自动化 › 备选席」 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+* 选人中途才连上客户端时，不再改动已锁定英雄的符文、召唤师技能和装备方案 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+
+
+### 性能优化
+
+* 快捷喊话和战力喊话在游戏里发得更快：整条消息一次输入，不再逐字输入 ([#66](https://github.com/sunerpy/winer/issues/66)) ([ee5d2f6](https://github.com/sunerpy/winer/commit/ee5d2f67e579f5ace01fdb8449114cb965c78f56))
+
 ## [0.0.27](https://github.com/sunerpy/winer/compare/v0.0.26...v0.0.27) (2026-11-30)
 
 
