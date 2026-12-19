@@ -211,8 +211,10 @@ that takes the next combination, Esc cancelling, while the shell lets the old on
 turns it off; a lamp says 已生效, or the row says in `danger` that the system refused it. 通用 ends,
 over a hairline, with a 12px `fg-muted` line, an Info glyph and three PlaceLinks saying where 0.0.29
 moved 配装推荐 and its data sources (自动化 › 配装推荐), the share card's defaults (战绩 › 更多 › 分享图)
-and match details (对局 › 对局详情), for whoever comes from 0.0.27; it goes in 0.0.30. 关于's 版本 row
-ends with 新功能介绍 (ghost, Sparkles), and 关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
+and match details (对局 › 对局详情), for whoever comes from 0.0.27; it goes in 0.0.30. 关于 opens
+with 版本 (the number alone, in mono), under it 新功能介绍, a row of its own and a group named by its
+label (a line of help and 查看, outline with a Sparkles glyph, which opens the introduction), and
+关于 holds 交流群 (the QQ group's name and number, 加入 QQ 群
 and 复制群号), under it 公众号 (a line of help ending 关注与否不影响 winer 的任何功能, and 显示二维码,
 outline with a QrCode glyph, which opens the WeChat card's body in an sm Dialog with nothing to
 answer, never counted as a prompt; keys pressed in it stay there, so Esc closes it alone), under it
@@ -845,11 +847,12 @@ record is the core's `onboarding.json` (`crates/core/src/onboarding.rs`); nothin
   a version, 14 days apart, 3 days from any Star prompt in either direction (`onboarding.json`'s
   `wechat`, recorded the moment it shows), and never again after 已关注. The body, 18px apart: the
   QR code on white whatever the theme (radius 6, hairline, 6px padding; the bundled 258px image
-  drawn at 129px, 3px a module, `image-rendering: pixelated`), then what the account posts in 13px
-  `fg`, how to follow in 12px `fg-muted`, and 关注与否不影响 winer 的任何功能 in 12px `fg-muted` after
-  a 13px `fg-subtle` Info glyph. The footer: 以后再说 (outline, the first focus, so Enter records
-  nothing) and 已关注 (accent), the user's own word, which a toast thanks with where the code stays.
-  ✕, Esc and the scrim are 以后再说; there is no 不再提示. The copy names no account until
+  drawn at 129px, 3px a module, `image-rendering: pixelated`), then what the account posts and the
+  suggestion to scan the code in 13px `fg`, that its name can be searched in WeChat too (how to scan,
+  while the copy names no account) in 12px `fg-muted`, and 关注与否不影响 winer 的任何功能 in 12px
+  `fg-muted` after a 13px `fg-subtle` Info glyph. The footer: 以后再说 (outline, the first focus, so
+  Enter records nothing) and 已关注 (accent), the user's own word, which a toast thanks with where the
+  code stays. ✕, Esc and the scrim are 以后再说; there is no 不再提示. The copy names no account until
   `WECHAT_NAME` holds one, offers nothing for following and locks nothing behind it (WeChat's
   运营规范 3.3.2; a test reads both languages). The image is bundled: nothing is fetched to show it.
 - **GitHub mark.** Octicons' `mark-github`, solid in `currentColor`, as GitHub's logo guidelines allow

@@ -39,8 +39,9 @@ export function WechatQr({ name = WECHAT_NAME }: { name?: string | null }) {
   );
 }
 
-/** The QR code and its three lines: what the account posts, how to follow, and that following or
- *  not changes nothing in winer. The card and 设置 › 关于's dialog show the same. */
+/** The QR code and its three lines: what the account posts with the suggestion to scan the code,
+ *  that its name can be searched in WeChat too (how to scan, while no name is known), and that
+ *  following or not changes nothing in winer. The card and 设置 › 关于's dialog show the same. */
 function WechatBody({ name }: { name: string | null }) {
   const t = useT();
   return (
