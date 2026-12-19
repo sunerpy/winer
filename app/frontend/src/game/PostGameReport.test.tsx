@@ -538,6 +538,8 @@ describe("the post-game report's window", () => {
   it("goes with Esc once a click has given it the keyboard", async () => {
     const { main, asked } = await openReport();
     await rows(main);
+    // Esc is heard through an effect, which runs after the rows are drawn.
+    await act(async () => undefined);
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(asked("close_post_game")).toEqual([{ gameId: GAME_ID }]));
   });
@@ -545,6 +547,8 @@ describe("the post-game report's window", () => {
   it("closes once, whatever closes it", async () => {
     const { main, asked } = await openReport();
     await rows(main);
+    // Esc is heard through an effect, which runs after the rows are drawn.
+    await act(async () => undefined);
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(within(main).getByRole("button", { name: zhCN["common.close"] }));
     await waitFor(() => expect(asked("close_post_game")).toHaveLength(1));
