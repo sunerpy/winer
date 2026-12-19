@@ -32,7 +32,7 @@ home:
       dark: /screens/live-dark.webp
       width: 1440
       height: 900
-      alt: The game analysis in champ select, one row per teammate, tier, title, rank, win rate and KDA on the left and every recent game on the right.
+      alt: The game analysis during a game, both teams side by side in lane order from top to support, so each row is a matchup; each player's card shows tier, title, rank, win rate, KDA and mastery of the champion, with every recent game below.
 
   index:
     title: What winer does

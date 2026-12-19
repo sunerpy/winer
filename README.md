@@ -19,7 +19,7 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/site/public/screens/live-dark.webp" />
-  <img src="./docs/site/public/screens/live-light.webp" alt="选人阶段的对局分析：每位队友一行，左边是档位、称号、段位、胜率和 KDA，右边是最近的每一局" width="900" />
+  <img src="./docs/site/public/screens/live-light.webp" alt="游戏中的对局分析：两队并排，按上单、打野、中单、下路、辅助排列，同一行就是对位；每人一张卡，写着档位、称号、段位、胜率、KDA 和所选英雄的熟练度，下面是最近的每一局" width="900" />
 </picture>
 
 </div>
