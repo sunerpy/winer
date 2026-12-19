@@ -617,8 +617,41 @@ enum PlayerEntry {
         focus: Option<analysis::Focus>,
     },
     /// When it was fetched; `None` once the player has finished a game since.
-    Ready(Arc<PlayerRecord>, Option<Instant>),
+    Ready(Arc<PlayerRecord>, Option<Fetched>),
     Failed(String, Instant),
+}
+
+/// When a record was fetched, and how much older than that it is taken to be. A record is aged by
+/// adding to its age, never by moving its `Instant` back: on Windows an `Instant` counts from boot
+/// and cannot go back further than the PC has been up (`Instant::checked_sub` is `None`), so a
+/// record aged that way on a PC started minutes ago was taken as fresh.
+#[derive(Clone, Copy, Debug)]
+struct Fetched {
+    at: Instant,
+    older: Duration,
+}
+
+impl Fetched {
+    fn at(at: Instant) -> Self {
+        Self {
+            at,
+            older: Duration::ZERO,
+        }
+    }
+
+    fn age(self, now: Instant) -> Duration {
+        now.saturating_duration_since(self.at)
+            .saturating_add(self.older)
+    }
+
+    /// Taken as at least `age` old at `now`.
+    fn aged(self, age: Duration, now: Instant) -> Self {
+        let short = age.saturating_sub(now.saturating_duration_since(self.at));
+        Self {
+            older: self.older.max(short),
+            ..self
+        }
+    }
 }
 
 /// A player's champion mastery by champion, as the client listed it (`Service::ensure_mastery`).
@@ -727,19 +760,20 @@ impl PlayerEntry {
     /// [`FAILED_PLAYER_TTL`] later, as a failure is: champ select and the lobby do not say 截至, so
     /// it is not shown as current for [`PLAYER_TTL`].
     fn loaded(record: Arc<PlayerRecord>, now: Instant) -> Self {
-        let at = if record.as_of.is_some() {
-            now.checked_sub(PLAYER_TTL - FAILED_PLAYER_TTL)
-                .unwrap_or(now)
+        let older = if record.as_of.is_some() {
+            PLAYER_TTL - FAILED_PLAYER_TTL
         } else {
-            now
+            Duration::ZERO
         };
-        Self::Ready(record, Some(at))
+        Self::Ready(record, Some(Fetched::at(now).aged(older, now)))
     }
 
     /// A record fetched within `max_age`, and no game of the player's has ended since.
     fn fresh(&self, max_age: Duration) -> Option<&Arc<PlayerRecord>> {
         match self {
-            Self::Ready(record, Some(at)) if at.elapsed() < max_age => Some(record),
+            Self::Ready(record, Some(fetched)) if fetched.age(Instant::now()) < max_age => {
+                Some(record)
+            }
             _ => None,
         }
     }
@@ -4021,10 +4055,9 @@ impl Service {
         // Aged just past the window's freshness, not cleared as after a game: champ select and the
         // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
         // showing it rather than load it again, and perhaps fail, over the window's refresh.
-        if let Some(PlayerEntry::Ready(_, Some(at))) = lock(&self.inner.players).get_mut(puuid)
-            && let Some(aged) = Instant::now().checked_sub(NEWEST_TTL)
+        if let Some(PlayerEntry::Ready(_, Some(fetched))) = lock(&self.inner.players).get_mut(puuid)
         {
-            *at = (*at).min(aged);
+            *fetched = fetched.aged(NEWEST_TTL, Instant::now());
         }
         Ok(())
     }
@@ -6176,7 +6209,7 @@ mod tests {
                 focus,
                 complete: false,
             }),
-            Some(Instant::now()),
+            Some(Fetched::at(Instant::now())),
         )
     }
 
@@ -6287,6 +6320,45 @@ mod tests {
             !begin_load(&mut players, "just", None, &kinds, 3),
             "not before a failure would be"
         );
+    }
+
+    /// A record is aged by adding to its age, never by moving its `Instant` back: on Windows an
+    /// `Instant` counts from boot, and one moved back further than the PC has been up is `None`
+    /// (CI's new machine, 2026-12-19: an unconfirmed record was taken as fresh for ten minutes).
+    /// No `Instant` can be moved back by these ages, on any platform.
+    #[test]
+    fn a_records_age_does_not_depend_on_how_long_the_pc_has_been_up() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(1);
+        assert_eq!(Fetched::at(now).age(later), Duration::from_secs(1));
+        assert_eq!(
+            Fetched::at(now).aged(Duration::MAX, now).age(later),
+            Duration::MAX
+        );
+        let old = Fetched::at(now).aged(PLAYER_TTL, now);
+        assert_eq!(
+            old.aged(NEWEST_TTL, now).age(now),
+            PLAYER_TTL,
+            "aging never makes a record younger"
+        );
+        assert_eq!(
+            Fetched::at(now).aged(NEWEST_TTL, later).age(later),
+            NEWEST_TTL,
+            "aged to the window's freshness as of when it is aged"
+        );
+        let unconfirmed = Arc::new(PlayerRecord {
+            as_of: Some(1_000),
+            summoner: Summoner::default(),
+            ranked: None,
+            games: Vec::new(),
+            focus: None,
+            complete: true,
+        });
+        assert!(matches!(
+            PlayerEntry::loaded(unconfirmed, now),
+            PlayerEntry::Ready(_, Some(fetched))
+                if fetched.age(now) == PLAYER_TTL - FAILED_PLAYER_TTL
+        ));
     }
 
     /// An answer for an account signed out since removes only its own request's mark.
@@ -6748,7 +6820,7 @@ mod tests {
                         focus: None,
                         complete: true,
                     }),
-                    Some(Instant::now()),
+                    Some(Fetched::at(Instant::now())),
                 ),
             );
         }
@@ -6855,7 +6927,7 @@ mod tests {
                 focus: None,
                 complete: true,
             }),
-            Some(Instant::now()),
+            Some(Fetched::at(Instant::now())),
         )
     }
 

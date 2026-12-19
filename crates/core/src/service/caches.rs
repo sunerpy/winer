@@ -5,6 +5,7 @@
 //! `service/loadout.rs`.
 
 use std::{
+    cmp::Reverse,
     collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
@@ -187,12 +188,11 @@ pub(super) fn players_shown(client: &Client) -> HashSet<String> {
 /// A record no view needs any longer: fetched before [`PLAYER_TTL`], so champ select would fetch it
 /// again; due since its player finished a game; or a failure past [`FAILED_PLAYER_TTL`].
 fn expired(entry: &PlayerEntry, now: Instant) -> bool {
-    let age = |at: &Instant| now.saturating_duration_since(*at);
     match entry {
         PlayerEntry::Loading { .. } => false,
-        PlayerEntry::Ready(_, Some(at)) => age(at) >= PLAYER_TTL,
+        PlayerEntry::Ready(_, Some(fetched)) => fetched.age(now) >= PLAYER_TTL,
         PlayerEntry::Ready(_, None) => true,
-        PlayerEntry::Failed(_, at) => age(at) >= FAILED_PLAYER_TTL,
+        PlayerEntry::Failed(_, at) => now.saturating_duration_since(*at) >= FAILED_PLAYER_TTL,
     }
 }
 
@@ -211,14 +211,16 @@ pub(super) fn trim_players(
     if excess == 0 {
         return;
     }
-    let mut oldest: Vec<(Instant, String)> = players
+    let mut oldest: Vec<(Reverse<Duration>, String)> = players
         .iter()
         .filter(|(puuid, _)| !shown.contains(*puuid))
-        .filter_map(|(puuid, entry)| match entry {
-            PlayerEntry::Ready(_, Some(at)) | PlayerEntry::Failed(_, at) => {
-                Some((*at, puuid.clone()))
-            }
-            PlayerEntry::Ready(_, None) | PlayerEntry::Loading { .. } => None,
+        .filter_map(|(puuid, entry)| {
+            let age = match entry {
+                PlayerEntry::Ready(_, Some(fetched)) => fetched.age(now),
+                PlayerEntry::Failed(_, at) => now.saturating_duration_since(*at),
+                PlayerEntry::Ready(_, None) | PlayerEntry::Loading { .. } => return None,
+            };
+            Some((Reverse(age), puuid.clone()))
         })
         .collect();
     oldest.sort_unstable();
@@ -280,7 +282,7 @@ mod tests {
     use crate::{
         history::{OLDER_TTL, Page},
         model::{Game, Summoner},
-        service::{Asset, Live, PlayerRecord},
+        service::{Asset, Fetched, Live, PlayerRecord},
         settings::Language,
         view::HistorySource,
     };
@@ -298,7 +300,7 @@ mod tests {
                 focus: None,
                 complete: true,
             }),
-            at,
+            at.map(Fetched::at),
         )
     }
 

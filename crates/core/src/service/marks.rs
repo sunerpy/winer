@@ -244,7 +244,7 @@ mod tests {
     use crate::{
         model::{ChampSelectSession, GameflowSession},
         notes::NoteTag,
-        service::{Client, PlayerEntry, PlayerRecord, tests::quiet_client},
+        service::{Client, Fetched, PlayerEntry, PlayerRecord, tests::quiet_client},
         view::{Event, Patch},
     };
 
@@ -566,7 +566,7 @@ mod tests {
                     focus: None,
                     complete: true,
                 }),
-                Some(std::time::Instant::now()),
+                Some(Fetched::at(std::time::Instant::now())),
             ),
         );
         service.render(&client);
