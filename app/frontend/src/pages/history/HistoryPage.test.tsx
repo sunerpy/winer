@@ -556,7 +556,9 @@ describe("the History page", () => {
     expect(begins(call).at(-1)).toBe(0);
     await waitFor(() => expect(count("get_player_summary")).toBe(summaries + 1));
 
-    // A game since: it comes in on top, marked, as after a game ends.
+    // A game since: it comes in on top, marked, as after a game ends. A game is chosen first, so
+    // the new one is not selected (and so looked at) when it comes.
+    await user.click(options()[2]!);
     ended = true;
     await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
     expect(await screen.findByText("有 1 场新对局")).toBeInTheDocument();
@@ -660,6 +662,9 @@ describe("the History page", () => {
     const call = vi.spyOn(backend, "call");
     const { user, store } = await renderPage({ page: "history" }, backend);
     await screen.findByText("第 1–10 场 · 共 60 场");
+    // A game chosen, so the new one is not selected (and so looked at) when it comes: its notice
+    // stays.
+    await user.click(options()[2]!);
     // A game ends: its re-read of the newest page is held on its way…
     hold = true;
     act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
