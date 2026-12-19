@@ -2887,10 +2887,11 @@ mod tests {
         Service::new(dir.path().join("settings.json"), Handle::current())
     }
 
-    /// A client that answers nothing. The captured locked-in champ select is a custom game with a
-    /// bench (queue 3120); its catalog names that queue ARAM.
+    /// A client that answers nothing: each request fails at once ([`closing_port`]). The captured
+    /// locked-in champ select is a custom game with a bench (queue 3120); its catalog names that
+    /// queue ARAM.
     fn client(queues: &[i64]) -> Client {
-        let credentials = Credentials::new(1, "t");
+        let credentials = Credentials::new(closing_port(), "t");
         let data = GameData {
             queues: queues
                 .iter()

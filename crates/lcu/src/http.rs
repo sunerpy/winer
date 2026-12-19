@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use reqwest::{
-    Client, Method, StatusCode,
+    Client, ClientBuilder, Method, StatusCode,
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -22,7 +22,7 @@ struct Inner {
 
 impl Lcu {
     pub fn new(credentials: &Credentials) -> Result<Self, reqwest::Error> {
-        Self::on(credentials, "https")
+        Self::on(credentials, "https://127.0.0.1", |builder| builder)
     }
 
     /// A client for a test's own stand-in for the LCU: plain HTTP to `127.0.0.1` on the
@@ -31,10 +31,29 @@ impl Lcu {
     /// which no stand-in can present.
     #[cfg(feature = "test-support")]
     pub fn plain(credentials: &Credentials) -> Result<Self, reqwest::Error> {
-        Self::on(credentials, "http")
+        Self::on(credentials, "http://127.0.0.1", |builder| builder)
     }
 
-    fn on(credentials: &Credentials, scheme: &str) -> Result<Self, reqwest::Error> {
+    /// A client for a test's stand-in for an LCU that refuses every request: each fails at once
+    /// as a connect error ([`Error::is_unreachable`]), and nothing goes out. Only the
+    /// `test-support` feature has it. A port nothing listens on is no such stand-in: Windows gives
+    /// up on a refused connect after about two seconds, and on a test's paused clock a request
+    /// waiting on the network lets the clock run on to its next timer, up to the connect's 3 s
+    /// timeout, at every wait.
+    #[cfg(feature = "test-support")]
+    pub fn refusing(credentials: &Credentials) -> Result<Self, reqwest::Error> {
+        // A name, so that the resolver is asked: an address is connected to as it is.
+        Self::on(credentials, "https://refused.invalid", |builder| {
+            builder.dns_resolver(Arc::new(Refuse))
+        })
+    }
+
+    /// A client of `origin` on the credentials' port, built as `configure` finishes it.
+    fn on(
+        credentials: &Credentials,
+        origin: &str,
+        configure: impl FnOnce(ClientBuilder) -> ClientBuilder,
+    ) -> Result<Self, reqwest::Error> {
         let mut authorization = HeaderValue::from_str(&credentials.authorization())
             .expect("base64 is a valid header value");
         authorization.set_sensitive(true);
@@ -42,7 +61,7 @@ impl Lcu {
         headers.insert(AUTHORIZATION, authorization);
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
 
-        let client = Client::builder()
+        let client = configure(Client::builder())
             .tls_backend_preconfigured((*tls::config()).clone())
             .default_headers(headers)
             // The LCU is loopback; a system or environment proxy must never see it, and nothing is
@@ -53,7 +72,7 @@ impl Lcu {
             // Match history for a busy account is the slowest call the app makes.
             .timeout(Duration::from_secs(20))
             .build()?;
-        let base = format!("{scheme}://127.0.0.1:{}", credentials.port);
+        let base = format!("{origin}:{}", credentials.port);
         Ok(Self {
             inner: Arc::new(Inner {
                 client,
@@ -174,6 +193,19 @@ impl Lcu {
             status: status.as_u16(),
             message: error_message(status, &body),
         })
+    }
+}
+
+/// A resolver that resolves nothing: a connect fails before anything is sent ([`Lcu::refusing`]).
+#[cfg(feature = "test-support")]
+struct Refuse;
+
+#[cfg(feature = "test-support")]
+impl reqwest::dns::Resolve for Refuse {
+    fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let refused: Result<reqwest::dns::Addrs, _> =
+            Err(std::io::Error::from(std::io::ErrorKind::ConnectionRefused).into());
+        Box::pin(std::future::ready(refused))
     }
 }
 

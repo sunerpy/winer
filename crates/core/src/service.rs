@@ -5449,11 +5449,13 @@ mod tests {
         serde_json::from_value(aram_bench_json(held, bench)).unwrap()
     }
 
+    /// An ARAM champ select's client that refuses every request at once (`Lcu::refusing`).
     fn bench_client(session: ChampSelectSession) -> Client {
         bench_client_on(Credentials::new(1, "t"), false, session)
     }
 
-    /// An ARAM champ select's client: at `credentials`, over plain HTTP when `plain` (a stand-in).
+    /// An ARAM champ select's client: at `credentials`, over plain HTTP when `plain` (a stand-in),
+    /// else refusing every request at once.
     fn bench_client_on(
         credentials: Credentials,
         plain: bool,
@@ -5463,7 +5465,7 @@ mod tests {
             lcu: if plain {
                 Lcu::plain(&credentials).unwrap()
             } else {
-                Lcu::new(&credentials).unwrap()
+                Lcu::refusing(&credentials).unwrap()
             },
             credentials,
             platform_id: String::new(),
@@ -5489,6 +5491,25 @@ mod tests {
         settings.automation.bench.enabled = true;
         settings.automation.bench.champions = champions.to_vec();
         service.set_settings(settings).unwrap();
+    }
+
+    /// The stand-in [`bench_client`] is on refuses every request at once, also on a paused clock:
+    /// there a request that waits on the network lets the clock run on to its next timer, up to
+    /// the connect's 3 s timeout, at every wait. A port nothing listens on is such a request: it
+    /// took 85 s of the 120 s of the test below on Linux, and all of them on Windows, which gives
+    /// up on a refused connect after about two seconds (CI, 2026-12-19).
+    #[tokio::test(start_paused = true)]
+    async fn the_refusing_stand_in_fails_every_request_at_once() {
+        let lcu = Lcu::refusing(&Credentials::new(1, "t")).unwrap();
+        let start = tokio::time::Instant::now();
+        for _ in 0..bench::PER_CHAMPION {
+            let error = lcu
+                .post("/lol-champ-select/v1/session/bench/swap/10", &json!({}))
+                .await
+                .unwrap_err();
+            assert!(error.is_unreachable(), "{error}");
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
     }
 
     #[tokio::test(start_paused = true)]
