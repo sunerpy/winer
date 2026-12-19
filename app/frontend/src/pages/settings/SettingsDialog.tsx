@@ -612,11 +612,13 @@ function AboutSection({
       <Row label={t("settings.version")}>
         <span className="mono text-[13px] text-fg">{info.data?.version ?? "—"}</span>
       </Row>
-      {/* A row of its own, right under 版本: at the end of 版本's row it went unseen. */}
+      {/* A row of its own, right under 版本: at the end of 版本's row it went unseen. A group named
+          by its label, so 查看 is read with what it opens. */}
       <Row
         setting="action.whatsNew"
         label={t("settings.whatsNew")}
         help={t("settings.whatsNewHint")}
+        group
       >
         <Button size="sm" icon={Sparkles} onClick={onOpenWhatsNew}>
           {t("settings.whatsNewOpen")}

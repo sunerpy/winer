@@ -2106,7 +2106,7 @@ export const en: Record<MessageKey, string> = {
   // Settings › About: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "What's new",
   "settings.whatsNewHint":
-    "This version's new features and how to use them; it also opens by itself the first time winer starts after an update.",
+    "New features in each version and how to use them; after an update that brings some, it also opens once by itself when winer is at rest.",
   "settings.whatsNewOpen": "Open",
   "settings.support": "Support winer",
   "settings.supportHint":
@@ -2240,7 +2240,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
-  "search.syn.wechat": "wechat official account follow qr code 公众号 微信 关注 二维码",
+  "search.syn.wechat": "wechat official account follow qr code FirLab 公众号 微信 关注 二维码",
   "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
   "search.syn.postGameReport": "post-game popup end of game report score share MVP SVP",
   "active.wait": "waits {s} s",

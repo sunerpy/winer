@@ -245,9 +245,9 @@ describe("settings search", () => {
   });
 
   it("finds 设置 › 关于 › 公众号 by the words people use, an action and not a setting", () => {
-    for (const query of ["公众号", "微信", "关注", "二维码"])
+    for (const query of ["公众号", "微信", "关注", "二维码", "FirLab"])
       expect(ids(query), query).toContain("action.wechat");
-    for (const query of ["wechat", "official account", "qr"])
+    for (const query of ["wechat", "official account", "qr", "firlab"])
       expect(ids(query, english), query).toContain("action.wechat");
     expect(settingEntry("action.wechat").kind).toBe("action");
     expect(pathOf("action.wechat", zh)).toEqual(["设置", "关于", "公众号"]);

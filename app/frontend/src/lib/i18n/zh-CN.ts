@@ -2013,7 +2013,8 @@ export const zhCN = {
     "锁定英雄后，我的方案连同出装一起换上；自动换心愿英雄按备选席的冷却算好时机，换得更可靠；WeGame 生涯数据（实验，默认关闭）显示所选英雄的生涯场次和胜率，在 对局 页读过风险说明后打开。",
   // 设置 › 关于: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "新功能介绍",
-  "settings.whatsNewHint": "这一版的新功能和用法；升级后第一次打开 winer 时也会自动显示。",
+  "settings.whatsNewHint":
+    "各版本的新功能和用法；升级到带新功能的版本后，winer 空闲时也会自动打开一次。",
   "settings.whatsNewOpen": "查看",
   "settings.support": "支持 winer",
   "settings.supportHint": "winer 开源免费。喜欢的话，在 GitHub 点个 Star，能让更多玩家找到它。",
@@ -2141,7 +2142,7 @@ export const zhCN = {
   "search.syn.cache": "缓存 清理 空间 磁盘",
   "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
-  "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 wechat official account qr",
+  "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 FirLab wechat official account qr",
   "search.syn.marks": "黑名单 白名单 拉黑 备注 大神 带不动 标记 blacklist whitelist note mark",
   "search.syn.postGameReport": "赛后 结算 战报 弹窗 右下角 评分 MVP SVP 分享",
   // What winer does on its own: the judgement's words (`lib/activeFeatures.ts`).

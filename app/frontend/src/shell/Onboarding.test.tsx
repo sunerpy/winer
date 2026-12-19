@@ -426,6 +426,8 @@ describe("设置 › 关于", () => {
       return found as HTMLElement;
     });
     expect(row.querySelector("label")).toHaveTextContent(/^新功能介绍$/);
+    // A group named by its label, so a screen reader gives 查看 its context.
+    expect(within(settings).getByRole("group", { name: zhCN["settings.whatsNew"] })).toBe(row);
     expect(within(row).getByText(zhCN["settings.whatsNewHint"])).toBeVisible();
     // 版本, right above it, holds the version number alone.
     const version = row.previousElementSibling as HTMLElement;
