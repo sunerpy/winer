@@ -2138,11 +2138,11 @@ export const en: Record<MessageKey, string> = {
   // Following is never asked for anything, and every place that suggests it says so.
   "wechat.title": "Follow winer on WeChat",
   "wechat.body":
-    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account too.",
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account too: we suggest scanning the code with WeChat to follow it.",
   "wechat.bodyNamed":
-    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account, {name}, too.",
-  "wechat.scan": "Scan the code with WeChat to follow winer's account.",
-  "wechat.scanNamed": "Scan the code with WeChat, or search WeChat for {name}.",
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account, {name}, too: we suggest scanning the code with WeChat to follow it.",
+  "wechat.scan": "In WeChat, tap Scan and point it at the code on the left.",
+  "wechat.scanNamed": "You can also search WeChat for {name} and follow it there.",
   "wechat.free": "Following or not changes nothing in winer: every feature works either way.",
   "wechat.later": "Not now",
   "wechat.followed": "Already following",
@@ -2152,9 +2152,9 @@ export const en: Record<MessageKey, string> = {
   "wechat.qrAltNamed": "QR code of winer's WeChat official account, {name}",
   "settings.wechat": "WeChat",
   "settings.wechatHint":
-    "Release news, how-to guides and community group messages are posted on winer's WeChat official account too. Following or not changes nothing in winer.",
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account too; we suggest scanning the code to follow it. Following or not changes nothing in winer: every feature works either way.",
   "settings.wechatHintNamed":
-    "Release news, how-to guides and community group messages are posted on winer's WeChat official account, {name}, too. Following or not changes nothing in winer.",
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account, {name}, too; we suggest scanning the code to follow it. Following or not changes nothing in winer: every feature works either way.",
   "settings.wechatShow": "Show the QR code",
   // The overview's Get started card, for a new install until its first game.
   "welcome.eyebrow": "Get started",

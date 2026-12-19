@@ -68,7 +68,7 @@ describe("the WeChat copy", () => {
   });
 
   it("names the account README.md names, with a copy that needs no name beside it", () => {
-    expect(WECHAT_NAME).toBe("六月水蓝");
+    expect(WECHAT_NAME).toBe("FirLab");
     for (const key of [
       "wechat.body",
       "wechat.scan",
@@ -79,6 +79,26 @@ describe("the WeChat copy", () => {
       expect(en[key], key).not.toContain("{name}");
     }
   });
+
+  it("suggests scanning the code to follow, on the card and the row, and leaves it a suggestion", () => {
+    for (const key of [
+      "wechat.body",
+      "wechat.bodyNamed",
+      "settings.wechatHint",
+      "settings.wechatHintNamed",
+    ] as const) {
+      expect(zhCN[key], key).toContain("建议用微信扫码关注");
+      expect(en[key], key).toMatch(/we suggest scanning the code/);
+    }
+    // The row's line keeps that nothing depends on it, in English as in Chinese.
+    expect(en["settings.wechatHint"]).toMatch(/every feature works either way/);
+    expect(en["settings.wechatHintNamed"]).toMatch(/every feature works either way/);
+    // A suggestion, never a demand.
+    for (const key of COPY) {
+      expect(zhCN[key], key).not.toMatch(/必须|务必|请先|需要关注|一定要/);
+      expect(en[key], key).not.toMatch(/\bmust\b|required|need to follow|have to/i);
+    }
+  });
 });
 
 describe("the WeChat card", () => {
@@ -87,11 +107,14 @@ describe("the WeChat card", () => {
     show(<WechatCard onClose={onClose} />);
     const card = screen.getByRole("dialog", { name: zhCN["wechat.title"] });
     expect(
-      within(card).getByText(translate("zh-CN", "wechat.bodyNamed", { name: "六月水蓝" })),
+      within(card).getByText(translate("zh-CN", "wechat.bodyNamed", { name: "FirLab" })),
     ).toBeVisible();
     expect(
-      within(card).getByText(translate("zh-CN", "wechat.scanNamed", { name: "六月水蓝" })),
+      within(card).getByText(translate("zh-CN", "wechat.scanNamed", { name: "FirLab" })),
     ).toBeVisible();
+    expect(card).toHaveTextContent(
+      "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「FirLab」，建议用微信扫码关注。",
+    );
     expect(within(card).getByText(zhCN["wechat.free"])).toBeVisible();
     const later = within(card).getByRole("button", { name: zhCN["wechat.later"] });
     await waitFor(() => expect(later).toHaveFocus());
@@ -124,7 +147,7 @@ describe("the WeChat card", () => {
     show(<WechatCard onClose={onClose} name="示例" />);
     const card = screen.getByRole("dialog", { name: zhCN["wechat.title"] });
     expect(card).toHaveTextContent("也会发在 winer 的公众号「示例」");
-    expect(card).toHaveTextContent("或在微信里搜索「示例」");
+    expect(card).toHaveTextContent("也可以在微信里搜索「示例」关注");
     expect(within(card).getByRole("img", { name: "winer 公众号「示例」的二维码" })).toBeVisible();
   });
 });
@@ -141,7 +164,7 @@ describe("the QR code", () => {
       </>,
     );
     const images = screen.getAllByRole("img", {
-      name: translate("zh-CN", "wechat.qrAltNamed", { name: "六月水蓝" }),
+      name: translate("zh-CN", "wechat.qrAltNamed", { name: "FirLab" }),
     });
     expect(images).toHaveLength(2);
     for (const image of images) {

@@ -12,9 +12,9 @@ import { MANIFEST_ENTRIES } from "../whats-new/releases";
 import { Button, Dialog, toast } from "../ui";
 
 /** The account's name, which the copy adds where it fits (`null` drops it: the copy needs none).
- *  「六月水蓝」 is the account README.md names; its QR matches the owner's, module for module outside
- *  the logo (checked 2026-12-17). */
-export const WECHAT_NAME: string | null = "六月水蓝";
+ *  「FirLab」 is the account README.md names, renamed on 2026-12-19 (the same account and QR code);
+ *  its QR matches the owner's, module for module outside the logo (checked 2026-12-17). */
+export const WECHAT_NAME: string | null = "FirLab";
 
 /** The image is 258 px square at 6 px a module (37 modules and a margin of 3): drawn at 129 px,
  *  3 px a module, scaled without smoothing so every module stays a sharp square. */

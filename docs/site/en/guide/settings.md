@@ -244,9 +244,10 @@ files: nothing is read from the network.
 **Community**: the QQ group winer交流群 (number 1109319256), for reports and questions.
 **Join the QQ group** opens its invitation link, **Copy the number** copies the number.
 
-**WeChat**: winer's WeChat official account 六月水蓝, where release news, how-to guides and community group
-messages are posted too. **Show the QR code** opens the code to scan with WeChat. Following or not
-changes nothing in winer; the code comes with winer and showing it reads nothing from the network,
+**WeChat**: winer's WeChat official account FirLab, where release news, how-to guides and
+community group messages are posted too. **Show the QR code** opens the code: we suggest scanning it
+with WeChat to follow the account, or you can search WeChat for FirLab. Following or not changes
+nothing in winer; the code comes with winer and showing it reads nothing from the network,
 and winer does not know whether you follow. Once winer was connected to the client on 3 days, it may
 suggest the account once when it is at rest (not in the queue, champ select or a game, the window in
 front, no other window open, a minute after it started): once a version at most, at least 14 days

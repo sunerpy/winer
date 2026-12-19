@@ -455,8 +455,9 @@ describe("设置 › 关于", () => {
     });
     expect(within(row).getByText(zhCN["settings.wechat"])).toBeVisible();
     expect(
-      within(row).getByText(translate("zh-CN", "settings.wechatHintNamed", { name: "六月水蓝" })),
+      within(row).getByText(translate("zh-CN", "settings.wechatHintNamed", { name: "FirLab" })),
     ).toBeVisible();
+    expect(row).toHaveTextContent("也会发在 winer 的公众号「FirLab」，建议用微信扫码关注。");
     const community = settings.querySelector('[data-setting="action.community"]') as HTMLElement;
     const support = within(settings).getByText(zhCN["settings.support"]);
     expect(community.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -466,7 +467,7 @@ describe("设置 › 关于", () => {
     const qr = await screen.findByRole("dialog", { name: zhCN["wechat.title"] });
     expect(
       within(qr).getByRole("img", {
-        name: translate("zh-CN", "wechat.qrAltNamed", { name: "六月水蓝" }),
+        name: translate("zh-CN", "wechat.qrAltNamed", { name: "FirLab" }),
       }),
     ).toBeVisible();
     expect(within(qr).getByText(zhCN["wechat.free"])).toBeVisible();

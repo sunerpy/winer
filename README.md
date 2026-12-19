@@ -265,9 +265,9 @@ QQ 群「winer交流群」，群号 1109319256，反馈问题、交流使用：[
 
 ## 微信公众号
 
-作者的微信公众号「六月水蓝」，微信扫码关注：
+作者的微信公众号「FirLab」，建议用微信扫码关注：
 
-<img src="https://firlab.app/wechat-official-account.jpg" width="180" alt="微信公众号「六月水蓝」的二维码" />
+<img src="https://firlab.app/wechat-official-account.jpg" width="180" alt="微信公众号「FirLab」的二维码" />
 
 ## 致谢
 

@@ -2041,10 +2041,11 @@ export const zhCN = {
   // winer's WeChat account (公众号): the card at rest and 设置 › 关于's row (shell/WechatPrompt.tsx).
   // Following is never asked for anything, and every place that suggests it says so (运营规范 3.3.2).
   "wechat.title": "关注 winer 的公众号",
-  "wechat.body": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。",
-  "wechat.bodyNamed": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。",
-  "wechat.scan": "用微信扫码关注 winer 的公众号。",
-  "wechat.scanNamed": "用微信扫码关注，或在微信里搜索「{name}」。",
+  "wechat.body": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号，建议用微信扫码关注。",
+  "wechat.bodyNamed":
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」，建议用微信扫码关注。",
+  "wechat.scan": "在微信里点「扫一扫」，扫左边的二维码即可。",
+  "wechat.scanNamed": "也可以在微信里搜索「{name}」关注。",
   "wechat.free": "关注与否不影响 winer 的任何功能。",
   "wechat.later": "以后再说",
   "wechat.followed": "已关注",
@@ -2053,9 +2054,9 @@ export const zhCN = {
   "wechat.qrAltNamed": "winer 公众号「{name}」的二维码",
   "settings.wechat": "公众号",
   "settings.wechatHint":
-    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。关注与否不影响 winer 的任何功能。",
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号，建议用微信扫码关注。关注与否不影响 winer 的任何功能。",
   "settings.wechatHintNamed":
-    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。关注与否不影响 winer 的任何功能。",
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」，建议用微信扫码关注。关注与否不影响 winer 的任何功能。",
   "settings.wechatShow": "显示二维码",
   // The overview's 开始使用 card, for a new install until its first game.
   "welcome.eyebrow": "开始使用",
