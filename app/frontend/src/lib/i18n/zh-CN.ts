@@ -814,7 +814,7 @@ export const zhCN = {
   "settings.share.card": "分享这一局默认卡片",
   "settings.share.cardHint":
     "每次打开分享都从这里起步，窗口里的切换只管这一次；斗魂竞技场只有个人卡。",
-  "settings.moved.builds": "0.0.28 起，配装推荐和数据源在",
+  "settings.moved.builds": "0.0.29 起，配装推荐和数据源在",
   "settings.moved.share": "分享图在",
   "settings.moved.details": "对局详情在",
   "settings.moved.comma": "，",
@@ -1978,41 +1978,44 @@ export const zhCN = {
   "whatsNew.done": "完成",
   "whatsNew.remaining": "还有 {n} 项新功能",
   "whatsNew.remainingHide": "收起新功能提示",
-  "wn.0028.pills.rail": "选人标签和信息卡",
-  "wn.0028.pills.title": "客户端选人界面：彩色标签和信息卡",
-  "wn.0028.pills.line":
+  "wn.0029.pills.rail": "选人标签和信息卡",
+  "wn.0029.pills.title": "客户端选人界面：彩色标签和信息卡",
+  "wn.0029.pills.line":
     "队友名字下的那一行改成了彩色标签：档位、近期胜率和 KDA，选好英雄后换成这个英雄的场次、胜率和熟练度。指向它弹出信息卡，点卡上的图钉能固定住，方便截图。",
-  "wn.0028.details.rail": "对局详情快捷键",
-  "wn.0028.details.title": "对局详情：游戏中按住快捷键看双方十人",
-  "wn.0028.details.line":
+  "wn.0029.details.rail": "对局详情快捷键",
+  "wn.0029.details.title": "对局详情：游戏中按住快捷键看双方十人",
+  "wn.0029.details.line":
     "在 对局 页设好快捷键，游戏中按住它，画面上方显示双方十人的段位、排位和近期战绩、所选英雄的场次和熟练度；也可改成按一下显示、再按一下收起。默认不设快捷键。",
-  "wn.0028.marks.rail": "玩家标记",
-  "wn.0028.marks.title": "玩家标记：给玩家标上大神、带不动，再成为队友时提醒你",
-  "wn.0028.marks.line":
+  "wn.0029.marks.rail": "玩家标记",
+  "wn.0029.marks.title": "玩家标记：给玩家标上大神、带不动，再成为队友时提醒你",
+  "wn.0029.marks.line":
     "winer 里能看到玩家的地方都能给他打标记：大神、靠谱、带不动、喷子、演员，也可以只写一句备注。打了标记的队友进到你的对局时提醒一次（只有备注的不提醒），客户端选人界面里他那一行加一条色条；对面的玩家默认不提醒，可在 玩家标记 页（Ctrl 8）打开，那里还能搜索、修改、导入和导出。标记只存在本机。",
-  "wn.0028.sideBySide.rail": "两队并排对比",
-  "wn.0028.sideBySide.title": "两队并排对比：同一行就是对位",
-  "wn.0028.sideBySide.line":
+  "wn.0029.sideBySide.rail": "两队并排对比",
+  "wn.0029.sideBySide.title": "两队并排对比：同一行就是对位",
+  "wn.0029.sideBySide.line":
     "选人和游戏中能看到敌方时，对局 页的对局分析把我方放在左边、敌方放在右边；双方每人都有分路时按上单、打野、中单、下路、辅助排列，同一行就是对位。拖动卡片左边的把手可以调整顺序，只在这一局有效；窗口太窄时，或斗魂竞技场这类没有红蓝方的模式，仍是一次看一队。",
-  "wn.0028.findability.rail": "设置归位和搜索",
-  "wn.0028.findability.title": "设置按功能归位，Ctrl K 搜索全部设置",
-  "wn.0028.findability.line":
+  "wn.0029.findability.rail": "设置归位和搜索",
+  "wn.0029.findability.title": "设置按功能归位，Ctrl K 搜索全部设置",
+  "wn.0029.findability.line":
     "每个功能的设置都在它自己的页面：配装推荐和数据源在 自动化，分享图默认在 战绩 › 更多，对局详情和 WeGame 生涯数据在 对局 页。开着却不起作用的设置，在那一行写明原因；概览和状态栏显示几项生效、几项需处理，概览上不再有开关。",
-  "wn.0028.postGame.rail": "赛后喊话",
-  "wn.0028.postGame.title": "赛后喊话：游戏里按一个快捷键，逐句发给所有人",
-  "wn.0028.postGame.line":
+  "wn.0029.postGame.rail": "赛后喊话",
+  "wn.0029.postGame.title": "赛后喊话：游戏里按一个快捷键，逐句发给所有人",
+  "wn.0029.postGame.line":
     "在 快捷喊话 › 赛后喊话 写最多 6 句、设一个快捷键，打开「在游戏里输入」，比如对局快结束时在游戏里按一下，这些句子按顺序逐条输入全体聊天，每句一条消息。winer 不自带任何句子。",
-  "wn.0028.ability.title": "能力评价：七项能力，和同职责的玩家比",
-  "wn.0028.ability.line":
+  "wn.0029.ability.title": "能力评价：七项能力，和同职责的玩家比",
+  "wn.0029.ability.line":
     "概览和战绩页新增能力评价：按你近期某一模式、某一职责的对局，画出击杀、生存、助攻、输出、防御、控制、金钱七项，和 winer 样本里同职责的平均比。只在腾讯大区可用。",
-  "wn.0028.historyCache.title": "战绩缓存：看过的战绩存在本机",
-  "wn.0028.historyCache.line":
+  "wn.0029.historyCache.title": "战绩缓存：看过的战绩存在本机",
+  "wn.0029.historyCache.line":
     "你和看过的玩家的战绩存在本机，再次打开立即显示；没连客户端也能看，标着「离线 · 截至」。默认打开，上限 256 MB，在 设置 › 关于 › 存储空间 调整或清除。",
-  "wn.0028.champSelect.title": "我的方案、自动换心愿英雄和 WeGame 生涯数据",
-  "wn.0028.champSelect.line":
+  "wn.0029.champSelect.title": "我的方案、自动换心愿英雄和 WeGame 生涯数据",
+  "wn.0029.champSelect.line":
     "锁定英雄后，我的方案连同出装一起换上；自动换心愿英雄按备选席的冷却算好时机，换得更可靠；WeGame 生涯数据（实验，默认关闭）显示所选英雄的生涯场次和胜率，在 对局 页读过风险说明后打开。",
   // 设置 › 关于: the introduction again, and the Star's lasting place.
   "settings.whatsNew": "新功能介绍",
+  "settings.whatsNewHint":
+    "各版本的新功能和用法；升级到带新功能的版本后，winer 空闲时也会自动打开一次。",
+  "settings.whatsNewOpen": "查看",
   "settings.support": "支持 winer",
   "settings.supportHint": "winer 开源免费。喜欢的话，在 GitHub 点个 Star，能让更多玩家找到它。",
   "settings.supportThanks": "winer 开源免费。你已经打开过 GitHub 页面，谢谢支持。",
@@ -2039,10 +2042,11 @@ export const zhCN = {
   // winer's WeChat account (公众号): the card at rest and 设置 › 关于's row (shell/WechatPrompt.tsx).
   // Following is never asked for anything, and every place that suggests it says so (运营规范 3.3.2).
   "wechat.title": "关注 winer 的公众号",
-  "wechat.body": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。",
-  "wechat.bodyNamed": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。",
-  "wechat.scan": "用微信扫码关注 winer 的公众号。",
-  "wechat.scanNamed": "用微信扫码关注，或在微信里搜索「{name}」。",
+  "wechat.body": "版本更新、使用教程和交流群消息，也会发在 winer 的公众号，建议用微信扫码关注。",
+  "wechat.bodyNamed":
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」，建议用微信扫码关注。",
+  "wechat.scan": "在微信里点「扫一扫」，扫左边的二维码即可。",
+  "wechat.scanNamed": "也可以在微信里搜索「{name}」关注。",
   "wechat.free": "关注与否不影响 winer 的任何功能。",
   "wechat.later": "以后再说",
   "wechat.followed": "已关注",
@@ -2051,9 +2055,9 @@ export const zhCN = {
   "wechat.qrAltNamed": "winer 公众号「{name}」的二维码",
   "settings.wechat": "公众号",
   "settings.wechatHint":
-    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号。关注与否不影响 winer 的任何功能。",
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号，建议用微信扫码关注。关注与否不影响 winer 的任何功能。",
   "settings.wechatHintNamed":
-    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」。关注与否不影响 winer 的任何功能。",
+    "版本更新、使用教程和交流群消息，也会发在 winer 的公众号「{name}」，建议用微信扫码关注。关注与否不影响 winer 的任何功能。",
   "settings.wechatShow": "显示二维码",
   // The overview's 开始使用 card, for a new install until its first game.
   "welcome.eyebrow": "开始使用",
@@ -2135,11 +2139,10 @@ export const zhCN = {
   "search.syn.rating": "评级 档位 牛马 马",
   "search.syn.titles": "称号 毒舌 骂人",
   "search.syn.relaunch": "管理员 权限 提权 wegame",
-  "search.syn.telemetry": "统计 使用统计 遥测 上报 隐私 安装ID 设备ID 在线 心跳",
   "search.syn.cache": "缓存 清理 空间 磁盘",
   "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
-  "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 wechat official account qr",
+  "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 FirLab wechat official account qr",
   "search.syn.marks": "黑名单 白名单 拉黑 备注 大神 带不动 标记 blacklist whitelist note mark",
   "search.syn.postGameReport": "赛后 结算 战报 弹窗 右下角 评分 MVP SVP 分享",
   // What winer does on its own: the judgement's words (`lib/activeFeatures.ts`).
@@ -2199,47 +2202,6 @@ export const zhCN = {
   "summary.waiting": "{n} 项已打开，连上客户端后生效",
   "summary.view": "查看",
   "summary.goAutomation": "去自动化",
-
-  "telemetry.title": "使用统计",
-  "telemetry.noticeTitle": "winer 会发送使用统计",
-  "telemetry.noticeBody":
-    "从这个版本起，winer 运行时会向作者的统计服务器发送一份设备记录，用来了解有多少台电脑在用 winer、各个版本还有多少人在用，好决定先修什么、旧版本还要兼容多久。发送的只有：",
-  "telemetry.sendId": "随机安装 ID",
-  "telemetry.sendIdHint": "在本机随机生成，和硬件、QQ、微信、游戏账号都无关",
-  "telemetry.sendVersions": "winer 版本、Windows 版本号、界面语言",
-  "telemetry.sendVersionsHint": "例如 0.0.28、10.0.26100、简体中文",
-  "telemetry.sendClient": "是否连着客户端",
-  "telemetry.sendClientHint": "只有「是」或「否」",
-  "telemetry.noSend": "不发送游戏账号、召唤师名、战绩、对局、好友、备注和设置。",
-  "telemetry.noticeWhen":
-    "启动时、运行中每 10 分钟、退出时各发一次。服务器在中国内地（阿里云），统计记录里不存 IP，只留推算出的省份；记录在最后一次发送 180 天后删除。在 设置 › 关于 › 使用统计 可以随时查看会发送的原样内容。",
-  "telemetry.showPayload": "查看会发送的原样内容",
-  "telemetry.hidePayload": "收起原样内容",
-  "telemetry.privacy": "数据与隐私",
-  "telemetry.gotIt": "知道了",
-  "telemetry.intro":
-    "winer 运行时会发送一份设备记录，帮作者知道有多少台电脑在用 winer、各个版本还有多少人在用。不含游戏账号、召唤师、战绩和对局。服务器 {host} 在阿里云（中国内地），只有作者本人查看。",
-  "telemetry.last": "上次发送",
-  "telemetry.lastHint": "启动时、运行中每 10 分钟、退出时各发一次。",
-  "telemetry.lastNone": "还没有发送，启动 30 秒后第一次",
-  "telemetry.delivered": "已送达",
-  "telemetry.unreachable": "连接失败",
-  "telemetry.refused": "服务器拒绝（HTTP {status}）",
-  "telemetry.failedNote": "失败不补发，winer 的其他功能不受影响。",
-  "telemetry.today": "今天 {time}",
-  "telemetry.payload": "会发送的内容",
-  "telemetry.payloadHint": "这台电脑下一次发送的原样内容。",
-  "telemetry.expand": "展开",
-  "telemetry.collapse": "收起",
-  "telemetry.ipNote":
-    "服务器会看到你的 IP，统计记录里只留推算出的省份。签名只证明请求用的是这个版本的密钥；密钥能从程序里取出，所以证明不了请求真的来自 winer。",
-  "telemetry.id": "安装 ID",
-  "telemetry.idHint": "本机随机生成，和硬件、QQ、游戏账号无关；申请删除这台电脑的记录时用它。",
-  "telemetry.copyId": "复制安装 ID",
-  "telemetry.idCopied": "已复制安装 ID",
-  "telemetry.idCopyFailed": "复制失败，安装 ID 是 {id}",
-  "telemetry.none": "这个版本没有内置统计服务器，不会发送",
-  "telemetry.loadFailed": "读不到使用统计的状态",
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

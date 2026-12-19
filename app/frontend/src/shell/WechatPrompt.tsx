@@ -12,9 +12,9 @@ import { MANIFEST_ENTRIES } from "../whats-new/releases";
 import { Button, Dialog, toast } from "../ui";
 
 /** The account's name, which the copy adds where it fits (`null` drops it: the copy needs none).
- *  「六月水蓝」 is the account README.md names; its QR matches the owner's, module for module outside
- *  the logo (checked 2026-12-17). */
-export const WECHAT_NAME: string | null = "六月水蓝";
+ *  「FirLab」 is the account README.md names, renamed on 2026-12-19 (the same account and QR code);
+ *  its QR matches the owner's, module for module outside the logo (checked 2026-12-17). */
+export const WECHAT_NAME: string | null = "FirLab";
 
 /** The image is 258 px square at 6 px a module (37 modules and a margin of 3): drawn at 129 px,
  *  3 px a module, scaled without smoothing so every module stays a sharp square. */
@@ -39,8 +39,9 @@ export function WechatQr({ name = WECHAT_NAME }: { name?: string | null }) {
   );
 }
 
-/** The QR code and its three lines: what the account posts, how to follow, and that following or
- *  not changes nothing in winer. The card and 设置 › 关于's dialog show the same. */
+/** The QR code and its three lines: what the account posts with the suggestion to scan the code,
+ *  that its name can be searched in WeChat too (how to scan, while no name is known), and that
+ *  following or not changes nothing in winer. The card and 设置 › 关于's dialog show the same. */
 function WechatBody({ name }: { name: string | null }) {
   const t = useT();
   return (

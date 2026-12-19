@@ -54,9 +54,9 @@ describe("新功能介绍", () => {
     expect(rail(dialog)[0]).toHaveAttribute("aria-current", "step");
     expect(within(dialog).getByText(zhCN["whatsNew.thisUpdate"])).toBeVisible();
     expect(
-      within(dialog).getByRole("heading", { name: zhCN["wn.0028.pills.title"] }),
+      within(dialog).getByRole("heading", { name: zhCN["wn.0029.pills.title"] }),
     ).toBeVisible();
-    expect(within(dialog).getByRole("img", { name: zhCN["wn.0028.pills.title"] })).toBeVisible();
+    expect(within(dialog).getByRole("img", { name: zhCN["wn.0029.pills.title"] })).toBeVisible();
     expect(within(dialog).getByText(zhCN["whatsNew.again"])).toBeVisible();
   });
 
@@ -67,7 +67,7 @@ describe("新功能介绍", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(within(dialog).getByText(`4 / ${TOTAL}`)).toBeVisible();
     expect(
-      within(dialog).getByRole("heading", { name: zhCN["wn.0028.sideBySide.title"] }),
+      within(dialog).getByRole("heading", { name: zhCN["wn.0029.sideBySide.title"] }),
     ).toBeVisible();
     const [first, second, third, fourth] = rail(dialog);
     for (const item of [first, second, third])
@@ -102,7 +102,7 @@ describe("新功能介绍", () => {
 
   it("ends on the other improvements, whose 下一个 is 完成", async () => {
     const { dialog, onLeave, onGo, user } = await open({ start: TOTAL - 1 });
-    expect(within(dialog).getByText(zhCN["wn.0028.champSelect.title"])).toBeVisible();
+    expect(within(dialog).getByText(zhCN["wn.0029.champSelect.title"])).toBeVisible();
     expect(within(dialog).queryByRole("button", { name: zhCN["whatsNew.next"] })).toBeNull();
     const gos = within(dialog).getAllByRole("button", { name: zhCN["whatsNew.go"] });
     expect(gos).toHaveLength(RELEASE.improvements.filter((item) => item.target).length);

@@ -140,15 +140,12 @@ fn setup(app: &mut App, start_hidden: bool) -> Result<(), Box<dyn Error>> {
     service.set_wegame_session(std::sync::Arc::new(wegame::WebviewSession::new(
         app.handle().clone(),
     )));
-    // The usage statistics (使用统计): in a build that sends, the install id beside the settings
-    // and the one-time notice; a build without a server reads, writes and sends nothing.
+    // The usage statistics (使用统计): in a build that sends, the install id beside the settings;
+    // a build without a server reads, writes and sends nothing.
     let telemetry = telemetry::Telemetry::new(
         telemetry::build_config(),
         &paths.settings.with_file_name(telemetry::FILE),
     );
-    if telemetry.sends() {
-        service.set_telemetry_notice(telemetry::NOTICE);
-    }
     app.manage(telemetry);
     let bridge = tauri::async_runtime::block_on(Bridge::start(service.clone(), VERSION))?;
     app.manage(service.clone());

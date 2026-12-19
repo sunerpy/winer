@@ -1,9 +1,8 @@
 //! What winer remembers about introducing itself: the last version whose new features were shown
 //! (新功能介绍), whether this copy began as a new install (the overview's 开始使用 card), the days
-//! and games counted since, the GitHub Star invitation's record, the usage statistics' notice
-//! (使用统计) last shown, and the WeChat account's card (关注 winer 的公众号). `onboarding.json`,
-//! beside the settings, about 1 KB at most; nothing here leaves the PC, and nothing asks GitHub or
-//! WeChat anything.
+//! and games counted since, the GitHub Star invitation's record, and the WeChat account's card
+//! (关注 winer 的公众号). `onboarding.json`, beside the settings, about 1 KB at most; nothing here
+//! leaves the PC, and nothing asks GitHub or WeChat anything.
 //!
 //! The rules are pure functions over the record, so each is tested on its own; the store only
 //! reads, applies and writes. A write that fails is logged and the change kept in memory: the worst
@@ -13,9 +12,11 @@
 //! downgrade to it leaves the record as it is for the way back, and its users arrive as an upgrade
 //! with nothing asked yet. A field a later winer adds is ignored here (serde's defaults), so its
 //! file is never moved aside; saving it again keeps the fields this version knows. A 0.0.28 test
-//! build's record (`never`, Star prompts without a version, no WeChat card) opens whole. Once a
-//! later version changes the record, this file as 0.0.28 shipped it is the code a downgrade test
-//! runs (as `notes/v0027.rs` is for the marks).
+//! build's record (`never`, Star prompts without a version, no WeChat card) opens whole. 0.0.29
+//! dropped `telemetryNotice`, the record of the usage statistics' notice, with the notice itself
+//! (the owner's decision, 2026-12-19): a 0.0.28 file's is ignored, and 0.0.28 reads 0.0.29's file
+//! as its notice not seen yet. `onboarding/v0028.rs` is the code 0.0.28 runs, for the downgrade
+//! tests (as `notes/v0027.rs` is for the marks).
 
 use std::{
     cmp::Ordering,
@@ -23,7 +24,7 @@ use std::{
     path::PathBuf,
     sync::{
         Mutex, MutexGuard,
-        atomic::{AtomicBool, AtomicU32, Ordering as AtomicOrdering},
+        atomic::{AtomicBool, Ordering as AtomicOrdering},
     },
 };
 
@@ -145,9 +146,6 @@ pub struct Onboarding {
     /// The newest of their ids, so a game is counted once.
     pub recent_games: Vec<i64>,
     pub star: StarRecord,
-    /// The usage statistics' notice (winer 会发送使用统计) last shown, by its number; 0 for none.
-    /// The notice's number goes up when what is sent changes, so everyone sees it again.
-    pub telemetry_notice: u32,
     /// The WeChat card; a record without it (a 0.0.28 test build's) has shown none.
     pub wechat: WechatRecord,
 }
@@ -188,9 +186,6 @@ pub struct OnboardingView {
     pub star_stopped: bool,
     /// The moments the caps allow now; the window adds the phase, the focus and the run.
     pub star_moments: Vec<StarMoment>,
-    /// The usage statistics' notice is due: this build sends, and its notice was not shown yet.
-    /// It goes before the introduction (`shell/prompts.ts`).
-    pub telemetry_notice: bool,
     /// The WeChat card's caps allow it now; the window adds the phase, the focus and the run.
     pub wechat: bool,
 }
@@ -441,9 +436,6 @@ pub struct OnboardingStore {
     /// The file is there but could not be read: this run's record stays in memory, so the user's
     /// own (the prompts shown, the Star clicked, the versions seen) is there again at the next start.
     memory_only: bool,
-    /// The usage statistics' notice this build shows, by its number; 0 for a build that never
-    /// sends, which shows none.
-    telemetry_notice: AtomicU32,
 }
 
 impl OnboardingStore {
@@ -495,7 +487,6 @@ impl OnboardingStore {
             record: Mutex::new(record),
             first_game_this_run: AtomicBool::new(false),
             memory_only,
-            telemetry_notice: AtomicU32::new(0),
         };
         if new {
             store.write(&store.lock());
@@ -537,7 +528,6 @@ impl OnboardingStore {
     /// and a version with nothing to introduce (fixes only), are recorded as seen here.
     pub fn view(&self, running: &str, manifests: &[ManifestEntry], now: i64) -> OnboardingView {
         let first_game = self.first_game_this_run.load(AtomicOrdering::Relaxed);
-        let notice = self.telemetry_notice.load(AtomicOrdering::Relaxed);
         self.change(|record| {
             let mut changed = false;
             if record.install == Install::Fresh
@@ -579,7 +569,6 @@ impl OnboardingStore {
                 star_opened: record.star.opened,
                 star_stopped: record.star.opened,
                 star_moments,
-                telemetry_notice: notice > record.telemetry_notice,
                 wechat: wechat_check(record, running, now).is_ok(),
             };
             (changed, view)
@@ -596,23 +585,6 @@ impl OnboardingStore {
             };
             if ahead {
                 record.last_seen_version = Some(running.to_owned());
-            }
-            (ahead, ())
-        });
-    }
-
-    /// This build sends usage statistics and shows notice number `notice` (0: it sends nothing).
-    pub fn set_telemetry_notice(&self, notice: u32) {
-        self.telemetry_notice.store(notice, AtomicOrdering::Relaxed);
-    }
-
-    /// The usage statistics' notice showed: it is seen, however it was closed.
-    pub fn mark_telemetry_notice_seen(&self) {
-        let notice = self.telemetry_notice.load(AtomicOrdering::Relaxed);
-        self.change(|record| {
-            let ahead = notice > record.telemetry_notice;
-            if ahead {
-                record.telemetry_notice = notice;
             }
             (ahead, ())
         });
@@ -700,6 +672,10 @@ impl OnboardingStore {
         });
     }
 }
+
+#[cfg(test)]
+#[allow(dead_code, unreachable_pub)]
+mod v0028;
 
 #[cfg(test)]
 mod tests {
@@ -815,6 +791,36 @@ mod tests {
         assert!(
             fresh.versions.is_empty(),
             "a new install introduces nothing"
+        );
+    }
+
+    #[test]
+    fn an_update_from_0027_to_0029_introduces_0029_alone() {
+        // 0.0.28 was withdrawn (2026-12-19) and its manifest ships as 0.0.29's, the one the window
+        // bundles. 0.0.27 has no record, so its user, settings.json there, arrives as an upgrade
+        // with nothing seen: 0.0.29's own introduction, and nothing more.
+        let manifests = [manifest("0.0.29", true)];
+        let dir = tempfile::tempdir().unwrap();
+        let store = OnboardingStore::open(dir.path().join("onboarding.json"), false);
+        let due = WhatsNewDue {
+            versions: vec!["0.0.29".to_owned()],
+            since: None,
+            earlier: false,
+        };
+        assert_eq!(store.view("0.0.29", &manifests, NOW).whats_new, due);
+        // A 0.0.28 test build's record, 0.0.28 seen: the same pages.
+        assert_eq!(
+            whats_new_due(Some("0.0.28"), Install::Upgrade, "0.0.29", &manifests),
+            due
+        );
+        // Seen once, never again.
+        store.mark_seen("0.0.29");
+        assert!(
+            store
+                .view("0.0.29", &manifests, NOW)
+                .whats_new
+                .versions
+                .is_empty()
         );
     }
 
@@ -1283,7 +1289,6 @@ mod tests {
                 version: Some(version.into()),
             })
             .into();
-        full.telemetry_notice = 1;
         let text = serde_json::to_string_pretty(&full).unwrap();
         assert!(
             text.len() < 1536,
@@ -1395,8 +1400,6 @@ mod tests {
         assert!(store.ask_star(StarMoment::Shared, NOW - 20 * DAY_MS, "0.0.28"));
         assert!(store.ask_wechat("0.0.28", NOW - 4 * DAY_MS));
         store.wechat_followed();
-        store.set_telemetry_notice(1);
-        store.mark_telemetry_notice_seen();
         store.star_opened();
         let written = store.get();
         assert_eq!(written.star.asked[0].version.as_deref(), Some("0.0.28"));
@@ -1461,43 +1464,64 @@ mod tests {
         );
     }
 
-    // ---- The usage statistics' notice ----
-
     #[test]
-    fn the_statistics_notice_is_due_once_per_notice_version_in_a_sending_build() {
+    fn a_downgrade_to_0028_and_back_keeps_the_record_whole() {
+        // Every field this version writes, the Star's versions and the WeChat card among them.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("onboarding.json");
-        for fresh in [true, false] {
-            let store = OnboardingStore::open(dir.path().join(format!("{fresh}.json")), fresh);
-            assert!(
-                !store.view("0.0.28", &[], NOW).telemetry_notice,
-                "a build that never sends shows no notice"
-            );
-            store.set_telemetry_notice(1);
-            assert!(
-                store.view("0.0.28", &[], NOW).telemetry_notice,
-                "a new install and an upgrade alike"
-            );
+        let store = OnboardingStore::open(&path, true);
+        store.view("0.0.29", &[], NOW);
+        for day in 0..LONG_USE_DAYS {
+            store.record_day(NOW - i64::from(LONG_USE_DAYS - day) * DAY_MS);
         }
-        let store = OnboardingStore::open(&path, false);
-        store.set_telemetry_notice(1);
-        assert!(store.view("0.0.28", &[], NOW).telemetry_notice);
-        store.mark_telemetry_notice_seen();
-        assert!(!store.view("0.0.28", &[], NOW).telemetry_notice);
-        assert_eq!(store.get().telemetry_notice, 1);
-        // Kept across starts, and shown again when a later version sends a new field.
-        let again = OnboardingStore::open(&path, false);
-        again.set_telemetry_notice(1);
-        assert!(!again.view("0.0.29", &[], NOW).telemetry_notice);
-        again.set_telemetry_notice(2);
-        assert!(again.view("0.0.29", &[], NOW).telemetry_notice);
-        // Marking it seen in a build that sends nothing records nothing.
-        let quiet = OnboardingStore::open(dir.path().join("quiet.json"), false);
-        quiet.mark_telemetry_notice_seen();
-        assert_eq!(quiet.get().telemetry_notice, 0);
-        // An older winer's record has no field: nothing seen yet.
-        let old: Onboarding = serde_json::from_str(r#"{"install":"upgrade"}"#).unwrap();
-        assert_eq!(old.telemetry_notice, 0);
+        for game in 0..LONG_USE_GAMES {
+            assert!(store.record_game(50 + i64::from(game), NOW - DAY_MS));
+        }
+        store.dismiss_welcome();
+        assert!(store.ask_star(StarMoment::Shared, NOW - 20 * DAY_MS, "0.0.29"));
+        assert!(store.ask_wechat("0.0.29", NOW - 4 * DAY_MS));
+        store.wechat_followed();
+        store.star_opened();
+        let written = store.get();
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(
+            !saved.contains("telemetryNotice"),
+            "no record of a statistics notice: {saved}"
+        );
+
+        // The very code 0.0.28 runs (`onboarding/v0028.rs`) opens it whole, with no notice seen.
+        let old = v0028::OnboardingStore::open(&path, false);
+        assert!(!path.with_extension("json.invalid").exists());
+        let mut opened = json(old.get());
+        let notice = opened.as_object_mut().unwrap().remove("telemetryNotice");
+        assert_eq!(notice, Some(serde_json::json!(0)));
+        assert_eq!(opened, json(&written));
+        // 0.0.28 tells about the statistics once, as it would after 0.0.27, and records it.
+        old.set_telemetry_notice(1);
+        assert!(old.view("0.0.28", &[], NOW).telemetry_notice);
+        old.mark_telemetry_notice_seen();
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("telemetryNotice")
+        );
+
+        // Back on this version, the record opens whole and the notice's number is ignored.
+        let back = OnboardingStore::open(&path, false);
+        assert!(!path.with_extension("json.invalid").exists());
+        assert_eq!(back.get(), written);
+        // Saved again (a new day), the file keeps what this version knows.
+        back.record_day(NOW + DAY_MS);
+        assert!(
+            !fs::read_to_string(&path)
+                .unwrap()
+                .contains("telemetryNotice")
+        );
+    }
+
+    /// Either version's record as JSON, to compare the two across their types.
+    fn json(record: impl Serialize) -> serde_json::Value {
+        serde_json::to_value(record).unwrap()
     }
 
     // ---- The store ----

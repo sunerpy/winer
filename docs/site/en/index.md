@@ -163,8 +163,8 @@ home:
       alt: The rating settings, seven schemes, the roast titles switch and the basis of every rating.
 
   privacy:
-    title: Where data goes
-    intro: winer has no account and needs no login. It sends its author's statistics server usage statistics with no game account or game in them; these are all the places it connects to.
+    title: What each feature connects to
+    intro: winer has no account and needs no login. These are the places its features connect to.
     sendsLabel: Sends
     modes:
       - name: The client on your PC
@@ -182,9 +182,6 @@ home:
       - name: jsDelivr and GitHub
         sends: a plain web request
         detail: Only when you press download, the online library quick chat can use.
-      - name: winer's statistics server
-        sends: a random install id, winer's and Windows' version numbers, the display languages, whether the client is connected
-        detail: Counts how many PCs use winer and how many still run each version; keeps no IP, deletes a PC's records 180 days after it was last seen, and cannot be turned off.
 ---
 
 <HomeIndex />

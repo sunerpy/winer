@@ -38,8 +38,6 @@ async function backend(): Promise<Backend> {
       offline: params.has("offline"),
       kept: ["offline", "kept"].some((flag) => params.has(flag)),
       onboarding,
-      // `?telemetry=none`: a build without a statistics server.
-      telemetryServer: params.get("telemetry") !== "none",
     });
   }
   return tauriBackend;

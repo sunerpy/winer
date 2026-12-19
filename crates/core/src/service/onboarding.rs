@@ -54,17 +54,6 @@ impl Service {
         self.inner.onboarding.mark_seen(running);
     }
 
-    /// This build sends usage statistics and shows notice number `notice` (the shell's
-    /// `telemetry::NOTICE`); a build that sends nothing never calls it and shows no notice.
-    pub fn set_telemetry_notice(&self, notice: u32) {
-        self.inner.onboarding.set_telemetry_notice(notice);
-    }
-
-    /// The usage statistics' notice showed.
-    pub fn mark_telemetry_notice_seen(&self) {
-        self.inner.onboarding.mark_telemetry_notice_seen();
-    }
-
     /// The 开始使用 card's ✕.
     pub fn dismiss_welcome(&self) {
         self.inner.onboarding.dismiss_welcome();

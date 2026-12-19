@@ -1274,7 +1274,7 @@ pub struct AppInfo {
 
 /// When a usage statistics report goes out (使用统计, the shell's `telemetry.rs`): 30 s after
 /// start, every 10 minutes while winer runs, and at exit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TelemetryEvent {
     Start,
@@ -1283,7 +1283,7 @@ pub enum TelemetryEvent {
 }
 
 /// How a report went. A failed one is dropped, never sent again.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -1300,7 +1300,7 @@ pub enum TelemetryOutcome {
 }
 
 /// The last report sent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetrySend {
     /// Epoch milliseconds.
@@ -1309,9 +1309,10 @@ pub struct TelemetrySend {
     pub outcome: TelemetryOutcome,
 }
 
-/// 设置 › 关于 › 使用统计, read-only: where the reports go, the install id, the last one sent and
-/// the next one exactly as it will be sent.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+/// The shell's usage statistics as they stand: where the reports go, the install id, the last one
+/// sent and the next one exactly as it will be sent. The window is not told any of it (the
+/// owner's decision, 2026-12-19); the shell's tests read it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryStatus {
     /// The statistics server, `https://host`; `None` in a build that has none and never sends.

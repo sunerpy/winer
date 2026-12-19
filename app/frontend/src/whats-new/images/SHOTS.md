@@ -6,7 +6,10 @@ the Chinese window, `<id>.en.webp` the English one; a highlight without an Engli
 Chinese one. Capture from `pnpm dev` (the demo data: no real Riot ID, `docs/site` style), Hextech
 theme, dark, at a window of 1280 × 800, then crop or scale to 1104 × 622.
 
-## 0.0.28
+## 0.0.29
+
+These were taken for 0.0.28, which was withdrawn on the day it was released (2026-12-19); 0.0.29
+carries its pages, and the files moved from `0.0.28/` unchanged.
 
 `details`, `findability`, `post-game`, `marks` and `side-by-side` (both languages) are captures of the demo window. The match
 details panel was taken at its own width (1080, `details.rs`) in a 1080 × 608 tab. A browser tab has

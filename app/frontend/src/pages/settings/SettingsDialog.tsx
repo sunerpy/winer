@@ -46,7 +46,6 @@ import {
 import { HotkeyRow } from "./HotkeyRow";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { StorageRows } from "./StorageRows";
-import { TelemetryRows } from "./TelemetryRows";
 import { updateLine } from "./UpdateDialog";
 import { useRelaunch } from "../common";
 import { PlaceLink } from "../related";
@@ -610,10 +609,19 @@ function AboutSection({
 
   return (
     <div>
-      <Row setting="action.whatsNew" label={t("settings.version")}>
+      <Row label={t("settings.version")}>
         <span className="mono text-[13px] text-fg">{info.data?.version ?? "—"}</span>
-        <Button size="sm" variant="ghost" icon={Sparkles} onClick={onOpenWhatsNew}>
-          {t("settings.whatsNew")}
+      </Row>
+      {/* A row of its own, right under 版本: at the end of 版本's row it went unseen. A group named
+          by its label, so 查看 is read with what it opens. */}
+      <Row
+        setting="action.whatsNew"
+        label={t("settings.whatsNew")}
+        help={t("settings.whatsNewHint")}
+        group
+      >
+        <Button size="sm" icon={Sparkles} onClick={onOpenWhatsNew}>
+          {t("settings.whatsNewOpen")}
         </Button>
       </Row>
       <Row setting="action.relaunch" label={t("settings.elevated")}>
@@ -642,7 +650,6 @@ function AboutSection({
         </Button>
       </Row>
       <StorageRows />
-      <TelemetryRows />
       <Row setting="action.checkUpdate" label={t("settings.update")} help={updateLine(update, t)}>
         {hasUpdate ? (
           <Button size="sm" variant="accent" onClick={onOpenUpdate}>

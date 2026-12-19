@@ -147,7 +147,7 @@ The right column holds all of the feature's settings; the overview has no switch
   default.
 
 The alert only repeats the marks and notes you wrote: it gives no advice, and offers no way to leave
-the lobby. Marks never go into a callout, a share card or the usage statistics.
+the lobby. Marks never go into a callout or a share card.
 
 ## Settings
 
@@ -213,7 +213,7 @@ fetches nothing; it does not look up players, which the **History** page's searc
   game minimizes as soon as another window takes the focus.
 - **Start with Windows**: starts in the tray when you sign in to Windows, without opening the window.
 
-At the bottom of General, a line says where the settings that moved in 0.0.28 went: builds and
+At the bottom of General, a line says where the settings that moved in 0.0.29 went: builds and
 their data sources to [Automation › Builds](/en/guide/automation#builds), share image defaults to
 [History › More › Share images](/en/guide/history#share-cards), match details to
 [Live game › Match details](/en/guide/live#match-details); a click goes there.
@@ -231,27 +231,28 @@ it starts and every 6 hours while it runs, downloads a new version in the backgr
 ready, **Restart to update** in the title bar installs it; see [Update](/en/guide/install#update).
 When it is off, winer connects to the update server only when you click **Check for updates**.
 
-**What's new** (on the **Version** row) opens the new-features window: the highlights of each
-version winer carries, each with a picture, one sentence and **Take a look**, which goes to the page
-or setting the feature lives in and lights its row up for a moment. After an update to a version
-with new features, winer opens it once by itself, the first time it is at rest (not in the queue,
-champ select or a game, the window in front and no other window open); a version of fixes alone
-does not, and neither does a new install, which gets a **Get started** card on the Overview instead
-until its first game or its ✕. Closed before the end, it leaves **N more new features** in the title
-bar to go on with, for this run. Its words and pictures are in winer's own files: nothing is read
-from the network.
+**What's new**, the row under **Version**, opens the new-features window with **Open**: the
+highlights of each version winer carries, each with a picture, one sentence and **Take a look**,
+which goes to the page or setting the feature lives in and lights its row up for a moment. After an
+update to a version with new features, winer opens it once by itself, the first time it is at rest
+(not in the queue, champ select or a game, the window in front and no other window open); a version
+of fixes alone does not, and neither does a new install, which gets a **Get started** card on the
+Overview instead until its first game or its ✕. Closed before the end, it leaves **N more new
+features** in the title bar to go on with, for this run. Its words and pictures are in winer's own
+files: nothing is read from the network.
 
 **Community**: the QQ group winer交流群 (number 1109319256), for reports and questions.
 **Join the QQ group** opens its invitation link, **Copy the number** copies the number.
 
-**WeChat**: winer's WeChat official account 六月水蓝, where release news, how-to guides and community group
-messages are posted too. **Show the QR code** opens the code to scan with WeChat. Following or not
-changes nothing in winer; the code comes with winer and showing it reads nothing from the network,
+**WeChat**: winer's WeChat official account FirLab, where release news, how-to guides and
+community group messages are posted too. **Show the QR code** opens the code: we suggest scanning it
+with WeChat to follow the account, or you can search WeChat for FirLab. Following or not changes
+nothing in winer; the code comes with winer and showing it reads nothing from the network,
 and winer does not know whether you follow. Once winer was connected to the client on 3 days, it may
 suggest the account once when it is at rest (not in the queue, champ select or a game, the window in
 front, no other window open, a minute after it started): once a version at most, at least 14 days
-apart, at least 3 days from a Star invitation, and never in a run that showed the usage statistics'
-notice, the new-features introduction or a Star invitation. **Already following** stops it for
+apart, at least 3 days from a Star invitation, and never in a run that showed the new-features
+introduction or a Star invitation. **Already following** stops it for
 good; **Not now**, ✕ and `Esc` only close it.
 
 **Support winer**: winer is free and open source. **GitHub Star** opens winer's GitHub page in your
@@ -292,18 +293,6 @@ memory. Where each lives is in [Data and privacy](/en/privacy).
 - Without a cleanup nothing grows past its limit either: the history cache stays within the limit
   you chose, logs keep the last 7 days and 50 MB in all, the caches in memory let go of what
   expires, the WebView's page cache holds 32 MB at most, and update installers go at the next start.
-
-**Usage statistics**, under Storage, is read-only and has no switch: winer sends usage statistics
-while it runs, and this cannot be turned off (see [Data and privacy](/en/privacy)).
-
-- **Last sent**: when, and how it went: "Delivered", or why it failed; a failed one is not sent again,
-  and nothing else in winer is affected.
-- **What is sent**: **Show** opens this PC's next report exactly as it goes out, as a capture on this
-  PC would see it.
-- **Install id**: its first 8 and last 4 characters, with a button that copies the whole id; quote it
-  to have this PC's records deleted, at the address on the privacy page.
-- A build without a statistics server (local, debug or fork builds) says so in one line and sends
-  nothing.
 
 **Diagnostics** checks what winer relies on: the client and its version, whether every client route
 winer uses is still there, the match-history server, the data sources builds use, the

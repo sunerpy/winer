@@ -244,20 +244,10 @@ describe("settings search", () => {
     expect(settingEntry("action.clearCache").kind).toBe("action");
   });
 
-  it("finds 使用统计 by the words people use, read-only and not counted as a setting", () => {
-    for (const query of ["使用统计", "统计", "隐私", "安装ID", "遥测"])
-      expect(ids(query), query).toContain("about.telemetry");
-    expect(ids("telemetry", english)).toContain("about.telemetry");
-    expect(ids("install id", english)).toContain("about.telemetry");
-    expect(settingEntry("about.telemetry").kind).toBe("info");
-    expect(pathOf("about.telemetry", zh)).toEqual(["设置", "关于", "使用统计"]);
-    expect(valueOf("about.telemetry", DEFAULT_SETTINGS, zh), "nothing to set").toBeNull();
-  });
-
   it("finds 设置 › 关于 › 公众号 by the words people use, an action and not a setting", () => {
-    for (const query of ["公众号", "微信", "关注", "二维码"])
+    for (const query of ["公众号", "微信", "关注", "二维码", "FirLab"])
       expect(ids(query), query).toContain("action.wechat");
-    for (const query of ["wechat", "official account", "qr"])
+    for (const query of ["wechat", "official account", "qr", "firlab"])
       expect(ids(query, english), query).toContain("action.wechat");
     expect(settingEntry("action.wechat").kind).toBe("action");
     expect(pathOf("action.wechat", zh)).toEqual(["设置", "关于", "公众号"]);

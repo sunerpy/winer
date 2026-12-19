@@ -267,13 +267,6 @@ pub fn typescript() -> String {
         ability::DamageMix,
         ability::SampleLabel,
     );
-    // 设置 › 关于 › 使用统计 (the shell's `telemetry.rs`).
-    declare!(
-        view::TelemetryEvent,
-        view::TelemetryOutcome,
-        view::TelemetrySend,
-        view::TelemetryStatus,
-    );
     // 对局 › WeGame 生涯数据, and the experimental WeGame source's figures on each seat (`wegame`).
     declare!(
         settings::ExperimentalSettings,

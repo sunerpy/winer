@@ -605,11 +605,6 @@ starStopped: boolean,
  */
 starMoments: Array<StarMoment>, 
 /**
- * The usage statistics' notice is due: this build sends, and its notice was not shown yet.
- * It goes before the introduction (`shell/prompts.ts`).
- */
-telemetryNotice: boolean, 
-/**
  * The WeChat card's caps allow it now; the window adds the phase, the focus and the run.
  */
 wechat: boolean, };
@@ -2112,30 +2107,6 @@ platform: string,
  * The day it was read (`2026-12-05`).
  */
 date: string, };
-
-export type TelemetryEvent = "start" | "beat" | "stop";
-
-export type TelemetryOutcome = { "kind": "delivered" } | { "kind": "unreachable" } | { "kind": "refused", status: number, };
-
-export type TelemetrySend = { 
-/**
- * Epoch milliseconds.
- */
-at: number, event: TelemetryEvent, outcome: TelemetryOutcome, };
-
-export type TelemetryStatus = { 
-/**
- * The statistics server, `https://host`; `None` in a build that has none and never sends.
- */
-endpoint: string | null, 
-/**
- * The install id (a random UUID made on the first run); `None` while nothing is sent.
- */
-id: string | null, last: TelemetrySend | null, 
-/**
- * The next report's body as it will be sent, byte for byte; `None` while nothing is sent.
- */
-next: string | null, };
 
 export type ExperimentalSettings = { 
 /**

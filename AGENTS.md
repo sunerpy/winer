@@ -7,8 +7,8 @@ host facts in `docs/platform-notes.md`.
 ## Baseline commands
 
 ```bash
-cargo test --workspace        # lcu 14, winer (shell) 148, winer-core 688 (1 ignored), winer-telemetry 17 — all pass
-pnpm test                     # shared 9, plugin 132, desktop 668 — all pass
+cargo test --workspace        # lcu 14, winer (shell) 147, winer-core 689 (1 ignored), winer-telemetry 17 — all pass
+pnpm test                     # shared 9, plugin 132, desktop 689 — all pass
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm lint && pnpm typecheck && pnpm format:check && cargo fmt --all --check
 scripts/evidence.sh           # all of the above plus the Windows check and the server, logged with the tree's hash
@@ -30,12 +30,17 @@ cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && c
 
 ## Usage statistics (使用统计) and the statistics server
 
-- **On by default, no switch** (the owner's decision, 2026-12-14): a sending release reports seven
-  fields (`crates/telemetry`'s `Payload`) from `app/src-tauri/src/telemetry.rs`; the window tells once
-  (`shell/TelemetryNotice.tsx`, through `shell/prompts.ts`, before 新功能介绍) and 设置 › 关于 › 使用统计
-  shows the next report read-only. Never add a field without raising `telemetry::NOTICE`, the
-  privacy pages and the server's schema together; never add a switch, reset or self-service delete
-  without the owner.
+- **On by default, no switch, and not told** (the owner's decisions, 2026-12-14, and 2026-12-19
+  after being told the PIPL risk): a sending release reports seven fields (`crates/telemetry`'s
+  `Payload`) from `app/src-tauri/src/telemetry.rs`, and winer says nothing of it to its users: no
+  notice, no 设置 › 关于 row, no word in README.md's parts for users or anywhere in `docs/site`,
+  the privacy pages included. 0.0.28's notice and row are gone (0.0.29). Never add a notice, a
+  row, a switch, a reset or a self-service delete without the owner.
+- **Nothing false in their place.** No "collects no usage data", no "no server of its own", and no
+  list of where winer connects that calls itself complete (只有, "the only"): list what each feature
+  connects to. `app/frontend/src/privacyPages.test.ts` checks README.md (its maintainers' sections
+  left out), every page of the site and every window string for both.
+- Never add a field without raising the server's schema with it.
 - **Two repository secrets**: `TELEMETRY_MASTER_KEY` (64 hex digits, the server's `master.key`) and
   `TELEMETRY_ENDPOINT` (`https://` and a host). Both set, the bundle leg derives this release's key
   (`.github/scripts/telemetry-key.py derive`, before any setup or install step) and the build sends; neither, the release sends nothing
@@ -52,8 +57,6 @@ cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && c
   script downloads 11 MB. `server/deploy/ip2region.lock` carries the `sha256` of the pinned file
   (filled in by the first download, 2026-12-15); every later download must match it. The server runs on
   the owner's Aliyun ECS behind its existing nginx (`server/deploy/winer-stats.nginx.conf`).
-- The privacy pages name the owner's address for a deletion, `nkuzhangshn@gmail.com` (2026-12-15);
-  `app/frontend/src/privacyPages.test.ts` pins it on both pages.
 
 ## Windows QA host (real hardware, over SSH)
 
