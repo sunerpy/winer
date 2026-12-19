@@ -16,6 +16,8 @@ pub(super) struct RegionalHistory {
 
 struct RegionalCache {
     history: HistoryCache,
+    /// The ability card's pages of one queue each (`service/ability.rs`).
+    ability: HistoryCache,
     identities: HashMap<String, (Summoner, Instant)>,
     records: HashMap<String, (Arc<PlayerRecord>, Instant)>,
     server: Arc<HistoryServer>,
@@ -33,8 +35,11 @@ impl RegionalHistory {
         self.regions.entry(platform.to_owned()).or_insert_with(|| {
             let mut history = HistoryCache::default();
             history.scope(&self.viewer);
+            let mut ability = HistoryCache::default();
+            ability.scope(&self.viewer);
             RegionalCache {
                 history,
+                ability,
                 identities: HashMap::new(),
                 records: HashMap::new(),
                 server: Arc::new(HistoryServer::new()),
@@ -56,7 +61,9 @@ impl RegionalHistory {
     pub(super) fn entries(&self) -> usize {
         self.regions
             .values()
-            .map(|c| c.history.entries() + c.identities.len() + c.records.len())
+            .map(|c| {
+                c.history.entries() + c.ability.entries() + c.identities.len() + c.records.len()
+            })
             .sum()
     }
 
@@ -70,6 +77,7 @@ impl RegionalHistory {
         let before = self.entries();
         for region in self.regions.values_mut() {
             region.history.sweep(now);
+            region.ability.sweep(now);
             region.identities.retain(|_, (_, at)| {
                 now.saturating_duration_since(*at) < crate::history::FOUND_TTL
             });
@@ -84,7 +92,12 @@ impl RegionalHistory {
     /// the next request for them; the older pages stay. A shard never read has nothing to refresh.
     fn refresh(&mut self, platform: &str, puuid: &str) {
         if let Some(region) = self.regions.get_mut(platform) {
-            region.history.expire_newest([puuid]);
+            let now = Instant::now();
+            region.history.expire_newest([puuid], now);
+            let keys: Vec<String> = super::ability::keys(puuid).collect();
+            region
+                .ability
+                .expire_newest(keys.iter().map(String::as_str), now);
             region.records.remove(puuid);
         }
     }
@@ -336,6 +349,7 @@ impl Service {
             platform: platform.clone(),
             shard: Shard {
                 base: sgp::base(&platform).expect("validated region"),
+                platform: platform.clone(),
                 token: entitlements.access_token,
                 user_agent: sgp::user_agent(&version.unwrap_or_default()),
             },
@@ -525,24 +539,103 @@ impl Service {
         begin: u32,
         count: u32,
     ) -> Result<HistoryPage, CoreError> {
+        Ok(self.regional_read(context, puuid, begin, count).await?.page)
+    }
+
+    /// A page of `puuid`'s history on the context's shard: from the history cache where it keeps
+    /// the player there (keyed by that shard, `service/stored.rs`), else from that shard's pages
+    /// kept in memory or its server, the newest page starting the player's list in the cache.
+    async fn regional_read(
+        &self,
+        context: &Context,
+        puuid: &str,
+        begin: u32,
+        count: u32,
+    ) -> Result<super::stored::KeptRead, CoreError> {
         segment(puuid)?;
         let count = count.clamp(1, HISTORY_PAGE);
-        let kept = lock(&self.inner.regional_history)
-            .region_for(&context.viewer, &context.platform)?
-            .history
-            .page(&context.viewer, puuid, begin, count, Instant::now());
+        let keeping = self.keeping(
+            &context.viewer,
+            &context.platform,
+            puuid,
+            StoredKind::Viewed,
+            HashSet::new(),
+        );
+        let keep = keeping.is_some();
+        let fetch_page = |begin, count| {
+            history_page(
+                move |begin, count| {
+                    shard_page(
+                        &context.server,
+                        &context.shard,
+                        puuid,
+                        None,
+                        begin,
+                        count,
+                        keep,
+                    )
+                },
+                &context.server,
+                begin,
+                count,
+            )
+        };
+        if let Some(keeping) = &keeping {
+            let flight = format!("rs/{}/{puuid}@{begin}", context.platform);
+            let _read = self.inner.reads.hold(flight).await;
+            let mut fetch = fetch_page;
+            if let Some(read) = super::stored::kept_page(
+                keeping,
+                begin,
+                count,
+                super::stored::Reach::Server,
+                &mut fetch,
+            )
+            .await
+            {
+                let read = read?;
+                self.same_account(&context.client, &context.viewer)?;
+                let mut state = lock(&self.inner.regional_history);
+                let region = state.region_for(&context.viewer, &context.platform)?;
+                for game in read.page.entries.iter().flatten() {
+                    region.remember_names(game);
+                }
+                return Ok(read);
+            }
+        }
+        let look = || -> Result<Option<HistoryPage>, CoreError> {
+            Ok(lock(&self.inner.regional_history)
+                .region_for(&context.viewer, &context.platform)?
+                .history
+                .page(&context.viewer, puuid, begin, count, Instant::now()))
+        };
+        // As `Service::match_history`: a page kept at once, else one read of it at a time.
+        let mut _read = None;
+        let mut kept = look()?;
+        if kept.is_none() {
+            let flight = format!("rh/{}/{puuid}@{begin}+{count}", context.platform);
+            _read = Some(self.inner.reads.hold(flight).await);
+            kept = look()?;
+        }
+        let read = |page| super::stored::KeptRead {
+            page,
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
+        };
         if let Some(page) = kept {
             self.same_account(&context.client, &context.viewer)?;
-            return Ok(page);
+            return Ok(read(page));
         }
+        let started = Instant::now();
         // Deliberately no LCU fallback: a local page belongs to a different shard.
-        let (page, more) = history_page(
-            |begin, count| shard_page(&context.server, &context.shard, puuid, begin, count),
-            &context.server,
-            begin,
-            count,
-        )
-        .await?;
+        let (mut page, more) = fetch_page(begin, count).await?;
+        // The newest page of a player not kept yet starts their list in the cache.
+        if let Some(keeping) = &keeping
+            && begin == 0
+        {
+            keeping.keep_read(0, &mut page, more).await;
+        }
         let page = HistoryPage {
             entries: page.entries.into_iter().map(|g| g.map(Arc::new)).collect(),
             more,
@@ -554,10 +647,15 @@ impl Service {
         for game in page.entries.iter().flatten() {
             region.remember_names(game);
         }
-        region
-            .history
-            .put_page(&context.viewer, puuid, begin, page.clone(), Instant::now());
-        Ok(page)
+        region.history.put_read(
+            &context.viewer,
+            puuid,
+            begin,
+            page.clone(),
+            started,
+            Instant::now(),
+        );
+        Ok(read(page))
     }
 
     pub async fn match_history_in(
@@ -567,11 +665,24 @@ impl Service {
         count: u32,
         platform_id: &str,
     ) -> Result<MatchPage, CoreError> {
+        if self.client().is_err() {
+            return self
+                .offline_history(Some(&platform(platform_id)?), puuid, begin, count)
+                .await;
+        }
         let context = self.regional_context(platform_id).await?;
-        let page = self.regional_page(&context, puuid, begin, count).await?;
+        let read = self.regional_read(&context, puuid, begin, count).await?;
         self.same_account(&context.client, &context.viewer)?;
+        self.note_history_shown(&context.platform, puuid);
         let data = lock(&context.client.data).clone().unwrap_or_default();
+        if read.checked_at.is_some() {
+            return Ok(super::stored::match_page(puuid, begin, read, &data));
+        }
+        let page = read.page;
         Ok(MatchPage {
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
             puuid: puuid.to_owned(),
             begin,
             next: begin + page.entries.len() as u32,
@@ -594,24 +705,24 @@ impl Service {
         if game_id <= 0 {
             return Err(CoreError::Invalid("choose a recorded game".into()));
         }
+        if self.client().is_err() {
+            return self
+                .offline_detail(Some(&platform(platform_id)?), game_id)
+                .await;
+        }
         let context = self.regional_context(platform_id).await?;
-        let kept = lock(&self.inner.regional_history)
+        let mut kept = lock(&self.inner.regional_history)
             .region_for(&context.viewer, &context.platform)?
             .history
             .game(&context.viewer, game_id);
+        if kept.is_none() {
+            kept = self
+                .kept_game(&context.viewer, &context.platform, game_id)
+                .await;
+        }
         let game = match kept {
             Some(game) => game,
-            None => Arc::new(
-                sgp::game(
-                    context.shard.base,
-                    &context.shard.token,
-                    &context.shard.user_agent,
-                    &context.platform,
-                    game_id,
-                )
-                .await
-                .map_err(CoreError::Remote)?,
-            ),
+            None => Arc::new(shard_game(&context.server, &context.shard, game_id).await?),
         };
         self.same_account(&context.client, &context.viewer)?;
         lock(&self.inner.regional_history)
@@ -668,6 +779,7 @@ impl Service {
         }
         self.same_account(&context.client, &context.viewer)?;
         let record = Arc::new(PlayerRecord {
+            as_of: None,
             summoner: summoner.clone(),
             ranked: None,
             games,
@@ -697,6 +809,11 @@ impl Service {
         puuid: &str,
         platform_id: &str,
     ) -> Result<PlayerSummary, CoreError> {
+        if self.client().is_err() {
+            return self
+                .offline_summary(Some(&platform(platform_id)?), puuid)
+                .await;
+        }
         let context = self.regional_context(platform_id).await?;
         let record = self.regional_record(&context, puuid).await?;
         self.same_account(&context.client, &context.viewer)?;
@@ -708,6 +825,11 @@ impl Service {
         puuid: &str,
         platform_id: &str,
     ) -> Result<PlayerStanding, CoreError> {
+        if self.client().is_err() {
+            return self
+                .offline_standing(Some(&platform(platform_id)?), puuid)
+                .await;
+        }
         let context = self.regional_context(platform_id).await?;
         let record = self.regional_record(&context, puuid).await?;
         self.same_account(&context.client, &context.viewer)?;
@@ -732,6 +854,74 @@ impl Service {
         })
     }
 
+    /// `Service::ability` for a player on another shard than the connected one: that shard's server
+    /// alone, as for their history there, the pages kept with that shard's.
+    pub async fn ability_in(
+        &self,
+        puuid: &str,
+        mode: Option<crate::ability::AbilityMode>,
+        role: Option<crate::rating::Role>,
+        platform_id: &str,
+    ) -> Result<crate::ability::AbilityView, CoreError> {
+        segment(puuid)?;
+        let context = self.regional_context(platform_id).await?;
+        let mode = match mode {
+            Some(mode) => mode,
+            None => {
+                let newest = self
+                    .regional_page(&context, puuid, 0, super::ability::NEWEST)
+                    .await;
+                let games = newest.iter().flat_map(|page| page.entries.iter().flatten());
+                crate::ability::newest_mode(games.map(|game| game.queue_id))
+            }
+        };
+        let context = &context;
+        let newest = super::ability::newest_for(role);
+        let fetch = |queue: i64, begin: u32, count: u32| async move {
+            let key = super::ability::key(puuid, queue);
+            let (viewer, cache) = (&context.viewer, &self.inner.regional_history);
+            super::ability::kept_or_read(
+                &self.inner.reads,
+                format!("ra/{}/{key}@{begin}", context.platform),
+                || {
+                    Ok(lock(cache)
+                        .region_for(viewer, &context.platform)?
+                        .ability
+                        .page_from(viewer, &key, begin, count, newest, Instant::now()))
+                },
+                || {
+                    super::ability::queue_page(
+                        &context.server,
+                        &context.shard,
+                        puuid,
+                        queue,
+                        begin,
+                        count,
+                    )
+                },
+                |page, started| {
+                    lock(cache)
+                        .region_for(viewer, &context.platform)?
+                        .ability
+                        .put_read(viewer, &key, begin, page.clone(), started, Instant::now());
+                    Ok(())
+                },
+            )
+            .await
+        };
+        let games = super::ability::mode_games(mode.queues(), fetch).await?;
+        self.same_account(&context.client, &context.viewer)?;
+        let data = lock(&context.client.data).clone().unwrap_or_default();
+        Ok(crate::ability::view(
+            mode,
+            role,
+            puuid,
+            &games,
+            &data.roles,
+            crate::ability::table(),
+        ))
+    }
+
     /// `Service::refresh_player` for a player on another shard than the connected one: that
     /// shard's newest page and record of theirs are asked for again.
     pub(super) fn refresh_player_in(
@@ -744,6 +934,7 @@ impl Service {
         let viewer = lock(&client.live).me.clone();
         self.scope_account(&viewer);
         lock(&self.inner.regional_history).refresh(&platform, puuid);
+        self.expire_kept(&viewer, &platform, [puuid]);
         Ok(())
     }
 }
@@ -1230,6 +1421,7 @@ mod tests {
         service.scope_account("me");
         let now = Instant::now();
         let record = Arc::new(PlayerRecord {
+            as_of: None,
             summoner: ledger("p", 30),
             ranked: None,
             games: Vec::new(),

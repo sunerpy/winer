@@ -1,0 +1,51 @@
+# Caddy in front of winer-stats (server/README.md). Both host names are examples: put the
+# subdomains of your ICP-filed domain in their place. Caddy gets and renews the certificates.
+{
+	# No access log: neither site below has a `log` directive, and Caddy writes none without one.
+	# Caddy's own runtime log still goes to the journal; any entry that carries a request has its
+	# address, port and headers removed before it is written.
+	log {
+		output stderr
+		format filter {
+			wrap console
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+stats.example.com {
+	request_body {
+		max_size 2KB
+	}
+	# winer's reports alone; anything else is a 404 that never reaches winer-stats.
+	handle /v1/beat {
+		reverse_proxy 127.0.0.1:8080 {
+			# The TLS connection's own peer, which a client cannot choose. winer-stats reads the
+			# address from this header alone and refuses a request without it.
+			header_up X-Winer-Client-IP {remote_host}
+			# No address a client sent passes on.
+			header_up -X-Forwarded-For
+			header_up -X-Real-IP
+			header_up -Forwarded
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+admin.example.com {
+	# Optional: the dashboard for your own address alone.
+	# @outside not remote_ip 203.0.113.10
+	# respond @outside 403
+	reverse_proxy 127.0.0.1:8081 {
+		header_up -X-Forwarded-For
+		header_up -X-Real-IP
+		header_up -Forwarded
+	}
+}

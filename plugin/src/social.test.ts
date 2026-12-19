@@ -26,12 +26,13 @@ import {
   removePanels,
 } from "./lobby";
 import { FRIENDS_LIST, LOBBY } from "./selectors";
-import { lineKey, statsLine } from "./team";
+import { lineKey, seatCard, statsLine } from "./team";
 
 const NOW = 1_800_000_000_000;
 
 function summary(puuid: string, wins: number, games: number): PlayerSummary {
   return {
+    asOf: null,
     puuid,
     name: { gameName: puuid, tagLine: "1" },
     level: 30,
@@ -423,16 +424,25 @@ describe("premade groups", () => {
     expect(inferred?.classList.contains("winer-group--inferred")).toBe(true);
     expect(lineKey(guessed, "zh-CN")).not.toBe(lineKey(seat(3), "zh-CN"));
 
-    // The user's own note: its tag, the text on hover; a note of text only reads 备注.
+    // The user's own note: its tag, the text in the player's card; a note of text only reads 备注.
     const noted = {
       ...seat(null),
       note: { tag: "weak" as const, text: "不看小地图", name: null, updatedAt: 1 },
     };
     const noteChip = statsLine(noted, "zh-CN").querySelector(".winer-note");
-    expect(noteChip?.textContent).toBe("坑");
-    expect(noteChip?.getAttribute("title")).toBe("不看小地图");
+    // 带不动 is what 坑 became (the stored value `weak` is the same).
+    expect(noteChip?.textContent).toBe("带不动");
+    expect(noteChip?.getAttribute("title"), "no system tooltip under the card").toBeNull();
+    const ready: Seat = { ...noted, stats: { state: "ready", ...summary("p", 0, 0) } };
+    const card = seatCard(ready, "zh-CN");
+    expect(card?.querySelector(".winer-card-chips")?.textContent).toBe("带不动");
+    // 玩家标记: the card repeats what the user wrote after the mark, nothing more.
+    expect(card?.querySelector(".winer-card-mark")?.textContent).toBe("你标记过：带不动不看小地图");
     const plain = { ...noted, note: { ...noted.note, tag: null } };
     expect(statsLine(plain, "zh-CN").querySelector(".winer-note")?.textContent).toBe("备注");
+    expect(seatCard({ ...ready, note: plain.note }, "zh-CN")?.textContent).toContain(
+      "备注：不看小地图",
+    );
     expect(lineKey(noted, "zh-CN")).not.toBe(lineKey(plain, "zh-CN"));
   });
 });
@@ -451,6 +461,7 @@ describe("controller", () => {
     game: null,
     friends: null,
     lobby: null,
+    wegame: null,
     ...extra,
   });
 

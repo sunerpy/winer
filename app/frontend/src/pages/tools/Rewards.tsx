@@ -182,7 +182,11 @@ export function RewardsPanel() {
 
   return (
     <Panel eyebrow={t("rewards.title")} className="col-span-12">
-      <Row label={t("rewards.pending")} help={t("rewards.pendingHint")}>
+      <Row
+        setting="action.claimRewards"
+        label={t("rewards.pending")}
+        help={t("rewards.pendingHint")}
+      >
         <div className="flex items-center gap-1.5">
           <IconButton
             icon={RefreshCw}
@@ -202,7 +206,7 @@ export function RewardsPanel() {
           </Button>
         </div>
       </Row>
-      <Row label={t("rewards.auto")} help={t("rewards.autoHint")}>
+      <Row setting="tools.rewards.auto" label={t("rewards.auto")} help={t("rewards.autoHint")}>
         <Toggle checked={auto} onChange={switchAuto} label={t("rewards.auto")} />
       </Row>
       {blocked && <p className="pt-3 text-[12px] text-fg-muted">{t("rewards.blocked")}</p>}

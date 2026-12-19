@@ -7,7 +7,9 @@ import {
   formatKda,
   gameLength,
   kda,
+  masteryPoints,
   percent,
+  playedAgo,
   rankLabel,
   relativeTime,
   riotId,
@@ -91,5 +93,30 @@ describe("tierTone", () => {
       "worst",
     ]);
     expect(tierTone(0, 1)).toBe("middle");
+  });
+});
+
+describe("mastery", () => {
+  it("writes points short, in 万 for Chinese and k or M for English", () => {
+    expect(masteryPoints(8_532, "zh-CN")).toBe("8532");
+    expect(masteryPoints(412_345, "zh-CN")).toBe("41.2万");
+    expect(masteryPoints(120_000, "zh-CN")).toBe("12万");
+    expect(masteryPoints(1_234_567, "zh-CN")).toBe("123万");
+    expect(masteryPoints(852, "en")).toBe("852");
+    expect(masteryPoints(8_532, "en")).toBe("8.5k");
+    expect(masteryPoints(412_345, "en")).toBe("412k");
+    expect(masteryPoints(1_234_567, "en")).toBe("1.2M");
+  });
+
+  it("says how long ago a champion was played, with years, and nothing for never", () => {
+    const now = Date.UTC(2026, 11, 1);
+    const day = 86_400_000;
+    expect(playedAgo(now - 3_600_000, now, "zh-CN")).toBe("今天");
+    expect(playedAgo(now - 3 * day, now, "zh-CN")).toBe("3 天前");
+    expect(playedAgo(now - 75 * day, now, "zh-CN")).toBe("2 个月前");
+    expect(playedAgo(now - 800 * day, now, "zh-CN")).toBe("2 年前");
+    expect(playedAgo(now - day, now, "en")).toBe("1 day ago");
+    expect(playedAgo(now - 400 * day, now, "en")).toBe("1 year ago");
+    expect(playedAgo(0, now, "zh-CN")).toBeNull();
   });
 });

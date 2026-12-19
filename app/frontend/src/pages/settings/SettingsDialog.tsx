@@ -1,14 +1,6 @@
-import type {
-  Accent,
-  Appearance,
-  Language,
-  Settings,
-  ShareDefaults,
-  ShareGameCard,
-  Theme,
-  TierSet,
-} from "@winer/shared";
+import type { Accent, Appearance, Language, Settings, Theme, TierSet } from "@winer/shared";
 import {
+  ArrowUpRight,
   BookOpen,
   Check,
   Copy,
@@ -17,24 +9,33 @@ import {
   Info,
   Medal,
   Palette,
+  QrCode,
   RefreshCw,
+  Search,
+  ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { type MessageKey, useT } from "../../lib/i18n";
-import { useSettings, useStore, useUpdateStatus } from "../../lib/store";
+import { useOnboarding, useSettings, useStore, useUpdateStatus } from "../../lib/store";
+import { type SettingId, countsByPage, pathOf } from "../../lib/settingsIndex";
 import { SCHEMES, TIER_NAMES } from "../../lib/tiers";
 import { useAsync } from "../../lib/useAsync";
-import type { SettingsSection } from "../../shell/navigation";
+import { NAV_GROUPS, type Page, type SettingsSection } from "../../shell/navigation";
+import { openRepo } from "../../shell/StarPrompt";
+import { WECHAT_NAME, WechatQrDialog } from "../../shell/WechatPrompt";
 import {
   Button,
   CommitInput,
   Dialog,
+  GitHubMark,
+  Kbd,
   Lamp,
   Row,
   Segmented,
@@ -43,11 +44,16 @@ import {
   toast,
 } from "../../ui";
 import { HotkeyRow } from "./HotkeyRow";
-import { BuildSettingsRows } from "./BuildSettings";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { StorageRows } from "./StorageRows";
+import { TelemetryRows } from "./TelemetryRows";
 import { updateLine } from "./UpdateDialog";
+import { useRelaunch } from "../common";
+import { PlaceLink } from "../related";
 
+/** winer's own settings, and 评级, which the Live page, the client's team panel, the callout and
+ *  the history all read (an exception the owner chose to keep here, 2026-12-15). Each feature's
+ *  settings live on its page; the rail's 其他页面的设置 counts them. */
 const SECTIONS: { id: SettingsSection; label: MessageKey; icon: typeof Palette }[] = [
   { id: "appearance", label: "settings.appearance", icon: Palette },
   { id: "general", label: "settings.general", icon: SlidersHorizontal },
@@ -127,7 +133,7 @@ function AppearanceSection() {
   const themeLabel = useId();
   return (
     <div>
-      <div className="border-b border-border pt-3 pb-4">
+      <div data-setting="appearance.theme" className="border-b border-border pt-3 pb-4">
         <p id={themeLabel} className="mb-3 text-[14px] font-medium text-fg">
           {t("settings.theme")}
         </p>
@@ -150,7 +156,7 @@ function AppearanceSection() {
           ))}
         </div>
       </div>
-      <Row label={t("settings.accent")}>
+      <Row setting="appearance.accent" label={t("settings.accent")}>
         <div
           role="radiogroup"
           aria-label={t("settings.accent")}
@@ -198,7 +204,7 @@ function AppearanceSection() {
           })}
         </div>
       </Row>
-      <Row label={t("settings.density")}>
+      <Row setting="appearance.density" label={t("settings.density")}>
         <Segmented
           size="sm"
           label={t("settings.density")}
@@ -210,7 +216,7 @@ function AppearanceSection() {
           ]}
         />
       </Row>
-      <Row label={t("settings.fontSize")}>
+      <Row setting="appearance.fontSize" label={t("settings.fontSize")}>
         <Segmented
           size="sm"
           label={t("settings.fontSize")}
@@ -219,7 +225,11 @@ function AppearanceSection() {
           options={FONT_SIZES.map((size) => ({ value: size, label: size }))}
         />
       </Row>
-      <Row label={t("settings.reduceMotion")} help={t("settings.reduceMotionHint")}>
+      <Row
+        setting="appearance.reduceMotion"
+        label={t("settings.reduceMotion")}
+        help={t("settings.reduceMotionHint")}
+      >
         <Toggle
           checked={appearance.reduceMotion}
           onChange={(reduceMotion) => set({ reduceMotion })}
@@ -254,7 +264,7 @@ function GeneralSection() {
 
   return (
     <div>
-      <Row label={t("settings.language")}>
+      <Row setting="general.language" label={t("settings.language")}>
         <div
           role="group"
           aria-label="Language / 语言"
@@ -284,7 +294,11 @@ function GeneralSection() {
           ))}
         </div>
       </Row>
-      <Row label={t("settings.closeToTray")} help={t("settings.closeToTrayHint")}>
+      <Row
+        setting="general.closeToTray"
+        label={t("settings.closeToTray")}
+        help={t("settings.closeToTrayHint")}
+      >
         <Toggle
           checked={general.closeToTray}
           onChange={(closeToTray) =>
@@ -294,8 +308,11 @@ function GeneralSection() {
         />
       </Row>
       <HotkeyRow />
-      <BuildSettingsRows />
-      <Row label={t("settings.autostart")} help={t("settings.autostartHint")}>
+      <Row
+        setting="general.autostart"
+        label={t("settings.autostart")}
+        help={t("settings.autostartHint")}
+      >
         <Toggle
           checked={autostart.data ?? false}
           disabled={autostart.data === undefined}
@@ -303,52 +320,33 @@ function GeneralSection() {
           label={t("settings.autostart")}
         />
       </Row>
-      <ShareDefaultsRows />
+      <MovedLine />
     </div>
   );
 }
 
-/** 通用 › 分享图: where the share dialog starts each time it opens; a switch there changes that
- *  share only. */
-function ShareDefaultsRows() {
+/** For whoever comes from 0.0.27, where 通用 held them: where the build panel and its data
+ *  sources, the share card's defaults and match details went. Remove it in 0.0.30. */
+function MovedLine() {
   const t = useT();
-  const save = useSave();
-  const share = useSettings().history.share;
-  const set = (change: Partial<ShareDefaults>) =>
-    save((settings) => ({
-      ...settings,
-      history: { ...settings.history, share: { ...settings.history.share, ...change } },
-    }));
+  const place = (id: SettingId) => pathOf(id, t, { row: false }).join(" › ");
   return (
-    <>
-      <h3 className="eyebrow pt-5 pb-1">{t("settings.share")}</h3>
-      <Row label={t("settings.share.ownName")} help={t("settings.share.ownNameHint")}>
-        <Toggle
-          checked={share.ownName}
-          onChange={(ownName) => set({ ownName })}
-          label={t("settings.share.ownName")}
-        />
-      </Row>
-      <Row label={t("settings.share.otherNames")} help={t("settings.share.otherNamesHint")}>
-        <Toggle
-          checked={share.otherNames}
-          onChange={(otherNames) => set({ otherNames })}
-          label={t("settings.share.otherNames")}
-        />
-      </Row>
-      <Row label={t("settings.share.card")} help={t("settings.share.cardHint")}>
-        <Segmented<ShareGameCard>
-          size="sm"
-          label={t("settings.share.card")}
-          value={share.card}
-          onChange={(card) => set({ card })}
-          options={[
-            { value: "personal", label: t("share.card.personal") },
-            { value: "full", label: t("share.card.full") },
-          ]}
-        />
-      </Row>
-    </>
+    <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-border pt-3 text-[12px] leading-4 text-fg-muted">
+      <Info size={12} strokeWidth={2} aria-hidden className="shrink-0 text-fg-subtle" />
+      <span>{t("settings.moved.builds")}</span>
+      {/* Each comma kept against the place before it, out of the line's gaps. */}
+      <span className="inline-flex items-center">
+        <PlaceLink target="general.builds" label={place("general.builds")} />
+        {t("settings.moved.comma")}
+      </span>
+      <span>{t("settings.moved.share")}</span>
+      <span className="inline-flex items-center">
+        <PlaceLink target="general.share.ownName" label={place("general.share.ownName")} />
+        {t("settings.moved.comma")}
+      </span>
+      <span>{t("settings.moved.details")}</span>
+      <PlaceLink target="general.detailsHotkey" label={place("general.detailsHotkey")} />
+    </p>
   );
 }
 
@@ -374,54 +372,59 @@ function RatingSection() {
 
   return (
     <>
-      <p id={label} className="mb-3 text-[14px] font-medium text-fg">
-        {t("rating.scheme")}
-      </p>
-      <div className="@container">
-        <div
-          role="radiogroup"
-          aria-labelledby={label}
-          onKeyDown={(event) => onRadioKeys(event, SCHEMES, rule.tiers, choose)}
-          className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2"
-        >
-          {SCHEMES.map((scheme) => {
-            const selected = rule.tiers === scheme;
-            return (
-              <button
-                key={scheme}
-                type="button"
-                role="radio"
-                data-value={scheme}
-                aria-checked={selected}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => choose(scheme)}
-                className={cx(
-                  "flex min-w-0 flex-col gap-1 rounded-8 px-3 py-2.5 text-left transition-colors duration-150 hairline",
-                  selected ? "bg-accent-soft shadow-[0_0_0_1.5px_var(--accent)]" : "hover-wash",
-                )}
-              >
-                <span className="flex items-center gap-2 text-[13px] font-medium text-fg">
-                  {t(`rating.scheme.${scheme}`)}
-                  {selected && (
-                    <Check size={13} strokeWidth={2.4} className="text-accent-text" aria-hidden />
+      <div data-setting="rating.scheme" className="rounded-10">
+        <p id={label} className="mb-3 text-[14px] font-medium text-fg">
+          {t("rating.scheme")}
+        </p>
+        <div className="@container">
+          <div
+            role="radiogroup"
+            aria-labelledby={label}
+            onKeyDown={(event) => onRadioKeys(event, SCHEMES, rule.tiers, choose)}
+            className="grid grid-cols-1 gap-2 @[520px]:grid-cols-2"
+          >
+            {SCHEMES.map((scheme) => {
+              const selected = rule.tiers === scheme;
+              return (
+                <button
+                  key={scheme}
+                  type="button"
+                  role="radio"
+                  data-value={scheme}
+                  aria-checked={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => choose(scheme)}
+                  className={cx(
+                    "flex min-w-0 flex-col gap-1 rounded-8 px-3 py-2.5 text-left transition-colors duration-150 hairline",
+                    selected ? "bg-accent-soft shadow-[0_0_0_1.5px_var(--accent)]" : "hover-wash",
                   )}
-                </span>
-                <span className="text-[11.5px] leading-5 text-fg-subtle">
-                  {t(`rating.scheme.${scheme}Hint`)}
-                </span>
-                {scheme !== "custom" && (
-                  <span className="text-[11px] leading-4 text-fg-muted">
-                    {TIER_NAMES[scheme][language].join(" → ")}
+                >
+                  <span className="flex items-center gap-2 text-[13px] font-medium text-fg">
+                    {t(`rating.scheme.${scheme}`)}
+                    {selected && (
+                      <Check size={13} strokeWidth={2.4} className="text-accent-text" aria-hidden />
+                    )}
                   </span>
-                )}
-              </button>
-            );
-          })}
+                  <span className="text-[11.5px] leading-5 text-fg-subtle">
+                    {t(`rating.scheme.${scheme}Hint`)}
+                  </span>
+                  {scheme !== "custom" && (
+                    <span className="text-[11px] leading-4 text-fg-muted">
+                      {TIER_NAMES[scheme][language].join(" → ")}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {rule.tiers === "custom" && (
-        <div className="flex flex-col gap-2 border-b border-border py-3">
+        <div
+          data-setting="rating.customTiers"
+          className="flex flex-col gap-2 border-b border-border py-3"
+        >
           <span className="text-[14px] font-medium text-fg">{t("rating.customTiers")}</span>
           <span className="grid grid-cols-5 gap-1.5">
             {Array.from({ length: MAX_TIERS }, (_, index) => (
@@ -451,7 +454,7 @@ function RatingSection() {
         </div>
       )}
 
-      <Row label={t("rating.titles")} help={t("rating.titlesHint")}>
+      <Row setting="rating.titles" label={t("rating.titles")} help={t("rating.titlesHint")}>
         <Toggle
           checked={settings.general.titles}
           onChange={(titles) =>
@@ -512,6 +515,7 @@ function CommunityRow() {
   };
   return (
     <Row
+      setting="action.community"
       label={t("settings.community")}
       help={t("settings.communityHint", { number: COMMUNITY_GROUP })}
     >
@@ -533,12 +537,68 @@ function CommunityRow() {
   );
 }
 
-function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
+/** 关于 › 公众号: winer's WeChat account, its QR code a click away. Showing it is never a prompt:
+ *  nothing is recorded, and the card at rest keeps its own caps. */
+function WechatRow() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <Row
+      setting="action.wechat"
+      label={t("settings.wechat")}
+      help={
+        WECHAT_NAME
+          ? t("settings.wechatHintNamed", { name: WECHAT_NAME })
+          : t("settings.wechatHint")
+      }
+    >
+      <Button size="sm" icon={QrCode} onClick={() => setOpen(true)}>
+        {t("settings.wechatShow")}
+      </Button>
+      {open && (
+        // Keys pressed in the QR code's dialog stay there: Esc closes it alone, and Tab does not
+        // land in the settings under it.
+        <div className="contents" onKeyDown={(event) => event.stopPropagation()}>
+          <WechatQrDialog onClose={() => setOpen(false)} />
+        </div>
+      )}
+    </Row>
+  );
+}
+
+/** 关于 › 支持 winer: the Star's lasting place, as plain as 发布页. Pressed and opened, it thanks
+ *  the user from then on and no prompt asks again. */
+function SupportRow() {
+  const t = useT();
+  const store = useStore();
+  const opened = useOnboarding()?.starOpened ?? false;
+  return (
+    <Row
+      label={t("settings.support")}
+      help={opened ? t("settings.supportThanks") : t("settings.supportHint")}
+    >
+      <Button size="sm" variant="ghost" onClick={() => void openRepo(store, t)}>
+        <GitHubMark size={13} />
+        {t("settings.supportStar")}
+        <ArrowUpRight size={13} strokeWidth={2} aria-hidden />
+      </Button>
+    </Row>
+  );
+}
+
+function AboutSection({
+  onOpenUpdate,
+  onOpenWhatsNew,
+}: {
+  onOpenUpdate: () => void;
+  onOpenWhatsNew: () => void;
+}) {
   const t = useT();
   const store = useStore();
   const save = useSave();
   const general = useSettings().general;
   const info = useAsync(() => store.backend.call("get_app_info"), []);
+  const relaunch = useRelaunch();
   const update = useUpdateStatus();
   const busy = update.state === "checking" || update.state === "installing";
   const hasUpdate =
@@ -550,10 +610,13 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
 
   return (
     <div>
-      <Row label={t("settings.version")}>
+      <Row setting="action.whatsNew" label={t("settings.version")}>
         <span className="mono text-[13px] text-fg">{info.data?.version ?? "—"}</span>
+        <Button size="sm" variant="ghost" icon={Sparkles} onClick={onOpenWhatsNew}>
+          {t("settings.whatsNew")}
+        </Button>
       </Row>
-      <Row label={t("settings.elevated")}>
+      <Row setting="action.relaunch" label={t("settings.elevated")}>
         <span className="flex items-center gap-2 text-[12.5px] text-fg">
           <Lamp tone={info.data?.elevated ? "ok" : "idle"} size={6} />
           {info.data
@@ -562,8 +625,15 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
               : t("settings.elevatedNo")
             : "—"}
         </span>
+        {/* Asked for here too, so the search has one place for it; the system asks first. */}
+        {info.data?.elevated === false && (
+          <Button size="sm" variant="ghost" icon={ShieldAlert} onClick={relaunch}>
+            {t("connection.relaunch")}
+          </Button>
+        )}
       </Row>
       <Row
+        setting="action.openLogs"
         label={t("settings.logs")}
         help={<span className="mono break-all">{info.data?.logDir}</span>}
       >
@@ -572,7 +642,8 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
         </Button>
       </Row>
       <StorageRows />
-      <Row label={t("settings.update")} help={updateLine(update, t)}>
+      <TelemetryRows />
+      <Row setting="action.checkUpdate" label={t("settings.update")} help={updateLine(update, t)}>
         {hasUpdate ? (
           <Button size="sm" variant="accent" onClick={onOpenUpdate}>
             {update.state === "ready" ? t("update.restart") : t("update.view")}
@@ -595,7 +666,11 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
           {t("settings.releases")}
         </Button>
       </Row>
-      <Row label={t("settings.autoUpdate")} help={t("settings.autoUpdateHint")}>
+      <Row
+        setting="about.autoUpdate"
+        label={t("settings.autoUpdate")}
+        help={t("settings.autoUpdateHint")}
+      >
         <Toggle
           checked={general.autoUpdate}
           onChange={(autoUpdate) =>
@@ -605,6 +680,8 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
         />
       </Row>
       <CommunityRow />
+      <WechatRow />
+      <SupportRow />
       <DiagnosticsRow version={info.data?.version ?? ""} />
       <Row label={t("settings.notices")} help={t("settings.noticesHint")}>
         <details className="w-full">
@@ -621,16 +698,54 @@ function AboutSection({ onOpenUpdate }: { onOpenUpdate: () => void }) {
   );
 }
 
+/** 其他页面的设置: most settings live on the pages; each with its count, a click going there. */
+function ElsewhereList({ onPage }: { onPage: (page: Page) => void }) {
+  const t = useT();
+  const counts = countsByPage();
+  const pages = NAV_GROUPS.flatMap((group) => group.items).filter(
+    (item) => (counts.get(item.page) ?? 0) > 0,
+  );
+  return (
+    <nav
+      aria-label={t("search.elsewhere")}
+      className="mt-auto shrink-0 border-t border-border pt-2.5"
+    >
+      <p className="mb-1 px-0.5 text-[11px] text-fg-subtle">{t("search.elsewhere")}</p>
+      {pages.map(({ page, label, icon: Icon }) => (
+        <button
+          key={page}
+          type="button"
+          onClick={() => onPage(page)}
+          className="flex h-[26px] w-full items-center gap-2 rounded-6 px-1.5 text-[12px] text-fg-muted transition-colors duration-150 hover:text-fg hover-wash"
+        >
+          <Icon size={13} strokeWidth={2} aria-hidden className="text-fg-subtle" />
+          {t(label)}
+          <span className="mono ml-auto text-[11px] text-fg-subtle">{counts.get(page)}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function SettingsDialog({
   section,
   onSection,
   onClose,
   onOpenUpdate,
+  onOpenWhatsNew = () => undefined,
+  onSearch,
+  onPage,
 }: {
   section: SettingsSection | null;
   onSection: (section: SettingsSection) => void;
   onClose: () => void;
   onOpenUpdate: () => void;
+  /** 关于 › 版本 › 新功能介绍: the shell closes the settings and opens the introduction. */
+  onOpenWhatsNew?: () => void;
+  /** The rail's search: the shell's Ctrl K, over this dialog. */
+  onSearch?: () => void;
+  /** The rail's 其他页面的设置: the shell closes the settings and opens the page. */
+  onPage?: (page: Page) => void;
 }) {
   const t = useT();
   const tabs = useRef<HTMLDivElement>(null);
@@ -651,7 +766,7 @@ export function SettingsDialog({
     appearance: <AppearanceSection />,
     general: <GeneralSection />,
     rating: <RatingSection />,
-    about: <AboutSection onOpenUpdate={onOpenUpdate} />,
+    about: <AboutSection onOpenUpdate={onOpenUpdate} onOpenWhatsNew={onOpenWhatsNew} />,
   };
 
   return (
@@ -664,41 +779,59 @@ export function SettingsDialog({
       dismissOnScrim
     >
       <div className="grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)]">
-        <div
-          ref={tabs}
-          role="tablist"
-          aria-orientation="vertical"
-          aria-label={t("settings.title")}
-          onKeyDown={onKeyDown}
-          className="flex flex-col gap-0.5 border-r border-border p-3"
-        >
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
+        <div className="flex min-h-0 flex-col overflow-y-auto border-r border-border p-3">
+          {onSearch && (
             <button
-              key={id}
-              id={`settings-tab-${id}`}
               type="button"
-              role="tab"
-              aria-selected={id === current}
-              aria-controls={`settings-panel-${id}`}
-              tabIndex={id === current ? 0 : -1}
-              data-autofocus={id === current || undefined}
-              onClick={() => onSection(id)}
-              className={cx(
-                "flex h-9 items-center gap-2.5 rounded-6 px-2.5 text-[13px] transition-colors duration-150",
-                id === current
-                  ? "bg-nav-active font-medium text-fg"
-                  : "text-fg-muted hover:text-fg hover-wash",
-              )}
+              onClick={onSearch}
+              aria-keyshortcuts="Control+K"
+              className="mb-2 flex h-8 shrink-0 items-center gap-1.5 rounded-6 bg-inset pr-1.5 pl-2.5 text-[12px] text-fg-subtle transition-colors duration-150 hairline hover:border-border-strong hover:text-fg"
             >
-              <Icon
-                size={15}
-                strokeWidth={2}
-                aria-hidden
-                className={id === current ? "text-accent-text" : "text-fg-subtle"}
-              />
-              {t(label)}
+              <Search size={13} strokeWidth={2} aria-hidden />
+              {t("search.open")}
+              <span className="ml-auto inline-flex items-center gap-1" aria-hidden>
+                <Kbd>Ctrl</Kbd>
+                <Kbd>K</Kbd>
+              </span>
             </button>
-          ))}
+          )}
+          <div
+            ref={tabs}
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label={t("settings.title")}
+            onKeyDown={onKeyDown}
+            className="flex flex-col gap-0.5"
+          >
+            {SECTIONS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                id={`settings-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={id === current}
+                aria-controls={`settings-panel-${id}`}
+                tabIndex={id === current ? 0 : -1}
+                data-autofocus={id === current || undefined}
+                onClick={() => onSection(id)}
+                className={cx(
+                  "flex h-9 items-center gap-2.5 rounded-6 px-2.5 text-[13px] transition-colors duration-150",
+                  id === current
+                    ? "bg-nav-active font-medium text-fg"
+                    : "text-fg-muted hover:text-fg hover-wash",
+                )}
+              >
+                <Icon
+                  size={15}
+                  strokeWidth={2}
+                  aria-hidden
+                  className={id === current ? "text-accent-text" : "text-fg-subtle"}
+                />
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          {onPage && <ElsewhereList onPage={onPage} />}
         </div>
         {SECTIONS.map(({ id }) => (
           <section

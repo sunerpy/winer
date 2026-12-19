@@ -32,7 +32,7 @@ home:
       dark: /screens/live-dark.webp
       width: 1440
       height: 900
-      alt: 选人阶段的对局分析：每位队友一行，左边是档位、称号、段位、胜率和 KDA，右边是最近的每一局。
+      alt: 游戏中的对局分析：两队并排，按上单、打野、中单、下路、辅助排列，同一行就是对位；每人一张卡，写着档位、称号、段位、胜率、KDA 和所选英雄的熟练度，下面是最近的每一局。
 
   index:
     title: winer 能做什么
@@ -41,7 +41,7 @@ home:
       - name: 对局
         items:
           - title: 对局分析
-            body: 选人和游戏中逐行列出双方玩家的段位、近期胜率、KDA 和最近每一局，标出红蓝方和开黑的队友。
+            body: 选人和游戏中列出双方玩家的段位（峡谷对局里带排位场次）、近期胜率（只算当前模式）、所选英雄的近期场次和熟练度、KDA 和最近每一局，标出红蓝方和开黑的队友；能看到敌方时两队并排，按分路对位，拖动把手调整顺序。
             status: available
             link: /guide/live
           - title: 评级与毒舌称号
@@ -61,7 +61,7 @@ home:
             status: experimental
             link: /guide/live#选人快捷语
           - title: 大乱斗备选席
-            body: 点一下立刻换成备选席上的英雄，不等冷却；设好心愿英雄后自动换。
+            body: 点一下换成备选席上的英雄，冷却一过就换上；设好心愿英雄后自动换。
             status: available
             link: /guide/live#大乱斗的备选席
           - title: 配装推荐
@@ -90,6 +90,10 @@ home:
             body: 个人、全场、近期战绩三种卡片，多选最多 10 场再做一张；复制图片、保存图片或复制文字，微信、QQ 开着时复制后一键切过去。
             status: available
             link: /guide/history#分享战绩
+          - title: 玩家标记
+            body: 给玩家标「大神」「带不动」等五种标记并写一句备注，只存在本机；他再进你的对局时提醒一次，客户端选人页里给标记过的队友那一行加色条。
+            status: available
+            link: /guide/settings#玩家标记
       - name: 自动化
         items:
           - title: 自动接受对局
@@ -105,7 +109,7 @@ home:
             status: available
             link: /guide/automation#对局结束
           - title: 符文与召唤师技能
-            body: 锁定英雄后换上推荐的符文和召唤师技能，保存过「我的方案」时用你的方案；选人时客户端右下角有面板，可以一键切换。
+            body: 把改好的符文和召唤师技能存成「我的方案」，锁定英雄后自动换上，没有方案时也可以换上推荐；选人时客户端右下角有面板，可以一键切换。
             status: available
             link: /guide/automation#符文与召唤师技能
           - title: 装备方案
@@ -160,7 +164,7 @@ home:
 
   privacy:
     title: 数据去向
-    intro: winer 没有账号，不收集使用数据，也没有自己的服务器。下面是它会连接的全部地址。
+    intro: winer 没有账号，也不需要登录。它会向作者的统计服务器发送不含游戏账号和对局的使用统计；下面是它会连接的全部地址。
     sendsLabel: 发送
     modes:
       - name: 本机的客户端
@@ -178,6 +182,9 @@ home:
       - name: jsDelivr 与 GitHub
         sends: 普通的网页请求
         detail: 只在你点了下载时，下载快捷喊话用的在线语录。
+      - name: winer 的统计服务器
+        sends: 随机安装 ID、winer 和 Windows 的版本号、界面语言、是否连着客户端
+        detail: 统计有多少台电脑在用、各版本还有多少人在用；不存 IP，记录在 180 天没出现后删除，不能关闭。
 ---
 
 <HomeIndex />
@@ -208,7 +215,7 @@ home:
 复制图片、保存图片或复制文字；微信或 QQ 开着时，点一下复制并切过去，在聊天窗口按 `Ctrl` + `V` 发送。图上从不出现
 `#编号`、对局 ID 和备注，名字也可以不印。
 
-[分享战绩](/guide/history#分享战绩) · [工具与设置](/guide/settings#通用)
+[分享战绩](/guide/history#分享战绩)
 
 </SplitBlock>
 

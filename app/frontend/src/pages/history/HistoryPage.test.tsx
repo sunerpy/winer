@@ -1,7 +1,7 @@
 // The History page on its own, in the shell's place: the route's game and the way back, reading a
 // busy server, a client's copy of the games, the list's keyboard, one column, and how the share
 // dialog is opened (the dialog itself is the share work's, tested there).
-import type { MatchPage, MatchSummary } from "@winer/shared";
+import type { MatchPage, MatchSummary, Update } from "@winer/shared";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useMemo, useState } from "react";
@@ -65,6 +65,8 @@ function Shell({
         setRoute(next);
       },
       openSettings: () => undefined,
+      reveal: () => undefined,
+      openSearch: () => undefined,
     }),
     [route, routes],
   );
@@ -129,19 +131,30 @@ const begins = (call: { mock: { calls: unknown[][] } }) =>
     .filter(([name]) => name === "get_match_history")
     .map(([, args]) => (args as { begin: number }).begin);
 
-/** A page body `width` px wide: below 932px the page is one column. */
-function contentWidth(width: number) {
+/** A page body `width` px wide: below 932px the page is one column. Returns a way to make the body
+ *  another width, as a window being resized does. */
+function contentWidth(width: number): (next: number) => void {
+  const observed: { target: Element; observer: ResizeObserver; report: ResizeObserverCallback }[] =
+    [];
+  const report = (entry: (typeof observed)[number], at: number) =>
+    entry.report(
+      [
+        {
+          target: entry.target,
+          contentRect: { width: at, height: 600 },
+        } as unknown as ResizeObserverEntry,
+      ],
+      entry.observer,
+    );
   class Observer {
     readonly #report: ResizeObserverCallback;
     constructor(report: ResizeObserverCallback) {
       this.#report = report;
     }
     observe(target: Element) {
-      const entry = {
-        target,
-        contentRect: { width, height: 600 },
-      } as unknown as ResizeObserverEntry;
-      this.#report([entry], this as unknown as ResizeObserver);
+      const entry = { target, observer: this as unknown as ResizeObserver, report: this.#report };
+      observed.push(entry);
+      report(entry, width);
     }
     unobserve() {}
     disconnect() {}
@@ -150,6 +163,9 @@ function contentWidth(width: number) {
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
+  return (next) => {
+    for (const entry of observed) report(entry, next);
+  };
 }
 
 const list = () => screen.getByRole("listbox", { name: zhCN["history.list"] });
@@ -540,11 +556,87 @@ describe("the History page", () => {
     expect(begins(call).at(-1)).toBe(0);
     await waitFor(() => expect(count("get_player_summary")).toBe(summaries + 1));
 
-    // A game since: it comes in on top, marked, as after a game ends.
+    // A game since: it comes in on top, marked, as after a game ends. A game is chosen first, so
+    // the new one is not selected (and so looked at) when it comes.
+    await user.click(options()[2]!);
     ended = true;
     await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
     expect(await screen.findByText("有 1 场新对局")).toBeInTheDocument();
     expect(options()[0]).toHaveAccessibleName(/^新对局，/);
+  });
+
+  it("takes the rows 刷新战绩 reads again though no game came in", async () => {
+    // Read before the client's champion list came, the newest game was scored with its champions'
+    // roles unknown; the core scores it with them now.
+    const demo = demoBackend();
+    let early = true;
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        const [newest, ...rest] = page.games;
+        if (!early || args.begin > 0 || !newest) return page;
+        return { ...page, games: [{ ...newest, line: { ...newest.line, score: 1.5 } }, ...rest] };
+      },
+    });
+    const now = await demo.call("get_match_history", { puuid: "demo-me", begin: 0, count: 50 });
+    const score = now.games[0]?.line.score?.toFixed(1);
+    const { user } = await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    expect(options()[0]).toHaveAccessibleName(/评分 1\.5/);
+
+    early = false;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    expect(await screen.findByText(zhCN["history.upToDate"])).toBeInTheDocument();
+    await waitFor(() => expect(options()[0]).toHaveAccessibleName(new RegExp(`评分 ${score}`)));
+  });
+
+  it("shows the player's ability card from 能力 in place of the list, and reads it again from 刷新战绩", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const page = await renderPage({ page: "history" }, backend);
+    const { user } = page;
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    // Each row names the role its game was played in.
+    expect(options()[0]).toHaveAccessibleName(/，(坦克|辅助|法师|刺客|射手|战士)，\d+\/\d+\/\d+，/);
+    const views = screen.getByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.ability"] }));
+    expect(
+      await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 法师：/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: zhCN["history.list"] })).toBeNull();
+    // None of the list's filters narrows the card: it reads its own games by mode.
+    expect(screen.queryByRole("group", { name: zhCN["history.filter.result"] })).toBeNull();
+    const asked = () => call.mock.calls.filter(([name]) => name === "get_ability");
+    expect(asked().at(-1)?.[1]).toEqual({ puuid: "demo-me", mode: null, role: null });
+    const before = asked().length;
+    await user.click(screen.getByRole("button", { name: zhCN["history.refresh"] }));
+    await waitFor(() => expect(asked().length).toBe(before + 1));
+    expect(asked().at(-1)?.[1]).toEqual({ puuid: "demo-me", mode: "hextech", role: null });
+    // A game over reads it again too.
+    const store = page.store;
+    act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
+    await waitFor(() => expect(asked().length).toBe(before + 2));
+    // Back to the games, the list as it was.
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.games"] }));
+    expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+  });
+
+  it("keeps the toolbar on 能力 when a game opened wide is left in one column", async () => {
+    const resize = contentWidth(1232);
+    const games = await myGames();
+    const { user } = await renderPage({ page: "history", gameId: games[2]!.gameId });
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    const views = () => screen.queryByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(views()!).getByRole("radio", { name: zhCN["history.ability"] }));
+    await screen.findByRole("img", { name: /^能力图/ });
+    act(() => resize(728));
+    expect(views(), "the views can still be switched").not.toBeNull();
+    // Back to the games in one column: the game opened has its own way back.
+    await user.click(within(views()!).getByRole("radio", { name: zhCN["history.games"] }));
+    expect(
+      await screen.findByRole("button", { name: zhCN["history.backToList"] }),
+    ).toBeInTheDocument();
+    expect(views()).toBeNull();
   });
 
   it("still reads the newest games for a 刷新战绩 pressed while an earlier re-read was on its way", async () => {
@@ -570,6 +662,9 @@ describe("the History page", () => {
     const call = vi.spyOn(backend, "call");
     const { user, store } = await renderPage({ page: "history" }, backend);
     await screen.findByText("第 1–10 场 · 共 60 场");
+    // A game chosen, so the new one is not selected (and so looked at) when it comes: its notice
+    // stays.
+    await user.click(options()[2]!);
     // A game ends: its re-read of the newest page is held on its way…
     hold = true;
     act(() => store.live.set({ ...store.live.get(), phase: "EndOfGame" }));
@@ -1480,5 +1575,166 @@ describe("the History page", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: zhCN["history.pick.actions"] })).toBeNull();
     expect(pickMode()).toHaveFocus();
+  });
+});
+
+describe("the history cache (战绩缓存)", () => {
+  it("with no client shows the account's own games kept, as of their last confirmation", async () => {
+    const backend = demoBackend({ offline: true });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.notice.offlineStored"])).toBeInTheDocument();
+    expect(options().length).toBeGreaterThan(0);
+    // The strip: 离线 · 截至 and the time, the rule as its tooltip; refreshing needs the client.
+    const badge = await screen.findByText(zhCN["history.asOfOffline"]);
+    expect(badge).toHaveTextContent(/^离线 · 截至 \d+-\d{2} \d{2}:\d{2}$/);
+    expect(badge.closest("[title]")?.getAttribute("title")).toMatch(/^最后一次和战绩服务器核对是/);
+    expect(screen.getByRole("button", { name: zhCN["history.refreshOffline"] })).toBeDisabled();
+    // Every game kept is there to read, past the first page too.
+    await waitFor(() => expect(begins(call)).toEqual([0, 50]));
+    // A scoreboard comes from the cache.
+    await user.click(options()[1] as HTMLElement);
+    await waitFor(() =>
+      expect(call.mock.calls.some(([name]) => name === "get_match_detail")).toBe(true),
+    );
+    // The ability card reads the server a mode at a time: it waits for the client.
+    const views = screen.getByRole("radiogroup", { name: zhCN["history.view"] });
+    await user.click(within(views).getByRole("radio", { name: zhCN["history.ability"] }));
+    expect(await screen.findByText(zhCN["ability.offline"])).toBeInTheDocument();
+    expect(call.mock.calls.some(([name]) => name === "get_ability")).toBe(false);
+  });
+
+  it("with no client lists the players kept in the search and opens one, saying where it ends", async () => {
+    const backend = demoBackend({ offline: true });
+    const { user, routes } = await renderPage({ page: "history" }, backend);
+    await screen.findByText(zhCN["history.notice.offlineStored"]);
+    await user.click(screen.getByRole("button", { name: zhCN["history.searchOpen"] }));
+    const popover = await screen.findByRole("dialog", { name: zhCN["history.searchOpen"] });
+    expect(within(popover).getByText(zhCN["history.offlineStore"])).toBeInTheDocument();
+    expect(within(popover).getByText(zhCN["history.storedPlayers"])).toBeInTheDocument();
+    expect(within(popover).getByText(zhCN["history.stored.me"])).toBeInTheDocument();
+    const met = within(popover).getByRole("button", {
+      name: /野区观光客.*对局中遇到 ·.*30 场.*最近/,
+    });
+    await user.click(met);
+    expect(routes.at(-1)).toMatchObject({ page: "history", puuid: "demo-3" });
+    expect(await screen.findByText("本机只存了最近 30 场")).toBeInTheDocument();
+    // A Riot ID the cache keeps opens too; one it does not says so.
+    await user.click(screen.getByRole("button", { name: zhCN["history.searchOpen"] }));
+    const again = await screen.findByRole("dialog", { name: zhCN["history.searchOpen"] });
+    await user.type(
+      within(again).getByRole("textbox", { name: zhCN["history.search"] }),
+      "没存过#1",
+    );
+    await user.click(within(again).getByRole("button", { name: zhCN["history.find"] }));
+    expect(await screen.findByText(zhCN["history.offlineMissingStored"])).toBeInTheDocument();
+  });
+
+  it("draws a kept player at once, then says when the newest games could not be confirmed", async () => {
+    const demo = demoBackend({ kept: true });
+    const checkedAt = Date.now() - 3 * 3_600_000;
+    let confirmed = false;
+    const backend: Backend = {
+      ...demo,
+      call: ((command: CommandName, ...args: unknown[]) => {
+        const asked = args[0] as { begin?: number } | undefined;
+        if (command === "get_match_history" && asked?.begin === 0 && !confirmed)
+          // The server too busy for the newest ten: the core answers with what it keeps.
+          return demo.call("get_stored_history", { puuid: "demo-me" }).then((page) => ({
+            ...page,
+            checkedAt,
+            unconfirmed: true,
+          }));
+        return (demo.call as (command: CommandName, ...args: unknown[]) => Promise<unknown>)(
+          command,
+          ...args,
+        );
+      }) as Backend["call"],
+    };
+    const call = vi.spyOn(backend, "call");
+    const { user } = await renderPage({ page: "history" }, backend);
+    // The cache's page first, at once, then the newest games asked for.
+    expect(await screen.findByText(zhCN["history.notice.staleTop"])).toBeInTheDocument();
+    const names = call.mock.calls.map(([name]) => name);
+    expect(names.indexOf("get_stored_history")).toBeLessThan(names.indexOf("get_match_history"));
+    const notice = screen.getByText(zhCN["history.notice.staleTop"]).closest("[title]");
+    expect(notice?.getAttribute("title")).toMatch(/^没有读到最新的对局，下面是本机保存的，截至 /);
+    expect(await screen.findByText(zhCN["history.asOf"])).toHaveTextContent(
+      /^截至 \d+-\d{2} \d{2}:\d{2}$/,
+    );
+    // 重试 asks again; confirmed now, the notice and 截至 go.
+    confirmed = true;
+    await user.click(screen.getByRole("button", { name: zhCN["common.retry"] }));
+    await waitFor(() => expect(screen.queryByText(zhCN["history.notice.staleTop"])).toBeNull());
+    expect(screen.queryByText(zhCN["history.asOf"])).toBeNull();
+  });
+
+  it("reads a player the cache does not keep as before", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    await renderPage({ page: "history" }, backend);
+    await screen.findByText("第 1–10 场 · 共 60 场");
+    expect(call).toHaveBeenCalledWith("get_stored_history", { puuid: "demo-me" });
+    expect(screen.queryByRole("img", { name: zhCN["history.local"] })).toBeNull();
+    expect(screen.queryByText(zhCN["history.asOf"])).toBeNull();
+  });
+});
+
+describe("the history cache when the client comes", () => {
+  it("confirms the list read without a client once it connects", async () => {
+    const demo = demoBackend({ offline: true });
+    let connected = false;
+    const backend: Backend = {
+      ...demo,
+      call: ((command: CommandName, ...args: unknown[]) => {
+        if (connected && command === "get_match_history") {
+          const asked = args[0] as { begin: number };
+          return Promise.resolve({
+            puuid: "demo-me",
+            begin: asked.begin,
+            next: asked.begin,
+            games: [],
+            hasMore: false,
+            source: "server",
+            checkedAt: Date.now(),
+            unconfirmed: false,
+            partial: false,
+          });
+        }
+        return (demo.call as (command: CommandName, ...args: unknown[]) => Promise<unknown>)(
+          command,
+          ...args,
+        );
+      }) as Backend["call"],
+    };
+    const call = vi.spyOn(backend, "call");
+    const { store } = await renderPage({ page: "history" }, backend);
+    expect(await screen.findByText(zhCN["history.notice.offlineStored"])).toBeInTheDocument();
+    await waitFor(() => expect(begins(call)).toEqual([0, 50]));
+    connected = true;
+    const live = store.live.get();
+    act(() => {
+      store.apply({
+        rev: live.rev + 1,
+        patch: { key: "connection", value: { status: "connected", port: 1, platformId: "HN10" } },
+      });
+      store.apply({
+        rev: live.rev + 2,
+        patch: {
+          key: "me",
+          value: {
+            puuid: "demo-me",
+            name: { gameName: "暗夜里的光", tagLine: "10003" },
+            level: 1,
+            iconId: 1,
+            ranked: { solo: null, flex: null },
+          },
+        },
+      } satisfies Update);
+    });
+    await waitFor(() => expect(begins(call)).toEqual([0, 50, 0]));
+    await waitFor(() =>
+      expect(screen.queryByText(zhCN["history.notice.offlineStored"])).toBeNull(),
+    );
   });
 });

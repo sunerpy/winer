@@ -2,7 +2,8 @@
 // form (win rate, KDA, form score) that opens their history when clicked, as a click on the
 // member's avatar does: in the history panel over the client (`history.ts`) or in winer's window.
 // A compact panel lists the same on every screen while the client is in the lobby, the lobby's own
-// too.
+// too. 玩家标记: a member the user marked has the mark before their line, and a stripe in the panel
+// (a custom lobby holds both teams: that is outside the match, so they are drawn alike).
 import {
   formatKda,
   kda,
@@ -18,6 +19,7 @@ import { h } from "./dom";
 import { first, innermost } from "./find";
 import { text } from "./i18n";
 import { LOBBY } from "./selectors";
+import { noteChip } from "./team";
 
 const LINE_CLASS = "winer-lobby";
 /** On a member's card: whose card it is, for a click on the avatar. */
@@ -110,8 +112,13 @@ export function decorateLobby(
       else card.prepend(line);
     }
     const said = lobbyLine(member, language);
+    const mark = member.note?.tag ? member.note : null;
     // Written only when it changed: every write wakes the observer that drives rendering.
-    if (line.textContent !== said) line.textContent = said;
+    const key = `${mark?.tag ?? ""}|${said}`;
+    if (line.dataset.key !== key) {
+      line.dataset.key = key;
+      line.replaceChildren(...(mark ? [noteChip(mark, language)] : []), said);
+    }
     kept.add(line);
   }
   root.querySelectorAll(`.${LINE_CLASS}`).forEach((line) => {
@@ -219,19 +226,27 @@ export function lobbyRows(
     "ol",
     { class: "winer-rows" },
     ...view.members.map((member) => {
+      const tag = member.note?.tag ?? null;
       const button = h(
         "button",
         {
           type: "button",
           class: member.isSelf
             ? "winer-row winer-row--self winer-row--button"
-            : "winer-row winer-row--button",
+            : tag
+              ? `winer-row winer-row--mark winer-row--mark-${tag} winer-row--button`
+              : "winer-row winer-row--button",
           title: text(language, "open"),
         },
         h(
           "span",
           { class: "winer-who" },
-          h("span", { class: "winer-name" }, riotId(member.name) || text(language, "hidden")),
+          h(
+            "span",
+            { class: "winer-name-line" },
+            h("span", { class: "winer-name" }, riotId(member.name) || text(language, "hidden")),
+            member.note && tag ? noteChip(member.note, language) : null,
+          ),
           h("span", { class: "winer-line" }, lobbyLine(member, language)),
         ),
       );

@@ -1,4 +1,4 @@
-import type { MatchDetail, PlayerLine, RecentMatch, Seat } from "@winer/shared";
+import type { MatchDetail, ModeFamily, PlayerLine, RecentMatch, Seat } from "@winer/shared";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,9 @@ import { demoBackend } from "../lib/demo";
 import { AppStore, StoreContext, catalogOf } from "../lib/store";
 import { MatchDetailView, standouts } from "./MatchDetailView";
 import { MatchRow } from "./MatchRow";
+import { type Translate, translate } from "../lib/i18n";
 import { TeamBoard } from "./TeamBoard";
+import { formFamily, formScope } from "./stats";
 
 function line(
   name: string,
@@ -23,6 +25,7 @@ function line(
     championId: 1,
     championLevel: 18,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [0, 0, 0, 0, 0, 0, 0],
     augments: [],
@@ -37,6 +40,8 @@ function line(
     damageTaken: 20_000,
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 0,
     largestMultiKill: 2,
     win: award === "mvp",
@@ -85,6 +90,58 @@ const DETAIL: MatchDetail = {
 };
 
 describe("MatchDetailView", () => {
+  it("marks another player from their line: the mark after the name, the stripe, never the user", async () => {
+    const backend = demoBackend();
+    await backend.call("set_player_note", {
+      puuid: "bo",
+      tag: "ace",
+      text: "中路很稳",
+      name: { gameName: "bo", tagLine: "1" },
+    });
+    const store = new AppStore(backend);
+    store.live.set({
+      ...store.live.get(),
+      me: { puuid: "ann", name: null, level: 1, iconId: 1, ranked: { solo: null, flex: null } },
+    });
+    const user = userEvent.setup();
+    render(
+      <StoreContext value={store}>
+        <MatchDetailView detail={DETAIL} highlight="cy" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    const marked = await within(row("bo")).findByRole("button", { name: "修改对 bo#1 的标记" });
+    expect(marked).toHaveTextContent("大神");
+    expect(row("bo")).toHaveAttribute("data-marked", "ace");
+    expect(within(row("ann")).queryByRole("button", { name: /标记/ }), "the user").toBeNull();
+    // The player whose history this is can be marked too, their line keeping its own highlight.
+    const bookmark = within(row("cy")).getByRole("button", { name: "给 cy#1 打标记" });
+    expect(row("cy")).not.toHaveAttribute("data-marked");
+    await user.click(bookmark);
+    const tags = await screen.findByRole("radiogroup", { name: "标记" });
+    await user.click(within(tags).getByRole("radio", { name: "喷子" }));
+    await user.click(screen.getByRole("button", { name: "保存" }));
+    expect(
+      await within(row("cy")).findByRole("button", { name: "修改对 cy#1 的标记" }),
+    ).toHaveTextContent("喷子");
+    cleanup();
+  });
+
+  it("knows the user with no client by the account the history shows", async () => {
+    const store = new AppStore(demoBackend());
+    store.live.set({ ...store.live.get(), me: null });
+    store.history.adopt("ann");
+    render(
+      <StoreContext value={store}>
+        <MatchDetailView detail={DETAIL} highlight="ann" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    expect(await within(row("bo")).findByRole("button", { name: "给 bo#1 打标记" })).toBeVisible();
+    expect(within(row("ann")).queryByRole("button", { name: /标记/ }), "the user").toBeNull();
+    cleanup();
+  });
+
   it("shows each line's score, the MVP and SVP, and the damage share", () => {
     render(
       <StoreContext value={new AppStore(demoBackend())}>
@@ -100,6 +157,48 @@ describe("MatchDetailView", () => {
     expect(within(row("bo")).queryByText(/MVP|SVP/)).toBeNull();
     expect(screen.getAllByText("60%")).toHaveLength(3);
     expect(screen.queryByText(/小龙|男爵/), "no dragons or barons on this map").toBeNull();
+  });
+
+  it("names each line's role in the game as a chip leading its second row", () => {
+    const roled: MatchDetail = {
+      ...DETAIL,
+      teams: DETAIL.teams.map((team) => ({
+        ...team,
+        players: team.players.map((player) => ({
+          ...player,
+          role: player.puuid === "ann" ? ("tank" as const) : player.puuid === "cy" ? "mage" : null,
+        })),
+      })),
+    };
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchDetailView detail={roled} highlight="bo" />
+      </StoreContext>,
+    );
+    const row = (name: string) => screen.getByTitle(`${name}#1`).closest("li") as HTMLElement;
+    expect(within(row("ann")).getByText("坦克")).toHaveAttribute("title", "本局职责：坦克");
+    expect(within(row("cy")).getByText("法师")).toBeInTheDocument();
+    // A champion the catalog names no role for has no chip.
+    expect(within(row("bo")).queryByTitle(/^本局职责/)).toBeNull();
+    // On a history row too, after the time.
+    cleanup();
+    render(
+      <StoreContext value={new AppStore(demoBackend())}>
+        <MatchRow
+          now={0}
+          game={{
+            gameId: 1,
+            queueId: 2400,
+            gameMode: "KIWI",
+            startedAt: 0,
+            duration: 1433,
+            line: { ...line("ann", 8.6, null, 45_000, 0.31), role: "support" },
+            kind: "matched",
+          }}
+        />
+      </StoreContext>,
+    );
+    expect(screen.getByText("辅助")).toHaveAttribute("title", "本局职责：辅助");
   });
 
   it("picks out the game's best values, and nothing everyone ties on", () => {
@@ -192,11 +291,19 @@ describe("MatchDetailView", () => {
         {
           ...DETAIL.teams[0]!,
           players: [
-            { ...line("ann", 8.6, "mvp", 45_000, 0.31), healing: 50_332, healingOnTeammates: 808 },
+            {
+              ...line("ann", 8.6, "mvp", 45_000, 0.31),
+              healing: 50_332,
+              healingOnTeammates: 808,
+              healsOnTeammates: 808,
+              shieldsOnTeammates: 0,
+            },
             {
               ...line("bo", 6.1, null, 20_000, 0.14),
               healing: 60_536,
-              healingOnTeammates: 39_348,
+              healingOnTeammates: 85_200,
+              healsOnTeammates: 50_100,
+              shieldsOnTeammates: 35_100,
             },
           ],
         },
@@ -219,16 +326,22 @@ describe("MatchDetailView", () => {
     // The most healing is the champion's own healing too, as in the client.
     expect(within(row("cy")).getByTitle("全场治疗最多")).toHaveTextContent("163k");
     expect(within(row("bo")).getByText("61k")).toBeInTheDocument();
+    // More for teammates than the healing above it: the shields, which the client's healing leaves
+    // out. The tooltip says both parts.
     expect(
-      within(row("bo")).getByTitle("为队友治疗和提供护盾 39,348，评分的治疗加分只看这一项"),
-    ).toHaveTextContent("39k");
-    expect(within(row("ann")).getByTitle(/为队友治疗和提供护盾 808，/)).toHaveTextContent("808");
+      within(row("bo")).getByTitle(
+        "为队友治疗 50,100、提供护盾 35,100，共 85,200（上面的治疗量不含护盾）；辅助的单局评分计这一项",
+      ),
+    ).toHaveTextContent("85k");
+    expect(within(row("ann")).getByTitle(/^为队友治疗 808、提供护盾 0，共 808/)).toHaveTextContent(
+      "808",
+    );
     // The header and the score's hint say the same words, but without a number after them.
-    const teammates = /^为队友治疗和提供护盾 \d/;
+    const teammates = /^为队友治疗 \d/;
     expect(within(row("cy")).queryByTitle(teammates), "nothing for teammates, no line").toBeNull();
     expect(screen.getAllByText("治疗")[0]).toHaveAttribute(
       "title",
-      "治疗量，和客户端里看到的一致，含英雄自己的回复。下方小字是为队友治疗和提供护盾的量，只有战绩服务器的数据里有；评分的治疗加分只看这部分，超出全场平均才加，辅助英雄加得更多。",
+      "治疗量，和客户端里看到的一致，含英雄自己的回复，不含护盾。下方小字是为队友治疗和提供护盾的合计，所以可能比治疗量还大，只有战绩服务器的数据里有；单局评分只给辅助计这一项，和这个英雄当辅助时平常的量比，多了加分，少了减分。",
     );
 
     // The client's own copy of a game has the healing but nothing on teammates.
@@ -441,6 +554,7 @@ function augmentStore(): AppStore {
       items: [],
       spells: [],
       perks: [],
+      modeSpells: [],
       queues: [{ id: 2400, name: "海克斯大乱斗", gameMode: "KIWI", ranked: false }],
       augments: [
         { id: 1004, name: "回归基本功", icon: "", rarity: "prismatic" },
@@ -645,6 +759,7 @@ function rated(puuid: string, matches: RecentMatch[], isSelf = false): Seat {
     rating: null,
     stats: {
       state: "ready",
+      asOf: null,
       puuid,
       name: { gameName: puuid, tagLine: "1" },
       level: 30,
@@ -694,6 +809,7 @@ describe("TeamBoard", () => {
         items: [],
         spells: [],
         perks: [],
+        modeSpells: [],
         augments: [],
         queues: [
           { id: 2400, name: "海克斯大乱斗", gameMode: "KIWI", ranked: false },
@@ -763,6 +879,231 @@ describe("TeamBoard", () => {
     expect(screen.getByText("版本答案")).toBeInTheDocument();
     expect(screen.getByText("“对面五个人举报代练的水平”")).toBeInTheDocument();
     expect(screen.getAllByText(/峡谷通天代/), "an unrated seat shows none of it").toHaveLength(1);
+  });
+});
+
+/** `seat` with its recent form read within `family`, as the core reads it in a game of that kind. */
+function readWithin(seat: Seat, family: ModeFamily | null): Seat {
+  if (seat.stats.state !== "ready") return seat;
+  return { ...seat, stats: { ...seat.stats, recent: { ...seat.stats.recent, family } } };
+}
+
+describe("the team board's picks, mastery and ranked records", () => {
+  const store = () => {
+    const store = new AppStore(demoBackend());
+    store.catalog.set(
+      catalogOf({
+        champions: [{ id: 1, name: "黑暗之女", shortName: "安妮", alias: "Annie", icon: "" }],
+        items: [],
+        spells: [],
+        perks: [],
+        modeSpells: [],
+        augments: [],
+        queues: [{ id: 900, name: "无限乱斗 ", gameMode: "URF", ranked: false }],
+      }),
+    );
+    return store;
+  };
+  const games = [played(1, 440, true), played(2, 440, true), played(3, 440, false)];
+
+  it("shows the champion's games and mastery and the queue's record with that queue's rank", () => {
+    const base = readWithin(rated("ann", games), "rift");
+    const ann: Seat = {
+      ...base,
+      stats:
+        base.stats.state === "ready"
+          ? {
+              ...base.stats,
+              ranked: {
+                solo: { tier: "DIAMOND", division: "II", lp: 56, wins: 120, losses: 110 },
+                flex: { tier: "SILVER", division: "I", lp: 10, wins: 30, losses: 20 },
+              },
+            }
+          : base.stats,
+      pick: {
+        championId: 1,
+        games: 2,
+        wins: 2,
+        window: 3,
+        mastery: { level: 24, points: 265_400, lastPlayed: Date.now() - 2 * 86_400_000 },
+      },
+      rankedRecord: {
+        queue: "flex",
+        rank: { tier: "SILVER", division: "I", lp: 10, wins: 30, losses: 20 },
+      },
+    };
+    // Diamond in Solo/Duo, unranked in Flex: a Flex game says unranked.
+    const bo: Seat = {
+      ...ann,
+      puuid: "bo",
+      name: { gameName: "bo", tagLine: "1" },
+      pick: undefined,
+      rankedRecord: { queue: "flex", rank: null },
+    };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[ann, bo]} onPlayer={vi.fn()} queueId={440} />
+      </StoreContext>,
+    );
+    const row = (name: string) =>
+      within(
+        screen.getByRole("button", { name: `查看 ${name}#1 的战绩` }).closest("li") as HTMLElement,
+      );
+    const mine = row("ann");
+    expect(mine.getByText("近 3 场").parentElement).toHaveAttribute(
+      "title",
+      "近 3 场：只算召唤师峡谷（排位、匹配、快速模式），不含自定义、人机和重开局",
+    );
+    expect(mine.getByText("白银 I"), "the Flex game's own rank").toBeInTheDocument();
+    expect(mine.queryByText("10 LP"), "the record takes the LP's place").toBeNull();
+    expect(mine.getByText("50 场").parentElement).toHaveAttribute(
+      "title",
+      "灵活组排的胜负场次，来自客户端的段位数据，和近期战绩不是一回事。",
+    );
+    const pick = mine.getByText("其中安妮 2 场").parentElement;
+    expect(pick).toHaveAttribute("title", "近期战绩的 3 场里用安妮打了 2 场：2 胜 0 负");
+    expect(pick, "two games say little: their count, without a rate").toHaveTextContent(
+      /^其中安妮 2 场$/,
+    );
+    expect(mine.getByText("熟练度 24级 26.5万")).toHaveAttribute(
+      "title",
+      "24 级，265,400 点，2 天前用过",
+    );
+    const theirs = row("bo");
+    expect(
+      theirs.getByText("未定级"),
+      "unranked in Flex, whatever the Solo/Duo rank",
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/钻石/)).toBeNull();
+    expect(theirs.queryByText(/场 \d+%|^\d+ 场$/), "no Flex games, no record").toBeNull();
+  });
+
+  it("puts WeGame's record of the champion before its recent games, and why there is none", () => {
+    const base = readWithin(rated("ann", games), "rift");
+    const pick = { championId: 1, games: 2, wins: 2, window: 3, mastery: null };
+    const seats: Seat[] = [
+      {
+        ...base,
+        pick,
+        career: {
+          state: "found",
+          total: 3000,
+          wins: 1350,
+          seasonTotal: null,
+          seasonWins: null,
+        },
+      },
+      {
+        ...base,
+        puuid: "bo",
+        name: { gameName: "bo", tagLine: "1" },
+        pick,
+        career: { state: "hidden" },
+      },
+      {
+        ...base,
+        puuid: "cy",
+        name: { gameName: "cy", tagLine: "1" },
+        pick,
+        career: { state: "found", total: 3, wins: 3, seasonTotal: 9, seasonWins: 4 },
+      },
+      { ...base, puuid: "di", name: { gameName: "di", tagLine: "1" }, pick },
+      {
+        ...base,
+        puuid: "ed",
+        name: { gameName: "ed", tagLine: "1" },
+        pick,
+        career: { state: "expired" },
+      },
+    ];
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={seats} onPlayer={vi.fn()} queueId={420} />
+      </StoreContext>,
+    );
+    const row = (name: string) =>
+      within(
+        screen.getByRole("button", { name: `查看 ${name}#1 的战绩` }).closest("li") as HTMLElement,
+      );
+    const career = row("ann").getByText("WeGame 生涯 3000 场").parentElement as HTMLElement;
+    expect(career).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：3000 场 1350 胜");
+    expect(within(career).getByText("45%")).toBeInTheDocument();
+    expect(
+      career.compareDocumentPosition(row("ann").getByText("其中安妮 2 场")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      "before the champion's recent games",
+    ).toBeTruthy();
+    expect(row("bo").getByText("WeGame 生涯 —")).toHaveAttribute(
+      "title",
+      "WeGame 生涯：对方隐藏了战绩",
+    );
+    const few = row("cy").getByText("WeGame 生涯 3 场").parentElement as HTMLElement;
+    expect(few, "three games say little: their count alone").toHaveTextContent(
+      /^WeGame 生涯 3 场$/,
+    );
+    expect(few).toHaveAttribute("title", "WeGame 生涯（不含大乱斗）：3 场 3 胜 · 本赛季 9 场 4 胜");
+    expect(row("di").queryByText(/WeGame/), "the source off: nothing").toBeNull();
+    expect(row("ed").getByText("WeGame 生涯 —")).toHaveAttribute(
+      "title",
+      "WeGame 生涯：登录已失效，在本页下方重新登录",
+    );
+  });
+
+  it("colours the champion's win rate from five games on", () => {
+    const ann: Seat = {
+      ...readWithin(rated("ann", games), "rift"),
+      pick: { championId: 1, games: 6, wins: 5, window: 20, mastery: null },
+    };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[ann]} onPlayer={vi.fn()} queueId={420} />
+      </StoreContext>,
+    );
+    expect(screen.getByText("83%")).toHaveClass("text-win");
+  });
+
+  it("names a rotating mode by its queue and says when the champion was not played", () => {
+    const bo: Seat = {
+      ...readWithin(rated("bo", games), "other"),
+      pick: {
+        championId: 1,
+        games: 0,
+        wins: 0,
+        window: 3,
+        mastery: { level: 0, points: 0, lastPlayed: 0 },
+      },
+    };
+    const cy: Seat = { ...readWithin(rated("cy", games), null), pick: undefined };
+    render(
+      <StoreContext value={store()}>
+        <TeamBoard seats={[bo, cy]} onPlayer={vi.fn()} queueId={900} />
+      </StoreContext>,
+    );
+    expect(
+      screen.getAllByText("近 3 场").map((label) => label.parentElement?.getAttribute("title")),
+      "a form over every kind of game keeps its old words",
+    ).toEqual([
+      "近 3 场：只算无限乱斗，不含自定义、人机和重开局",
+      "近 3 场：所有模式，不含自定义、人机和重开局",
+    ]);
+    expect(screen.getByText("其中安妮 0 场")).toHaveAttribute(
+      "title",
+      "近期战绩的 3 场里没用过安妮",
+    );
+    expect(screen.getByText("熟练度 0")).toHaveAttribute("title", "这个号还没用安妮得过熟练度");
+    expect(screen.getAllByText(/熟练度/), "no pick, no line").toHaveLength(1);
+  });
+
+  it("says once on the board what every form on it counts", () => {
+    const t = (key: Parameters<Translate>[0], params?: Record<string, string | number>) =>
+      translate("zh-CN", key, params);
+    expect(formFamily([{ state: "loading" }, readWithin(rated("ann", games), "aram").stats])).toBe(
+      "aram",
+    );
+    expect(formScope("aram", t)).toBe("近期战绩只算大乱斗：极地大乱斗和海克斯大乱斗合算");
+    expect(formScope("other", t, "无限乱斗")).toBe("近期战绩只算无限乱斗");
+    expect(formScope("other", t)).toBe("近期战绩只算这个模式");
+    expect(formScope(null, t), "every kind of game: nothing to say").toBeNull();
   });
 });
 

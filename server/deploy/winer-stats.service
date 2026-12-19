@@ -1,0 +1,51 @@
+# systemd unit for winer-stats (server/README.md). Install as
+# /etc/systemd/system/winer-stats.service. Written for systemd 239 (Alibaba Cloud Linux 3, RHEL 8)
+# with cgroup v1, the owner's ECS: no LoadCredential= (systemd 247) and no DynamicUser= file
+# hand-over. The service runs as the system user winer-stats; its secrets live in /etc/winer-stats/
+# as root:winer-stats 0640 (the directory 0750), readable by root and this service alone, and never
+# pass through its environment or command line. config.toml beside them holds no secret.
+# `systemd-analyze verify` must report no unknown setting for this file.
+[Unit]
+Description=winer usage statistics (winer-stats)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/winer-stats serve --config /etc/winer-stats/config.toml
+User=winer-stats
+Group=winer-stats
+# /var/lib/winer-stats: the database and its backups, created for winer-stats, 0700.
+StateDirectory=winer-stats
+StateDirectoryMode=0700
+UMask=0077
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+# MemoryLimit= is the cap cgroup v1 applies; MemoryMax= is the same cap on cgroup v2.
+MemoryLimit=256M
+MemoryMax=256M
+# The process holds client addresses in memory for the limits: a crash writes no core dump. (The
+# host has no swap; MemorySwapMax= would apply on cgroup v2 only.)
+LimitCORE=0
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

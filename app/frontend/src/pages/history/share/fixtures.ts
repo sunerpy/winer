@@ -70,6 +70,7 @@ const GAME_DATA: GameData = {
     { id: 450, name: "极地大乱斗", gameMode: "ARAM", ranked: false },
     { id: 1700, name: "斗魂竞技场", gameMode: "CHERRY", ranked: false },
   ],
+  modeSpells: [],
 };
 
 export const catalog = catalogOf(GAME_DATA);
@@ -88,6 +89,7 @@ export function player(
     championId,
     championLevel: 15,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [3089, 0, 0, 0, 0, 0, 3340],
     augments: [],
@@ -102,6 +104,8 @@ export function player(
     damageTaken: 15_000,
     healing: 2_000,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 20,
     largestMultiKill: 1,
     win: false,
@@ -404,6 +408,7 @@ export function clientPicks(scored: readonly number[] = []): MatchSummary[] {
 }
 
 export const SUMMARY: PlayerSummary = {
+  asOf: null,
   puuid: ME,
   name: { gameName: MY_NAME, tagLine: MY_TAG },
   level: 101,

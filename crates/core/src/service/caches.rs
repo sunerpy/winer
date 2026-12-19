@@ -5,6 +5,7 @@
 //! `service/loadout.rs`.
 
 use std::{
+    cmp::Reverse,
     collections::{HashMap, HashSet},
     time::{Duration, Instant},
 };
@@ -12,7 +13,7 @@ use std::{
 use tokio::time::sleep;
 use tracing::debug;
 
-use super::{Client, FAILED_PLAYER_TTL, PLAYER_TTL, PlayerEntry, Service, lock};
+use super::{Client, FAILED_PLAYER_TTL, MasteryEntry, PLAYER_TTL, PlayerEntry, Service, lock};
 use crate::{cache::Limits, live, view::MemoryUse};
 
 /// Between two sweeps.
@@ -78,8 +79,15 @@ impl Service {
             players.retain(|puuid, entry| shown.contains(puuid) || !expired(entry, now));
             before - players.len()
         };
-        let history =
-            lock(&self.inner.history).sweep(now) + lock(&self.inner.regional_history).sweep(now);
+        let masteries = {
+            let mut masteries = lock(&self.inner.masteries);
+            let before = masteries.len();
+            masteries.retain(|puuid, entry| shown.contains(puuid) || !entry.due(now));
+            before - masteries.len()
+        };
+        let history = lock(&self.inner.history).sweep(now)
+            + lock(&self.inner.ability).sweep(now)
+            + lock(&self.inner.regional_history).sweep(now);
         let builds = self.inner.loadout.sweep(now);
         let augments = self
             .inner
@@ -91,7 +99,7 @@ impl Service {
                 before - cache.len()
             });
         MemoryUse {
-            entries: count(assets + players + history + builds + augments),
+            entries: count(assets + players + masteries + history + builds + augments),
             image_bytes: image_bytes as u64,
         }
     }
@@ -109,8 +117,17 @@ impl Service {
             });
             before - players.len()
         };
-        let history =
-            lock(&self.inner.history).clear() + lock(&self.inner.regional_history).clear();
+        let masteries = {
+            let mut masteries = lock(&self.inner.masteries);
+            let before = masteries.len();
+            masteries.retain(|puuid, entry| {
+                shown.contains(puuid) || matches!(entry, MasteryEntry::Loading)
+            });
+            before - masteries.len()
+        };
+        let history = lock(&self.inner.history).clear()
+            + lock(&self.inner.ability).clear()
+            + lock(&self.inner.regional_history).clear();
         let builds = self.inner.loadout.clear();
         let augments = self
             .inner
@@ -118,7 +135,7 @@ impl Service {
             .try_lock()
             .map_or(0, |mut cache| std::mem::take(&mut *cache).len());
         let went = MemoryUse {
-            entries: count(assets + players + history + builds + augments),
+            entries: count(assets + players + masteries + history + builds + augments),
             image_bytes: image_bytes as u64,
         };
         debug!(
@@ -140,9 +157,11 @@ impl Service {
             let assets = lock(&self.inner.assets);
             (assets.len(), assets.bytes())
         };
-        let players = lock(&self.inner.players).len();
-        let history =
-            lock(&self.inner.history).entries() + lock(&self.inner.regional_history).entries();
+        let records = lock(&self.inner.players).len();
+        let players = records + lock(&self.inner.masteries).len();
+        let history = lock(&self.inner.history).entries()
+            + lock(&self.inner.ability).entries()
+            + lock(&self.inner.regional_history).entries();
         let builds = self.inner.loadout.entries();
         let augments = self
             .inner
@@ -169,12 +188,11 @@ pub(super) fn players_shown(client: &Client) -> HashSet<String> {
 /// A record no view needs any longer: fetched before [`PLAYER_TTL`], so champ select would fetch it
 /// again; due since its player finished a game; or a failure past [`FAILED_PLAYER_TTL`].
 fn expired(entry: &PlayerEntry, now: Instant) -> bool {
-    let age = |at: &Instant| now.saturating_duration_since(*at);
     match entry {
         PlayerEntry::Loading { .. } => false,
-        PlayerEntry::Ready(_, Some(at)) => age(at) >= PLAYER_TTL,
+        PlayerEntry::Ready(_, Some(fetched)) => fetched.age(now) >= PLAYER_TTL,
         PlayerEntry::Ready(_, None) => true,
-        PlayerEntry::Failed(_, at) => age(at) >= FAILED_PLAYER_TTL,
+        PlayerEntry::Failed(_, at) => now.saturating_duration_since(*at) >= FAILED_PLAYER_TTL,
     }
 }
 
@@ -193,19 +211,50 @@ pub(super) fn trim_players(
     if excess == 0 {
         return;
     }
-    let mut oldest: Vec<(Instant, String)> = players
+    let mut oldest: Vec<(Reverse<Duration>, String)> = players
         .iter()
         .filter(|(puuid, _)| !shown.contains(*puuid))
-        .filter_map(|(puuid, entry)| match entry {
-            PlayerEntry::Ready(_, Some(at)) | PlayerEntry::Failed(_, at) => {
-                Some((*at, puuid.clone()))
-            }
-            PlayerEntry::Ready(_, None) | PlayerEntry::Loading { .. } => None,
+        .filter_map(|(puuid, entry)| {
+            let age = match entry {
+                PlayerEntry::Ready(_, Some(fetched)) => fetched.age(now),
+                PlayerEntry::Failed(_, at) => now.saturating_duration_since(*at),
+                PlayerEntry::Ready(_, None) | PlayerEntry::Loading { .. } => return None,
+            };
+            Some((Reverse(age), puuid.clone()))
         })
         .collect();
     oldest.sort_unstable();
     for (_, puuid) in oldest.into_iter().take(excess) {
         players.remove(&puuid);
+    }
+}
+
+/// Keeps the players' champion mastery within [`PLAYERS`], as their records are: past it the ones due
+/// again go, then the oldest, never one being read or on screen.
+pub(super) fn trim_masteries(
+    masteries: &mut HashMap<String, MasteryEntry>,
+    shown: &HashSet<String>,
+    now: Instant,
+) {
+    if masteries.len() <= PLAYERS {
+        return;
+    }
+    masteries.retain(|puuid, entry| shown.contains(puuid) || !entry.due(now));
+    let excess = masteries.len().saturating_sub(PLAYERS);
+    if excess == 0 {
+        return;
+    }
+    let mut oldest: Vec<(Instant, String)> = masteries
+        .iter()
+        .filter(|(puuid, _)| !shown.contains(*puuid))
+        .filter_map(|(puuid, entry)| match entry {
+            MasteryEntry::Ready(_, at) | MasteryEntry::Failed(at) => Some((*at, puuid.clone())),
+            MasteryEntry::Loading => None,
+        })
+        .collect();
+    oldest.sort_unstable();
+    for (_, puuid) in oldest.into_iter().take(excess) {
+        masteries.remove(&puuid);
     }
 }
 
@@ -233,7 +282,7 @@ mod tests {
     use crate::{
         history::{OLDER_TTL, Page},
         model::{Game, Summoner},
-        service::{Asset, Live, PlayerRecord},
+        service::{Asset, Fetched, Live, PlayerRecord},
         settings::Language,
         view::HistorySource,
     };
@@ -241,6 +290,7 @@ mod tests {
     fn ready(puuid: &str, at: Option<Instant>) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner {
                     puuid: puuid.into(),
                     ..Summoner::default()
@@ -250,7 +300,7 @@ mod tests {
                 focus: None,
                 complete: true,
             }),
-            at,
+            at.map(Fetched::at),
         )
     }
 
@@ -278,6 +328,36 @@ mod tests {
         assert!(!players.contains_key("p0") && !players.contains_key("p1"));
         assert!(players.contains_key("p2"));
         assert!(players.contains_key("loading") && players.contains_key("shown"));
+    }
+
+    #[test]
+    fn players_mastery_is_read_again_when_due_and_stays_within_the_records_cap() {
+        let start = Instant::now();
+        let at = |seconds: u64| start + Duration::from_secs(seconds);
+        let ready = |seconds: u64| MasteryEntry::Ready(Arc::default(), at(seconds));
+        assert!(
+            !MasteryEntry::Loading.due(at(10_000)),
+            "never while a read is out"
+        );
+        assert!(!ready(0).due(at(599)) && ready(0).due(at(600)));
+        assert!(!MasteryEntry::Failed(start).due(at(29)));
+        assert!(MasteryEntry::Failed(start).due(at(30)));
+
+        let mut masteries = HashMap::new();
+        masteries.insert("loading".to_owned(), MasteryEntry::Loading);
+        masteries.insert("shown".to_owned(), ready(0));
+        masteries.insert("failed".to_owned(), MasteryEntry::Failed(start));
+        for index in 0..PLAYERS as u64 {
+            masteries.insert(format!("p{index}"), ready(index));
+        }
+        let shown = HashSet::from(["shown".to_owned()]);
+        // A minute in: the failure goes first, then the two oldest.
+        trim_masteries(&mut masteries, &shown, at(60));
+        assert_eq!(masteries.len(), PLAYERS);
+        assert!(!masteries.contains_key("failed"));
+        assert!(!masteries.contains_key("p0") && !masteries.contains_key("p1"));
+        assert!(masteries.contains_key("p2"));
+        assert!(masteries.contains_key("loading") && masteries.contains_key("shown"));
     }
 
     /// A connection that never answers, in a game of `me` and `mate` against `foe`.

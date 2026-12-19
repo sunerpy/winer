@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "postgame",
+  "description": "The post-game report's window (postgame.rs): it listens to the event bus, and its title row moves it (start-dragging, as the main window's title bar). winer's own commands need no capability.",
+  "windows": ["postgame"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}

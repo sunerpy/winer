@@ -2,6 +2,9 @@
 // written the way the core keeps them (`normalize_hotkey` in crates/core/src/settings.rs), which
 // is also what the shell registers.
 
+/** The match details shortcut Settings › 通用 offers in one click: the core's `DETAILS_HOTKEY`. */
+export const DETAILS_HOTKEY = "Ctrl+Backquote";
+
 /** Keys a combination can end in besides letters, digits and F1–F24, by `KeyboardEvent.code`:
  *  the core's `HOTKEY_KEYS`, which the shell's shortcut parser reads. */
 const NAMED: Record<string, string> = {

@@ -1,13 +1,15 @@
 import type { PluginSettings, PluginStatus } from "@winer/shared";
-import { Power, PowerOff, RefreshCw, RotateCcw, ShieldAlert } from "lucide-react";
+import { Power, PowerOff, RefreshCw, RotateCcw, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
+import { pluginFeaturesOn, useActiveFeatures } from "../lib/activeFeatures";
 import { errorMessage } from "../lib/backend";
 import { useT } from "../lib/i18n";
 import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Badge, Button, Card, Input, Lamp, Panel, Row, Skeleton, Toggle, toast } from "../ui";
 import { PageBody, useRelaunch } from "./common";
+import { RelatedLine } from "./related";
 
 /** Only an administrator can link the loader into the client: why, and the restart that does it. */
 function ElevationNote() {
@@ -28,24 +30,15 @@ function ElevationNote() {
   );
 }
 
-function StatusPanel({
-  status,
-  loading,
-  onChange,
-  onRefresh,
-}: {
-  status: PluginStatus | undefined;
-  loading: boolean;
-  onChange: (status: PluginStatus) => void;
-  onRefresh: () => void;
-}) {
+type PluginAction = "enable" | "disable" | "reload";
+
+/** The loader's three buttons, shared by the status panel and the features panel's 启用客户端增强:
+ *  one at a time, each saying how it went. */
+function usePluginActions(onChange: (status: PluginStatus) => void) {
   const t = useT();
   const store = useStore();
-  const { auto, penguIfeo } = useSettings().plugin;
-  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
-  const [busy, setBusy] = useState<"enable" | "disable" | "reload" | null>(null);
-
-  const run = async (action: "enable" | "disable" | "reload") => {
+  const [busy, setBusy] = useState<PluginAction | null>(null);
+  const run = async (action: PluginAction) => {
     setBusy(action);
     try {
       if (action === "reload") {
@@ -66,6 +59,25 @@ function StatusPanel({
       setBusy(null);
     }
   };
+  return { busy, run };
+}
+
+function StatusPanel({
+  status,
+  loading,
+  busy,
+  run,
+  onRefresh,
+}: {
+  status: PluginStatus | undefined;
+  loading: boolean;
+  busy: PluginAction | null;
+  run: (action: PluginAction) => Promise<void>;
+  onRefresh: () => void;
+}) {
+  const t = useT();
+  const { auto, penguIfeo } = useSettings().plugin;
+  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
 
   if (!status) {
     return (
@@ -156,7 +168,7 @@ function StatusPanel({
             : t("plugin.disconnected")}
         </span>
       </Row>
-      <div className="flex flex-wrap items-center gap-2 pt-3">
+      <div data-setting="plugin.auto" className="flex flex-wrap items-center gap-2 pt-3">
         {auto ? (
           <>
             <Button
@@ -192,40 +204,83 @@ function StatusPanel({
   );
 }
 
-function FeaturesPanel() {
+/** 客户端内功能: what winer draws in the client. While 客户端增强 is off, the panel says how many of
+ *  its rows switched on do nothing (from the one judgement; the bench's click, set on 自动化 ›
+ *  备选席, says so there), with the button that turns it on. */
+function FeaturesPanel({
+  busy,
+  run,
+}: {
+  busy: PluginAction | null;
+  run: (action: PluginAction) => Promise<void>;
+}) {
   const t = useT();
   const store = useStore();
   const plugin = useSettings().plugin;
+  const features = useActiveFeatures();
   const [dir, setDir] = useState(plugin.loaderDir ?? "");
   const save = (change: (plugin: PluginSettings) => PluginSettings) =>
     void store
       .updateSettings((settings) => ({ ...settings, plugin: change(settings.plugin) }))
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  const off = features.find((feature) => feature.key === "plugin.features");
+  const here = pluginFeaturesOn(plugin, { except: ["benchNoCooldown"] }).length;
 
   return (
     <Panel eyebrow={t("plugin.features")} className="col-span-12">
-      <Row label={t("plugin.teamPanel")} help={t("plugin.teamPanelHint")}>
+      {off?.on && off.block && here > 0 && (
+        <p
+          data-attention="plugin.features"
+          className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-4 text-warning"
+        >
+          <TriangleAlert size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+          <span>{t("attention.pluginOffPanel", { n: here })}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            icon={Power}
+            loading={busy === "enable"}
+            onClick={() => void run("enable")}
+            className="ml-1"
+          >
+            {t("plugin.enable")}
+          </Button>
+        </p>
+      )}
+      <Row
+        label={t("plugin.teamPanel")}
+        help={
+          <>
+            {t("plugin.teamPanelHint")}
+            {/* 玩家标记 draws its marks in the same rows, switched on its own page. */}
+            <RelatedLine lead="marks.related" target="marks.highlight" className="mt-1" />
+          </>
+        }
+        spot="plugin.teamPanel"
+        setting="plugin.teamPanel"
+      >
         <Toggle
           checked={plugin.teamPanel}
           onChange={(teamPanel) => save((value) => ({ ...value, teamPanel }))}
           label={t("plugin.teamPanel")}
         />
       </Row>
-      <Row label={t("plugin.benchNoCooldown")} help={t("plugin.benchNoCooldownHint")}>
-        <Toggle
-          checked={plugin.benchNoCooldown}
-          onChange={(benchNoCooldown) => save((value) => ({ ...value, benchNoCooldown }))}
-          label={t("plugin.benchNoCooldown")}
-        />
-      </Row>
-      <Row label={t("social.pluginFriends")} help={t("social.pluginFriendsHint")}>
+      <Row
+        setting="plugin.friendStatus"
+        label={t("social.pluginFriends")}
+        help={t("social.pluginFriendsHint")}
+      >
         <Toggle
           checked={plugin.friendStatus}
           onChange={(friendStatus) => save((value) => ({ ...value, friendStatus }))}
           label={t("social.pluginFriends")}
         />
       </Row>
-      <Row label={t("social.pluginLobby")} help={t("social.pluginLobbyHint")}>
+      <Row
+        setting="plugin.lobbyPanel"
+        label={t("social.pluginLobby")}
+        help={t("social.pluginLobbyHint")}
+      >
         <Toggle
           checked={plugin.lobbyPanel}
           onChange={(lobbyPanel) => save((value) => ({ ...value, lobbyPanel }))}
@@ -233,21 +288,47 @@ function FeaturesPanel() {
         />
       </Row>
       {/* The history panel in the client. */}
-      <Row label={t("overlay.historyInClient")} help={t("overlay.historyInClientHint")}>
+      <Row
+        setting="plugin.historyInClient"
+        label={t("overlay.historyInClient")}
+        help={t("overlay.historyInClientHint")}
+      >
         <Toggle
           checked={plugin.historyInClient}
           onChange={(historyInClient) => save((value) => ({ ...value, historyInClient }))}
           label={t("overlay.historyInClient")}
         />
       </Row>
-      <Row label={t("overlay.loadoutPanel")} help={t("overlay.loadoutPanelHint")}>
+      <Row
+        setting="plugin.loadoutPanel"
+        label={t("overlay.loadoutPanel")}
+        help={t("overlay.loadoutPanelHint")}
+      >
         <Toggle
           checked={plugin.loadoutPanel}
           onChange={(loadoutPanel) => save((value) => ({ ...value, loadoutPanel }))}
           label={t("overlay.loadoutPanel")}
         />
       </Row>
-      <Row label={t("plugin.hidePromotions")} help={t("plugin.hidePromotionsHint")}>
+      {/* The panel's own: off with it. */}
+      <Row
+        setting="plugin.loadoutPanelOpen"
+        label={t("overlay.loadoutPanelOpen")}
+        help={t("overlay.loadoutPanelOpenHint")}
+        className="pl-6"
+      >
+        <Toggle
+          checked={plugin.loadoutPanelOpen}
+          disabled={!plugin.loadoutPanel}
+          onChange={(loadoutPanelOpen) => save((value) => ({ ...value, loadoutPanelOpen }))}
+          label={t("overlay.loadoutPanelOpen")}
+        />
+      </Row>
+      <Row
+        setting="plugin.hidePromotions"
+        label={t("plugin.hidePromotions")}
+        help={t("plugin.hidePromotionsHint")}
+      >
         <Toggle
           checked={plugin.hidePromotions}
           onChange={(hidePromotions) => save((value) => ({ ...value, hidePromotions }))}
@@ -255,6 +336,7 @@ function FeaturesPanel() {
         />
       </Row>
       <Row
+        setting="plugin.penguIfeo"
         label={
           <span className="inline-flex items-center gap-2">
             {t("plugin.penguIfeo")}
@@ -269,7 +351,12 @@ function FeaturesPanel() {
           label={t("plugin.penguIfeo")}
         />
       </Row>
-      <Row label={t("plugin.dir")} help={t("plugin.dirHint")} htmlFor="loader-dir">
+      <Row
+        setting="plugin.loaderDir"
+        label={t("plugin.dir")}
+        help={t("plugin.dirHint")}
+        htmlFor="loader-dir"
+      >
         <Input
           id="loader-dir"
           value={dir}
@@ -298,18 +385,20 @@ export function PluginPage() {
   );
   const [override, setOverride] = useState<PluginStatus | undefined>();
   const status = override ?? query.data;
+  const { busy, run } = usePluginActions(setOverride);
   return (
     <PageBody className="grid grid-cols-12 gap-3">
       <StatusPanel
         status={status}
         loading={query.loading}
-        onChange={setOverride}
+        busy={busy}
+        run={run}
         onRefresh={() => {
           setOverride(undefined);
           query.reload();
         }}
       />
-      <FeaturesPanel />
+      <FeaturesPanel busy={busy} run={run} />
     </PageBody>
   );
 }

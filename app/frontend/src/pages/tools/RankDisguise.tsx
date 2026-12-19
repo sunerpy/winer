@@ -8,6 +8,7 @@ import { cx } from "../../lib/cx";
 import { useLanguage, useT } from "../../lib/i18n";
 import { useSettings, useStore } from "../../lib/store";
 import { Panel, Row, Segmented, Toggle, onRadioKeys, toast } from "../../ui";
+import { AttentionLine } from "../related";
 import { DIVISIONS, TIERS, hasDivisions } from "./profile";
 
 /** Ten tiers do not fit one track: a radio group of chips that wraps, each with its tier's dot. */
@@ -79,14 +80,23 @@ export function RankDisguisePanel() {
 
   return (
     <Panel eyebrow={t("profile.rank.title")} className="col-span-12 @[900px]:col-span-6">
-      <Row label={t("profile.rank.enable")} help={t("profile.rank.hint")}>
+      <Row
+        setting="tools.rankDisguise"
+        label={t("profile.rank.enable")}
+        help={
+          <>
+            {t("profile.rank.hint")}
+            <AttentionLine id="tools.rankDisguise" />
+          </>
+        }
+      >
         <Toggle
           checked={rule.enabled}
           onChange={(enabled) => save((value) => ({ ...value, enabled }))}
           label={t("profile.rank.enable")}
         />
       </Row>
-      <Row label={t("profile.rank.queue")}>
+      <Row setting="tools.rankDisguise.queue" label={t("profile.rank.queue")}>
         <Segmented<DisguiseQueue>
           size="sm"
           label={t("profile.rank.queue")}
@@ -98,7 +108,7 @@ export function RankDisguisePanel() {
           onChange={(queue) => save((value) => ({ ...value, queue }))}
         />
       </Row>
-      <Row label={t("profile.rank.tier")}>
+      <Row setting="tools.rankDisguise.tier" label={t("profile.rank.tier")}>
         <TierChoice
           label={t("profile.rank.tier")}
           value={rule.tier}
@@ -106,7 +116,7 @@ export function RankDisguisePanel() {
         />
       </Row>
       {hasDivisions(rule.tier) && (
-        <Row label={t("profile.rank.division")}>
+        <Row setting="tools.rankDisguise.division" label={t("profile.rank.division")}>
           <Segmented<Division>
             size="sm"
             label={t("profile.rank.division")}

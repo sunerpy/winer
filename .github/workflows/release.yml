@@ -19,6 +19,10 @@
 #   starts when the updater is enabled but the key secret is missing.
 # - Attestation runs in the no-compile `updater` job over the downloaded bytes,
 #   so no job that executes dependency code holds id-token: write.
+# - Usage statistics (使用统计): with both TELEMETRY_MASTER_KEY and TELEMETRY_ENDPOINT set, the
+#   bundle leg derives this release's key from the master in a step of its own and hands the build
+#   that key and the address (app/src-tauri/build.rs); the master never reaches the build. Neither
+#   set, the release sends nothing and `preflight` warns; one alone fails `preflight`.
 #
 # Out of scope: app stores, other platforms, non-GitHub update servers,
 # certificate procurement, and candidate promotion (deferred until the same-run
@@ -173,6 +177,24 @@ jobs:
             exit 1
           fi
 
+      # Usage statistics: both secrets make a release that sends, neither one that sends nothing
+      # (a warning, so the release can always be cut and removing both is the client's rollback),
+      # one alone stops here, as app/src-tauri/build.rs would. Only compared to the empty string.
+      - name: Check the usage statistics secrets
+        env:
+          MASTER_PRESENT: ${{ secrets.TELEMETRY_MASTER_KEY != '' }}
+          ENDPOINT_PRESENT: ${{ secrets.TELEMETRY_ENDPOINT != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$MASTER_PRESENT" = true ] && [ "$ENDPOINT_PRESENT" = true ]; then
+            echo "This release sends usage statistics."
+          elif [ "$MASTER_PRESENT" != true ] && [ "$ENDPOINT_PRESENT" != true ]; then
+            echo "::warning::TELEMETRY_MASTER_KEY and TELEMETRY_ENDPOINT are not set: this release sends no usage statistics"
+          else
+            echo "::error::set both TELEMETRY_MASTER_KEY and TELEMETRY_ENDPOINT, or neither"
+            exit 1
+          fi
+
       - name: Render the bundle matrix
         id: matrix
         run: |
@@ -207,6 +229,22 @@ jobs:
             echo "::error::checked-out tag commit $head != release commit $RELEASE_SHA"
             exit 1
           fi
+
+      # The per-release statistics key: HMAC-SHA256(master, "winer-telemetry/v1/" + version), with
+      # python3's hmac (the python3.exe symlink in the Windows toolcache), masked, and written to
+      # GITHUB_ENV with the server's address as WINER_TELEMETRY_KEY and WINER_TELEMETRY_ENDPOINT.
+      # The master is in this step's env alone. Neither secret set, nothing is written and the
+      # build sends nothing. After a key rotation (server/README.md) the label becomes k2. It runs
+      # before any toolchain, cache or dependency step, so no installed code (a dependency's
+      # install script, a directory it put on GITHUB_PATH) runs before the master has gone.
+      - name: Derive the per-release statistics key
+        shell: bash
+        env:
+          TELEMETRY_MASTER_KEY: ${{ secrets.TELEMETRY_MASTER_KEY }}
+          TELEMETRY_ENDPOINT: ${{ secrets.TELEMETRY_ENDPOINT }}
+          TELEMETRY_KEY_LABEL: ""
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: python3 .github/scripts/telemetry-key.py derive
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de # master 2026-09-12
@@ -254,7 +292,11 @@ jobs:
           esac
 
       # Phase 1: frontend (build.beforeBuildCommand) and Rust compile. No
-      # signing material is present while dependency code runs.
+      # signing material is present while dependency code runs. The build does
+      # carry this release's statistics key (WINER_TELEMETRY_KEY, from the derive
+      # step before the setup steps), which ships inside winer.exe for anyone to
+      # read: it is no signing material, and the master it was derived from never
+      # reaches this step.
       - name: Build (no bundle, no secrets)
         shell: bash
         env:

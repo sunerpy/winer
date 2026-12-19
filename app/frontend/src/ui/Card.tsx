@@ -1,6 +1,7 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { type HTMLAttributes, type ReactNode, useId } from "react";
 
 import { cx } from "../lib/cx";
+import type { SettingId } from "../lib/settingsIndex";
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: "none" | "sm" | "md";
@@ -82,22 +83,37 @@ export function Row({
   children,
   htmlFor,
   className,
+  group = false,
+  spot,
+  setting,
 }: {
   label: ReactNode;
   help?: ReactNode;
   children?: ReactNode;
   htmlFor?: string;
   className?: string;
+  /** The row is a group named by its label: for a row of several controls and no single input. */
+  group?: boolean;
+  /** Where 新功能介绍's 去看看 lights it up (`shell/spotlight.ts`). */
+  spot?: string;
+  /** The setting it holds (`lib/settingsIndex.ts`): where a jump to that setting lands. */
+  setting?: SettingId;
 }) {
+  const labelId = useId();
   return (
     <div
+      data-spot={spot}
+      data-setting={setting}
+      data-spot-row={spot === undefined && setting === undefined ? undefined : ""}
+      role={group ? "group" : undefined}
+      aria-labelledby={group ? labelId : undefined}
       className={cx(
         "flex min-h-[52px] items-center justify-between gap-6 border-b border-border py-3 last:border-b-0",
         className,
       )}
     >
       <div className="min-w-0 flex-1">
-        <label htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
+        <label id={labelId} htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
           {label}
         </label>
         {help !== undefined && <p className="mt-0.5 text-[12px] leading-4 text-fg-muted">{help}</p>}

@@ -41,6 +41,18 @@ pub struct RankedEntry {
     pub is_provisional: bool,
 }
 
+/// One row of `/lol-champion-mastery/v1/{puuid}/champion-mastery`: a champion the player has earned
+/// points with. Champions without points are not listed (`fixtures/live/mastery/`).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChampionMastery {
+    pub champion_id: i64,
+    pub champion_level: i64,
+    pub champion_points: i64,
+    /// Epoch milliseconds.
+    pub last_play_time: i64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ReadyCheck {
@@ -116,6 +128,9 @@ pub struct ChampSelectSession {
     pub timer: Timer,
     pub bench_enabled: bool,
     pub bench_champions: Vec<BenchChampion>,
+    /// Champion cards (ARAM since Riot's 25.13): each player picks one of their own cards while
+    /// they are revealed, the others going to the bench (`bench`).
+    pub allow_subset_champion_picks: bool,
     pub allow_rerolling: bool,
     pub rerolls_remaining: i64,
     /// Champion trades (交换) with the teammates: one for each teammate's cell, its id changing as
@@ -311,6 +326,11 @@ pub struct Stats {
     pub neutral_minions_killed: i64,
     pub gold_earned: i64,
     pub total_damage_dealt_to_champions: i64,
+    /// The damage to champions by type, which the ability radar's damage mix reads (`ability`).
+    /// Both the client's own documents and the shard's server send them, alike.
+    pub physical_damage_dealt_to_champions: i64,
+    pub magic_damage_dealt_to_champions: i64,
+    pub true_damage_dealt_to_champions: i64,
     pub total_damage_taken: i64,
     pub damage_self_mitigated: i64,
     pub damage_dealt_to_objectives: i64,
@@ -324,6 +344,14 @@ pub struct Stats {
     /// Healing and shielding on teammates. Only the shard's server sends them.
     pub total_heals_on_teammates: Option<i64>,
     pub total_damage_shielded_on_teammates: Option<i64>,
+    /// Kills of champions the player immobilized and a teammate joined in on, from the server's
+    /// `challenges`: the game score's crowd control (`rating`). Only the shard's server sends it.
+    #[serde(deserialize_with = "count")]
+    pub immobilize_and_kill_with_ally: Option<i64>,
+    /// The role-bound slot: the role quest, its reward, or what the quest keeps there (the
+    /// support's control ward), which tells the Rift position where nothing else does
+    /// (`role::position`). Both the client's own documents and the shard's server send it.
+    pub role_bound_item: i64,
     pub item0: i64,
     pub item1: i64,
     pub item2: i64,
@@ -511,6 +539,11 @@ pub struct Item {
     pub name: String,
     pub icon_path: String,
     pub price_total: i64,
+    /// The client's text, whose `<stats>` lines (`<attention>45</attention>攻击力`) the role
+    /// classifier prices (`role::item_profile`).
+    pub description: String,
+    /// `Damage`, `Boots`, `GoldPer`, `Lane`, `Consumable`, …
+    pub categories: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -520,6 +553,8 @@ pub struct SummonerSpell {
     pub name: String,
     pub description: String,
     pub icon_path: String,
+    /// The game modes that offer it (`CLASSIC`, `ARAM`, `KIWI`, `CHERRY`, …).
+    pub game_modes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -621,6 +656,22 @@ pub struct ClientAugment {
 pub struct PublishedAugment {
     pub description: String,
     pub tooltip: String,
+}
+
+/// A count the server may write as a decimal (its `challenges` say `15.0`): `None` for no number,
+/// so that an odd value costs the one figure rather than the whole game.
+pub(crate) fn count<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i64>, D::Error> {
+    Ok(match serde_json::Value::deserialize(deserializer)? {
+        serde_json::Value::Number(number) => number.as_i64().or_else(|| {
+            number
+                .as_f64()
+                .filter(|value| value.is_finite())
+                .map(|value| value.round() as i64)
+        }),
+        _ => None,
+    })
 }
 
 /// An id the client writes as `1004` in one file and `"1004"` in another.

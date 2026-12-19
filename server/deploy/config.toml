@@ -1,0 +1,27 @@
+# /etc/winer-stats/config.toml (server/README.md). Relative secret files are read beside this file
+# (root:winer-stats 0640 in /etc/winer-stats), or from $CREDENTIALS_DIRECTORY when systemd sets it.
+
+# Both listeners on loopback: the reports reach the server through Caddy alone.
+report_listen = "127.0.0.1:8080"
+admin_listen = "127.0.0.1:8081"
+# The database (stats.db) and its daily backups (backups/), systemd's StateDirectory.
+state_dir = "/var/lib/winer-stats"
+# ip2region's IPv4 database (deploy/fetch-ip2region.sh). Missing, every region is empty.
+ip2region = "/usr/local/share/winer-stats/ip2region_v4.xdb"
+# Versions whose reports are answered 204 and not stored, for a release whose key is abused.
+quarantine = []
+
+admin_password_file = "admin.argon2"
+admin_totp_file = "admin.totp"
+
+# The master the per-release keys derive from (the repository secret TELEMETRY_MASTER_KEY).
+[[keys]]
+file = "master.key"
+
+# After a rotation (README: 换密钥) each master signs its own versions alone, compared by number:
+# the old one gets `until = "<the last version released with it>"`, and the new one comes with
+# its label and `from = "<the first version released with it>"`, until no one runs the old ones:
+# [[keys]]
+# label = "k2"
+# file = "master-k2.key"
+# from = "0.0.31"

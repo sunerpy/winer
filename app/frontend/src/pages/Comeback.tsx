@@ -1,11 +1,14 @@
 // The Quick chat page (快捷喊话, the Comebacks page up to 0.0.24): the user's quick messages, each
-// sent whole by a shortcut of its own (快捷消息); the user's random lines, which the page's two
-// shortcuts send one at a time at random; typing them into the game; and the library a user may
-// download (在线语录), opted into twice: a confirmation before the download and a switch after it.
-// Champ select's quick phrases have their own page (Phrases.tsx).
+// sent whole by a shortcut of its own (快捷消息); the post-game sentences, typed all at once into the
+// game's chat for everyone by one shortcut (赛后喊话); the user's random lines, which the page's two
+// shortcuts send one at a time at random; typing them into the game; the experimental custom
+// spacing (自定义发送间隔); and the library a user may download (在线语录), opted into twice: a
+// confirmation before the download and a switch after it. Champ select's quick phrases have their
+// own tab (Phrases.tsx).
 import type { ComebackLibrary, ComebackSettings, LibraryLevel } from "@winer/shared";
 import {
   Download,
+  Flag,
   MessageSquareQuote,
   MessagesSquare,
   PencilLine,
@@ -13,14 +16,25 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "../lib/backend";
-import { LINE_LENGTH, LINE_LIMIT, QUICK_LIMIT } from "../lib/comeback";
+import {
+  LINE_LENGTH,
+  LINE_LIMIT,
+  POST_GAME_LIMIT,
+  QUICK_LIMIT,
+  SPACING_MAX_MS,
+  SPACING_MIN_MS,
+  intervalMs,
+  secondsText,
+  spacingOf,
+} from "../lib/comeback";
 import { useT } from "../lib/i18n";
 import { useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import {
+  Badge,
   Button,
   CommitInput,
   Dialog,
@@ -37,10 +51,16 @@ import {
 } from "../ui";
 import type { ComebackTab } from "../shell/navigation";
 import { GameRightsNote, PageBody } from "./common";
+import { AttentionLine, RelatedLine } from "./related";
 import { LibraryEditor } from "./LibraryEditor";
 import { PhrasesTab } from "./Phrases";
 import { Count, TextList } from "./TextList";
-import { ComebackHotkeyRow, QuickMessageHotkeyRow, stopRecording } from "./settings/HotkeyRow";
+import {
+  ComebackHotkeyRow,
+  PostGameHotkeyRow,
+  QuickMessageHotkeyRow,
+  stopRecording,
+} from "./settings/HotkeyRow";
 
 const LEVELS: readonly LibraryLevel[] = ["mild", "strong", "both"];
 
@@ -63,7 +83,8 @@ const TARGETS: readonly Target[] = ["team", "all"];
 function QuickMessagesPanel() {
   const t = useT();
   const save = useSave();
-  const messages = useSettings().comeback.messages;
+  const rule = useSettings().comeback;
+  const messages = rule.messages;
   const [draft, setDraft] = useState("");
   const full = messages.length >= QUICK_LIMIT;
   const change = (index: number, patch: Partial<ComebackSettings["messages"][number]>) =>
@@ -83,6 +104,7 @@ function QuickMessagesPanel() {
     <Panel
       eyebrow={t("comeback.quick")}
       className="col-span-12"
+      data-setting="comeback.messages"
       right={<Count n={messages.length} max={QUICK_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("comeback.quickHint")}</p>
@@ -104,16 +126,21 @@ function QuickMessagesPanel() {
                   onCommit={(text) => change(index, { text })}
                   className="min-w-0 flex-1"
                 />
-                <Segmented<Target>
-                  size="sm"
-                  label={t("comeback.quickTarget", { n: index + 1 })}
-                  value={message.all ? "all" : "team"}
-                  options={TARGETS.map((target) => ({
-                    value: target,
-                    label: t(`comeback.target.${target}`),
-                  }))}
-                  onChange={(target) => change(index, { all: target === "all" })}
-                />
+                <span
+                  data-setting="comeback.messages.target"
+                  className="inline-flex shrink-0 rounded-6"
+                >
+                  <Segmented<Target>
+                    size="sm"
+                    label={t("comeback.quickTarget", { n: index + 1 })}
+                    value={message.all ? "all" : "team"}
+                    options={TARGETS.map((target) => ({
+                      value: target,
+                      label: t(`comeback.target.${target}`),
+                    }))}
+                    onChange={(target) => change(index, { all: target === "all" })}
+                  />
+                </span>
                 <IconButton
                   icon={Trash2}
                   tone="danger"
@@ -165,7 +192,67 @@ function QuickMessagesPanel() {
           {t("comeback.quickFull", { n: QUICK_LIMIT })}
         </p>
       )}
-      <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">{t("comeback.spacing")}</p>
+      <p className="pt-2 text-[11.5px] leading-4 text-fg-subtle">
+        {t(rule.spacing.on ? "comeback.spacingCustom" : "comeback.spacing", {
+          s: secondsText(spacingOf(rule)),
+        })}
+      </p>
+    </Panel>
+  );
+}
+
+/** 赛后喊话: the user's sentences, which one press of the shortcut types in order into the game's
+ *  chat for everyone while the game runs, each its own message; winer ships none. The typing is
+ *  游戏内发送's 在游戏里输入, linked below the hint with its value. */
+function PostGamePanel() {
+  const t = useT();
+  const save = useSave();
+  const rule = useSettings().comeback.postGame;
+  const lines = rule.lines;
+  return (
+    <Panel
+      eyebrow={t("postGame.title")}
+      className="col-span-12"
+      data-spot="comeback.postGame"
+      data-setting="comeback.postGame.lines"
+      right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
+    >
+      <p className="text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
+      <RelatedLine lead="related.postGameInGame" target="comeback.inGame" className="mt-1 pb-2" />
+      <TextList
+        items={lines}
+        limit={POST_GAME_LIMIT}
+        listLabel={t("postGame.title")}
+        label={(n) => t("postGame.line", { n })}
+        removeLabel={(n) => t("postGame.remove", { n })}
+        newLabel={t("postGame.new")}
+        placeholder={t("postGame.newPlaceholder")}
+        empty={
+          <EmptyState compact icon={Flag} title={t("postGame.empty")}>
+            {t("postGame.emptyHint")}
+          </EmptyState>
+        }
+        onChange={(change) =>
+          save((rule) => ({
+            ...rule,
+            postGame: { ...rule.postGame, lines: change(rule.postGame.lines) },
+          }))
+        }
+      />
+      <PostGameHotkeyRow />
+      <Row
+        setting="comeback.postGame.interval"
+        label={t("postGame.interval")}
+        help={t("postGame.intervalHint")}
+      >
+        <IntervalField
+          ms={rule.intervalMs}
+          label={t("postGame.interval")}
+          onCommit={(intervalMs) =>
+            save((rule) => ({ ...rule, postGame: { ...rule.postGame, intervalMs } }))
+          }
+        />
+      </Row>
     </Panel>
   );
 }
@@ -180,6 +267,7 @@ function LinesPanel() {
     <Panel
       eyebrow={t("comeback.lines")}
       className="col-span-12"
+      data-setting="comeback.lines"
       right={<Count n={lines.length} max={LINE_LIMIT} />}
     >
       <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("comeback.linesHint")}</p>
@@ -203,15 +291,18 @@ function LinesPanel() {
 }
 
 /** 随机语句的快捷键: the team's shortcut and the all chat's, each with what the system made of it;
- *  and a warning while there is nothing for them to send. */
+ *  and, while one of them is set, a warning that there is nothing for them to send (as
+ *  `active.block.noLines` judges it, read from the settings: a shortcut the system refused says
+ *  so on its row, and there is still nothing to send). */
 function ShortcutsPanel() {
   const t = useT();
-  const { lines, library } = useSettings().comeback;
+  const { hotkey, allHotkey, lines, library } = useSettings().comeback;
+  const nothing = (hotkey !== null || allHotkey !== null) && lines.length === 0 && !library.enabled;
   return (
     <Panel eyebrow={t("comeback.shortcuts")} className="col-span-12">
-      {lines.length === 0 && !library.enabled && (
-        <p className="flex items-start gap-1.5 pb-2 text-[12px] leading-4 text-warning">
-          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
+      {nothing && (
+        // The feature's own setup is unfinished: said quietly, as `AttentionLine` says it.
+        <p className="pb-2 text-[12px] leading-4 text-fg-subtle" data-quiet>
           {t("comeback.noLinesYet")}
         </p>
       )}
@@ -221,8 +312,9 @@ function ShortcutsPanel() {
   );
 }
 
-/** 游戏内发送: typing into the game, off until switched on, said to be third-party input; and the
- *  rights a game started from WeGame needs. */
+/** 游戏内发送: typing into the game, off until switched on, said to be third-party input; what it
+ *  keeps from working while off (赛后喊话's shortcut, typed in the game alone); and the rights a
+ *  game started from WeGame needs. */
 function GamePanel() {
   const t = useT();
   const save = useSave();
@@ -230,6 +322,8 @@ function GamePanel() {
   return (
     <Panel eyebrow={t("comeback.gameSection")} className="col-span-12">
       <Row
+        spot="comeback.inGame"
+        setting="comeback.inGame"
         label={t("comeback.inGame")}
         help={
           <>
@@ -238,6 +332,12 @@ function GamePanel() {
               <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
               {t("comeback.inGameRisk")}
             </span>
+            <RelatedLine
+              lead="related.calloutInGame"
+              target="automation.callout.inGame"
+              className="mt-1"
+            />
+            <AttentionLine id="comeback.inGame" />
           </>
         }
       >
@@ -247,7 +347,111 @@ function GamePanel() {
           label={t("comeback.inGame")}
         />
       </Row>
-      <GameRightsNote />
+      <GameRightsNote on={inGame} />
+    </Panel>
+  );
+}
+
+/** The interval in seconds: saved when the field is left or Enter is pressed, to a tenth and within
+ *  0.1 to 3 seconds (`intervalMs`); anything that is no number puts the saved one back. */
+function IntervalField({
+  ms,
+  label,
+  onCommit,
+}: {
+  ms: number;
+  label: string;
+  onCommit: (ms: number) => void;
+}) {
+  const t = useT();
+  const [draft, setDraft] = useState(secondsText(ms));
+  const editing = useRef(false);
+  // A saved value comes back as the core keeps it: shown unless the user is typing.
+  useEffect(() => {
+    if (!editing.current) setDraft(secondsText(ms));
+  }, [ms]);
+  const commit = () => {
+    editing.current = false;
+    const next = intervalMs(draft);
+    setDraft(secondsText(next ?? ms));
+    if (next !== null && next !== ms) onCommit(next);
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Input
+        type="number"
+        inputMode="decimal"
+        min={SPACING_MIN_MS / 1000}
+        max={SPACING_MAX_MS / 1000}
+        step={0.1}
+        aria-label={label}
+        value={draft}
+        onFocus={() => {
+          editing.current = true;
+        }}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+        className="w-20"
+      />
+      <span className="text-[12.5px] text-fg-muted">{t("comeback.customSpacingSeconds")}</span>
+    </span>
+  );
+}
+
+/** 自定义发送间隔, experimental and off by default: the user's own spacing between two lines, 0.1 to
+ *  3 seconds instead of three. What it does (one press still sends one line, and a press within the
+ *  interval sends nothing), the 0.6 seconds a game keeps anyway, and what it risks; the switch, and
+ *  the interval while it is on. */
+function SpacingPanel() {
+  const t = useT();
+  const save = useSave();
+  const spacing = useSettings().comeback.spacing;
+  const title = useId();
+  const change = (patch: Partial<ComebackSettings["spacing"]>) =>
+    save((rule) => ({ ...rule, spacing: { ...rule.spacing, ...patch } }));
+  return (
+    <Panel
+      role="region"
+      aria-labelledby={title}
+      eyebrow={<span id={title}>{t("comeback.customSpacing")}</span>}
+      right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
+      className="col-span-12"
+    >
+      <div className="flex max-w-[760px] flex-col gap-1.5 pb-2 text-[12px] leading-5 text-fg-muted">
+        <p>{t("comeback.customSpacingAbout")}</p>
+        <p>{t("comeback.customSpacingGame")}</p>
+        <p className="flex items-start gap-1.5 text-warning">
+          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
+          {t("comeback.customSpacingRisk")}
+        </p>
+      </div>
+      <Row
+        setting="comeback.spacing"
+        label={t("comeback.customSpacingOn")}
+        help={t("comeback.customSpacingOnHint")}
+      >
+        <Toggle
+          checked={spacing.on}
+          onChange={(on) => change({ on })}
+          label={t("comeback.customSpacingOn")}
+        />
+      </Row>
+      {spacing.on && (
+        <Row
+          setting="comeback.spacing.interval"
+          label={t("comeback.customSpacingInterval")}
+          help={t("comeback.customSpacingIntervalHint")}
+        >
+          <IntervalField
+            ms={spacing.intervalMs}
+            label={t("comeback.customSpacingInterval")}
+            onCommit={(intervalMs) => change({ intervalMs })}
+          />
+        </Row>
+      )}
     </Panel>
   );
 }
@@ -323,6 +527,7 @@ function LibraryPanel() {
         />
       ) : (
         <Row
+          setting="action.libraryDownload"
           label={t("comeback.libraryState")}
           help={
             status === undefined ? (
@@ -381,6 +586,7 @@ function LibraryPanel() {
         </p>
       )}
       <Row
+        setting="comeback.library.use"
         label={t("comeback.libraryUse")}
         help={t(downloaded ? "comeback.libraryUseHint" : "comeback.libraryUseNeedsDownload")}
       >
@@ -394,7 +600,7 @@ function LibraryPanel() {
         />
       </Row>
       {downloaded && (
-        <Row label={t("comeback.libraryLevel")}>
+        <Row setting="comeback.library.level" label={t("comeback.libraryLevel")}>
           <Segmented<LibraryLevel>
             size="sm"
             label={t("comeback.libraryLevel")}
@@ -456,13 +662,13 @@ function LibraryPanel() {
 const TABS: readonly ComebackTab[] = ["quick", "phrases"];
 
 /** 快捷喊话: the user's own quick messages and lines, and on its second tab champ select's phrases
- *  (`tab`, from a link there). */
-export function ComebackPage({ tab }: { tab?: ComebackTab }) {
+ *  (`tab`, from a link there; each jump to a setting, counted by `jump`, opens its tab again). */
+export function ComebackPage({ tab, jump }: { tab?: ComebackTab; jump?: number }) {
   const t = useT();
   const [shown, setShown] = useState<ComebackTab>(tab ?? "quick");
   useEffect(() => {
     if (tab) setShown(tab);
-  }, [tab]);
+  }, [tab, jump]);
   return (
     <PageBody className="grid grid-cols-12 gap-3">
       <div className="col-span-12">
@@ -479,9 +685,11 @@ export function ComebackPage({ tab }: { tab?: ComebackTab }) {
       {shown === "quick" ? (
         <>
           <QuickMessagesPanel />
+          <PostGamePanel />
           <LinesPanel />
           <ShortcutsPanel />
           <GamePanel />
+          <SpacingPanel />
           <LibraryPanel />
         </>
       ) : (

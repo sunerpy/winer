@@ -24,9 +24,12 @@
   supported by Riot Games, Tencent or WeGame. League of Legends and its names, logos and images
   are trademarks or property of Riot Games, Inc.
 - winer uses only the API the client opens on your computer. It never reads or changes the game's
-  memory or files, and never plays for you. The one exception is **In-game sending**, off by
+  memory or files, and never plays for you. There are two exceptions. **In-game sending**, off by
   default: with it on, pressing the callout's shortcut in a game makes winer type the callout into
-  the game's chat with synthesized key presses, which is third-party input. The in-client features
+  the game's chat with synthesized key presses, which is third-party input. And the experimental
+  **WeGame career figures**, off by default: turned on and logged in to WeGame in winer, winer calls
+  WeGame's web API (not a public one) with your WeGame account to read the games of the players in
+  your games with their champions. The in-client features
   run a plugin in the client's interface through Pengu Loader, which changes what the client shows.
 - Any third-party tool may break the game's terms of service, and using winer may get an account
   restricted. You use it at your own risk.
@@ -39,8 +42,11 @@
   public statistics listed above, and winer does not guarantee they are accurate or current. Those
   sources are not offered for third-party tools and may change or stop at any time; the panels then
   say the numbers cannot be read.
-- Setting up runes and summoner spells and writing item sets change the client only once you switch
-  the matching rule on; both are off by default.
+- Apply my setup automatically is on by default and puts up only the setups you saved yourself.
+  A champion without one gets no recommendation: only what you changed for it in this champ select
+  and the client no longer holds goes back (after an ARAM swap away and back, say). Using the
+  recommendation without a setup and writing item sets change the client only once you switch
+  them on; both are off by default.
 - winer is provided "as is" under the MIT licence, without warranty of any kind; its authors are not
   liable for any loss from its use.
 

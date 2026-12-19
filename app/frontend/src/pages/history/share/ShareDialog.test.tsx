@@ -10,6 +10,7 @@ import { demoBackend } from "../../../lib/demo";
 import type { MessageKey } from "../../../lib/i18n";
 import { zhCN } from "../../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../../lib/store";
+import { shares } from "../../../shell/prompts";
 import { toast } from "../../../ui";
 import { ME, MY_NAME, picks, sampleDetail, summaryOf } from "./fixtures";
 import { type Rendered, renderCard } from "./render";
@@ -89,7 +90,7 @@ interface Opening {
   apps?: ChatApp[];
   /** What focus_chat_app answers for an app. */
   focus?: (app: ChatApp) => Promise<ChatFocus>;
-  /** 设置 › 通用 › 分享图, over the demo's defaults. */
+  /** 战绩 › 更多 › 分享图, over the demo's defaults. */
   share?: Partial<ShareDefaults>;
   /** The user's own history: yes unless said. */
   isMe?: boolean;
@@ -224,6 +225,29 @@ describe("the share dialog's buttons", () => {
     await drawable();
     fireEvent.click(button("share.copyImage"));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(zhCN["share.imageRefused"], "danger"));
+  });
+});
+
+describe("the share dialog and the Star invitation", () => {
+  it("count an image copied, saved or sent to a chat app, never the text or a refusal", async () => {
+    vi.mocked(renderCard).mockResolvedValue(DRAWN);
+    await openShare(Promise.resolve([]));
+    await drawable();
+    const before = shares.get();
+    fireEvent.click(button("share.copyText"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(zhCN["share.textCopied"], "ok"));
+    expect(shares.get(), "the text alone").toBe(before);
+    fireEvent.click(button("share.copyImage"));
+    await waitFor(() => expect(shares.get()).toBe(before + 1));
+    fireEvent.click(button("share.saveImage"));
+    await waitFor(() => expect(shares.get()).toBe(before + 2));
+    await waitFor(() => expect(button("share.copyToWechat")).not.toHaveAttribute("aria-disabled"));
+    fireEvent.click(button("share.copyToWechat"));
+    await waitFor(() => expect(shares.get()).toBe(before + 3));
+    clipboard.write.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
+    fireEvent.click(button("share.copyImage"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(zhCN["share.imageRefused"], "danger"));
+    expect(shares.get(), "a refused image").toBe(before + 3);
   });
 });
 

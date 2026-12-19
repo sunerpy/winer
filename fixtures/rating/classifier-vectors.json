@@ -1,0 +1,10135 @@
+{
+ "about": "Role classifier test vectors (winer-batch/strength/role-2026-12/role.py). Each vector's input is what the classifier reads, with the champion's roles in the client's order; expected.role, expected.step and expected.position are exact; expected.profile's group sums, `off`, `all` and `price` are exact integers (groups in UNIT-ths of a gold: a stat's value in hundredths times item_gold.gold_units[stat]), its shares are those integers divided in f64 (to 1e-6 here). Compute every share as integer over integer in f64 and compare with the constants exactly as role.py does (>=, <=, <, >), and the hybrid band as (a - AP_MARKSMAN).abs() <= HYBRID_BAND and (a + magic) / 2 >= AP_MARKSMAN: several vectors sit exactly on a threshold. Items come from fixtures/live/static/items.json (`items` below: what role.py derives for every item used, null for an id the file lacks, which is ignored). `hand` is the hand label where the row was hand checked; it may differ from the expected role, which is the classifier's.",
+ "roles": [
+  "tank",
+  "support",
+  "mage",
+  "assassin",
+  "marksman",
+  "fighter"
+ ],
+ "steps": [
+  "position",
+  "unlisted",
+  "thin",
+  "off_list",
+  "second",
+  "first"
+ ],
+ "constants": {
+  "MIN_GOLD": 3000,
+  "TANK_SWITCH": 0.12,
+  "TANK_HOLD": 0.33,
+  "TANK_OFF_LIST": 0.1,
+  "MAGE_OVER_TANK": 0.5,
+  "CARRY_SWITCH": 0.55,
+  "FIGHTER_SWITCH": 0.45,
+  "AP_SWITCH": 0.6,
+  "AP_MARKSMAN": 0.5,
+  "AP_MAGE_HOLD": 0.3,
+  "HYBRID_BAND": 0.1,
+  "LETHALITY": 0.12,
+  "CRIT_LOW": 0.2,
+  "CRIT_HIGH": 0.3,
+  "SUPPORT_SWITCH": 0.2,
+  "SUPPORT_HOLD": 0.1,
+  "SUPPORT_LEAVE": 0.15,
+  "SUPPORT_TANK": 0.5,
+  "SUPPORT_CARRY": 0.5,
+  "OFF_LIST_CARRY": 0.7,
+  "OFF_LIST_AP": 0.75,
+  "OFF_LIST_MAGIC": 0.4,
+  "OFF_LIST_SUPPORT": 0.3,
+  "OFF_LIST_GOLD": 5000
+ },
+ "positions": {
+  "rift_modes": [
+   "CLASSIC",
+   "SWIFTPLAY"
+  ],
+  "role_bound": {
+   "1200": "TOP",
+   "1220": "TOP",
+   "1221": "TOP",
+   "1222": "TOP",
+   "1204": "JUNGLE",
+   "1205": "JUNGLE",
+   "1209": "JUNGLE",
+   "1210": "JUNGLE",
+   "1211": "JUNGLE",
+   "1201": "MIDDLE",
+   "1206": "MIDDLE",
+   "1202": "BOTTOM",
+   "1207": "BOTTOM",
+   "1203": "UTILITY",
+   "1208": "UTILITY",
+   "2055": "UTILITY"
+  }
+ },
+ "compatible": {
+  "tank": [
+   "tank"
+  ],
+  "mage": [
+   "mage",
+   "assassin",
+   "fighter"
+  ],
+  "marksman": [
+   "marksman",
+   "fighter",
+   "assassin"
+  ],
+  "assassin": [
+   "assassin",
+   "marksman",
+   "fighter"
+  ],
+  "support": [
+   "support"
+  ]
+ },
+ "item_gold": {
+  "unit": 3900,
+  "gold_per_point": {
+   "攻击力": 35.0,
+   "法术强度": 20.0,
+   "护甲": 20.0,
+   "魔法抗性": 20.0,
+   "生命值": 2.6666666666666665,
+   "攻击速度%": 25.0,
+   "暴击几率%": 40.0,
+   "暴击伤害%": 20.0,
+   "穿甲": 30.0,
+   "护甲穿透%": 41.666666666666664,
+   "法术穿透%": 46.15384615384615,
+   "法术穿透": 46.666666666666664,
+   "治疗和护盾强度%": 50.0,
+   "基础法力回复%": 4.0
+  },
+  "gold_units": {
+   "攻击力": 1365,
+   "法术强度": 780,
+   "护甲": 780,
+   "魔法抗性": 780,
+   "生命值": 104,
+   "攻击速度%": 975,
+   "暴击几率%": 1560,
+   "暴击伤害%": 780,
+   "穿甲": 1170,
+   "护甲穿透%": 1625,
+   "法术穿透%": 1800,
+   "法术穿透": 1820,
+   "治疗和护盾强度%": 1950,
+   "基础法力回复%": 156
+  },
+  "group_of_stat": {
+   "攻击力": "ad",
+   "法术强度": "ap",
+   "法术穿透%": "ap",
+   "法术穿透": "ap",
+   "护甲": "def",
+   "魔法抗性": "def",
+   "生命值": "def",
+   "攻击速度%": "as",
+   "暴击几率%": "crit",
+   "暴击伤害%": "crit",
+   "穿甲": "leth",
+   "护甲穿透%": "leth",
+   "治疗和护盾强度%": "sup",
+   "基础法力回复%": "sup"
+  },
+  "groups": [
+   "ap",
+   "ad",
+   "crit",
+   "as",
+   "leth",
+   "def",
+   "sup"
+  ],
+  "silent_damage_gold": 1000
+ },
+ "items": {
+  "1001": {
+   "name": "鞋子",
+   "price": 300,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "1011": {
+   "name": "巨人腰带",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 3640000
+   }
+  },
+  "1018": {
+   "name": "灵巧披风",
+   "price": 600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 2340000
+   }
+  },
+  "1026": {
+   "name": "爆裂魔杖",
+   "price": 850,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000
+   }
+  },
+  "1028": {
+   "name": "红水晶",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 1560000
+   }
+  },
+  "1029": {
+   "name": "布甲",
+   "price": 300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 1170000
+   }
+  },
+  "1031": {
+   "name": "锁子甲",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 3120000
+   }
+  },
+  "1033": {
+   "name": "抗魔斗篷",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 1560000
+   }
+  },
+  "1036": {
+   "name": "长剑",
+   "price": 350,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 1365000
+   }
+  },
+  "1037": {
+   "name": "十字镐",
+   "price": 875,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 3412500
+   }
+  },
+  "1038": {
+   "name": "暴风之剑",
+   "price": 1300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000
+   }
+  },
+  "1042": {
+   "name": "短剑",
+   "price": 250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "as": 975000
+   }
+  },
+  "1043": {
+   "name": "反曲之弓",
+   "price": 700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "as": 1462500
+   }
+  },
+  "1052": {
+   "name": "增幅典籍",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1560000
+   }
+  },
+  "1053": {
+   "name": "吸血鬼节杖",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500
+   }
+  },
+  "1054": {
+   "name": "多兰之盾",
+   "price": 450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 1144000
+   }
+  },
+  "1055": {
+   "name": "多兰之刃",
+   "price": 450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 1365000,
+    "def": 832000
+   }
+  },
+  "1056": {
+   "name": "多兰之戒",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1404000,
+    "def": 936000
+   }
+  },
+  "1057": {
+   "name": "负极斗篷",
+   "price": 850,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 3510000
+   }
+  },
+  "1058": {
+   "name": "无用大棒",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5070000
+   }
+  },
+  "1082": {
+   "name": "黑暗封印",
+   "price": 350,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1170000,
+    "def": 520000
+   }
+  },
+  "1086": {
+   "name": "多兰之弓",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 1092000,
+    "as": 1462500
+   }
+  },
+  "1102": {
+   "name": "风行狐幼体",
+   "price": 450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1120": {
+   "name": "多兰之盔",
+   "price": 450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2808000
+   }
+  },
+  "1200": {
+   "name": "上路任务",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1202": {
+   "name": "下路任务",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1203": {
+   "name": "辅助任务",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1204": {
+   "name": "打野任务",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1206": {
+   "name": "中路任务奖励",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1208": {
+   "name": "辅助任务奖励",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1209": {
+   "name": "打野任务奖励",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1220": {
+   "name": "解封的传送 (上路任务奖励)",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1221": {
+   "name": "上路任务奖励",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "1222": {
+   "name": "上路任务",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2003": {
+   "name": "生命药水",
+   "price": 50,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2019": {
+   "name": "钢铁印章",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500,
+    "def": 2340000
+   }
+  },
+  "2020": {
+   "name": "残暴之力",
+   "price": 1337,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 3412500,
+    "leth": 585000
+   }
+  },
+  "2021": {
+   "name": "掘道钻头",
+   "price": 1150,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500,
+    "def": 2600000
+   }
+  },
+  "2022": {
+   "name": "荧尘",
+   "price": 250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2031": {
+   "name": "复用型药水",
+   "price": 150,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2052": {
+   "name": "魄罗佳肴",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2055": {
+   "name": "控制守卫",
+   "price": 75,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "2065": {
+   "name": "舒瑞娅的战歌",
+   "price": 2200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3900000,
+    "sup": 1950000
+   }
+  },
+  "2420": {
+   "name": "探索者的护臂",
+   "price": 1600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3120000,
+    "def": 1950000
+   }
+  },
+  "2421": {
+   "name": "碎裂的护臂",
+   "price": 1600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3120000,
+    "def": 1950000
+   }
+  },
+  "2422": {
+   "name": "有点神奇之鞋",
+   "price": 300,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "2501": {
+   "name": "霸王血铠",
+   "price": 3300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4095000,
+    "def": 5720000
+   }
+  },
+  "2502": {
+   "name": "无终恨意",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 8060000
+   }
+  },
+  "2503": {
+   "name": "黯炎火炬",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 6240000
+   }
+  },
+  "2504": {
+   "name": "败魔",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 10400000
+   }
+  },
+  "2508": {
+   "name": "命定灰烬",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2340000
+   }
+  },
+  "2510": {
+   "name": "黄昏与黎明",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4680000,
+    "as": 1950000,
+    "def": 3120000
+   }
+  },
+  "2512": {
+   "name": "猎魔人弩箭",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 3900000,
+    "as": 4387500
+   }
+  },
+  "2517": {
+   "name": "无穷饥渴",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 8872500
+   }
+  },
+  "2520": {
+   "name": "破垒者",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 2574000
+   }
+  },
+  "2523": {
+   "name": "海克斯镜片 C44",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "crit": 3900000
+   }
+  },
+  "2525": {
+   "name": "原生质护带",
+   "price": 2600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 6240000
+   }
+  },
+  "2526": {
+   "name": "耳语头环",
+   "price": 2250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 2730000
+   }
+  },
+  "2530": {
+   "name": "歌之权冠",
+   "price": 2250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 3120000
+   }
+  },
+  "3004": {
+   "name": "魔宗",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4777500
+   }
+  },
+  "3006": {
+   "name": "狂战士胫甲",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "as": 2925000
+   }
+  },
+  "3008": {
+   "name": "暴食胫甲",
+   "price": 1000,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "3009": {
+   "name": "轻灵之靴",
+   "price": 1000,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "3020": {
+   "name": "法师之靴",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "ap": 2184000
+   }
+  },
+  "3026": {
+   "name": "守护天使",
+   "price": 3200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "def": 3510000
+   }
+  },
+  "3031": {
+   "name": "无尽之刃",
+   "price": 3500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 10237500,
+    "crit": 6240000
+   }
+  },
+  "3032": {
+   "name": "育恩塔尔荒野箭",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6825000,
+    "as": 4387500
+   }
+  },
+  "3033": {
+   "name": "凡性的提醒",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4777500,
+    "crit": 3900000,
+    "leth": 4875000
+   }
+  },
+  "3035": {
+   "name": "最后的轻语",
+   "price": 1450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2730000,
+    "leth": 2925000
+   }
+  },
+  "3036": {
+   "name": "多米尼克领主的致意",
+   "price": 3300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4777500,
+    "crit": 3900000,
+    "leth": 5687500
+   }
+  },
+  "3040": {
+   "name": "炽天使之拥",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5460000
+   }
+  },
+  "3041": {
+   "name": "梅贾的窃魂卷",
+   "price": 1500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1560000,
+    "def": 1040000
+   }
+  },
+  "3042": {
+   "name": "魔切",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4777500
+   }
+  },
+  "3044": {
+   "name": "净蚀",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500,
+    "def": 2080000
+   }
+  },
+  "3046": {
+   "name": "幻影之舞",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 3900000,
+    "as": 6337500
+   }
+  },
+  "3047": {
+   "name": "铁板靴",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "def": 1950000
+   }
+  },
+  "3050": {
+   "name": "基克的聚合",
+   "price": 2200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7020000
+   }
+  },
+  "3051": {
+   "name": "缚炉之斧",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2730000,
+    "as": 1950000
+   }
+  },
+  "3057": {
+   "name": "耀光",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "3065": {
+   "name": "振奋盔甲",
+   "price": 2700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 8060000
+   }
+  },
+  "3067": {
+   "name": "燃烧宝石",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2080000
+   }
+  },
+  "3068": {
+   "name": "日炎圣盾",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7540000
+   }
+  },
+  "3070": {
+   "name": "女神之泪",
+   "price": 400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "3071": {
+   "name": "黑色切割者",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6142500,
+    "def": 4160000
+   }
+  },
+  "3072": {
+   "name": "饮血剑",
+   "price": 3400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 10920000
+   }
+  },
+  "3073": {
+   "name": "海克斯注力刚壁",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000,
+    "as": 1950000,
+    "def": 4680000
+   }
+  },
+  "3075": {
+   "name": "荆棘之甲",
+   "price": 2450,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7410000
+   }
+  },
+  "3076": {
+   "name": "棘刺背心",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2340000
+   }
+  },
+  "3077": {
+   "name": "提亚马特",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 3412500
+   }
+  },
+  "3078": {
+   "name": "三相之力",
+   "price": 3333,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4914000,
+    "as": 2925000,
+    "def": 3463200
+   }
+  },
+  "3082": {
+   "name": "守望者铠甲",
+   "price": 1000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 3120000
+   }
+  },
+  "3083": {
+   "name": "狂徒铠甲",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 10400000
+   }
+  },
+  "3084": {
+   "name": "心之钢",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 9360000
+   }
+  },
+  "3085": {
+   "name": "卢安娜的飓风",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 3900000,
+    "as": 3900000
+   }
+  },
+  "3086": {
+   "name": "狂热",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 2340000,
+    "as": 1462500
+   }
+  },
+  "3087": {
+   "name": "斯塔缇克电刃",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000,
+    "ad": 6142500,
+    "as": 2925000
+   }
+  },
+  "3089": {
+   "name": "灭世者的死亡之帽",
+   "price": 3500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 10140000
+   }
+  },
+  "3091": {
+   "name": "智慧末刃",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "as": 4875000,
+    "def": 3510000
+   }
+  },
+  "3094": {
+   "name": "疾射火炮",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "crit": 3900000,
+    "as": 3412500
+   }
+  },
+  "3095": {
+   "name": "已弃用的装备",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6825000,
+    "crit": 3900000,
+    "as": 1950000
+   }
+  },
+  "3100": {
+   "name": "巫妖之祸",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 7800000
+   }
+  },
+  "3107": {
+   "name": "救赎",
+   "price": 2300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2340000,
+    "sup": 3510000
+   }
+  },
+  "3108": {
+   "name": "恶魔法典",
+   "price": 850,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1950000
+   }
+  },
+  "3109": {
+   "name": "骑士之誓",
+   "price": 2300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 5200000
+   }
+  },
+  "3110": {
+   "name": "冰霜之心",
+   "price": 2500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 5850000
+   }
+  },
+  "3111": {
+   "name": "水银之靴",
+   "price": 1250,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "def": 1560000
+   }
+  },
+  "3112": {
+   "name": "守护者法球",
+   "price": 950,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3900000,
+    "def": 1560000
+   }
+  },
+  "3113": {
+   "name": "以太精魂",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2340000
+   }
+  },
+  "3114": {
+   "name": "禁忌雕像",
+   "price": 600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "sup": 2340000
+   }
+  },
+  "3115": {
+   "name": "纳什之牙",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 6240000,
+    "as": 4875000
+   }
+  },
+  "3116": {
+   "name": "瑞莱的冰晶节杖",
+   "price": 2600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5070000,
+    "def": 4160000
+   }
+  },
+  "3118": {
+   "name": "残疫",
+   "price": 2700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 7020000
+   }
+  },
+  "3121": {
+   "name": "末日寒冬",
+   "price": 2400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 5720000
+   }
+  },
+  "3123": {
+   "name": "死刑宣告",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500
+   }
+  },
+  "3124": {
+   "name": "鬼索的狂暴之刃",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2340000,
+    "ad": 4095000,
+    "as": 2437500
+   }
+  },
+  "3133": {
+   "name": "考尔菲德的战锤",
+   "price": 1050,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2730000
+   }
+  },
+  "3134": {
+   "name": "锯齿短匕",
+   "price": 1000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2730000,
+    "leth": 1170000
+   }
+  },
+  "3135": {
+   "name": "虚空之杖",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 14610000
+   }
+  },
+  "3137": {
+   "name": "蜕生",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 11250000
+   }
+  },
+  "3142": {
+   "name": "幽梦之灵",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 2106000
+   }
+  },
+  "3143": {
+   "name": "兰顿之兆",
+   "price": 2700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 9490000
+   }
+  },
+  "3144": {
+   "name": "斥候弹弓",
+   "price": 600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "as": 1950000
+   }
+  },
+  "3145": {
+   "name": "海克斯科技发电机",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000
+   }
+  },
+  "3146": {
+   "name": "海克斯科技枪刃",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 6240000,
+    "ad": 5460000
+   }
+  },
+  "3147": {
+   "name": "幽魂面具",
+   "price": 1300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2340000,
+    "def": 2080000
+   }
+  },
+  "3152": {
+   "name": "海克斯科技火箭腰带",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4680000,
+    "def": 3640000
+   }
+  },
+  "3153": {
+   "name": "破败王者之刃",
+   "price": 3200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000,
+    "as": 2437500
+   }
+  },
+  "3155": {
+   "name": "海克斯饮魔刀",
+   "price": 1300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 3412500,
+    "def": 1950000
+   }
+  },
+  "3156": {
+   "name": "玛莫提乌斯之噬",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 8190000,
+    "def": 3120000
+   }
+  },
+  "3157": {
+   "name": "中娅沙漏",
+   "price": 3250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 8190000,
+    "def": 3900000
+   }
+  },
+  "3158": {
+   "name": "明朗之靴",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "3161": {
+   "name": "朔极之矛",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6142500,
+    "def": 4680000
+   }
+  },
+  "3165": {
+   "name": "莫雷洛秘典",
+   "price": 2850,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5850000,
+    "def": 3640000
+   }
+  },
+  "3171": {
+   "name": "猩红明朗",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {}
+  },
+  "3172": {
+   "name": "炮铜胫甲",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "as": 4387500
+   }
+  },
+  "3173": {
+   "name": "带链碾碎者",
+   "price": 1250,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "def": 1950000
+   }
+  },
+  "3174": {
+   "name": "装甲战靴",
+   "price": 1200,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "def": 2730000
+   }
+  },
+  "3175": {
+   "name": "灵能使之靴",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": true,
+   "groups": {
+    "ap": 5080000
+   }
+  },
+  "3177": {
+   "name": "守护者之刃",
+   "price": 950,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4095000,
+    "def": 1560000
+   }
+  },
+  "3179": {
+   "name": "黯影阔剑",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 8190000,
+    "leth": 2106000
+   }
+  },
+  "3181": {
+   "name": "破舰者",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000,
+    "def": 5200000
+   }
+  },
+  "3190": {
+   "name": "钢铁烈阳之匣",
+   "price": 2200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 6760000
+   }
+  },
+  "3211": {
+   "name": "幽魂斗篷",
+   "price": 1250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 4810000
+   }
+  },
+  "3222": {
+   "name": "米凯尔的祝福",
+   "price": 2300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2600000,
+    "sup": 3900000
+   }
+  },
+  "3302": {
+   "name": "界弓",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 4095000,
+    "as": 3412500
+   }
+  },
+  "3340": {
+   "name": "侦察守卫",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "3363": {
+   "name": "远见改造",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "3364": {
+   "name": "神谕透镜",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "3504": {
+   "name": "炽热香炉",
+   "price": 2200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000,
+    "sup": 3900000
+   }
+  },
+  "3508": {
+   "name": "夺萃之镰",
+   "price": 3050,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6825000,
+    "crit": 3900000
+   }
+  },
+  "3742": {
+   "name": "亡者的板甲",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7930000
+   }
+  },
+  "3748": {
+   "name": "巨型九头蛇",
+   "price": 3300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000,
+    "def": 6240000
+   }
+  },
+  "3801": {
+   "name": "晶体护腕",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 2080000
+   }
+  },
+  "3814": {
+   "name": "夜之锋刃",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6825000,
+    "leth": 1755000,
+    "def": 2600000
+   }
+  },
+  "3865": {
+   "name": "云游图鉴",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {}
+  },
+  "3866": {
+   "name": "符文罗盘",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 1040000,
+    "sup": 780000
+   }
+  },
+  "3869": {
+   "name": "星界据守",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 1170000
+   }
+  },
+  "3870": {
+   "name": "圆梦使者",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 1170000
+   }
+  },
+  "3871": {
+   "name": "扎兹沙克的溃口",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 1170000
+   }
+  },
+  "3876": {
+   "name": "摩天雪橇",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 1170000
+   }
+  },
+  "3877": {
+   "name": "血鸣",
+   "price": 400,
+   "read": true,
+   "support": true,
+   "boots": false,
+   "groups": {
+    "def": 2080000,
+    "sup": 1170000
+   }
+  },
+  "3916": {
+   "name": "湮灭宝珠",
+   "price": 800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1950000
+   }
+  },
+  "4005": {
+   "name": "帝国指令",
+   "price": 2400,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4680000,
+    "sup": 2340000
+   }
+  },
+  "4401": {
+   "name": "自然之力",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 8450000
+   }
+  },
+  "4628": {
+   "name": "视界专注",
+   "price": 2700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5850000
+   }
+  },
+  "4629": {
+   "name": "星界驱驰",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5460000,
+    "def": 3640000
+   }
+  },
+  "4630": {
+   "name": "枯萎珠宝",
+   "price": 1100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4290000
+   }
+  },
+  "4632": {
+   "name": "翠绿屏障",
+   "price": 1600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3120000,
+    "def": 1950000
+   }
+  },
+  "4633": {
+   "name": "裂隙制造者",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5460000,
+    "def": 3640000
+   }
+  },
+  "4642": {
+   "name": "班德尔玻璃镜",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1560000,
+    "sup": 1560000
+   }
+  },
+  "4645": {
+   "name": "影焰",
+   "price": 3200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 11310000
+   }
+  },
+  "4646": {
+   "name": "风暴狂涌",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 9750000
+   }
+  },
+  "6333": {
+   "name": "死亡之舞",
+   "price": 3300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 8190000,
+    "def": 3900000
+   }
+  },
+  "6610": {
+   "name": "焚天",
+   "price": 3100,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6142500,
+    "def": 4680000
+   }
+  },
+  "6616": {
+   "name": "流水法杖",
+   "price": 2250,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 2730000,
+    "sup": 3900000
+   }
+  },
+  "6617": {
+   "name": "月石再生器",
+   "price": 2200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 1950000,
+    "def": 2080000,
+    "sup": 1950000
+   }
+  },
+  "6621": {
+   "name": "黎明核心",
+   "price": 2500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000,
+    "sup": 4680000
+   }
+  },
+  "6631": {
+   "name": "挺进破坏者",
+   "price": 3300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 5460000,
+    "as": 2437500,
+    "def": 4680000
+   }
+  },
+  "6653": {
+   "name": "兰德里的折磨",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4680000,
+    "def": 3120000
+   }
+  },
+  "6655": {
+   "name": "卢登的回声",
+   "price": 2750,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 7800000
+   }
+  },
+  "6657": {
+   "name": "时光之杖",
+   "price": 2600,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000,
+    "def": 3640000
+   }
+  },
+  "6660": {
+   "name": "斑比的熔渣",
+   "price": 900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 1560000
+   }
+  },
+  "6662": {
+   "name": "冰脉护手",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7020000
+   }
+  },
+  "6664": {
+   "name": "璀璨回响",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7280000
+   }
+  },
+  "6665": {
+   "name": "千变者贾修",
+   "price": 3200,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 10660000
+   }
+  },
+  "6670": {
+   "name": "正午箭袋",
+   "price": 1300,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 2047500,
+    "crit": 3120000
+   }
+  },
+  "6672": {
+   "name": "海妖杀手",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6142500,
+    "as": 3900000
+   }
+  },
+  "6676": {
+   "name": "收集者",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 6825000,
+    "crit": 3900000,
+    "leth": 1170000
+   }
+  },
+  "6692": {
+   "name": "星蚀",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 8190000
+   }
+  },
+  "6695": {
+   "name": "巨蛇之牙",
+   "price": 2500,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 1755000
+   }
+  },
+  "6696": {
+   "name": "公理圆弧",
+   "price": 2750,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 2106000
+   }
+  },
+  "6697": {
+   "name": "狂妄",
+   "price": 2800,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 2106000
+   }
+  },
+  "6699": {
+   "name": "电震涡流剑",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 1170000
+   }
+  },
+  "8010": {
+   "name": "放血者的诅咒",
+   "price": 2900,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 5070000,
+    "def": 4160000
+   }
+  },
+  "8020": {
+   "name": "深渊面具",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7150000
+   }
+  },
+  "123430": {
+   "name": "毁坏仪式",
+   "price": 3000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 4290000,
+    "crit": 3900000
+   }
+  },
+  "124011": {
+   "name": "花晓之剑",
+   "price": 2350,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ap": 3510000,
+    "def": 2080000,
+    "sup": 2340000
+   }
+  },
+  "126697": {
+   "name": "狂妄",
+   "price": 2950,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "ad": 7507500,
+    "leth": 2106000
+   }
+  },
+  "220013": {
+   "name": "魄罗佳肴",
+   "price": 0,
+   "read": false,
+   "support": false,
+   "boots": false,
+   "groups": {}
+  },
+  "223069": {
+   "name": "虚空献祭",
+   "price": 6000,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 24440000
+   }
+  },
+  "226668": null,
+  "323075": {
+   "name": "荆棘之甲",
+   "price": 2650,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 8710000
+   }
+  },
+  "323110": {
+   "name": "冰霜之心",
+   "price": 2700,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 5850000
+   }
+  },
+  "328020": {
+   "name": "深渊面具",
+   "price": 2850,
+   "read": true,
+   "support": false,
+   "boots": false,
+   "groups": {
+    "def": 7540000
+   }
+  }
+ },
+ "vectors": [
+  {
+   "id": "row6",
+   "source": "sample-2026-12-05.json row 6",
+   "why": [
+    "nearest at or above OFF_LIST_GOLD"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 31,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3082,
+    "item1": 3084,
+    "item2": 3009,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 4799,
+    "magicDamageDealtToChampions": 2791,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 12480000,
+     "sup": 0,
+     "off": 0,
+     "all": 12480000,
+     "price": 5000,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.581579
+    }
+   }
+  },
+  {
+   "id": "row44",
+   "source": "sample-2026-12-05.json row 44",
+   "why": [
+    "marksman/mage hybrid band: the damage mix counts"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 81,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3042,
+    "item1": 2420,
+    "item2": 3118,
+    "item3": 3040,
+    "item4": 3089,
+    "item5": 3031,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 49867,
+    "magicDamageDealtToChampions": 26113,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 25740000,
+     "ad": 15015000,
+     "crit": 6240000,
+     "as": 0,
+     "leth": 0,
+     "def": 1950000,
+     "sup": 0,
+     "off": 46995000,
+     "all": 48945000,
+     "price": 17100,
+     "support_item": false,
+     "s_off": 0.960159,
+     "s_def": 0.039841,
+     "s_sup": 0.0,
+     "s_ap": 0.525896,
+     "a": 0.547718,
+     "k": 0.13278,
+     "l": 0.0,
+     "magic": 0.523653
+    }
+   }
+  },
+  {
+   "id": "row639",
+   "source": "sample-2026-12-05.json row 639",
+   "why": [
+    "hand check disagrees: labelled tank"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 14,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 3748,
+    "item1": 1011,
+    "item2": 2031,
+    "item3": 3173,
+    "item4": 6660,
+    "item5": 1086,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 11530,
+    "magicDamageDealtToChampions": 2721,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 0,
+     "ad": 6552000,
+     "crit": 0,
+     "as": 1462500,
+     "leth": 0,
+     "def": 13390000,
+     "sup": 0,
+     "off": 8014500,
+     "all": 21404500,
+     "price": 6750,
+     "support_item": false,
+     "s_off": 0.374431,
+     "s_def": 0.625569,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.182482,
+     "l": 0.0,
+     "magic": 0.235993
+    }
+   },
+   "hand": "tank"
+  },
+  {
+   "id": "row741",
+   "source": "sample-2026-12-05.json row 741",
+   "why": [
+    "nearest at or above CRIT_HIGH"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 56,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3071,
+    "item1": 3073,
+    "item2": 3006,
+    "item3": 3153,
+    "item4": 2055,
+    "item5": 1057,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 20355,
+    "magicDamageDealtToChampions": 945,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 17062500,
+     "crit": 0,
+     "as": 7312500,
+     "leth": 0,
+     "def": 12350000,
+     "sup": 0,
+     "off": 24375000,
+     "all": 36725000,
+     "price": 11150,
+     "support_item": false,
+     "s_off": 0.663717,
+     "s_def": 0.336283,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.3,
+     "l": 0.0,
+     "magic": 0.046426
+    }
+   }
+  },
+  {
+   "id": "row2549",
+   "source": "sample-2026-12-05.json row 2549",
+   "why": [
+    "pair support/tank: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 412,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 2502,
+    "item2": 3068,
+    "item3": 3075,
+    "item4": 6665,
+    "item5": 3083,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 54884,
+    "magicDamageDealtToChampions": 40227,
+    "championRoles": [
+     "support",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 53430000,
+     "sup": 0,
+     "off": 0,
+     "all": 53430000,
+     "price": 17350,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.732946
+    }
+   }
+  },
+  {
+   "id": "row2818",
+   "source": "sample-2026-12-05.json row 2818",
+   "why": [
+    "nearest at or above FIGHTER_SWITCH"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 74,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3116,
+    "item1": 3083,
+    "item2": 2503,
+    "item3": 1029,
+    "item4": 1052,
+    "item5": 1001,
+    "item6": 0,
+    "totalDamageDealtToChampions": 16011,
+    "magicDamageDealtToChampions": 15646,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 12870000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 15730000,
+     "sup": 0,
+     "off": 12870000,
+     "all": 28600000,
+     "price": 9500,
+     "support_item": false,
+     "s_off": 0.45,
+     "s_def": 0.55,
+     "s_sup": 0.0,
+     "s_ap": 0.45,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.977203
+    }
+   }
+  },
+  {
+   "id": "row3274",
+   "source": "sample-2026-12-05.json row 3274",
+   "why": [
+    "pair tank/support: second role"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 111,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 3869,
+    "item1": 3068,
+    "item2": 3135,
+    "item3": 3020,
+    "item4": 6655,
+    "item5": 3084,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 15545,
+    "magicDamageDealtToChampions": 12520,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 24594000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 18980000,
+     "sup": 1170000,
+     "off": 24594000,
+     "all": 44744000,
+     "price": 13050,
+     "support_item": true,
+     "s_off": 0.54966,
+     "s_def": 0.424191,
+     "s_sup": 0.026149,
+     "s_ap": 0.54966,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.805404
+    }
+   }
+  },
+  {
+   "id": "row3419",
+   "source": "sample-2026-12-05.json row 3419",
+   "why": [
+    "queue 2400, role assassin"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 84,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3135,
+    "item1": 3146,
+    "item2": 3100,
+    "item3": 4645,
+    "item4": 4646,
+    "item5": 3089,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 90169,
+    "magicDamageDealtToChampions": 59373,
+    "championRoles": [
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 59850000,
+     "ad": 5460000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 65310000,
+     "all": 65310000,
+     "price": 18400,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.916399,
+     "a": 0.916399,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.658464
+    }
+   }
+  },
+  {
+   "id": "row3462",
+   "source": "sample-2026-12-05.json row 3462",
+   "why": [
+    "queue 420, role assassin"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 131,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 3175,
+    "item1": 3157,
+    "item2": 3089,
+    "item3": 3100,
+    "item4": 4645,
+    "item5": 3165,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 34978,
+    "magicDamageDealtToChampions": 29273,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 48370000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 7540000,
+     "sup": 0,
+     "off": 48370000,
+     "all": 55910000,
+     "price": 16800,
+     "support_item": false,
+     "s_off": 0.86514,
+     "s_def": 0.13486,
+     "s_sup": 0.0,
+     "s_ap": 0.86514,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.836897
+    }
+   }
+  },
+  {
+   "id": "row3533",
+   "source": "sample-2026-12-05.json row 3533",
+   "why": [
+    "nearest at or above MIN_GOLD"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 17,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 1043,
+    "item1": 2031,
+    "item2": 2022,
+    "item3": 1001,
+    "item4": 1026,
+    "item5": 1011,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 2685,
+    "magicDamageDealtToChampions": 1365,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 3510000,
+     "ad": 0,
+     "crit": 0,
+     "as": 1462500,
+     "leth": 0,
+     "def": 3640000,
+     "sup": 0,
+     "off": 4972500,
+     "all": 8612500,
+     "price": 3000,
+     "support_item": false,
+     "s_off": 0.577358,
+     "s_def": 0.422642,
+     "s_sup": 0.0,
+     "s_ap": 0.407547,
+     "a": 0.705882,
+     "k": 0.294118,
+     "l": 0.0,
+     "magic": 0.50838
+    }
+   }
+  },
+  {
+   "id": "row3802",
+   "source": "sample-2026-12-05.json row 3802",
+   "why": [
+    "pair fighter/assassin: second role"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 131,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 4645,
+    "item1": 3175,
+    "item2": 2420,
+    "item3": 0,
+    "item4": 3100,
+    "item5": 1082,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 16429,
+    "magicDamageDealtToChampions": 13871,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 28480000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 2470000,
+     "sup": 0,
+     "off": 28480000,
+     "all": 30950000,
+     "price": 9150,
+     "support_item": false,
+     "s_off": 0.920194,
+     "s_def": 0.079806,
+     "s_sup": 0.0,
+     "s_ap": 0.920194,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.8443
+    }
+   }
+  },
+  {
+   "id": "row5960",
+   "source": "sample-2026-12-05.json row 5960",
+   "why": [
+    "nearest below OFF_LIST_GOLD"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 246,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 0,
+    "item1": 2520,
+    "item2": 2020,
+    "item3": 1001,
+    "item4": 1036,
+    "item5": 0,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 5874,
+    "magicDamageDealtToChampions": 333,
+    "championRoles": [
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 12285000,
+     "crit": 0,
+     "as": 0,
+     "leth": 3159000,
+     "def": 0,
+     "sup": 0,
+     "off": 15444000,
+     "all": 15444000,
+     "price": 4987,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.204545,
+     "magic": 0.056691
+    }
+   }
+  },
+  {
+   "id": "row6499",
+   "source": "sample-2026-12-05.json row 6499",
+   "why": [
+    "hand check disagrees: labelled fighter"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 64,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6610,
+    "item1": 126697,
+    "item2": 1036,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 13251,
+    "magicDamageDealtToChampions": 2123,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 15015000,
+     "crit": 0,
+     "as": 0,
+     "leth": 2106000,
+     "def": 4680000,
+     "sup": 0,
+     "off": 17121000,
+     "all": 21801000,
+     "price": 6400,
+     "support_item": false,
+     "s_off": 0.785331,
+     "s_def": 0.214669,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.123007,
+     "magic": 0.160214
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row7589",
+   "source": "sample-2026-12-05.json row 7589",
+   "why": [
+    "step off_list -> tank"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 266,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 3083,
+    "item2": 3065,
+    "item3": 1036,
+    "item4": 0,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 50697,
+    "magicDamageDealtToChampions": 29000,
+    "championRoles": [
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "off_list",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 1365000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 27820000,
+     "sup": 0,
+     "off": 1365000,
+     "all": 29185000,
+     "price": 9150,
+     "support_item": false,
+     "s_off": 0.046771,
+     "s_def": 0.953229,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.572026
+    }
+   }
+  },
+  {
+   "id": "row8047",
+   "source": "sample-2026-12-05.json row 8047",
+   "why": [
+    "nearest at or above MAGE_OVER_TANK"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 5,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 0,
+    "item0": 3157,
+    "item1": 2510,
+    "item2": 3087,
+    "item3": 3026,
+    "item4": 3115,
+    "item5": 4645,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 40263,
+    "magicDamageDealtToChampions": 13157,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 33930000,
+     "ad": 13650000,
+     "crit": 0,
+     "as": 9750000,
+     "leth": 0,
+     "def": 10530000,
+     "sup": 0,
+     "off": 57330000,
+     "all": 67860000,
+     "price": 18650,
+     "support_item": false,
+     "s_off": 0.844828,
+     "s_def": 0.155172,
+     "s_sup": 0.0,
+     "s_ap": 0.5,
+     "a": 0.591837,
+     "k": 0.170068,
+     "l": 0.0,
+     "magic": 0.326776
+    }
+   }
+  },
+  {
+   "id": "row8714",
+   "source": "sample-2026-12-05.json row 8714",
+   "why": [
+    "queue 430, role marksman"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 67,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 1086,
+    "item1": 3153,
+    "item2": 3124,
+    "item3": 1036,
+    "item4": 1028,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 11024,
+    "magicDamageDealtToChampions": 126,
+    "championRoles": [
+     "marksman",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 2340000,
+     "ad": 12012000,
+     "crit": 0,
+     "as": 9262500,
+     "leth": 0,
+     "def": 1560000,
+     "sup": 0,
+     "off": 23614500,
+     "all": 25174500,
+     "price": 8450,
+     "support_item": false,
+     "s_off": 0.938033,
+     "s_def": 0.061967,
+     "s_sup": 0.0,
+     "s_ap": 0.092951,
+     "a": 0.099092,
+     "k": 0.392238,
+     "l": 0.0,
+     "magic": 0.01143
+    }
+   }
+  },
+  {
+   "id": "row9476",
+   "source": "sample-2026-12-05.json row 9476",
+   "why": [
+    "pair assassin/mage: first role"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 245,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3089,
+    "item1": 3020,
+    "item2": 0,
+    "item3": 2510,
+    "item4": 4645,
+    "item5": 3041,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 18745,
+    "magicDamageDealtToChampions": 15346,
+    "championRoles": [
+     "assassin",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 29874000,
+     "ad": 0,
+     "crit": 0,
+     "as": 1950000,
+     "leth": 0,
+     "def": 4160000,
+     "sup": 0,
+     "off": 31824000,
+     "all": 35984000,
+     "price": 12400,
+     "support_item": false,
+     "s_off": 0.884393,
+     "s_def": 0.115607,
+     "s_sup": 0.0,
+     "s_ap": 0.830202,
+     "a": 0.938725,
+     "k": 0.061275,
+     "l": 0.0,
+     "magic": 0.818672
+    }
+   }
+  },
+  {
+   "id": "row9706",
+   "source": "sample-2026-12-05.json row 9706",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 54,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3124,
+    "item1": 3087,
+    "item2": 6672,
+    "item3": 3006,
+    "item4": 3076,
+    "item5": 1029,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 16755,
+    "magicDamageDealtToChampions": 6285,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "off_list",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 5850000,
+     "ad": 16380000,
+     "crit": 0,
+     "as": 12187500,
+     "leth": 0,
+     "def": 3510000,
+     "sup": 0,
+     "off": 34417500,
+     "all": 37927500,
+     "price": 11200,
+     "support_item": false,
+     "s_off": 0.907455,
+     "s_def": 0.092545,
+     "s_sup": 0.0,
+     "s_ap": 0.154242,
+     "a": 0.169972,
+     "k": 0.354108,
+     "l": 0.0,
+     "magic": 0.375112
+    }
+   },
+   "hand": "marksman"
+  },
+  {
+   "id": "row10628",
+   "source": "sample-2026-12-05.json row 10628",
+   "why": [
+    "queue 430, role fighter"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 122,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 6631,
+    "item1": 1054,
+    "item2": 2031,
+    "item3": 3111,
+    "item4": 3161,
+    "item5": 3211,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 16111,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 11602500,
+     "crit": 0,
+     "as": 2437500,
+     "leth": 0,
+     "def": 16874000,
+     "sup": 0,
+     "off": 14040000,
+     "all": 30914000,
+     "price": 9350,
+     "support_item": false,
+     "s_off": 0.454163,
+     "s_def": 0.545837,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.173611,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row10828",
+   "source": "sample-2026-12-05.json row 10828",
+   "why": [
+    "queue 2400, role support"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 350,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3109,
+    "item1": 3190,
+    "item2": 3107,
+    "item3": 8020,
+    "item4": 6617,
+    "item5": 3050,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 66422,
+    "magicDamageDealtToChampions": 56908,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 4290000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 28210000,
+     "sup": 5460000,
+     "off": 4290000,
+     "all": 37960000,
+     "price": 13850,
+     "support_item": false,
+     "s_off": 0.113014,
+     "s_def": 0.743151,
+     "s_sup": 0.143836,
+     "s_ap": 0.113014,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.856764
+    }
+   }
+  },
+  {
+   "id": "row10980",
+   "source": "sample-2026-12-05.json row 10980",
+   "why": [
+    "pair fighter/marksman: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 126,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3508,
+    "item1": 3042,
+    "item2": 0,
+    "item3": 3036,
+    "item4": 3031,
+    "item5": 6676,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 51620,
+    "magicDamageDealtToChampions": 6986,
+    "championRoles": [
+     "fighter",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 33442500,
+     "crit": 17940000,
+     "as": 0,
+     "leth": 6857500,
+     "def": 0,
+     "sup": 0,
+     "off": 58240000,
+     "all": 58240000,
+     "price": 15750,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.308036,
+     "l": 0.117746,
+     "magic": 0.135335
+    }
+   }
+  },
+  {
+   "id": "row11884",
+   "source": "sample-2026-12-05.json row 11884",
+   "why": [
+    "queue 450, role tank"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 75,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3143,
+    "item1": 3084,
+    "item2": 3111,
+    "item3": 3075,
+    "item4": 6662,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 24529,
+    "magicDamageDealtToChampions": 11789,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 34840000,
+     "sup": 0,
+     "off": 0,
+     "all": 34840000,
+     "price": 12300,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.480615
+    }
+   }
+  },
+  {
+   "id": "row13687",
+   "source": "sample-2026-12-05.json row 13687",
+   "why": [
+    "nearest at or above TANK_HOLD"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 50,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6657,
+    "item1": 3116,
+    "item2": 3111,
+    "item3": 3065,
+    "item4": 0,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 18815,
+    "magicDamageDealtToChampions": 15171,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 8580000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 17420000,
+     "sup": 0,
+     "off": 8580000,
+     "all": 26000000,
+     "price": 9150,
+     "support_item": false,
+     "s_off": 0.33,
+     "s_def": 0.67,
+     "s_sup": 0.0,
+     "s_ap": 0.33,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.806325
+    }
+   }
+  },
+  {
+   "id": "row14624",
+   "source": "sample-2026-12-05.json row 14624",
+   "why": [
+    "queue 440, role support"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 412,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 2055,
+    "item0": 3876,
+    "item1": 3109,
+    "item2": 3190,
+    "item3": 3082,
+    "item4": 1029,
+    "item5": 1001,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 8171,
+    "magicDamageDealtToChampions": 6021,
+    "championRoles": [
+     "support",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 18330000,
+     "sup": 1170000,
+     "off": 0,
+     "all": 19500000,
+     "price": 6500,
+     "support_item": true,
+     "s_off": 0.0,
+     "s_def": 0.94,
+     "s_sup": 0.06,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.736874
+    }
+   }
+  },
+  {
+   "id": "row14797",
+   "source": "sample-2026-12-05.json row 14797",
+   "why": [
+    "marksman/mage hybrid band: the damage mix counts"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 81,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3070,
+    "item1": 3057,
+    "item2": 4645,
+    "item3": 3118,
+    "item4": 3031,
+    "item5": 1036,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 22004,
+    "magicDamageDealtToChampions": 14716,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 18330000,
+     "ad": 11602500,
+     "crit": 6240000,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 36172500,
+     "all": 36172500,
+     "price": 11050,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.506739,
+     "a": 0.506739,
+     "k": 0.172507,
+     "l": 0.0,
+     "magic": 0.668787
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row15455",
+   "source": "sample-2026-12-05.json row 15455",
+   "why": [
+    "step thin -> marksman"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 42,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1202,
+    "item0": 1086,
+    "item1": 2003,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 154,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "thin",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 1092000,
+     "crit": 0,
+     "as": 1462500,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 2554500,
+     "all": 2554500,
+     "price": 400,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.572519,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row15591",
+   "source": "sample-2026-12-05.json row 15591",
+   "why": [
+    "step off_list -> marksman"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 85,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3153,
+    "item1": 3087,
+    "item2": 3124,
+    "item3": 3123,
+    "item4": 3091,
+    "item5": 3047,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 43869,
+    "magicDamageDealtToChampions": 21123,
+    "championRoles": [
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "off_list",
+    "position": null,
+    "profile": {
+     "ap": 5850000,
+     "ad": 17745000,
+     "crit": 0,
+     "as": 12675000,
+     "leth": 0,
+     "def": 5460000,
+     "sup": 0,
+     "off": 36270000,
+     "all": 41730000,
+     "price": 14000,
+     "support_item": false,
+     "s_off": 0.869159,
+     "s_def": 0.130841,
+     "s_sup": 0.0,
+     "s_ap": 0.140187,
+     "a": 0.16129,
+     "k": 0.349462,
+     "l": 0.0,
+     "magic": 0.481502
+    }
+   }
+  },
+  {
+   "id": "row16078",
+   "source": "sample-2026-12-05.json row 16078",
+   "why": [
+    "pair marksman/mage: first role"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 145,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 1086,
+    "item1": 6672,
+    "item2": 3124,
+    "item3": 3302,
+    "item4": 6665,
+    "item5": 1018,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 30903,
+    "magicDamageDealtToChampions": 10620,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 2340000,
+     "ad": 15424500,
+     "crit": 2340000,
+     "as": 14137500,
+     "leth": 0,
+     "def": 10660000,
+     "sup": 0,
+     "off": 34242000,
+     "all": 44902000,
+     "price": 14300,
+     "support_item": false,
+     "s_off": 0.762594,
+     "s_def": 0.237406,
+     "s_sup": 0.0,
+     "s_ap": 0.052113,
+     "a": 0.068337,
+     "k": 0.481207,
+     "l": 0.0,
+     "magic": 0.343656
+    }
+   }
+  },
+  {
+   "id": "row16300",
+   "source": "sample-2026-12-05.json row 16300",
+   "why": [
+    "nearest below FIGHTER_SWITCH"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 420,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1221,
+    "item0": 3111,
+    "item1": 3078,
+    "item2": 3065,
+    "item3": 3133,
+    "item4": 2019,
+    "item5": 0,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 25566,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 9691500,
+     "crit": 0,
+     "as": 2925000,
+     "leth": 0,
+     "def": 15423200,
+     "sup": 0,
+     "off": 12616500,
+     "all": 28039700,
+     "price": 9433,
+     "support_item": false,
+     "s_off": 0.449951,
+     "s_def": 0.550049,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.231839,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row16441",
+   "source": "sample-2026-12-05.json row 16441",
+   "why": [
+    "queue 450, role support"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 350,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6617,
+    "item1": 3222,
+    "item2": 3107,
+    "item3": 3504,
+    "item4": 2530,
+    "item5": 1033,
+    "item6": 0,
+    "totalDamageDealtToChampions": 15844,
+    "magicDamageDealtToChampions": 10716,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 7800000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 8320000,
+     "sup": 16380000,
+     "off": 7800000,
+     "all": 32500000,
+     "price": 11650,
+     "support_item": false,
+     "s_off": 0.24,
+     "s_def": 0.256,
+     "s_sup": 0.504,
+     "s_ap": 0.24,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.676344
+    }
+   }
+  },
+  {
+   "id": "row16866",
+   "source": "sample-2026-12-05.json row 16866",
+   "why": [
+    "queue 480, role assassin"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 131,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 0,
+    "item0": 3100,
+    "item1": 3115,
+    "item2": 3020,
+    "item3": 4645,
+    "item4": 1058,
+    "item5": 1058,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 11476,
+    "magicDamageDealtToChampions": 8378,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 37674000,
+     "ad": 0,
+     "crit": 0,
+     "as": 4875000,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 42549000,
+     "all": 42549000,
+     "price": 12500,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.885426,
+     "a": 0.885426,
+     "k": 0.114574,
+     "l": 0.0,
+     "magic": 0.730045
+    }
+   }
+  },
+  {
+   "id": "row17342",
+   "source": "sample-2026-12-05.json row 17342",
+   "why": [
+    "support position from the role-bound slot (teamPosition AFK)"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 222,
+    "teamPosition": "AFK",
+    "roleBoundItem": 1203,
+    "item0": 3865,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 400,
+     "support_item": true,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row17445",
+   "source": "sample-2026-12-05.json row 17445",
+   "why": [
+    "queue 2400, role mage"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 4,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6655,
+    "item1": 4645,
+    "item2": 3089,
+    "item3": 4628,
+    "item4": 4630,
+    "item5": 1026,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 19311,
+    "magicDamageDealtToChampions": 18054,
+    "championRoles": [
+     "mage",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 42900000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 42900000,
+     "all": 42900000,
+     "price": 14100,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.934908
+    }
+   }
+  },
+  {
+   "id": "row18529",
+   "source": "sample-2026-12-05.json row 18529",
+   "why": [
+    "marksman/mage hybrid band: the damage mix counts"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 17,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 1086,
+    "item1": 3118,
+    "item2": 3172,
+    "item3": 3087,
+    "item4": 6653,
+    "item5": 1058,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 33997,
+    "magicDamageDealtToChampions": 23298,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 20280000,
+     "ad": 7234500,
+     "crit": 0,
+     "as": 8775000,
+     "leth": 0,
+     "def": 3120000,
+     "sup": 0,
+     "off": 36289500,
+     "all": 39409500,
+     "price": 11400,
+     "support_item": false,
+     "s_off": 0.920831,
+     "s_def": 0.079169,
+     "s_sup": 0.0,
+     "s_ap": 0.514597,
+     "a": 0.558839,
+     "k": 0.241805,
+     "l": 0.0,
+     "magic": 0.685296
+    }
+   }
+  },
+  {
+   "id": "row19338",
+   "source": "sample-2026-12-05.json row 19338",
+   "why": [
+    "nearest below CRIT_HIGH"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 202,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 3031,
+    "item1": 6676,
+    "item2": 3009,
+    "item3": 3095,
+    "item4": 3036,
+    "item5": 3072,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 48813,
+    "magicDamageDealtToChampions": 1585,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 39585000,
+     "crit": 17940000,
+     "as": 1950000,
+     "leth": 6857500,
+     "def": 0,
+     "sup": 0,
+     "off": 66332500,
+     "all": 66332500,
+     "price": 17200,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.299853,
+     "l": 0.103381,
+     "magic": 0.032471
+    }
+   }
+  },
+  {
+   "id": "row19389",
+   "source": "sample-2026-12-05.json row 19389",
+   "why": [
+    "queue 420, role support"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 99,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 0,
+    "item0": 3869,
+    "item1": 4646,
+    "item2": 2055,
+    "item3": 3118,
+    "item4": 1052,
+    "item5": 3020,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 11229,
+    "magicDamageDealtToChampions": 10436,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 20514000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 2080000,
+     "sup": 1170000,
+     "off": 20514000,
+     "all": 23764000,
+     "price": 7400,
+     "support_item": true,
+     "s_off": 0.863239,
+     "s_def": 0.087527,
+     "s_sup": 0.049234,
+     "s_ap": 0.863239,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.929379
+    }
+   }
+  },
+  {
+   "id": "row20410",
+   "source": "sample-2026-12-05.json row 20410",
+   "why": [
+    "nearest at or above AP_SWITCH"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 106,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 1055,
+    "item1": 3057,
+    "item2": 3067,
+    "item3": 1042,
+    "item4": 1001,
+    "item5": 1026,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 6438,
+    "magicDamageDealtToChampions": 1192,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 3510000,
+     "ad": 1365000,
+     "crit": 0,
+     "as": 975000,
+     "leth": 0,
+     "def": 2912000,
+     "sup": 0,
+     "off": 5850000,
+     "all": 8762000,
+     "price": 3550,
+     "support_item": false,
+     "s_off": 0.667656,
+     "s_def": 0.332344,
+     "s_sup": 0.0,
+     "s_ap": 0.400593,
+     "a": 0.6,
+     "k": 0.166667,
+     "l": 0.0,
+     "magic": 0.185151
+    }
+   }
+  },
+  {
+   "id": "row21670",
+   "source": "sample-2026-12-05.json row 21670",
+   "why": [
+    "queue 2400, role tank"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 223,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3083,
+    "item1": 3075,
+    "item2": 3084,
+    "item3": 4633,
+    "item4": 3047,
+    "item5": 3082,
+    "item6": 0,
+    "totalDamageDealtToChampions": 31882,
+    "magicDamageDealtToChampions": 18656,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 5460000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 35880000,
+     "sup": 0,
+     "off": 5460000,
+     "all": 41340000,
+     "price": 13850,
+     "support_item": false,
+     "s_off": 0.132075,
+     "s_def": 0.867925,
+     "s_sup": 0.0,
+     "s_ap": 0.132075,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.585158
+    }
+   }
+  },
+  {
+   "id": "row21855",
+   "source": "sample-2026-12-05.json row 21855",
+   "why": [
+    "pair mage/fighter: second role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 8,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3152,
+    "item1": 3111,
+    "item2": 4633,
+    "item3": 3065,
+    "item4": 3145,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 25704,
+    "magicDamageDealtToChampions": 23138,
+    "championRoles": [
+     "mage",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 13650000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 16900000,
+     "sup": 0,
+     "off": 13650000,
+     "all": 30550000,
+     "price": 10800,
+     "support_item": false,
+     "s_off": 0.446809,
+     "s_def": 0.553191,
+     "s_sup": 0.0,
+     "s_ap": 0.446809,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.900171
+    }
+   }
+  },
+  {
+   "id": "row22779",
+   "source": "sample-2026-12-05.json row 22779",
+   "why": [
+    "pair mage/support: second role"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 99,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 4646,
+    "item1": 4645,
+    "item2": 3871,
+    "item3": 3020,
+    "item4": 4630,
+    "item5": 6655,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 22934,
+    "magicDamageDealtToChampions": 22044,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 35334000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 2080000,
+     "sup": 1170000,
+     "off": 35334000,
+     "all": 38584000,
+     "price": 11350,
+     "support_item": true,
+     "s_off": 0.915768,
+     "s_def": 0.053908,
+     "s_sup": 0.030323,
+     "s_ap": 0.915768,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.961193
+    }
+   }
+  },
+  {
+   "id": "row23695",
+   "source": "sample-2026-12-05.json row 23695",
+   "why": [
+    "pair tank/mage: first role"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 31,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1221,
+    "item0": 3084,
+    "item1": 3068,
+    "item2": 3076,
+    "item3": 1033,
+    "item4": 3211,
+    "item5": 3047,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 19285,
+    "magicDamageDealtToChampions": 11878,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 27560000,
+     "sup": 0,
+     "off": 0,
+     "all": 27560000,
+     "price": 9450,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.615919
+    }
+   }
+  },
+  {
+   "id": "row24515",
+   "source": "sample-2026-12-05.json row 24515",
+   "why": [
+    "nearest at or above TANK_SWITCH"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 72,
+    "teamPosition": "TOP",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 3748,
+    "item2": 3121,
+    "item3": 3047,
+    "item4": 323075,
+    "item5": 3065,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 15861,
+    "magicDamageDealtToChampions": 4485,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 5460000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 40040000,
+     "sup": 0,
+     "off": 5460000,
+     "all": 45500000,
+     "price": 15250,
+     "support_item": false,
+     "s_off": 0.12,
+     "s_def": 0.88,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.282769
+    }
+   }
+  },
+  {
+   "id": "row25304",
+   "source": "sample-2026-12-05.json row 25304",
+   "why": [
+    "hand check disagrees: labelled marksman"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 81,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3042,
+    "item1": 3031,
+    "item2": 3508,
+    "item3": 3118,
+    "item4": 3135,
+    "item5": 3070,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 77783,
+    "magicDamageDealtToChampions": 58037,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 21630000,
+     "ad": 21840000,
+     "crit": 10140000,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 53610000,
+     "all": 53610000,
+     "price": 15550,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.40347,
+     "a": 0.40347,
+     "k": 0.189144,
+     "l": 0.0,
+     "magic": 0.74614
+    }
+   },
+   "hand": "marksman"
+  },
+  {
+   "id": "row26543",
+   "source": "sample-2026-12-05.json row 26543",
+   "why": [
+    "step thin -> fighter"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 48,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1200,
+    "item0": 2031,
+    "item1": 3051,
+    "item2": 1086,
+    "item3": 3044,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 1960,
+    "magicDamageDealtToChampions": 186,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "thin",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 5869500,
+     "crit": 0,
+     "as": 3412500,
+     "leth": 0,
+     "def": 2080000,
+     "sup": 0,
+     "off": 9282000,
+     "all": 11362000,
+     "price": 2700,
+     "support_item": false,
+     "s_off": 0.816934,
+     "s_def": 0.183066,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.367647,
+     "l": 0.0,
+     "magic": 0.094898
+    }
+   }
+  },
+  {
+   "id": "row26628",
+   "source": "sample-2026-12-05.json row 26628",
+   "why": [
+    "queue 440, role marksman"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 360,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3047,
+    "item0": 3031,
+    "item1": 6697,
+    "item2": 6676,
+    "item3": 1055,
+    "item4": 6695,
+    "item5": 6670,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 27889,
+    "magicDamageDealtToChampions": 3398,
+    "championRoles": [
+     "marksman",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 35490000,
+     "crit": 13260000,
+     "as": 0,
+     "leth": 5031000,
+     "def": 2782000,
+     "sup": 0,
+     "off": 53781000,
+     "all": 56563000,
+     "price": 14750,
+     "support_item": false,
+     "s_off": 0.950816,
+     "s_def": 0.049184,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.246555,
+     "l": 0.093546,
+     "magic": 0.12184
+    }
+   }
+  },
+  {
+   "id": "row26881",
+   "source": "sample-2026-12-05.json row 26881",
+   "why": [
+    "step thin -> assassin"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 91,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 0,
+    "item0": 0,
+    "item1": 0,
+    "item2": 1037,
+    "item3": 1102,
+    "item4": 3134,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 923,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "thin",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 6142500,
+     "crit": 0,
+     "as": 0,
+     "leth": 1170000,
+     "def": 0,
+     "sup": 0,
+     "off": 7312500,
+     "all": 7312500,
+     "price": 2325,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.16,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row28303",
+   "source": "sample-2026-12-05.json row 28303",
+   "why": [
+    "hand check disagrees: labelled mage"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 145,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3008,
+    "item0": 3157,
+    "item1": 2510,
+    "item2": 3124,
+    "item3": 3087,
+    "item4": 3302,
+    "item5": 6665,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 47619,
+    "magicDamageDealtToChampions": 26515,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 18720000,
+     "ad": 14332500,
+     "crit": 0,
+     "as": 10725000,
+     "leth": 0,
+     "def": 17680000,
+     "sup": 0,
+     "off": 43777500,
+     "all": 61457500,
+     "price": 19550,
+     "support_item": false,
+     "s_off": 0.712322,
+     "s_def": 0.287678,
+     "s_sup": 0.0,
+     "s_ap": 0.304601,
+     "a": 0.427617,
+     "k": 0.244989,
+     "l": 0.0,
+     "magic": 0.556816
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row29373",
+   "source": "sample-2026-12-05.json row 29373",
+   "why": [
+    "UTILITY without a support item, built as a carry: still 辅助 (the owner's rule)"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 21,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 2422,
+    "item0": 2031,
+    "item1": 6697,
+    "item2": 1086,
+    "item3": 6676,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 8797,
+    "magicDamageDealtToChampions": 954,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 15424500,
+     "crit": 3900000,
+     "as": 1462500,
+     "leth": 3276000,
+     "def": 0,
+     "sup": 0,
+     "off": 24063000,
+     "all": 24063000,
+     "price": 6500,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.222853,
+     "l": 0.136143,
+     "magic": 0.108446
+    }
+   }
+  },
+  {
+   "id": "row29536",
+   "source": "sample-2026-12-05.json row 29536",
+   "why": [
+    "pair tank/mage: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 3,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3020,
+    "item1": 3152,
+    "item2": 4646,
+    "item3": 4645,
+    "item4": 1052,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 40805,
+    "magicDamageDealtToChampions": 40679,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 29484000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 3640000,
+     "sup": 0,
+     "off": 29484000,
+     "all": 33124000,
+     "price": 10150,
+     "support_item": false,
+     "s_off": 0.89011,
+     "s_def": 0.10989,
+     "s_sup": 0.0,
+     "s_ap": 0.89011,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.996912
+    }
+   }
+  },
+  {
+   "id": "row29931",
+   "source": "sample-2026-12-05.json row 29931",
+   "why": [
+    "queue 2400, role marksman"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 804,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3177,
+    "item1": 6672,
+    "item2": 3085,
+    "item3": 3008,
+    "item4": 3031,
+    "item5": 3036,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 56761,
+    "magicDamageDealtToChampions": 13983,
+    "championRoles": [
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 25252500,
+     "crit": 14040000,
+     "as": 7800000,
+     "leth": 5687500,
+     "def": 1560000,
+     "sup": 0,
+     "off": 52780000,
+     "all": 54340000,
+     "price": 14400,
+     "support_item": false,
+     "s_off": 0.971292,
+     "s_def": 0.028708,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.413793,
+     "l": 0.107759,
+     "magic": 0.246349
+    }
+   }
+  },
+  {
+   "id": "row30189",
+   "source": "sample-2026-12-05.json row 30189",
+   "why": [
+    "step off_list -> support"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 64,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3222,
+    "item1": 124011,
+    "item2": 6621,
+    "item3": 6616,
+    "item4": 3065,
+    "item5": 4642,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 24890,
+    "magicDamageDealtToChampions": 2958,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "off_list",
+    "position": null,
+    "profile": {
+     "ap": 11310000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 12740000,
+     "sup": 16380000,
+     "off": 11310000,
+     "all": 40430000,
+     "price": 13000,
+     "support_item": false,
+     "s_off": 0.279743,
+     "s_def": 0.315113,
+     "s_sup": 0.405145,
+     "s_ap": 0.279743,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.118843
+    }
+   },
+   "hand": "support"
+  },
+  {
+   "id": "row30580",
+   "source": "sample-2026-12-05.json row 30580",
+   "why": [
+    "step thin -> tank"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 14,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1222,
+    "item0": 1054,
+    "item1": 1033,
+    "item2": 2003,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 518,
+    "magicDamageDealtToChampions": 169,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "thin",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 2704000,
+     "sup": 0,
+     "off": 0,
+     "all": 2704000,
+     "price": 850,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.326255
+    }
+   }
+  },
+  {
+   "id": "row30839",
+   "source": "sample-2026-12-05.json row 30839",
+   "why": [
+    "pair fighter/tank: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 875,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 2501,
+    "item2": 3068,
+    "item3": 3111,
+    "item4": 6660,
+    "item5": 3211,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 43239,
+    "magicDamageDealtToChampions": 2543,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 4095000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 30550000,
+     "sup": 0,
+     "off": 4095000,
+     "all": 34645000,
+     "price": 12500,
+     "support_item": false,
+     "s_off": 0.118199,
+     "s_def": 0.881801,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.058813
+    }
+   }
+  },
+  {
+   "id": "row30856",
+   "source": "sample-2026-12-05.json row 30856",
+   "why": [
+    "marksman/mage hybrid band: the damage mix counts"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 17,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 0,
+    "item0": 3124,
+    "item1": 3087,
+    "item2": 3115,
+    "item3": 3006,
+    "item4": 6653,
+    "item5": 3118,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 8799,
+    "magicDamageDealtToChampions": 6658,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 23790000,
+     "ad": 10237500,
+     "crit": 0,
+     "as": 13162500,
+     "leth": 0,
+     "def": 3120000,
+     "sup": 0,
+     "off": 47190000,
+     "all": 50310000,
+     "price": 15700,
+     "support_item": false,
+     "s_off": 0.937984,
+     "s_def": 0.062016,
+     "s_sup": 0.0,
+     "s_ap": 0.472868,
+     "a": 0.504132,
+     "k": 0.278926,
+     "l": 0.0,
+     "magic": 0.756677
+    }
+   }
+  },
+  {
+   "id": "row31279",
+   "source": "sample-2026-12-05.json row 31279",
+   "why": [
+    "pair mage/assassin: first role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 103,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6655,
+    "item1": 3020,
+    "item2": 4645,
+    "item3": 3089,
+    "item4": 3135,
+    "item5": 3145,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 57547,
+    "magicDamageDealtToChampions": 39364,
+    "championRoles": [
+     "mage",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 49554000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 49554000,
+     "all": 49554000,
+     "price": 14650,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.684032
+    }
+   }
+  },
+  {
+   "id": "row31768",
+   "source": "sample-2026-12-05.json row 31768",
+   "why": [
+    "step off_list -> mage"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 22,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3118,
+    "item1": 3089,
+    "item2": 4005,
+    "item3": 4628,
+    "item4": 6696,
+    "item5": 4645,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 47411,
+    "magicDamageDealtToChampions": 28208,
+    "championRoles": [
+     "marksman",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "off_list",
+    "position": null,
+    "profile": {
+     "ap": 39000000,
+     "ad": 7507500,
+     "crit": 0,
+     "as": 0,
+     "leth": 2106000,
+     "def": 0,
+     "sup": 2340000,
+     "off": 48613500,
+     "all": 50953500,
+     "price": 17250,
+     "support_item": false,
+     "s_off": 0.954076,
+     "s_def": 0.0,
+     "s_sup": 0.045924,
+     "s_ap": 0.765404,
+     "a": 0.802246,
+     "k": 0.0,
+     "l": 0.043321,
+     "magic": 0.594967
+    }
+   }
+  },
+  {
+   "id": "row32164",
+   "source": "sample-2026-12-05.json row 32164",
+   "why": [
+    "step thin -> support"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 147,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 1203,
+    "item0": 3865,
+    "item1": 2003,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 730,
+    "magicDamageDealtToChampions": 507,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "thin",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 400,
+     "support_item": true,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.694521
+    }
+   }
+  },
+  {
+   "id": "row32420",
+   "source": "sample-2026-12-05.json row 32420",
+   "why": [
+    "hand check disagrees: labelled fighter"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 131,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3020,
+    "item1": 3115,
+    "item2": 2510,
+    "item3": 4633,
+    "item4": 2502,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 25803,
+    "magicDamageDealtToChampions": 18057,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 18564000,
+     "ad": 0,
+     "crit": 0,
+     "as": 6825000,
+     "leth": 0,
+     "def": 14820000,
+     "sup": 0,
+     "off": 25389000,
+     "all": 40209000,
+     "price": 13000,
+     "support_item": false,
+     "s_off": 0.631426,
+     "s_def": 0.368574,
+     "s_sup": 0.0,
+     "s_ap": 0.461688,
+     "a": 0.731183,
+     "k": 0.268817,
+     "l": 0.0,
+     "magic": 0.699802
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row32430",
+   "source": "sample-2026-12-05.json row 32430",
+   "why": [
+    "pair fighter/mage: first role"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 82,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 3082,
+    "item1": 3047,
+    "item2": 3116,
+    "item3": 1011,
+    "item4": 3076,
+    "item5": 6653,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 26611,
+    "magicDamageDealtToChampions": 21929,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 9750000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 18330000,
+     "sup": 0,
+     "off": 9750000,
+     "all": 28080000,
+     "price": 9500,
+     "support_item": false,
+     "s_off": 0.347222,
+     "s_def": 0.652778,
+     "s_sup": 0.0,
+     "s_ap": 0.347222,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.824058
+    }
+   }
+  },
+  {
+   "id": "row33788",
+   "source": "sample-2026-12-05.json row 33788",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 145,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 4645,
+    "item1": 3087,
+    "item2": 3157,
+    "item3": 6676,
+    "item4": 3115,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 33141,
+    "magicDamageDealtToChampions": 16736,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 29250000,
+     "ad": 12967500,
+     "crit": 3900000,
+     "as": 10725000,
+     "leth": 1170000,
+     "def": 3900000,
+     "sup": 0,
+     "off": 58012500,
+     "all": 61912500,
+     "price": 16450,
+     "support_item": false,
+     "s_off": 0.937008,
+     "s_def": 0.062992,
+     "s_sup": 0.0,
+     "s_ap": 0.472441,
+     "a": 0.504202,
+     "k": 0.252101,
+     "l": 0.020168,
+     "magic": 0.504994
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row37546",
+   "source": "sample-2026-12-05.json row 37546",
+   "why": [
+    "pair assassin/fighter: first role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 107,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 126697,
+    "item1": 6676,
+    "item2": 6696,
+    "item3": 3036,
+    "item4": 3031,
+    "item5": 2517,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 79965,
+    "magicDamageDealtToChampions": 3107,
+    "championRoles": [
+     "assassin",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 45727500,
+     "crit": 14040000,
+     "as": 0,
+     "leth": 11069500,
+     "def": 0,
+     "sup": 0,
+     "off": 70837000,
+     "all": 70837000,
+     "price": 18600,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.198202,
+     "l": 0.156267,
+     "magic": 0.038854
+    }
+   }
+  },
+  {
+   "id": "row37768",
+   "source": "sample-2026-12-05.json row 37768",
+   "why": [
+    "hand check disagrees: labelled mage"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 145,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 1055,
+    "item1": 3087,
+    "item2": 3124,
+    "item3": 3115,
+    "item4": 1058,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 27686,
+    "magicDamageDealtToChampions": 16130,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 17160000,
+     "ad": 11602500,
+     "crit": 0,
+     "as": 13162500,
+     "leth": 0,
+     "def": 832000,
+     "sup": 0,
+     "off": 41925000,
+     "all": 42757000,
+     "price": 11650,
+     "support_item": false,
+     "s_off": 0.980541,
+     "s_def": 0.019459,
+     "s_sup": 0.0,
+     "s_ap": 0.401338,
+     "a": 0.409302,
+     "k": 0.313953,
+     "l": 0.0,
+     "magic": 0.582605
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row39600",
+   "source": "sample-2026-12-05.json row 39600",
+   "why": [
+    "nearest at or above CARRY_SWITCH"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 154,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3152,
+    "item1": 3147,
+    "item2": 6653,
+    "item3": 3158,
+    "item4": 4633,
+    "item5": 6660,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 29376,
+    "magicDamageDealtToChampions": 25919,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "second",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 17160000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 14040000,
+     "sup": 0,
+     "off": 17160000,
+     "all": 31200000,
+     "price": 11850,
+     "support_item": false,
+     "s_off": 0.55,
+     "s_def": 0.45,
+     "s_sup": 0.0,
+     "s_ap": 0.55,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.882319
+    }
+   }
+  },
+  {
+   "id": "row39712",
+   "source": "sample-2026-12-05.json row 39712",
+   "why": [
+    "pair mage/marksman: first role"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 4,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 0,
+    "item0": 3100,
+    "item1": 3157,
+    "item2": 3094,
+    "item3": 6655,
+    "item4": 1082,
+    "item5": 3171,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 13314,
+    "magicDamageDealtToChampions": 11910,
+    "championRoles": [
+     "mage",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 24960000,
+     "ad": 0,
+     "crit": 3900000,
+     "as": 3412500,
+     "leth": 0,
+     "def": 4420000,
+     "sup": 0,
+     "off": 32272500,
+     "all": 36692500,
+     "price": 12800,
+     "support_item": false,
+     "s_off": 0.879539,
+     "s_def": 0.120461,
+     "s_sup": 0.0,
+     "s_ap": 0.680248,
+     "a": 0.773414,
+     "k": 0.226586,
+     "l": 0.0,
+     "magic": 0.894547
+    }
+   }
+  },
+  {
+   "id": "row39904",
+   "source": "sample-2026-12-05.json row 39904",
+   "why": [
+    "support position from the role-bound slot (teamPosition AFK)"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 157,
+    "teamPosition": "AFK",
+    "roleBoundItem": 1203,
+    "item0": 3866,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 1040000,
+     "sup": 780000,
+     "off": 0,
+     "all": 1820000,
+     "price": 400,
+     "support_item": true,
+     "s_off": 0.0,
+     "s_def": 0.571429,
+     "s_sup": 0.428571,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row41094",
+   "source": "sample-2026-12-05.json row 41094",
+   "why": [
+    "queue 480, role support"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 99,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 0,
+    "item0": 3026,
+    "item1": 3871,
+    "item2": 3020,
+    "item3": 6655,
+    "item4": 3165,
+    "item5": 3135,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 30374,
+    "magicDamageDealtToChampions": 27891,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 30444000,
+     "ad": 7507500,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 9230000,
+     "sup": 1170000,
+     "off": 37951500,
+     "all": 48351500,
+     "price": 13300,
+     "support_item": true,
+     "s_off": 0.784908,
+     "s_def": 0.190894,
+     "s_sup": 0.024198,
+     "s_ap": 0.629639,
+     "a": 0.802182,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.918252
+    }
+   }
+  },
+  {
+   "id": "row41875",
+   "source": "sample-2026-12-05.json row 41875",
+   "why": [
+    "pair support/marksman: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 235,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 3077,
+    "item2": 3085,
+    "item3": 3006,
+    "item4": 1011,
+    "item5": 1028,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 13841,
+    "magicDamageDealtToChampions": 1159,
+    "championRoles": [
+     "support",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 3412500,
+     "crit": 3900000,
+     "as": 6825000,
+     "leth": 0,
+     "def": 14560000,
+     "sup": 0,
+     "off": 14137500,
+     "all": 28697500,
+     "price": 9250,
+     "support_item": false,
+     "s_off": 0.492639,
+     "s_def": 0.507361,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.758621,
+     "l": 0.0,
+     "magic": 0.083737
+    }
+   }
+  },
+  {
+   "id": "row42277",
+   "source": "sample-2026-12-05.json row 42277",
+   "why": [
+    "hand check disagrees: labelled marksman"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 21,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 4645,
+    "item1": 3814,
+    "item2": 6696,
+    "item3": 2503,
+    "item4": 6653,
+    "item5": 6695,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 62787,
+    "magicDamageDealtToChampions": 42411,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 22230000,
+     "ad": 21840000,
+     "crit": 0,
+     "as": 0,
+     "leth": 5616000,
+     "def": 5720000,
+     "sup": 0,
+     "off": 49686000,
+     "all": 55406000,
+     "price": 17250,
+     "support_item": false,
+     "s_off": 0.896762,
+     "s_def": 0.103238,
+     "s_sup": 0.0,
+     "s_ap": 0.40122,
+     "a": 0.44741,
+     "k": 0.0,
+     "l": 0.11303,
+     "magic": 0.675474
+    }
+   },
+   "hand": "marksman"
+  },
+  {
+   "id": "row42567",
+   "source": "sample-2026-12-05.json row 42567",
+   "why": [
+    "hand check disagrees: labelled fighter"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 131,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 2510,
+    "item1": 2421,
+    "item2": 0,
+    "item3": 3174,
+    "item4": 1082,
+    "item5": 4633,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 29411,
+    "magicDamageDealtToChampions": 23684,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 14430000,
+     "ad": 0,
+     "crit": 0,
+     "as": 1950000,
+     "leth": 0,
+     "def": 11960000,
+     "sup": 0,
+     "off": 16380000,
+     "all": 28340000,
+     "price": 9350,
+     "support_item": false,
+     "s_off": 0.577982,
+     "s_def": 0.422018,
+     "s_sup": 0.0,
+     "s_ap": 0.509174,
+     "a": 0.880952,
+     "k": 0.119048,
+     "l": 0.0,
+     "magic": 0.805277
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row43145",
+   "source": "sample-2026-12-05.json row 43145",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 141,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 126697,
+    "item1": 6696,
+    "item2": 3008,
+    "item3": 2517,
+    "item4": 6333,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 25061,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 32077500,
+     "crit": 0,
+     "as": 0,
+     "leth": 4212000,
+     "def": 3900000,
+     "sup": 0,
+     "off": 36289500,
+     "all": 40189500,
+     "price": 13100,
+     "support_item": false,
+     "s_off": 0.90296,
+     "s_def": 0.09704,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.116067,
+     "magic": 0.0
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row43451",
+   "source": "sample-2026-12-05.json row 43451",
+   "why": [
+    "hand check disagrees: labelled assassin"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 141,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 126697,
+    "item1": 3111,
+    "item2": 6692,
+    "item3": 6676,
+    "item4": 0,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 30383,
+    "magicDamageDealtToChampions": 4480,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 22522500,
+     "crit": 3900000,
+     "as": 0,
+     "leth": 3276000,
+     "def": 1560000,
+     "sup": 0,
+     "off": 29698500,
+     "all": 31258500,
+     "price": 10100,
+     "support_item": false,
+     "s_off": 0.950094,
+     "s_def": 0.049906,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.13132,
+     "l": 0.110309,
+     "magic": 0.147451
+    }
+   },
+   "hand": "assassin"
+  },
+  {
+   "id": "row43927",
+   "source": "sample-2026-12-05.json row 43927",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 68,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 223069,
+    "item1": 1052,
+    "item2": 1028,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 6073,
+    "magicDamageDealtToChampions": 5530,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "off_list",
+    "position": null,
+    "profile": {
+     "ap": 1560000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 26000000,
+     "sup": 0,
+     "off": 1560000,
+     "all": 27560000,
+     "price": 6800,
+     "support_item": false,
+     "s_off": 0.056604,
+     "s_def": 0.943396,
+     "s_sup": 0.0,
+     "s_ap": 0.056604,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.910588
+    }
+   },
+   "hand": "tank"
+  },
+  {
+   "id": "row45710",
+   "source": "sample-2026-12-05.json row 45710",
+   "why": [
+    "queue 480, role fighter"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 875,
+    "teamPosition": "TOP",
+    "roleBoundItem": 0,
+    "item0": 3153,
+    "item1": 1011,
+    "item2": 6631,
+    "item3": 3111,
+    "item4": 2021,
+    "item5": 2021,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 15181,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 15015000,
+     "crit": 0,
+     "as": 4875000,
+     "leth": 0,
+     "def": 15080000,
+     "sup": 0,
+     "off": 19890000,
+     "all": 34970000,
+     "price": 10950,
+     "support_item": false,
+     "s_off": 0.568773,
+     "s_def": 0.431227,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.245098,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row48958",
+   "source": "sample-2026-12-05.json row 48958",
+   "why": [
+    "queue 2400, role fighter"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 59,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 0,
+    "item1": 3036,
+    "item2": 3031,
+    "item3": 126697,
+    "item4": 6696,
+    "item5": 6676,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 27743,
+    "magicDamageDealtToChampions": 1818,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 36855000,
+     "crit": 14040000,
+     "as": 0,
+     "leth": 11069500,
+     "def": 0,
+     "sup": 0,
+     "off": 61964500,
+     "all": 61964500,
+     "price": 15500,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.226581,
+     "l": 0.178643,
+     "magic": 0.06553
+    }
+   }
+  },
+  {
+   "id": "row50352",
+   "source": "sample-2026-12-05.json row 50352",
+   "why": [
+    "pair fighter/assassin: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 164,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3748,
+    "item1": 6662,
+    "item2": 3111,
+    "item3": 3084,
+    "item4": 0,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 30258,
+    "magicDamageDealtToChampions": 2438,
+    "championRoles": [
+     "fighter",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 5460000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 24180000,
+     "sup": 0,
+     "off": 5460000,
+     "all": 29640000,
+     "price": 10450,
+     "support_item": false,
+     "s_off": 0.184211,
+     "s_def": 0.815789,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.080574
+    }
+   }
+  },
+  {
+   "id": "row50618",
+   "source": "sample-2026-12-05.json row 50618",
+   "why": [
+    "nearest below MAGE_OVER_TANK"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 17,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 3118,
+    "item1": 3006,
+    "item2": 6653,
+    "item3": 3087,
+    "item4": 3145,
+    "item5": 1011,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 26464,
+    "magicDamageDealtToChampions": 16587,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 18720000,
+     "ad": 6142500,
+     "crit": 0,
+     "as": 5850000,
+     "leth": 0,
+     "def": 6760000,
+     "sup": 0,
+     "off": 30712500,
+     "all": 37472500,
+     "price": 11800,
+     "support_item": false,
+     "s_off": 0.819601,
+     "s_def": 0.180399,
+     "s_sup": 0.0,
+     "s_ap": 0.499566,
+     "a": 0.609524,
+     "k": 0.190476,
+     "l": 0.0,
+     "magic": 0.626776
+    }
+   }
+  },
+  {
+   "id": "row50664",
+   "source": "sample-2026-12-05.json row 50664",
+   "why": [
+    "pair marksman/support: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 22,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3153,
+    "item1": 3036,
+    "item2": 3032,
+    "item3": 3085,
+    "item4": 2422,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 30759,
+    "magicDamageDealtToChampions": 1044,
+    "championRoles": [
+     "marksman",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 17062500,
+     "crit": 7800000,
+     "as": 10725000,
+     "leth": 5687500,
+     "def": 0,
+     "sup": 0,
+     "off": 41275000,
+     "all": 41275000,
+     "price": 12450,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.448819,
+     "l": 0.137795,
+     "magic": 0.033941
+    }
+   }
+  },
+  {
+   "id": "row50967",
+   "source": "sample-2026-12-05.json row 50967",
+   "why": [
+    "nearest below TANK_SWITCH"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 223,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 3083,
+    "item2": 3065,
+    "item3": 3075,
+    "item4": 2510,
+    "item5": 2504,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 88444,
+    "magicDamageDealtToChampions": 62127,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 4680000,
+     "ad": 0,
+     "crit": 0,
+     "as": 1950000,
+     "leth": 0,
+     "def": 48750000,
+     "sup": 0,
+     "off": 6630000,
+     "all": 55380000,
+     "price": 17250,
+     "support_item": false,
+     "s_off": 0.119718,
+     "s_def": 0.880282,
+     "s_sup": 0.0,
+     "s_ap": 0.084507,
+     "a": 0.705882,
+     "k": 0.294118,
+     "l": 0.0,
+     "magic": 0.702444
+    }
+   }
+  },
+  {
+   "id": "row51149",
+   "source": "sample-2026-12-05.json row 51149",
+   "why": [
+    "pair fighter/mage: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 876,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 2503,
+    "item1": 3111,
+    "item2": 3116,
+    "item3": 1052,
+    "item4": 0,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 12584,
+    "magicDamageDealtToChampions": 8932,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 12870000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 5720000,
+     "sup": 0,
+     "off": 12870000,
+     "all": 18590000,
+     "price": 7050,
+     "support_item": false,
+     "s_off": 0.692308,
+     "s_def": 0.307692,
+     "s_sup": 0.0,
+     "s_ap": 0.692308,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.70979
+    }
+   }
+  },
+  {
+   "id": "row51499",
+   "source": "sample-2026-12-05.json row 51499",
+   "why": [
+    "UTILITY without a support item, built as a carry: still 辅助 (the owner's rule)"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 60,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 2055,
+    "item0": 3100,
+    "item1": 1058,
+    "item2": 4645,
+    "item3": 4646,
+    "item4": 3135,
+    "item5": 3020,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 52386,
+    "magicDamageDealtToChampions": 46972,
+    "championRoles": [
+     "assassin",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 50724000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 50724000,
+     "all": 50724000,
+     "price": 14200,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.896652
+    }
+   }
+  },
+  {
+   "id": "row51648",
+   "source": "sample-2026-12-05.json row 51648",
+   "why": [
+    "nearest at or above LETHALITY"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 119,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 3072,
+    "item1": 1055,
+    "item2": 6676,
+    "item3": 3035,
+    "item4": 1036,
+    "item5": 0,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 14711,
+    "magicDamageDealtToChampions": 47,
+    "championRoles": [
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 23205000,
+     "crit": 3900000,
+     "as": 2925000,
+     "leth": 4095000,
+     "def": 832000,
+     "sup": 0,
+     "off": 34125000,
+     "all": 34957000,
+     "price": 9750,
+     "support_item": false,
+     "s_off": 0.976199,
+     "s_def": 0.023801,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.2,
+     "l": 0.12,
+     "magic": 0.003195
+    }
+   }
+  },
+  {
+   "id": "row52404",
+   "source": "sample-2026-12-05.json row 52404",
+   "why": [
+    "support position from a held support item (teamPosition AFK)"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 222,
+    "teamPosition": "AFK",
+    "roleBoundItem": 0,
+    "item0": 3865,
+    "item1": 3144,
+    "item2": 1036,
+    "item3": 1038,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 1805,
+    "magicDamageDealtToChampions": 517,
+    "championRoles": [
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 6825000,
+     "crit": 0,
+     "as": 1950000,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 8775000,
+     "all": 8775000,
+     "price": 2650,
+     "support_item": true,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.222222,
+     "l": 0.0,
+     "magic": 0.286427
+    }
+   }
+  },
+  {
+   "id": "row52495",
+   "source": "sample-2026-12-05.json row 52495",
+   "why": [
+    "queue 440, role fighter"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 266,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1221,
+    "item0": 1029,
+    "item1": 3047,
+    "item2": 3161,
+    "item3": 3071,
+    "item4": 1029,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 10018,
+    "magicDamageDealtToChampions": 917,
+    "championRoles": [
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 12285000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 13130000,
+     "sup": 0,
+     "off": 12285000,
+     "all": 25415000,
+     "price": 7900,
+     "support_item": false,
+     "s_off": 0.483376,
+     "s_def": 0.516624,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.091535
+    }
+   }
+  },
+  {
+   "id": "row52982",
+   "source": "sample-2026-12-05.json row 52982",
+   "why": [
+    "pair mage/fighter: first role"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 8,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 2031,
+    "item1": 4646,
+    "item2": 3175,
+    "item3": 4645,
+    "item4": 3067,
+    "item5": 1082,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 13715,
+    "magicDamageDealtToChampions": 13095,
+    "championRoles": [
+     "mage",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 27310000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 2600000,
+     "sup": 0,
+     "off": 27310000,
+     "all": 29910000,
+     "price": 8250,
+     "support_item": false,
+     "s_off": 0.913073,
+     "s_def": 0.086927,
+     "s_sup": 0.0,
+     "s_ap": 0.913073,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.954794
+    }
+   }
+  },
+  {
+   "id": "row53831",
+   "source": "sample-2026-12-05.json row 53831",
+   "why": [
+    "queue 440, role assassin"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 91,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 6699,
+    "item1": 3142,
+    "item2": 3158,
+    "item3": 6696,
+    "item4": 0,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 21531,
+    "magicDamageDealtToChampions": 150,
+    "championRoles": [
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 22522500,
+     "crit": 0,
+     "as": 0,
+     "leth": 5382000,
+     "def": 0,
+     "sup": 0,
+     "off": 27904500,
+     "all": 27904500,
+     "price": 9450,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.192872,
+     "magic": 0.006967
+    }
+   }
+  },
+  {
+   "id": "row53939",
+   "source": "sample-2026-12-05.json row 53939",
+   "why": [
+    "holds 226668, missing from items.json: ignored"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 42,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3508,
+    "item1": 226668,
+    "item2": 3008,
+    "item3": 3031,
+    "item4": 3070,
+    "item5": 3035,
+    "item6": 0,
+    "totalDamageDealtToChampions": 36315,
+    "magicDamageDealtToChampions": 5699,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 19792500,
+     "crit": 10140000,
+     "as": 0,
+     "leth": 2925000,
+     "def": 0,
+     "sup": 0,
+     "off": 32857500,
+     "all": 32857500,
+     "price": 9400,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.308605,
+     "l": 0.089021,
+     "magic": 0.156932
+    }
+   }
+  },
+  {
+   "id": "row54638",
+   "source": "sample-2026-12-05.json row 54638",
+   "why": [
+    "nearest below TANK_HOLD"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 75,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 1054,
+    "item1": 3076,
+    "item2": 1031,
+    "item3": 3110,
+    "item4": 3078,
+    "item5": 3171,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 10678,
+    "magicDamageDealtToChampions": 2288,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 0,
+     "ad": 4914000,
+     "crit": 0,
+     "as": 2925000,
+     "leth": 0,
+     "def": 15917200,
+     "sup": 0,
+     "off": 7839000,
+     "all": 23756200,
+     "price": 8783,
+     "support_item": false,
+     "s_off": 0.329977,
+     "s_def": 0.670023,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.373134,
+     "l": 0.0,
+     "magic": 0.214272
+    }
+   }
+  },
+  {
+   "id": "row56620",
+   "source": "sample-2026-12-05.json row 56620",
+   "why": [
+    "hand check disagrees: labelled mage"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 82,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1221,
+    "item0": 1120,
+    "item1": 3116,
+    "item2": 1001,
+    "item3": 3076,
+    "item4": 6653,
+    "item5": 3108,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 18436,
+    "magicDamageDealtToChampions": 16538,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 11700000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 12428000,
+     "sup": 0,
+     "off": 11700000,
+     "all": 24128000,
+     "price": 8000,
+     "support_item": false,
+     "s_off": 0.484914,
+     "s_def": 0.515086,
+     "s_sup": 0.0,
+     "s_ap": 0.484914,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.897049
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row57123",
+   "source": "sample-2026-12-05.json row 57123",
+   "why": [
+    "queue 420, role marksman"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 202,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3111,
+    "item0": 3094,
+    "item1": 3072,
+    "item2": 6676,
+    "item3": 3031,
+    "item4": 3036,
+    "item5": 3026,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 62305,
+    "magicDamageDealtToChampions": 1224,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 40267500,
+     "crit": 17940000,
+     "as": 3412500,
+     "leth": 6857500,
+     "def": 5070000,
+     "sup": 0,
+     "off": 68477500,
+     "all": 73547500,
+     "price": 20300,
+     "support_item": false,
+     "s_off": 0.931065,
+     "s_def": 0.068935,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.311818,
+     "l": 0.100142,
+     "magic": 0.019645
+    }
+   }
+  },
+  {
+   "id": "row59484",
+   "source": "sample-2026-12-05.json row 59484",
+   "why": [
+    "queue 450, role assassin"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 35,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6655,
+    "item1": 1058,
+    "item2": 4646,
+    "item3": 3020,
+    "item4": 3089,
+    "item5": 3135,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 58449,
+    "magicDamageDealtToChampions": 53929,
+    "championRoles": [
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 49554000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 49554000,
+     "all": 49554000,
+     "price": 14350,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.922668
+    }
+   }
+  },
+  {
+   "id": "row59596",
+   "source": "sample-2026-12-05.json row 59596",
+   "why": [
+    "queue 420, role tank"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 54,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 3111,
+    "item1": 2510,
+    "item2": 3068,
+    "item3": 3115,
+    "item4": 1058,
+    "item5": 1052,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 18330,
+    "magicDamageDealtToChampions": 9689,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 17550000,
+     "ad": 0,
+     "crit": 0,
+     "as": 6825000,
+     "leth": 0,
+     "def": 12220000,
+     "sup": 0,
+     "off": 24375000,
+     "all": 36595000,
+     "price": 11650,
+     "support_item": false,
+     "s_off": 0.666075,
+     "s_def": 0.333925,
+     "s_sup": 0.0,
+     "s_ap": 0.479574,
+     "a": 0.72,
+     "k": 0.28,
+     "l": 0.0,
+     "magic": 0.528587
+    }
+   }
+  },
+  {
+   "id": "row62530",
+   "source": "sample-2026-12-05.json row 62530",
+   "why": [
+    "queue 430, role assassin"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 38,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 3157,
+    "item1": 3089,
+    "item2": 3040,
+    "item3": 3175,
+    "item4": 3118,
+    "item5": 0,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 25372,
+    "magicDamageDealtToChampions": 21848,
+    "championRoles": [
+     "assassin",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 35890000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 3900000,
+     "sup": 0,
+     "off": 35890000,
+     "all": 39790000,
+     "price": 13450,
+     "support_item": false,
+     "s_off": 0.901985,
+     "s_def": 0.098015,
+     "s_sup": 0.0,
+     "s_ap": 0.901985,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.861107
+    }
+   }
+  },
+  {
+   "id": "row63095",
+   "source": "sample-2026-12-05.json row 63095",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 145,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 3089,
+    "item1": 3157,
+    "item2": 6672,
+    "item3": 3115,
+    "item4": 3124,
+    "item5": 4645,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 41975,
+    "magicDamageDealtToChampions": 23562,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 38220000,
+     "ad": 10237500,
+     "crit": 0,
+     "as": 14137500,
+     "leth": 0,
+     "def": 3900000,
+     "sup": 0,
+     "off": 62595000,
+     "all": 66495000,
+     "price": 19950,
+     "support_item": false,
+     "s_off": 0.941349,
+     "s_def": 0.058651,
+     "s_sup": 0.0,
+     "s_ap": 0.57478,
+     "a": 0.610592,
+     "k": 0.225857,
+     "l": 0.0,
+     "magic": 0.561334
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row63740",
+   "source": "sample-2026-12-05.json row 63740",
+   "why": [
+    "holds 226668, missing from items.json: ignored"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 555,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 226668,
+    "item1": 3179,
+    "item2": 1001,
+    "item3": 3134,
+    "item4": 1036,
+    "item5": 1036,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 22144,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "support",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 13650000,
+     "crit": 0,
+     "as": 0,
+     "leth": 3276000,
+     "def": 0,
+     "sup": 0,
+     "off": 16926000,
+     "all": 16926000,
+     "price": 4800,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.193548,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row64165",
+   "source": "sample-2026-12-05.json row 64165",
+   "why": [
+    "queue 440, role tank"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 897,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1221,
+    "item0": 2031,
+    "item1": 3075,
+    "item2": 6662,
+    "item3": 3047,
+    "item4": 1054,
+    "item5": 2525,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 19381,
+    "magicDamageDealtToChampions": 1157,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 23764000,
+     "sup": 0,
+     "off": 0,
+     "all": 23764000,
+     "price": 9600,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.059698
+    }
+   }
+  },
+  {
+   "id": "row64264",
+   "source": "sample-2026-12-05.json row 64264",
+   "why": [
+    "queue 430, role support"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 350,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 1208,
+    "item0": 3870,
+    "item1": 3504,
+    "item2": 6617,
+    "item3": 3165,
+    "item4": 3114,
+    "item5": 0,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 6986,
+    "magicDamageDealtToChampions": 5329,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 11310000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 7800000,
+     "sup": 9360000,
+     "off": 11310000,
+     "all": 28470000,
+     "price": 8250,
+     "support_item": true,
+     "s_off": 0.39726,
+     "s_def": 0.273973,
+     "s_sup": 0.328767,
+     "s_ap": 0.39726,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.762811
+    }
+   }
+  },
+  {
+   "id": "row64895",
+   "source": "sample-2026-12-05.json row 64895",
+   "why": [
+    "queue 420, role fighter"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 266,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 1055,
+    "item1": 3071,
+    "item2": 3156,
+    "item3": 6695,
+    "item4": 3111,
+    "item5": 2517,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 35007,
+    "magicDamageDealtToChampions": 3234,
+    "championRoles": [
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 32077500,
+     "crit": 0,
+     "as": 0,
+     "leth": 1755000,
+     "def": 9672000,
+     "sup": 0,
+     "off": 33832500,
+     "all": 43504500,
+     "price": 13400,
+     "support_item": false,
+     "s_off": 0.777678,
+     "s_def": 0.222322,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.051873,
+     "magic": 0.092382
+    }
+   }
+  },
+  {
+   "id": "row66044",
+   "source": "sample-2026-12-05.json row 66044",
+   "why": [
+    "pair mage/marksman: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 10,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3006,
+    "item1": 3124,
+    "item2": 3153,
+    "item3": 3302,
+    "item4": 3091,
+    "item5": 3115,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 39049,
+    "magicDamageDealtToChampions": 21209,
+    "championRoles": [
+     "mage",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 8580000,
+     "ad": 13650000,
+     "crit": 0,
+     "as": 20962500,
+     "leth": 0,
+     "def": 3510000,
+     "sup": 0,
+     "off": 43192500,
+     "all": 46702500,
+     "price": 16000,
+     "support_item": false,
+     "s_off": 0.924843,
+     "s_def": 0.075157,
+     "s_sup": 0.0,
+     "s_ap": 0.183716,
+     "a": 0.198646,
+     "k": 0.485327,
+     "l": 0.0,
+     "magic": 0.543138
+    }
+   }
+  },
+  {
+   "id": "row66078",
+   "source": "sample-2026-12-05.json row 66078",
+   "why": [
+    "pair marksman/assassin: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 29,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3040,
+    "item1": 3115,
+    "item2": 123430,
+    "item3": 4645,
+    "item4": 2503,
+    "item5": 3089,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 42042,
+    "magicDamageDealtToChampions": 15942,
+    "championRoles": [
+     "marksman",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 43680000,
+     "ad": 0,
+     "crit": 3900000,
+     "as": 4875000,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 52455000,
+     "all": 52455000,
+     "price": 18300,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.832714,
+     "a": 0.832714,
+     "k": 0.167286,
+     "l": 0.0,
+     "magic": 0.379192
+    }
+   }
+  },
+  {
+   "id": "row66982",
+   "source": "sample-2026-12-05.json row 66982",
+   "why": [
+    "pair marksman/mage: second role"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 17,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 0,
+    "item0": 3087,
+    "item1": 6655,
+    "item2": 6653,
+    "item3": 3020,
+    "item4": 4645,
+    "item5": 3115,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 18494,
+    "magicDamageDealtToChampions": 16294,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 35724000,
+     "ad": 6142500,
+     "crit": 0,
+     "as": 7800000,
+     "leth": 0,
+     "def": 3120000,
+     "sup": 0,
+     "off": 49666500,
+     "all": 52786500,
+     "price": 15950,
+     "support_item": false,
+     "s_off": 0.940894,
+     "s_def": 0.059106,
+     "s_sup": 0.0,
+     "s_ap": 0.676764,
+     "a": 0.719278,
+     "k": 0.157048,
+     "l": 0.0,
+     "magic": 0.881043
+    }
+   }
+  },
+  {
+   "id": "row67188",
+   "source": "sample-2026-12-05.json row 67188",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 25,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6653,
+    "item1": 3121,
+    "item2": 2504,
+    "item3": 3082,
+    "item4": 3158,
+    "item5": 1028,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 21381,
+    "magicDamageDealtToChampions": 19794,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 4680000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 23920000,
+     "sup": 0,
+     "off": 4680000,
+     "all": 28600000,
+     "price": 10600,
+     "support_item": false,
+     "s_off": 0.163636,
+     "s_def": 0.836364,
+     "s_sup": 0.0,
+     "s_ap": 0.163636,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.925775
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row68634",
+   "source": "sample-2026-12-05.json row 68634",
+   "why": [
+    "support position from a held support item (teamPosition AFK)"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 350,
+    "teamPosition": "AFK",
+    "roleBoundItem": 0,
+    "item0": 3865,
+    "item1": 3113,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 2340000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 2340000,
+     "all": 2340000,
+     "price": 1300,
+     "support_item": true,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row68833",
+   "source": "sample-2026-12-05.json row 68833",
+   "why": [
+    "pair marksman/assassin: first role"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 236,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 3508,
+    "item1": 6676,
+    "item2": 3031,
+    "item3": 3036,
+    "item4": 1029,
+    "item5": 1038,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 37545,
+    "magicDamageDealtToChampions": 3551,
+    "championRoles": [
+     "marksman",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 34125000,
+     "crit": 17940000,
+     "as": 2925000,
+     "leth": 6857500,
+     "def": 1170000,
+     "sup": 0,
+     "off": 61847500,
+     "all": 63017500,
+     "price": 15550,
+     "support_item": false,
+     "s_off": 0.981434,
+     "s_def": 0.018566,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.337362,
+     "l": 0.110878,
+     "magic": 0.09458
+    }
+   }
+  },
+  {
+   "id": "row69222",
+   "source": "sample-2026-12-05.json row 69222",
+   "why": [
+    "hand check disagrees: labelled fighter"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 14,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 0,
+    "item0": 323110,
+    "item1": 3748,
+    "item2": 3006,
+    "item3": 3181,
+    "item4": 323075,
+    "item5": 1057,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 17740,
+    "magicDamageDealtToChampions": 3073,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 0,
+     "ad": 10920000,
+     "crit": 0,
+     "as": 2925000,
+     "leth": 0,
+     "def": 29510000,
+     "sup": 0,
+     "off": 13845000,
+     "all": 43355000,
+     "price": 13600,
+     "support_item": false,
+     "s_off": 0.31934,
+     "s_def": 0.68066,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.211268,
+     "l": 0.0,
+     "magic": 0.173224
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row69826",
+   "source": "sample-2026-12-05.json row 69826",
+   "why": [
+    "teamPosition AFK, not the support: the build decides"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 17,
+    "teamPosition": "AFK",
+    "roleBoundItem": 1204,
+    "item0": 0,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "thin",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 0,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row72385",
+   "source": "sample-2026-12-05.json row 72385",
+   "why": [
+    "queue 450, role marksman"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 51,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3006,
+    "item1": 3177,
+    "item2": 3031,
+    "item3": 2523,
+    "item4": 3032,
+    "item5": 3036,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 48647,
+    "magicDamageDealtToChampions": 1012,
+    "championRoles": [
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 33442500,
+     "crit": 14040000,
+     "as": 7312500,
+     "leth": 5687500,
+     "def": 1560000,
+     "sup": 0,
+     "off": 60482500,
+     "all": 62042500,
+     "price": 14650,
+     "support_item": false,
+     "s_off": 0.974856,
+     "s_def": 0.025144,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.353036,
+     "l": 0.094035,
+     "magic": 0.020803
+    }
+   }
+  },
+  {
+   "id": "row72983",
+   "source": "sample-2026-12-05.json row 72983",
+   "why": [
+    "pair fighter/tank: first role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 102,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6333,
+    "item1": 226668,
+    "item2": 3111,
+    "item3": 2517,
+    "item4": 3033,
+    "item5": 1053,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 35109,
+    "magicDamageDealtToChampions": 7347,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 23887500,
+     "crit": 3900000,
+     "as": 0,
+     "leth": 4875000,
+     "def": 5460000,
+     "sup": 0,
+     "off": 32662500,
+     "all": 38122500,
+     "price": 11550,
+     "support_item": false,
+     "s_off": 0.856777,
+     "s_def": 0.143223,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.119403,
+     "l": 0.149254,
+     "magic": 0.209263
+    }
+   }
+  },
+  {
+   "id": "row74293",
+   "source": "sample-2026-12-05.json row 74293",
+   "why": [
+    "hand check disagrees: labelled mage"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 876,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 8010,
+    "item1": 4633,
+    "item2": 2526,
+    "item3": 3116,
+    "item4": 3040,
+    "item5": 3121,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 148972,
+    "magicDamageDealtToChampions": 127436,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 21060000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 19760000,
+     "sup": 2730000,
+     "off": 21060000,
+     "all": 43550000,
+     "price": 16150,
+     "support_item": false,
+     "s_off": 0.483582,
+     "s_def": 0.453731,
+     "s_sup": 0.062687,
+     "s_ap": 0.483582,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.855436
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row76678",
+   "source": "sample-2026-12-05.json row 76678",
+   "why": [
+    "pair support/assassin: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 555,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3143,
+    "item1": 3047,
+    "item2": 3133,
+    "item3": 6333,
+    "item4": 3123,
+    "item5": 3083,
+    "item6": 0,
+    "totalDamageDealtToChampions": 18934,
+    "magicDamageDealtToChampions": 562,
+    "championRoles": [
+     "support",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 12967500,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 25740000,
+     "sup": 0,
+     "off": 12967500,
+     "all": 38707500,
+     "price": 12150,
+     "support_item": false,
+     "s_off": 0.335013,
+     "s_def": 0.664987,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.029682
+    }
+   }
+  },
+  {
+   "id": "row77376",
+   "source": "sample-2026-12-05.json row 77376",
+   "why": [
+    "pair assassin/fighter: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 105,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6665,
+    "item1": 4633,
+    "item2": 3089,
+    "item3": 3084,
+    "item4": 0,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 32895,
+    "magicDamageDealtToChampions": 22318,
+    "championRoles": [
+     "assassin",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 15600000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 23660000,
+     "sup": 0,
+     "off": 15600000,
+     "all": 39260000,
+     "price": 12800,
+     "support_item": false,
+     "s_off": 0.397351,
+     "s_def": 0.602649,
+     "s_sup": 0.0,
+     "s_ap": 0.397351,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.678462
+    }
+   }
+  },
+  {
+   "id": "row77908",
+   "source": "sample-2026-12-05.json row 77908",
+   "why": [
+    "queue 480, role marksman"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 202,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 6697,
+    "item1": 3009,
+    "item2": 3036,
+    "item3": 3031,
+    "item4": 3144,
+    "item5": 3086,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 9296,
+    "magicDamageDealtToChampions": 163,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 22522500,
+     "crit": 12480000,
+     "as": 3412500,
+     "leth": 7793500,
+     "def": 0,
+     "sup": 0,
+     "off": 46208500,
+     "all": 46208500,
+     "price": 12400,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.34393,
+     "l": 0.168659,
+     "magic": 0.017534
+    }
+   }
+  },
+  {
+   "id": "row78721",
+   "source": "sample-2026-12-05.json row 78721",
+   "why": [
+    "queue 430, role mage"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 517,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 4645,
+    "item1": 3100,
+    "item2": 3157,
+    "item3": 3020,
+    "item4": 0,
+    "item5": 1082,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 12478,
+    "magicDamageDealtToChampions": 11220,
+    "championRoles": [
+     "mage",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 30654000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 4420000,
+     "sup": 0,
+     "off": 30654000,
+     "all": 35074000,
+     "price": 10800,
+     "support_item": false,
+     "s_off": 0.873981,
+     "s_def": 0.126019,
+     "s_sup": 0.0,
+     "s_ap": 0.873981,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.899183
+    }
+   }
+  },
+  {
+   "id": "row79634",
+   "source": "sample-2026-12-05.json row 79634",
+   "why": [
+    "UTILITY without a support item, built as a carry: still 辅助 (the owner's rule)"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 77,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 0,
+    "item0": 3032,
+    "item1": 3142,
+    "item2": 6333,
+    "item3": 3036,
+    "item4": 3111,
+    "item5": 6697,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 35451,
+    "magicDamageDealtToChampions": 1286,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 34807500,
+     "crit": 3900000,
+     "as": 4387500,
+     "leth": 9899500,
+     "def": 5460000,
+     "sup": 0,
+     "off": 52994500,
+     "all": 58454500,
+     "price": 16450,
+     "support_item": false,
+     "s_off": 0.906594,
+     "s_def": 0.093406,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.156384,
+     "l": 0.186802,
+     "magic": 0.036275
+    }
+   }
+  },
+  {
+   "id": "row80721",
+   "source": "sample-2026-12-05.json row 80721",
+   "why": [
+    "pair support/assassin: second role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 555,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 126697,
+    "item1": 6696,
+    "item2": 6676,
+    "item3": 1001,
+    "item4": 1029,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 12224,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "support",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "assassin",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 21840000,
+     "crit": 3900000,
+     "as": 0,
+     "leth": 5382000,
+     "def": 1170000,
+     "sup": 0,
+     "off": 31122000,
+     "all": 32292000,
+     "price": 9300,
+     "support_item": false,
+     "s_off": 0.963768,
+     "s_def": 0.036232,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.125313,
+     "l": 0.172932,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row81990",
+   "source": "sample-2026-12-05.json row 81990",
+   "why": [
+    "pair support/mage: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 16,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3158,
+    "item1": 2530,
+    "item2": 3083,
+    "item3": 6657,
+    "item4": 1028,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 11629,
+    "magicDamageDealtToChampions": 9908,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 3510000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 17680000,
+     "sup": 3120000,
+     "off": 3510000,
+     "all": 24310000,
+     "price": 9250,
+     "support_item": false,
+     "s_off": 0.144385,
+     "s_def": 0.727273,
+     "s_sup": 0.128342,
+     "s_ap": 0.144385,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.852008
+    }
+   }
+  },
+  {
+   "id": "row82581",
+   "source": "sample-2026-12-05.json row 82581",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 79,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3112,
+    "item1": 3121,
+    "item2": 6657,
+    "item3": 3047,
+    "item4": 4629,
+    "item5": 1052,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 26690,
+    "magicDamageDealtToChampions": 24063,
+    "championRoles": [
+     "fighter",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 14430000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 16510000,
+     "sup": 0,
+     "off": 14430000,
+     "all": 30940000,
+     "price": 10550,
+     "support_item": false,
+     "s_off": 0.466387,
+     "s_def": 0.533613,
+     "s_sup": 0.0,
+     "s_ap": 0.466387,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.901574
+    }
+   },
+   "hand": "fighter"
+  },
+  {
+   "id": "row83296",
+   "source": "sample-2026-12-05.json row 83296",
+   "why": [
+    "nearest at or above SUPPORT_SWITCH"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 16,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6617,
+    "item1": 2530,
+    "item2": 3158,
+    "item3": 3083,
+    "item4": 3067,
+    "item5": 1028,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 9725,
+    "magicDamageDealtToChampions": 8516,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 1950000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 18200000,
+     "sup": 5070000,
+     "off": 1950000,
+     "all": 25220000,
+     "price": 9650,
+     "support_item": false,
+     "s_off": 0.07732,
+     "s_def": 0.721649,
+     "s_sup": 0.201031,
+     "s_ap": 0.07732,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.875681
+    }
+   }
+  },
+  {
+   "id": "row84371",
+   "source": "sample-2026-12-05.json row 84371",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 54,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 2512,
+    "item1": 3508,
+    "item2": 3158,
+    "item3": 1038,
+    "item4": 1037,
+    "item5": 1018,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 15074,
+    "magicDamageDealtToChampions": 3378,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "off_list",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 0,
+     "ad": 15697500,
+     "crit": 10140000,
+     "as": 4387500,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 30225000,
+     "all": 30225000,
+     "price": 9375,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.480645,
+     "l": 0.0,
+     "magic": 0.224094
+    }
+   },
+   "hand": "marksman"
+  },
+  {
+   "id": "row84910",
+   "source": "sample-2026-12-05.json row 84910",
+   "why": [
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 17,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 3084,
+    "item1": 1056,
+    "item2": 3111,
+    "item3": 3087,
+    "item4": 3147,
+    "item5": 3108,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 30693,
+    "magicDamageDealtToChampions": 21753,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "TOP",
+    "profile": {
+     "ap": 9204000,
+     "ad": 6142500,
+     "crit": 0,
+     "as": 2925000,
+     "leth": 0,
+     "def": 13936000,
+     "sup": 0,
+     "off": 18271500,
+     "all": 32207500,
+     "price": 9800,
+     "support_item": false,
+     "s_off": 0.567306,
+     "s_def": 0.432694,
+     "s_sup": 0.0,
+     "s_ap": 0.285772,
+     "a": 0.503735,
+     "k": 0.160085,
+     "l": 0.0,
+     "magic": 0.708728
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row85129",
+   "source": "sample-2026-12-05.json row 85129",
+   "why": [
+    "teamPosition AFK, not the support: the build decides"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 8,
+    "teamPosition": "AFK",
+    "roleBoundItem": 1202,
+    "item0": 0,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "mage",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "thin",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 0,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "row85363",
+   "source": "sample-2026-12-05.json row 85363",
+   "why": [
+    "queue 430, role tank"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 54,
+    "teamPosition": "JUNGLE",
+    "roleBoundItem": 1209,
+    "item0": 2510,
+    "item1": 3118,
+    "item2": 4401,
+    "item3": 3075,
+    "item4": 3068,
+    "item5": 3047,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 33643,
+    "magicDamageDealtToChampions": 21286,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "JUNGLE",
+    "profile": {
+     "ap": 11700000,
+     "ad": 0,
+     "crit": 0,
+     "as": 1950000,
+     "leth": 0,
+     "def": 28470000,
+     "sup": 0,
+     "off": 13650000,
+     "all": 42120000,
+     "price": 15050,
+     "support_item": false,
+     "s_off": 0.324074,
+     "s_def": 0.675926,
+     "s_sup": 0.0,
+     "s_ap": 0.277778,
+     "a": 0.857143,
+     "k": 0.142857,
+     "l": 0.0,
+     "magic": 0.632702
+    }
+   }
+  },
+  {
+   "id": "row86495",
+   "source": "sample-2026-12-05.json row 86495",
+   "why": [
+    "queue 450, role mage"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 99,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3070,
+    "item1": 4630,
+    "item2": 4645,
+    "item3": 4646,
+    "item4": 6655,
+    "item5": 3020,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 26991,
+    "magicDamageDealtToChampions": 26467,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 35334000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 35334000,
+     "all": 35334000,
+     "price": 11350,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.980586
+    }
+   }
+  },
+  {
+   "id": "row86508",
+   "source": "sample-2026-12-05.json row 86508",
+   "why": [
+    "pair mage/support: first role"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 1,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 1056,
+    "item1": 6655,
+    "item2": 3157,
+    "item3": 4645,
+    "item4": 3175,
+    "item5": 3089,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 38820,
+    "magicDamageDealtToChampions": 36441,
+    "championRoles": [
+     "mage",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 43924000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 4836000,
+     "sup": 0,
+     "off": 43924000,
+     "all": 48760000,
+     "price": 14200,
+     "support_item": false,
+     "s_off": 0.90082,
+     "s_def": 0.09918,
+     "s_sup": 0.0,
+     "s_ap": 0.90082,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.938717
+    }
+   }
+  },
+  {
+   "id": "row87593",
+   "source": "sample-2026-12-05.json row 87593",
+   "why": [
+    "pair tank/support: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 12,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3121,
+    "item1": 3084,
+    "item2": 2502,
+    "item3": 3076,
+    "item4": 1031,
+    "item5": 1028,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 18781,
+    "magicDamageDealtToChampions": 10589,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 30160000,
+     "sup": 0,
+     "off": 0,
+     "all": 30160000,
+     "price": 10200,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.563814
+    }
+   }
+  },
+  {
+   "id": "row88556",
+   "source": "sample-2026-12-05.json row 88556",
+   "why": [
+    "pair support/tank: first role"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 412,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 3006,
+    "item0": 6676,
+    "item1": 3094,
+    "item2": 3031,
+    "item3": 3035,
+    "item4": 1018,
+    "item5": 0,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 12547,
+    "magicDamageDealtToChampions": 6878,
+    "championRoles": [
+     "support",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 19792500,
+     "crit": 16380000,
+     "as": 6337500,
+     "leth": 4095000,
+     "def": 0,
+     "sup": 0,
+     "off": 46605000,
+     "all": 46605000,
+     "price": 12300,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.487448,
+     "l": 0.087866,
+     "magic": 0.548179
+    }
+   }
+  },
+  {
+   "id": "row90128",
+   "source": "sample-2026-12-05.json row 90128",
+   "why": [
+    "pair support/mage: second role"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 147,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 2503,
+    "item1": 3157,
+    "item2": 4632,
+    "item3": 3916,
+    "item4": 3116,
+    "item5": 3137,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 28870,
+    "magicDamageDealtToChampions": 26728,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 35820000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 10010000,
+     "sup": 0,
+     "off": 35820000,
+     "all": 45830000,
+     "price": 14050,
+     "support_item": false,
+     "s_off": 0.781584,
+     "s_def": 0.218416,
+     "s_sup": 0.0,
+     "s_ap": 0.781584,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.925805
+    }
+   },
+   "hand": "mage"
+  },
+  {
+   "id": "row92010",
+   "source": "sample-2026-12-05.json row 92010",
+   "why": [
+    "queue 480, role mage"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 54,
+    "teamPosition": "TOP",
+    "roleBoundItem": 0,
+    "item0": 2031,
+    "item1": 3118,
+    "item2": 3111,
+    "item3": 328020,
+    "item4": 3068,
+    "item5": 4646,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 21600,
+    "magicDamageDealtToChampions": 17845,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "TOP",
+    "profile": {
+     "ap": 16770000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 16640000,
+     "sup": 0,
+     "off": 16770000,
+     "all": 33410000,
+     "price": 12400,
+     "support_item": false,
+     "s_off": 0.501946,
+     "s_def": 0.498054,
+     "s_sup": 0.0,
+     "s_ap": 0.501946,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.826157
+    }
+   }
+  },
+  {
+   "id": "row93922",
+   "source": "sample-2026-12-05.json row 93922",
+   "why": [
+    "queue 440, role mage"
+   ],
+   "input": {
+    "queue": 440,
+    "mode": "CLASSIC",
+    "championId": 3,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 3152,
+    "item1": 0,
+    "item2": 6664,
+    "item3": 1058,
+    "item4": 3175,
+    "item5": 1058,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 20311,
+    "magicDamageDealtToChampions": 18411,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 19900000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 10920000,
+     "sup": 0,
+     "off": 19900000,
+     "all": 30820000,
+     "price": 8950,
+     "support_item": false,
+     "s_off": 0.645685,
+     "s_def": 0.354315,
+     "s_sup": 0.0,
+     "s_ap": 0.645685,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.906455
+    }
+   }
+  },
+  {
+   "id": "row95663",
+   "source": "sample-2026-12-05.json row 95663",
+   "why": [
+    "nearest below AP_SWITCH"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 17,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 3118,
+    "item1": 3087,
+    "item2": 3006,
+    "item3": 2031,
+    "item4": 3116,
+    "item5": 2508,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 31702,
+    "magicDamageDealtToChampions": 25785,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": "TOP",
+    "profile": {
+     "ap": 17940000,
+     "ad": 6142500,
+     "crit": 0,
+     "as": 5850000,
+     "leth": 0,
+     "def": 4160000,
+     "sup": 0,
+     "off": 29932500,
+     "all": 34092500,
+     "price": 10300,
+     "support_item": false,
+     "s_off": 0.877979,
+     "s_def": 0.122021,
+     "s_sup": 0.0,
+     "s_ap": 0.526215,
+     "a": 0.599349,
+     "k": 0.19544,
+     "l": 0.0,
+     "magic": 0.813356
+    }
+   }
+  },
+  {
+   "id": "row95672",
+   "source": "sample-2026-12-05.json row 95672",
+   "why": [
+    "pair tank/fighter: second role"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 14,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 3078,
+    "item1": 3748,
+    "item2": 3181,
+    "item3": 3172,
+    "item4": 3046,
+    "item5": 1036,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 21550,
+    "magicDamageDealtToChampions": 2809,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "second",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 0,
+     "ad": 17199000,
+     "crit": 3900000,
+     "as": 13650000,
+     "leth": 0,
+     "def": 14903200,
+     "sup": 0,
+     "off": 34749000,
+     "all": 49652200,
+     "price": 13733,
+     "support_item": false,
+     "s_off": 0.699848,
+     "s_def": 0.300152,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.505051,
+     "l": 0.0,
+     "magic": 0.130348
+    }
+   }
+  },
+  {
+   "id": "row97915",
+   "source": "sample-2026-12-05.json row 97915",
+   "why": [
+    "pair tank/fighter: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 14,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 1028,
+    "item1": 2022,
+    "item2": 1001,
+    "item3": 3084,
+    "item4": 2502,
+    "item5": 3083,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 20355,
+    "magicDamageDealtToChampions": 4330,
+    "championRoles": [
+     "tank",
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 29380000,
+     "sup": 0,
+     "off": 0,
+     "all": 29380000,
+     "price": 9850,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.212724
+    }
+   }
+  },
+  {
+   "id": "row98783",
+   "source": "sample-2026-12-05.json row 98783",
+   "why": [
+    "pair fighter/marksman: first role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 126,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 6676,
+    "item1": 3042,
+    "item2": 126697,
+    "item3": 6699,
+    "item4": 1036,
+    "item5": 0,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 27449,
+    "magicDamageDealtToChampions": 2562,
+    "championRoles": [
+     "fighter",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 27982500,
+     "crit": 3900000,
+     "as": 0,
+     "leth": 4446000,
+     "def": 0,
+     "sup": 0,
+     "off": 36328500,
+     "all": 36328500,
+     "price": 12200,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.107354,
+     "l": 0.122383,
+     "magic": 0.093337
+    }
+   }
+  },
+  {
+   "id": "row99019",
+   "source": "sample-2026-12-05.json row 99019",
+   "why": [
+    "nearest below LETHALITY"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 360,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3072,
+    "item1": 6676,
+    "item2": 2517,
+    "item3": 3036,
+    "item4": 3031,
+    "item5": 6695,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 57254,
+    "magicDamageDealtToChampions": 18423,
+    "championRoles": [
+     "marksman",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 49140000,
+     "crit": 14040000,
+     "as": 0,
+     "leth": 8612500,
+     "def": 0,
+     "sup": 0,
+     "off": 71792500,
+     "all": 71792500,
+     "price": 18800,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.195564,
+     "l": 0.119964,
+     "magic": 0.321777
+    }
+   }
+  },
+  {
+   "id": "row99162",
+   "source": "sample-2026-12-05.json row 99162",
+   "why": [
+    "queue 450, role fighter"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 266,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3177,
+    "item1": 3155,
+    "item2": 3111,
+    "item3": 6610,
+    "item4": 3065,
+    "item5": 6333,
+    "item6": 2052,
+    "totalDamageDealtToChampions": 37133,
+    "magicDamageDealtToChampions": 3115,
+    "championRoles": [
+     "fighter"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 21840000,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 21710000,
+     "sup": 0,
+     "off": 21840000,
+     "all": 43550000,
+     "price": 12600,
+     "support_item": false,
+     "s_off": 0.501493,
+     "s_def": 0.498507,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.083888
+    }
+   }
+  },
+  {
+   "id": "row99403",
+   "source": "sample-2026-12-05.json row 99403",
+   "why": [
+    "queue 480, role tank"
+   ],
+   "input": {
+    "queue": 480,
+    "mode": "SWIFTPLAY",
+    "championId": 223,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 0,
+    "item0": 3084,
+    "item1": 3047,
+    "item2": 3067,
+    "item3": 2502,
+    "item4": 323075,
+    "item5": 3057,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 6535,
+    "magicDamageDealtToChampions": 4510,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 30160000,
+     "sup": 0,
+     "off": 0,
+     "all": 30160000,
+     "price": 11350,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.69013
+    }
+   }
+  },
+  {
+   "id": "row100037",
+   "source": "sample-2026-12-05.json row 100037",
+   "why": [
+    "queue 420, role mage"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 134,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 1206,
+    "item0": 1056,
+    "item1": 2031,
+    "item2": 4629,
+    "item3": 6655,
+    "item4": 3175,
+    "item5": 3145,
+    "item6": 3363,
+    "totalDamageDealtToChampions": 19160,
+    "magicDamageDealtToChampions": 18447,
+    "championRoles": [
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "first",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 23254000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 4576000,
+     "sup": 0,
+     "off": 23254000,
+     "all": 27830000,
+     "price": 8350,
+     "support_item": false,
+     "s_off": 0.835573,
+     "s_def": 0.164427,
+     "s_sup": 0.0,
+     "s_ap": 0.835573,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.962787
+    }
+   }
+  },
+  {
+   "id": "row100869",
+   "source": "sample-2026-12-05.json row 100869",
+   "why": [
+    "pair support/marksman: second role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 235,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3070,
+    "item1": 3087,
+    "item2": 3009,
+    "item3": 3094,
+    "item4": 2523,
+    "item5": 1018,
+    "item6": 0,
+    "totalDamageDealtToChampions": 13500,
+    "magicDamageDealtToChampions": 1645,
+    "championRoles": [
+     "support",
+     "marksman"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 3510000,
+     "ad": 13650000,
+     "crit": 10140000,
+     "as": 6337500,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 33637500,
+     "all": 33637500,
+     "price": 10450,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.104348,
+     "a": 0.104348,
+     "k": 0.489855,
+     "l": 0.0,
+     "magic": 0.121852
+    }
+   }
+  },
+  {
+   "id": "row102326",
+   "source": "sample-2026-12-05.json row 102326",
+   "why": [
+    "step thin -> mage"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 517,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 1011,
+    "item1": 3801,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 220013,
+    "totalDamageDealtToChampions": 1523,
+    "magicDamageDealtToChampions": 1108,
+    "championRoles": [
+     "mage",
+     "assassin"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "thin",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 5720000,
+     "sup": 0,
+     "off": 0,
+     "all": 5720000,
+     "price": 1700,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.727511
+    }
+   }
+  },
+  {
+   "id": "row103115",
+   "source": "sample-2026-12-05.json row 103115",
+   "why": [
+    "nearest below SUPPORT_SWITCH"
+   ],
+   "input": {
+    "queue": 2400,
+    "mode": "KIWI",
+    "championId": 888,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 2530,
+    "item1": 2065,
+    "item2": 3118,
+    "item3": 3157,
+    "item4": 4005,
+    "item5": 3009,
+    "item6": 0,
+    "totalDamageDealtToChampions": 30886,
+    "magicDamageDealtToChampions": 23334,
+    "championRoles": [
+     "support",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 23790000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 5980000,
+     "sup": 7410000,
+     "off": 23790000,
+     "all": 37180000,
+     "price": 13800,
+     "support_item": false,
+     "s_off": 0.63986,
+     "s_def": 0.160839,
+     "s_sup": 0.199301,
+     "s_ap": 0.63986,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.755488
+    }
+   }
+  },
+  {
+   "id": "row103312",
+   "source": "sample-2026-12-05.json row 103312",
+   "why": [
+    "pair marksman/support: second role",
+    "hand check hard case"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 22,
+    "teamPosition": "BOTTOM",
+    "roleBoundItem": 1208,
+    "item0": 6672,
+    "item1": 3153,
+    "item2": 3877,
+    "item3": 3006,
+    "item4": 3085,
+    "item5": 1038,
+    "item6": 3364,
+    "totalDamageDealtToChampions": 18525,
+    "magicDamageDealtToChampions": 1731,
+    "championRoles": [
+     "marksman",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "second",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 17062500,
+     "crit": 3900000,
+     "as": 13162500,
+     "leth": 0,
+     "def": 2080000,
+     "sup": 1170000,
+     "off": 34125000,
+     "all": 37375000,
+     "price": 11650,
+     "support_item": true,
+     "s_off": 0.913043,
+     "s_def": 0.055652,
+     "s_sup": 0.031304,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.5,
+     "l": 0.0,
+     "magic": 0.093441
+    }
+   },
+   "hand": "support"
+  },
+  {
+   "id": "row103787",
+   "source": "sample-2026-12-05.json row 103787",
+   "why": [
+    "nearest below CARRY_SWITCH"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 86,
+    "teamPosition": "TOP",
+    "roleBoundItem": 1220,
+    "item0": 1054,
+    "item1": 6631,
+    "item2": 3047,
+    "item3": 3071,
+    "item4": 3046,
+    "item5": 3742,
+    "item6": 3340,
+    "totalDamageDealtToChampions": 26197,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "fighter",
+     "tank"
+    ]
+   },
+   "expected": {
+    "role": "fighter",
+    "step": "first",
+    "position": "TOP",
+    "profile": {
+     "ap": 0,
+     "ad": 11602500,
+     "crit": 3900000,
+     "as": 8775000,
+     "leth": 0,
+     "def": 19864000,
+     "sup": 0,
+     "off": 24277500,
+     "all": 44141500,
+     "price": 13500,
+     "support_item": false,
+     "s_off": 0.549993,
+     "s_def": 0.450007,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.522088,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic1",
+   "source": "synthetic",
+   "why": [
+    "a champion without roles, an AP build"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 999999,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3089,
+    "item1": 6655,
+    "item2": 3020,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 20000,
+    "magicDamageDealtToChampions": 18000,
+    "championRoles": []
+   },
+   "expected": {
+    "role": "mage",
+    "step": "unlisted",
+    "position": null,
+    "profile": {
+     "ap": 20124000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 20124000,
+     "all": 20124000,
+     "price": 7350,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.9
+    }
+   }
+  },
+  {
+   "id": "synthetic2",
+   "source": "synthetic",
+   "why": [
+    "a champion without roles and no items: no role"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 999999,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 0,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": []
+   },
+   "expected": {
+    "role": null,
+    "step": "unlisted",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 0,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic3",
+   "source": "synthetic",
+   "why": [
+    "no items at all: the first role"
+   ],
+   "input": {
+    "queue": 420,
+    "mode": "CLASSIC",
+    "championId": 81,
+    "teamPosition": "MIDDLE",
+    "roleBoundItem": 0,
+    "item0": 0,
+    "item1": 0,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "thin",
+    "position": "MIDDLE",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 0,
+     "all": 0,
+     "price": 0,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic4",
+   "source": "synthetic",
+   "why": [
+    "CLASSIC without a position, support quest in the role-bound slot"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 3,
+    "teamPosition": "",
+    "roleBoundItem": 1203,
+    "item0": 3068,
+    "item1": 3075,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "tank",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 14950000,
+     "sup": 0,
+     "off": 0,
+     "all": 14950000,
+     "price": 5250,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic5",
+   "source": "synthetic",
+   "why": [
+    "CLASSIC without a position, boots in the role-bound slot: BOTTOM, the build decides"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 81,
+    "teamPosition": "",
+    "roleBoundItem": 3006,
+    "item0": 3004,
+    "item1": 3078,
+    "item2": 3161,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 20000,
+    "magicDamageDealtToChampions": 5000,
+    "championRoles": [
+     "marksman",
+     "mage"
+    ]
+   },
+   "expected": {
+    "role": "marksman",
+    "step": "first",
+    "position": "BOTTOM",
+    "profile": {
+     "ap": 0,
+     "ad": 15834000,
+     "crit": 0,
+     "as": 5850000,
+     "leth": 0,
+     "def": 8143200,
+     "sup": 0,
+     "off": 21684000,
+     "all": 29827200,
+     "price": 10433,
+     "support_item": false,
+     "s_off": 0.726987,
+     "s_def": 0.273013,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.269784,
+     "l": 0.0,
+     "magic": 0.25
+    }
+   }
+  },
+  {
+   "id": "synthetic6",
+   "source": "synthetic",
+   "why": [
+    "CLASSIC without a position or quest, a support item held: 辅助"
+   ],
+   "input": {
+    "queue": 430,
+    "mode": "CLASSIC",
+    "championId": 89,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3869,
+    "item1": 3190,
+    "item2": 0,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "support",
+    "step": "position",
+    "position": "UTILITY",
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 8840000,
+     "sup": 1170000,
+     "off": 0,
+     "all": 10010000,
+     "price": 2600,
+     "support_item": true,
+     "s_off": 0.0,
+     "s_def": 0.883117,
+     "s_sup": 0.116883,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic7",
+   "source": "synthetic",
+   "why": [
+    "ARAM ignores position and the support item rule of the Rift"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 89,
+    "teamPosition": "UTILITY",
+    "roleBoundItem": 0,
+    "item0": 3068,
+    "item1": 3075,
+    "item2": 3143,
+    "item3": 3047,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 0,
+    "magicDamageDealtToChampions": 0,
+    "championRoles": [
+     "tank",
+     "support"
+    ]
+   },
+   "expected": {
+    "role": "tank",
+    "step": "first",
+    "position": null,
+    "profile": {
+     "ap": 0,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 26390000,
+     "sup": 0,
+     "off": 0,
+     "all": 26390000,
+     "price": 9150,
+     "support_item": false,
+     "s_off": 0.0,
+     "s_def": 1.0,
+     "s_sup": 0.0,
+     "s_ap": 0.0,
+     "a": 0.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.0
+    }
+   }
+  },
+  {
+   "id": "synthetic8",
+   "source": "synthetic",
+   "why": [
+    "role names in any case"
+   ],
+   "input": {
+    "queue": 450,
+    "mode": "ARAM",
+    "championId": 3,
+    "teamPosition": "",
+    "roleBoundItem": 0,
+    "item0": 3089,
+    "item1": 4645,
+    "item2": 3020,
+    "item3": 0,
+    "item4": 0,
+    "item5": 0,
+    "item6": 0,
+    "totalDamageDealtToChampions": 30000,
+    "magicDamageDealtToChampions": 28000,
+    "championRoles": [
+     "Tank",
+     "MAGE"
+    ]
+   },
+   "expected": {
+    "role": "mage",
+    "step": "second",
+    "position": null,
+    "profile": {
+     "ap": 23634000,
+     "ad": 0,
+     "crit": 0,
+     "as": 0,
+     "leth": 0,
+     "def": 0,
+     "sup": 0,
+     "off": 23634000,
+     "all": 23634000,
+     "price": 7800,
+     "support_item": false,
+     "s_off": 1.0,
+     "s_def": 0.0,
+     "s_sup": 0.0,
+     "s_ap": 1.0,
+     "a": 1.0,
+     "k": 0.0,
+     "l": 0.0,
+     "magic": 0.933333
+    }
+   }
+  }
+ ]
+}

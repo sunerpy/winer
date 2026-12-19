@@ -32,7 +32,7 @@ home:
       dark: /screens/live-dark.webp
       width: 1440
       height: 900
-      alt: The game analysis in champ select, one row per teammate, tier, title, rank, win rate and KDA on the left and every recent game on the right.
+      alt: The game analysis during a game, both teams side by side in lane order from top to support, so each row is a matchup; each player's card shows tier, title, rank, win rate, KDA and mastery of the champion, with every recent game below.
 
   index:
     title: What winer does
@@ -41,7 +41,7 @@ home:
       - name: In the game
         items:
           - title: Game analysis
-            body: One row per player on both teams in champ select and in game, with rank, recent win rate, KDA and every recent game, sides and parties.
+            body: Every player on both teams in champ select and in game, with rank (and its ranked record in Summoner's Rift games), recent win rate (in the mode being played), their games and mastery with their champion, KDA and every recent game, sides and parties; once the enemy shows, both teams side by side, lane against lane, in an order you can drag.
             status: available
             link: /en/guide/live
           - title: Tiers and roast titles
@@ -61,7 +61,7 @@ home:
             status: experimental
             link: /en/guide/live#champ-select-phrases
           - title: ARAM bench
-            body: Swap to a bench champion in one click without the cooldown, or let a wishlist do it.
+            body: Swap to a bench champion in one click, taken as its cooldown ends, or let a wishlist do it.
             status: available
             link: /en/guide/live#aram-bench
           - title: Builds
@@ -90,6 +90,10 @@ home:
             body: Personal, full-game and recent-games cards, and one more for up to 10 games you select; copy the image, save it or copy the text, and with WeChat or QQ open, copy and switch to it in one click.
             status: available
             link: /en/guide/history#share-cards
+          - title: Player marks
+            body: Mark a player Ace, Can't carry or one of three more, with a line of note, kept on this PC; when they join your match again you are told once, and champ select stripes a marked teammate's row in the client.
+            status: available
+            link: /en/guide/settings#player-marks
       - name: Automation
         items:
           - title: Accept matches
@@ -105,7 +109,7 @@ home:
             status: available
             link: /en/guide/automation#after-the-game
           - title: Runes and summoner spells
-            body: Once your champion is locked in, sets up the recommended runes and spells, or your own setup where you saved one; in champ select a panel at the client's bottom right switches them in one click.
+            body: Save the runes and spells you made as your own setup, and it goes up once the champion is locked in; without one, the recommendation can go up instead. In champ select a panel at the client's bottom right switches them in one click.
             status: available
             link: /en/guide/automation#runes-and-summoner-spells
           - title: Item sets
@@ -160,7 +164,7 @@ home:
 
   privacy:
     title: Where data goes
-    intro: winer has no account, collects no usage data and runs no server of its own. These are all the places it connects to.
+    intro: winer has no account and needs no login. It sends its author's statistics server usage statistics with no game account or game in them; these are all the places it connects to.
     sendsLabel: Sends
     modes:
       - name: The client on your PC
@@ -178,6 +182,9 @@ home:
       - name: jsDelivr and GitHub
         sends: a plain web request
         detail: Only when you press download, the online library quick chat can use.
+      - name: winer's statistics server
+        sends: a random install id, winer's and Windows' version numbers, the display languages, whether the client is connected
+        detail: Counts how many PCs use winer and how many still run each version; keeps no IP, deletes a PC's records 180 days after it was last seen, and cannot be turned off.
 ---
 
 <HomeIndex />
@@ -214,7 +221,7 @@ Copy the image, save it or copy the text; with WeChat or QQ open, one click copi
 switches to it, and `Ctrl` + `V` in the chat window sends it. A card never shows a `#tag`, a game
 ID or a note, and names can be left off.
 
-[Share cards](/en/guide/history#share-cards) · [Tools and settings](/en/guide/settings#general)
+[Share cards](/en/guide/history#share-cards)
 
 </SplitBlock>
 

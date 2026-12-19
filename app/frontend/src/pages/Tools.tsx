@@ -9,11 +9,11 @@ import { useNotices, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Button, Input, Panel, Row, Segmented, Toggle, toast } from "../ui";
 import { ConnectionGate, PageBody } from "./common";
+import { AttentionLine } from "./related";
 import { BackgroundPanel } from "./tools/Background";
 import { BackupPanel } from "./tools/Backup";
 import { ChallengePanel } from "./tools/Challenges";
 import { IdentityPanel } from "./tools/Identity";
-import { NotesPanel } from "./tools/Notes";
 import { RankDisguisePanel } from "./tools/RankDisguise";
 import { RewardsPanel } from "./tools/Rewards";
 
@@ -143,7 +143,7 @@ function PresencePanel() {
 
   return (
     <Panel eyebrow={t("tools.social")} className="col-span-12">
-      <Row label={t("tools.presence")} help={t("tools.presenceHint")}>
+      <Row setting="tools.presence" label={t("tools.presence")} help={t("tools.presenceHint")}>
         {current !== null && !isAvailability(current) && (
           <span className="text-[11.5px] text-fg-subtle">
             {t("tools.current", { status: statusName(current) })}
@@ -165,7 +165,11 @@ function PresencePanel() {
         />
       </Row>
       {current === "mobile" && (
-        <Row label={t("profile.mobileMessage")} help={t("profile.mobileMessageHint")}>
+        <Row
+          setting="tools.presence.mobileMessage"
+          label={t("profile.mobileMessage")}
+          help={t("profile.mobileMessageHint")}
+        >
           <Toggle
             checked={rule.mobileMessage}
             onChange={(on) => void switchMobileMessage(on)}
@@ -173,7 +177,12 @@ function PresencePanel() {
           />
         </Row>
       )}
-      <Row label={t("tools.message")} help={t("tools.messageHint")} htmlFor="status-message">
+      <Row
+        setting="tools.message"
+        label={t("tools.message")}
+        help={t("tools.messageHint")}
+        htmlFor="status-message"
+      >
         <Input
           id="status-message"
           value={message}
@@ -189,7 +198,16 @@ function PresencePanel() {
           {t("common.save")}
         </Button>
       </Row>
-      <Row label={t("profile.remember")} help={t("profile.rememberHint")}>
+      <Row
+        setting="tools.presence.remember"
+        label={t("profile.remember")}
+        help={
+          <>
+            {t("profile.rememberHint")}
+            <AttentionLine id="tools.presence.remember" />
+          </>
+        }
+      >
         <Toggle checked={rule.remember} onChange={switchRemember} label={t("profile.remember")} />
       </Row>
     </Panel>
@@ -213,7 +231,7 @@ function ClientPanel() {
   };
   return (
     <Panel eyebrow={t("tools.client")} className="col-span-12">
-      <Row label={t("tools.restartUi")} help={t("tools.restartUiHint")}>
+      <Row setting="action.restartUi" label={t("tools.restartUi")} help={t("tools.restartUiHint")}>
         <Button size="sm" icon={RotateCcw} loading={busy} onClick={() => void restart()}>
           {t("tools.restartUi")}
         </Button>
@@ -236,7 +254,6 @@ export function ToolsPage() {
           <IdentityPanel />
           <RankDisguisePanel />
           <BackupPanel />
-          <NotesPanel />
         </div>
       </ConnectionGate>
     </PageBody>

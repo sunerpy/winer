@@ -1,6 +1,7 @@
 // What the History page has shown, kept so that going back to a player draws at once, where the
 // page was left, and only then asks whether new games came in. The core keeps the requests behind
-// it as well (crates/core/src/history.rs); this saves the round trip and the page's place.
+// it as well (crates/core/src/history.rs, and on disk history_store.rs); this saves the round trip
+// and the page's place.
 // Everything belongs to the account signed in when it was shown: another account empties it.
 import type { HistorySource, MatchDetail, MatchSummary, PlayerSummary } from "@winer/shared";
 import type { DependencyList } from "react";
@@ -82,6 +83,12 @@ export class HistoryCache {
 
   get viewer(): string | null {
     return this.#viewer;
+  }
+
+  /** With no client and nobody signed in this run: the account the history cache shows (the last
+   *  one connected) is the cache's, so what is drawn for it is kept for the same account. */
+  adopt(viewer: string): void {
+    if (this.#viewer === null) this.#viewer = viewer;
   }
 
   /** Lets go of everything shown, still the same account's (Settings › About's cleanup). */

@@ -1,13 +1,18 @@
 // The window's mirror of the core: the live snapshot (patched by revision), the settings, the
-// game-data catalog, the updater's and the hotkey's status and the recent notices.
+// game-data catalog, the updater's, the hotkey's and the plugin's status and the recent notices.
 import type {
   AugmentInfo,
   AssetInfo,
   ChampionInfo,
   GameData,
   HotkeyStatus,
+  ManifestEntry,
+  Mode,
   Notice,
+  OnboardingView,
   Patch,
+  Phase,
+  PluginStatus,
   QueueInfo,
   Settings,
   Snapshot,
@@ -29,6 +34,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
   game: null,
   friends: null,
   lobby: null,
+  wegame: null,
 };
 
 export function applyPatch(snapshot: Snapshot, patch: Patch): Snapshot {
@@ -47,6 +53,8 @@ export function applyPatch(snapshot: Snapshot, patch: Patch): Snapshot {
       return { ...snapshot, friends: patch.value };
     case "lobby":
       return { ...snapshot, lobby: patch.value };
+    case "wegame":
+      return { ...snapshot, wegame: patch.value };
   }
 }
 
@@ -66,6 +74,8 @@ export interface Catalog {
   perks: Map<number, AssetInfo>;
   augments: Map<number, AugmentInfo>;
   queues: Map<number, QueueInfo>;
+  /** The summoner spells each kind of game offers, as the client lists them. */
+  modeSpells: Map<Mode, number[]>;
 }
 
 export function catalogOf(data: GameData): Catalog {
@@ -84,12 +94,30 @@ export function catalogOf(data: GameData): Catalog {
     perks: byId(data.perks),
     augments: byId(data.augments),
     queues: byId(data.queues),
+    modeSpells: new Map(data.modeSpells.map((entry) => [entry.mode, entry.spells])),
   };
 }
 
 export interface NoticeEntry extends Notice {
   id: number;
 }
+
+/** Live: the order the user put the team board's teams in by hand, for game `gameId` only: each
+ *  team's seats by key, by the team's name (`pages/live/seatOrder.ts`). */
+export interface SeatOrder {
+  gameId: number;
+  teams: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The phases outside a game and its champ select: the board's order by hand goes with them, so a
+ *  next game whose champ select gives no id (a custom game's can be 0) starts from the default. */
+const NO_GAME: readonly Phase[] = [
+  "None",
+  "Lobby",
+  "Matchmaking",
+  "ReadyCheck",
+  "CheckedIntoTournament",
+];
 
 export class AppStore {
   readonly live = new Observable<Snapshot>(EMPTY_SNAPSHOT);
@@ -101,14 +129,33 @@ export class AppStore {
   readonly augmentDetails = new Observable<ReadonlyMap<number, string> | null>(null);
   /** The global shortcut as the shell holds it; `null` until it has said. */
   readonly hotkey = new Observable<HotkeyStatus | null>(null);
+  /** The loader and the plugin (`loadPlugin`), one read for every reader of what is in effect
+   *  (`lib/activeFeatures.ts`); `null` until known. */
+  readonly plugin = new Observable<PluginStatus | null>(null);
   /** The latest history asked for from inside the client, which the shell's route follows. */
   readonly historyRequest = new Observable<HistoryRequest | null>(null);
+  /** Counts the changes made in 我的方案's dialog, so what counts the setups reads them again: outside
+   *  champ select, nothing else says they changed. */
+  readonly setupsChanged = new Observable<number>(0);
   /** History: what the History page has shown, for the signed-in account (`historyCache.ts`). */
   readonly history = new HistoryCache();
+  /** The onboarding record (新功能介绍, 开始使用, the Star invitation); `null` until read. */
+  readonly onboarding = new Observable<OnboardingView | null>(null);
+  /** Live: the team board's order by hand, in memory only, across page switches in one game. */
+  readonly seatOrder = new Observable<SeatOrder | null>(null);
+  /** 玩家标记: counts the window's own changes to the marks (an editor's save or delete, the page's
+   *  clear and import), so every list of them reads them again. The core redraws the live views by
+   *  itself. */
+  readonly marksChanged = new Observable<number>(0);
+  /** 玩家标记: the game whose banner on the Live page the user closed, for that game only. */
+  readonly marksBannerClosed = new Observable<number | null>(null);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
   #historyId = 0;
+  /** Counts the plugin's reads and announcements: an answer to an older read is dropped. */
+  #pluginRead = 0;
+  #started = false;
   /** Settings saves run one at a time, in the order they were made. */
   #queue: Promise<void> = Promise.resolve();
   #pending = 0;
@@ -143,6 +190,10 @@ export class AppStore {
     const offResync = this.backend.onResync(() => void this.resync());
     const offUpdate = this.backend.onUpdate((status) => this.update.set(status));
     const offHotkey = this.backend.onHotkey((status) => this.hotkey.set(status));
+    const offPlugin = this.backend.onPlugin((status) => {
+      this.#pluginRead += 1;
+      this.plugin.set(status);
+    });
 
     const [snapshot, settings, update] = await Promise.all([
       this.backend.call("get_snapshot"),
@@ -156,12 +207,27 @@ export class AppStore {
     this.update.set(update);
     void this.loadCatalog();
     void this.loadHotkey();
+    this.#started = true;
+    void this.loadPlugin();
     return () => {
       offEvent();
       offResync();
       offUpdate();
       offHotkey();
+      offPlugin();
     };
+  }
+
+  /** The plugin's state, read at start, as the connection comes or goes and as its settings
+   *  change; the shell announces it again once its set-up on a connection is done. */
+  async loadPlugin(): Promise<void> {
+    const id = ++this.#pluginRead;
+    try {
+      const status = await this.backend.call("get_plugin_status");
+      if (id === this.#pluginRead) this.plugin.set(status ?? null);
+    } catch {
+      // The judgement says nothing about the loader until the next read.
+    }
   }
 
   /** The shortcut's state once at start; the shell announces every change after it. */
@@ -188,8 +254,11 @@ export class AppStore {
   /** Every live state goes through here. History: the cache is the signed-in account's before
    *  anything is drawn for it. */
   #setLive(snapshot: Snapshot): void {
+    const before = this.live.get().connection.status;
     this.history.scope(snapshot.me?.puuid ?? null);
+    if (NO_GAME.includes(snapshot.phase)) this.seatOrder.set(null);
     this.live.set(snapshot);
+    if (this.#started && snapshot.connection.status !== before) void this.loadPlugin();
   }
 
   async loadCatalog(): Promise<void> {
@@ -240,8 +309,18 @@ export class AppStore {
       this.#augmentDetailsRead = null;
       this.augmentDetails.set(null);
     }
+    const plugin = this.#confirmed?.plugin;
     this.#confirmed = settings;
     if (this.#pending === 0) this.settings.set(settings);
+    // Where the loader is looked for, and whether winer sets it up.
+    if (
+      this.#started &&
+      plugin &&
+      (plugin.auto !== settings.plugin.auto ||
+        plugin.penguIfeo !== settings.plugin.penguIfeo ||
+        plugin.loaderDir !== settings.plugin.loaderDir)
+    )
+      void this.loadPlugin();
   }
 
   /** Reads the augment descriptions once, the first time an augment is drawn. A failure leaves the
@@ -262,6 +341,18 @@ export class AppStore {
       });
     this.#augmentDetailsRead = read;
     return read;
+  }
+
+  /** Reads the onboarding record again, the window bundling `manifests`; a failure keeps what was
+   *  read before (a prompt then waits for the next read). */
+  async loadOnboarding(manifests: ManifestEntry[]): Promise<OnboardingView | null> {
+    try {
+      const view = await this.backend.call("get_onboarding", { manifests });
+      this.onboarding.set(view);
+      return view;
+    } catch {
+      return this.onboarding.get();
+    }
   }
 
   pushNotice(notice: Notice): void {
@@ -303,6 +394,26 @@ export function useNotices(): readonly NoticeEntry[] {
 
 export function useHotkeyStatus(): HotkeyStatus | null {
   return useObservable(useStore().hotkey);
+}
+
+/** The plugin's state as last read or announced (`AppStore.loadPlugin`). */
+export function usePluginStatus(): PluginStatus | null {
+  return useObservable(useStore().plugin);
+}
+
+/** The onboarding record as last read (`AppStore.loadOnboarding`). */
+export function useOnboarding(): OnboardingView | null {
+  return useObservable(useStore().onboarding);
+}
+
+/** 玩家标记: moves with every change the window makes to the marks (`AppStore.marksChanged`). */
+export function useMarksChanged(): number {
+  return useObservable(useStore().marksChanged);
+}
+
+/** How many changes 我的方案's dialog has made (`AppStore.setupsChanged`). */
+export function useSetupsChanged(): number {
+  return useObservable(useStore().setupsChanged);
 }
 
 /** The augment descriptions, asking for them the first time a component needs one. */

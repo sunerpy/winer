@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="csrf-token" content="{{csrf}}" />
+    <title>winer 统计 · 后台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/admin.css" />
+    <script src="/assets/dashboard.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <span class="name">winer 统计</span>
+      <div class="r">
+        <span>数据更新于 <span class="mono" id="updated">—</span> · 北京时间</span>
+        <button class="btn" type="button" id="refresh">刷新</button>
+        <button class="btn ghost" type="button" id="logout">退出</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="sechead">
+        <h2>现在</h2>
+        <span
+          >在线 = 最后一次是启动或心跳，且在 25
+          分钟内；日活、周活、月活按北京时间的自然日滚动；被记为可疑的设备不计入</span
+        >
+      </div>
+      <div class="g">
+        <div class="card tile s2">
+          <p class="lbl">注册设备</p>
+          <p class="val mono" id="k-reg">—</p>
+          <p class="sub">累计；180 天没出现的会删除</p>
+        </div>
+        <div class="card tile s2">
+          <p class="lbl"><span class="lamp ok"></span>当前在线</p>
+          <p class="val mono" id="k-online">—</p>
+          <p class="sub" id="k-peak">—</p>
+        </div>
+        <div class="card tile s2">
+          <p class="lbl">日活</p>
+          <p class="val mono" id="k-dau">—</p>
+          <p class="sub" id="k-dau-sub">—</p>
+        </div>
+        <div class="card tile s2">
+          <p class="lbl">周活</p>
+          <p class="val mono" id="k-wau">—</p>
+          <p class="sub">近 7 天出现过</p>
+        </div>
+        <div class="card tile s2">
+          <p class="lbl">月活</p>
+          <p class="val mono" id="k-mau">—</p>
+          <p class="sub">近 30 天出现过</p>
+        </div>
+        <div class="card tile s2">
+          <p class="lbl">今日新增</p>
+          <p class="val mono" id="k-new">—</p>
+          <p class="sub" id="k-new-sub">—</p>
+        </div>
+      </div>
+
+      <div class="g">
+        <div class="card s8">
+          <div class="phead">
+            <span class="t">在线设备 · 近 24 小时</span><span class="sub">每 10 分钟一个点</span>
+          </div>
+          <svg
+            class="chart"
+            id="c-online"
+            viewBox="0 0 816 236"
+            role="img"
+            aria-label="近 24 小时在线设备数，每 10 分钟一个点"
+          ></svg>
+          <details class="mt6">
+            <summary class="subtle">以表格查看（每小时）</summary>
+            <table id="t-online"></table>
+          </details>
+        </div>
+        <div class="card s4">
+          <div class="phead">
+            <span class="t">在线设备里</span><span class="sub" id="online-n">—</span>
+          </div>
+          <div class="segbar" id="segbar" role="img"></div>
+          <div class="legend">
+            <span><i class="a"></i>连着客户端 <span class="mono" id="with-client">—</span></span
+            ><span
+              ><i class="b"></i>只开着 winer <span class="mono" id="without-client">—</span></span
+            >
+          </div>
+          <div class="phead spaced">
+            <span class="t">界面语言</span><span class="sub">近 30 天活跃</span>
+          </div>
+          <div class="hb" id="d-lang"></div>
+        </div>
+      </div>
+
+      <div class="sechead">
+        <h2>趋势与分布</h2>
+        <span>下面所有图都按这一行筛选</span>
+      </div>
+      <div class="filters">
+        <div class="seg" id="range">
+          <button type="button" data-days="7" aria-pressed="false">7 天</button>
+          <button type="button" data-days="30" aria-pressed="true">30 天</button>
+          <button type="button" data-days="90" aria-pressed="false">90 天</button>
+        </div>
+        <label class="subtle"
+          >版本
+          <select class="field" id="f-version">
+            <option value="">全部版本</option>
+          </select></label
+        >
+        <label class="subtle"
+          >Windows
+          <select class="field" id="f-os">
+            <option value="">全部</option>
+          </select></label
+        >
+        <span class="hint" id="dist-hint">—</span>
+      </div>
+      <div class="g">
+        <div class="card s6">
+          <div class="phead">
+            <span class="t">日活设备</span><span class="sub">每天出现过的设备</span>
+          </div>
+          <svg
+            class="chart"
+            id="c-dau"
+            viewBox="0 0 600 200"
+            role="img"
+            aria-label="每天的日活设备数"
+          ></svg>
+        </div>
+        <div class="card s6">
+          <div class="phead">
+            <span class="t">每日新增设备</span><span class="sub">第一次出现的安装 ID</span>
+          </div>
+          <svg
+            class="chart"
+            id="c-new"
+            viewBox="0 0 600 200"
+            role="img"
+            aria-label="每天新增的设备数"
+          ></svg>
+          <p class="caveat">
+            0.0.27 及以前的版本没有统计；头几天是老用户陆续更新上来的，新设备数偏高。
+          </p>
+        </div>
+      </div>
+      <div class="g">
+        <div class="card s4">
+          <div class="phead"><span class="t">winer 版本</span></div>
+          <div class="hb" id="d-version"></div>
+        </div>
+        <div class="card s4">
+          <div class="phead">
+            <span class="t">Windows 版本</span><span class="sub">按 build 号归类</span>
+          </div>
+          <div class="hb" id="d-os"></div>
+        </div>
+        <div class="card s4">
+          <div class="phead">
+            <span class="t">地区</span><span class="sub">IP 推算的省份，统计库不存 IP</span>
+          </div>
+          <div class="hb" id="d-region"></div>
+        </div>
+      </div>
+      <div class="g">
+        <div class="card s6">
+          <div class="phead">
+            <span class="t">被拒绝的请求</span
+            ><span class="sub">近 30 天，按原因计数，不记 IP</span>
+          </div>
+          <div class="hb wide" id="d-reject"></div>
+          <p class="caveat">
+            「时间戳过期」多半是电脑时间不准：服务器回了正确时间，客户端校正后立刻重发，这些设备照样计数。
+          </p>
+        </div>
+        <div class="card s6">
+          <div class="phead">
+            <span class="t">数据与保留</span><span class="sub">服务器自己的状态</span>
+          </div>
+          <dl class="kv" id="storage"></dl>
+        </div>
+      </div>
+
+      <div class="sechead">
+        <h2>设备</h2>
+        <span>安装 ID 只显示前 8 位；后台没有 IP，也没有任何游戏账号信息</span>
+      </div>
+      <div class="card">
+        <div class="filters mb12">
+          <input
+            class="field"
+            id="q-prefix"
+            placeholder="安装 ID 前缀"
+            maxlength="8"
+            autocomplete="off"
+          />
+          <div class="seg" id="q-status">
+            <button type="button" data-status="" aria-pressed="true">全部</button>
+            <button type="button" data-status="online" aria-pressed="false">在线</button>
+            <button type="button" data-status="offline" aria-pressed="false">离线</button>
+            <button type="button" data-status="suspect" aria-pressed="false">可疑</button>
+          </div>
+          <label class="subtle"
+            >版本
+            <select class="field" id="q-version">
+              <option value="">全部</option>
+            </select></label
+          >
+          <label class="subtle"
+            >Windows
+            <select class="field" id="q-os">
+              <option value="">全部</option>
+            </select></label
+          >
+          <label class="subtle"
+            >地区
+            <select class="field" id="q-region">
+              <option value="">全部</option>
+            </select></label
+          >
+          <label class="subtle"
+            >首次出现不早于 <input class="field date" id="q-since" type="date"
+          /></label>
+          <span class="push"></span>
+          <a class="btn" id="csv" href="/api/devices.csv" download>导出 CSV</a>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>安装 ID</th>
+                <th>版本</th>
+                <th>Windows</th>
+                <th>地区</th>
+                <th>语言</th>
+                <th>首次出现</th>
+                <th>最近一次 ↓</th>
+                <th>心跳</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="devices"></tbody>
+          </table>
+        </div>
+        <div class="tfoot">
+          <span id="devices-range">—</span>
+          <div class="pager" id="pager"></div>
+        </div>
+        <form class="delete" id="delete">
+          <label class="subtle" for="delete-id"
+            >按用户发来的完整安装 ID 删除这台设备的全部记录</label
+          >
+          <input
+            class="field"
+            id="delete-id"
+            placeholder="7f3c9a2e-5b1d-4c8e-9a0f-3e6b2d1c41d8"
+            maxlength="36"
+            autocomplete="off"
+            required
+          />
+          <button class="btn danger" type="submit">删除</button>
+          <span class="status-line" id="delete-status" role="status"></span>
+        </form>
+      </div>
+      <p class="note">
+        这一页只读，只有一处例外：按用户发来的完整安装 ID 删除一台设备（不提供批量删除，也不能按 IP
+        查询：服务器不保存 IP，也不写访问日志）。
+      </p>
+    </main>
+  </body>
+</html>

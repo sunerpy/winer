@@ -11,6 +11,7 @@ export const en: Record<MessageKey, string> = {
   "nav.tools": "Tools",
   "nav.plugin": "In-client",
   "nav.comeback": "Quick chat",
+  "nav.marks": "Player marks",
   "nav.settings": "Settings",
   "nav.theme": "Theme",
   "nav.collapse": "Collapse sidebar",
@@ -82,8 +83,6 @@ export const en: Record<MessageKey, string> = {
   "overview.form": "Recent form",
   "overview.formEmpty": "No recent games yet.",
   "overview.mostPlayed": "Most played",
-  "overview.automation": "Automation",
-  "overview.configure": "Configure",
   "overview.activity": "Activity",
   "overview.activityEmpty": "What winer does for you shows up here.",
   "overview.recentMatches": "Recent games",
@@ -145,9 +144,11 @@ export const en: Record<MessageKey, string> = {
     "One line per teammate, with {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}; {seat} is the place in your team's list in champ select, P1 to P5, and {emoji} the tier's emoji. Blank uses the chosen style's default.",
   "auto.reset": "Reset",
   "auto.section.bench": "Bench",
+  "auto.benchClient": "Clicking the bench in the client",
+  "auto.benchClientHint": "It ignores the modes above, and needs In-client switched on.",
   "auto.bench": "Take wishlist champions",
   "auto.benchHint":
-    "Swaps the moment a champion higher on the wishlist reaches the bench, without the cooldown.",
+    "Watches the bench from the start of champ select and takes a champion higher on the wishlist as its cooldown ends.",
   "auto.wishlist": "Wishlist",
   "auto.wishlistHint": "Higher comes first; anything on the list beats a champion that is not.",
   "auto.poolAny": "Any",
@@ -201,6 +202,23 @@ export const en: Record<MessageKey, string> = {
   "live.board": "Game analysis",
   "live.boardHint":
     "Each player's recent form on the left and latest games on the right; a player opens their history.",
+  "live.boardPairHint":
+    "Both teams side by side, the two players on a row set against each other; a player opens their history.",
+  "live.order.lanes":
+    "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support and each row is a lane matchup.",
+  "live.order.client": "In the client's order; lane order needs every player's lane on both teams.",
+  "live.order.hand": "In the order you set, for this game only.",
+  "live.order.drag": "Drag a seat by its handle to move it, for this game only.",
+  "live.order.reset": "Restore default order",
+  "live.order.handle": "Move {name}",
+  "live.order.handleTip": "Drag to reorder",
+  "live.order.keys":
+    "Space picks the seat up or puts it down, the up and down arrows move it, Esc puts it back; Alt with the up and down arrows moves it at once.",
+  "live.order.grabbed": "Picked up {name}, place {n} of {total}",
+  "live.order.moved": "{name} moved to place {n} of {total}",
+  "live.order.dropped": "{name} put down at place {n}",
+  "live.order.cancelled": "Cancelled; {name} is back at place {n}",
+  "live.order.restored": "Default order restored",
   "live.recentGames": "Recent games",
   "live.noGames": "No recent games",
   "live.openHistory": "Open {name}'s history",
@@ -229,7 +247,7 @@ export const en: Record<MessageKey, string> = {
     "Read from recent games: at least two lately on one team together. It can be wrong.",
   "live.statsFailed": "Stats unavailable",
   "live.bench": "Bench",
-  "live.benchHint": "Click to swap at once; no cooldown.",
+  "live.benchHint": "Click to swap; still on its cooldown, winer keeps trying until it comes free.",
   "live.swap": "Take {champion}",
   "live.reroll": "Reroll ({n} left)",
   "live.wished": "On the wishlist",
@@ -243,6 +261,45 @@ export const en: Record<MessageKey, string> = {
   "live.sent": "Sent {n} lines",
   "live.score": "Score {score}",
   "live.quip": "“{quip}”",
+  "live.scope.rift": "Recent form counts Summoner's Rift only: ranked, normal and Swiftplay",
+  "live.scope.aram": "Recent form counts ARAM only, ARAM and Hextech ARAM together",
+  "live.scope.arena": "Recent form counts Arena only",
+  "live.scope.other": "Recent form counts {mode} only",
+  "live.scope.thisMode": "Recent form counts this mode only",
+  "live.formRule.rift":
+    "Last {n}: Summoner's Rift only (ranked, normal and Swiftplay); custom games, games against the computer and remakes left out",
+  "live.formRule.aram":
+    "Last {n}: ARAM only, ARAM and Hextech ARAM together; custom games, games against the computer and remakes left out",
+  "live.formRule.arena":
+    "Last {n}: Arena only; custom games, games against the computer and remakes left out",
+  "live.formRule.other":
+    "Last {n}: {mode} only; custom games, games against the computer and remakes left out",
+  "live.formRule.thisMode":
+    "Last {n}: this mode only; custom games, games against the computer and remakes left out",
+  "live.pick": "{champion} in {games}",
+  "live.pickNone": "{champion} in none",
+  "live.pickHint": "{champion} in {games} of the {n} games of recent form: {wins}W {losses}L",
+  "live.pickHintNone": "No {champion} in the {n} games of recent form",
+  "live.mastery": "Mastery {level} · {points}",
+  "live.masteryNone": "Mastery 0",
+  "live.masteryHint": "Level {level}, {points} points, last played {when}",
+  "live.masteryHintNever": "No mastery with {champion} on this account yet",
+  "live.career": "WeGame career",
+  "live.careerGames": "{games} games",
+  "live.careerHint": "WeGame career, ARAM not counted: {games} games, {wins} wins",
+  "live.careerSeason": "this season {games} games, {wins} wins",
+  "live.careerReason": "{label}: {reason}",
+  "live.career.loading": "loading",
+  "live.career.hidden": "the player hides their record",
+  "live.career.notFound": "WeGame has no such player",
+  "live.career.ambiguous": "more than one WeGame player has that name; none is guessed",
+  "live.career.overBudget": "this game's lookups have run out",
+  "live.career.failed": "not read",
+  "live.career.loggedOut": "not logged in; log in to WeGame at the bottom of this page",
+  "live.career.expired": "the login expired; log in again at the bottom of this page",
+  "live.career.paused": "WeGame asked for a check: paused",
+  "live.career.incompatible": "WeGame's API changed: off this run",
+  "live.rankedGames": "{n} games",
   // Champ select's quick phrases, sent to one teammate from the board.
   "live.phraseFor": "Send {name} a phrase",
   "live.phrases": "Champ-select phrases",
@@ -303,9 +360,11 @@ export const en: Record<MessageKey, string> = {
   "history.taken": "Taken",
   "history.healing": "Healing",
   "history.healingHint":
-    "Healing done, as the client shows it, the champion's own healing included. The small figure under it is the healing and shields given to teammates, which only the match-history server's data has; the score's healing bonus reads only that part, adding for what goes beyond the game's average, more for support champions.",
+    "Healing done, as the client shows it, the champion's own healing included, shields not. The small figure under it is the healing and shields given to teammates together, so it can be larger, and only the match-history server's data has it; the score counts it for supports only, against what that champion usually gives as a support: more raises the score, less lowers it.",
   "history.healingOnTeammates":
-    "Healed and shielded teammates for {value}, the only healing the score's bonus reads",
+    "Healed and shielded teammates for {value}, which a support's score counts",
+  "history.healingOnTeammatesParts":
+    "Healed teammates for {heals} and shielded them for {shields}, {value} in all (the healing above counts no shields); a support's score counts it",
   "history.kp": "KP",
   "history.items": "Items",
   "augment.silver": "Silver",
@@ -313,7 +372,7 @@ export const en: Record<MessageKey, string> = {
   "augment.prismatic": "Prismatic",
   "history.share": "{p} of team",
   "history.scoreHint":
-    "winer score (0–10): gold, survival, kills, assists, damage and damage taken (on the Rift also farming and vision) against the game's average player, who scores 6.0, with weights calibrated on WeGame's MVP and SVP; healing and shielding teammates beyond the game's average adds to it, more for support champions.",
+    "winer score (0–10): each line's role is read from its build first (on the Rift its position first, a support's position being a support); then gold, survival, kills, assists, damage, and damage taken and mitigated (on the Rift also vision) are set against the game's average and against what that role and champion usually reach. Tanks, supports and fighters also count kills their teammates joined after they immobilized a champion, and supports their healing and shielding of teammates. Each mode's lines average 6.0.",
   "history.version": "Patch",
   "history.awardMvp": "MVP: the best score on the winning side",
   "history.awardSvp": "SVP: the best score on the losing side",
@@ -368,7 +427,30 @@ export const en: Record<MessageKey, string> = {
   "history.offlineEmpty": "The client is offline and there is no history cached in this run.",
   "history.offlineMissing":
     "That player is not cached in this run. Connect the client to look them up.",
+  "history.offlineMissingStored":
+    "That player is not saved on this PC. Connect the client to look them up.",
   "history.offlinePartial": "This cache is incomplete. Connect the client to finish reading it.",
+  // History: the history kept on this machine (战绩缓存).
+  "history.offlineStore":
+    "The client is not connected: only players saved on this PC can be opened; looking up a new player needs the client's sign-in credentials.",
+  "history.offlineKept":
+    "Only the newest {n} games are saved on this PC. Connect the client to read on.",
+  "history.staleTopKept":
+    "Could not read the newest games; these are the ones saved on this PC, as of {time}.",
+  "history.asOf": "As of",
+  "history.asOfOffline": "Offline · as of",
+  "history.asOfTitle":
+    "Last checked with the match-history server at {time}; games played since have not been read.",
+  "history.local": "This PC",
+  "history.localTitle":
+    "These games were read from this PC: {n} games in {ms} ms. Checking the newest {check} now.",
+  "history.storedPlayers": "Players saved on this PC",
+  "history.stored.me": "Me",
+  "history.stored.viewed": "Viewed · {time}",
+  "history.stored.met": "Met in a game · {time}",
+  "history.stored.games": "{n} games",
+  "history.stored.all": "all",
+  "history.stored.recent": "newest",
   // History: what the numbers count, custom games, a player rated alone.
   "history.formLabel": "Last {n} · all modes",
   "history.formHint": "How these numbers are counted",
@@ -393,7 +475,7 @@ export const en: Record<MessageKey, string> = {
   "history.standing": "Recent form",
   "history.standingHint": "How the tier is set",
   "history.standingScore":
-    "Form {score} (0–10): every counted game's score, set against its position or champion role, the newest weighed most and few games pulled toward the average, with the win rate a twentieth; then read as a share of players: 5.0 is the average, 9.0 better than nine in ten.",
+    "Form {score} (0–10): every counted game's score, the scoreboard's own, the newest weighed most and few games pulled toward the average, with the win rate a twentieth; then read as a share of players: 5.0 is the average, 9.0 better than nine in ten.",
   "history.standingFull":
     "Every game is scored against its other players, from the shard's match-history server.",
   "history.standingLite":
@@ -618,9 +700,9 @@ export const en: Record<MessageKey, string> = {
   "plugin.teamPanelHint":
     "In every mode's champ select: each teammate's rank, win rate and recent form, and your side; a click on a teammate's line shows their history.",
   "plugin.hidePromotions": "Hide home-page promotions",
-  "plugin.benchNoCooldown": "Instant bench swaps in the client",
+  "plugin.benchNoCooldown": "Bench clicks at any time in the client",
   "plugin.benchNoCooldownHint":
-    "ARAM and Hextech ARAM only, the modes with a bench: a click on a bench champion in the client swaps it in at once, without the cooldown. winer must be running.",
+    "ARAM and Hextech ARAM only, the modes with a bench: a click on a bench champion in the client swaps it in; still on its cooldown, winer keeps trying until it comes free. winer must be running.",
   "plugin.hidePromotionsHint":
     "Hides the esports pop-up and puts a short note in place of the news and events on the client's home page; “Show for now” on the note brings them back until the client restarts.",
   "plugin.dir": "Pengu Loader folder",
@@ -630,6 +712,7 @@ export const en: Record<MessageKey, string> = {
   "settings.title": "Settings",
   "settings.appearance": "Appearance",
   "settings.general": "General",
+  "settings.setups": "My setups",
   "settings.rating": "Rating",
   "rating.scheme": "Rating scheme",
   "rating.scheme.riftFive": "Rift five",
@@ -656,11 +739,11 @@ export const en: Record<MessageKey, string> = {
     "Titles from the numbers, leaning the way the tier does: above the middle only praise, such as “Patch Champion” for three wins in a row; only below it a “Grey-screen Regular”. Kills, deaths and assists are set against the same mode's average player; from 8 games, how steady the games were too (“Rock Solid”, “Slot Machine”).",
   "rating.basis": "How it is rated",
   "rating.basis.form":
-    "Recent form (0–10): the score of each of the last 50 games (custom games, games against the computer and remakes left out; in champ select the mode being played only), before its healing bonus, set against its position or champion role and averaged, the newest weighed most; few games pull it toward the average and the win rate counts a twentieth; then it is read as a share of players, 5.0 the average.",
+    "Recent form (0–10): the score of each of the last 50 games (custom games, games against the computer and remakes left out; in champ select the mode being played only), the scoreboard's own, averaged with the newest weighed most; few games pull it toward the average and the win rate counts a twentieth; then it is read as a share of players, 5.0 the average.",
   "rating.basis.tiers":
     "Rift five, the horses, the food chain and custom names rank the team by recent form and split it evenly over the tiers, so five players in five tiers get one each; Rift grades use fixed bands and no comparison: S+ from 9.5, S 8.5, A 7.0, B 5.0, C 3.0, D 1.5, E 0.5, lower is F.",
   "rating.basis.game":
-    "One game's score (scoreboard): gold, survival, kills, assists, damage and damage taken, on the Rift also farming and vision, each against the game's average, which scores 6.0, with one set of weights for the Rift and one for ARAM, both calibrated on WeGame, and a bonus for healing and shielding teammates beyond the game's average, larger for support champions; its grade is S+ from 9.0, S 8.0, A 7.0, B 6.0, C 5.0, D 4.0, E 3.0.",
+    "One game's score (scoreboard): each line's role is read from its build (on the Rift its position first, a support's position being a support); gold, survival, kills, assists, damage, and damage taken and mitigated, on the Rift also vision, are each set against the game's average and against what that role and champion usually reach; tanks, supports and fighters also count kills their teammates joined after they immobilized a champion, and supports their healing and shielding of teammates; each mode's lines average 6.0; its grade is S+ from 9.0, S 8.0, A 7.0, B 6.0, C 5.0, D 4.0, E 3.0.",
   "rating.basis.titles":
     "Titles: recent streaks, kills, deaths and assists per game and how much the game scores swing; on the scoreboard the game's damage share, kill participation, damage taken and gold share.",
   "rating.docs": "Full explanation",
@@ -696,6 +779,37 @@ export const en: Record<MessageKey, string> = {
   "title.helperWhy": "Three times as many assists as kills.",
   "title.solo": "Solo Player",
   "title.soloWhy": "Kill participation under 35%.",
+  "wegame.title": "WeGame career figures",
+  "wegame.about":
+    "In champ select (your team) and in the game (all ten), each player's career games and win rate with their champion as WeGame counts them (ARAM not counted). You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
+  "wegame.risk":
+    "This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer to call WeGame's web API and read the champion games of the players in your games. The API is not public, and Tencent may change or limit it at any time; the Tencent Games licence and service agreement does not allow third-party tools to connect to Tencent's systems without authorisation, and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's last renewal of it, and goes when you log out or turn this off (when its files are in use, at winer's next start, and it is not used again before that).",
+  "wegame.switchHint": "Off by default",
+  "wegame.confirmText":
+    "Before turning it on: you have read the above, and take on any risk to your account from this feature.",
+  "wegame.confirm": "I understand the risk, turn it on",
+  "wegame.status": "Login",
+  "wegame.status.starting": "Starting",
+  "wegame.status.loggedOut": "Not logged in",
+  "wegame.status.loggedIn": "Logged in",
+  "wegame.status.expired": "Login expired",
+  "wegame.status.paused": "WeGame wants a check: paused until {time}",
+  "wegame.status.incompatible": "WeGame's API changed: off for this run",
+  "wegame.statusHint.starting": "Opening the WeGame login window (hidden)",
+  "wegame.statusHint.loggedOut":
+    "Log in to WeGame opens WeGame's home page: press 登录 at its top right and scan the code with QQ or WeChat on your phone",
+  "wegame.statusHint.loggedIn":
+    "The login window stays hidden, so WeGame's page keeps you logged in; a restart of winer keeps the login, for 30 days from WeGame's last renewal of it",
+  "wegame.statusHint.expired":
+    "WeGame says the login expired: press Log in again, then 登录 at the top right of WeGame's home page, and scan again, with the client running, so that winer can confirm the new login",
+  "wegame.statusHint.paused": "Nothing goes to WeGame until then; it resumes by itself",
+  "wegame.statusHint.incompatible": "Update winer; it tries again after a restart",
+  "wegame.login": "Log in to WeGame",
+  "wegame.relogin": "Log in again",
+  "wegame.logout": "Log out",
+  "wegame.loggedOutRemoved": "Logged out, and the login data is deleted",
+  "wegame.loggedOutHeld":
+    "Logged out. The old login data is in use: it goes at winer's next start and is not used before then",
   "settings.about": "About",
   "settings.theme": "Theme",
   "settings.theme.system": "System",
@@ -726,7 +840,7 @@ export const en: Record<MessageKey, string> = {
     "Reads what each Hextech ARAM augment does from ARAM.GG (third-party, may lag a patch); off shows names and icons only.",
   "settings.autostart": "Start with Windows",
   "settings.autostartHint": "Starts in the tray after you sign in to Windows, without a window.",
-  // Settings › General › Share images: where the share dialog starts each time it opens.
+  // History › More › Share images: where the share dialog starts each time it opens.
   "settings.share": "Share images",
   "settings.share.ownName": "Show my name by default",
   "settings.share.ownNameHint": "Your game name on cards of your own history, never the #tag.",
@@ -736,6 +850,10 @@ export const en: Record<MessageKey, string> = {
   "settings.share.card": "Default card for Share this game",
   "settings.share.cardHint":
     "Each share starts here and a switch in the dialog changes that share only; Arena has the personal card only.",
+  "settings.moved.builds": "Since 0.0.28, builds and data sources are in",
+  "settings.moved.share": "share image defaults in",
+  "settings.moved.details": "match details in",
+  "settings.moved.comma": ",",
   "diag.title": "Diagnostics",
   "diag.hint":
     "Checks the client, its routes, the match-history server, the data sources, the in-client plugin, the shortcuts and updates; it only reads. winer runs it once by itself after the client updates.",
@@ -762,7 +880,7 @@ export const en: Record<MessageKey, string> = {
   "diag.reason.fine": "fine",
   "diag.reason.notConnected": "the client is not connected; not checked",
   "diag.reason.noServer": "winer knows no match-history server for this shard; not checked",
-  "diag.reason.sourceOff": "not used in the settings; not checked",
+  "diag.reason.sourceOff": "not used by builds; not checked",
   "diag.reason.unreachable": "the request failed",
   "diag.reason.listUnavailable": "the client offers no list of its routes to check against",
   "diag.reason.routesMissing": "the client no longer has these routes winer uses",
@@ -782,32 +900,117 @@ export const en: Record<MessageKey, string> = {
   "diag.failure.other": "another error",
   "diag.notice.failed":
     "The client updated to {version} and the self-check found {failed} problems; see Settings › About › Diagnostics",
-  "note.title": "My note",
-  "note.tag": "Tag",
+  "note.title": "Mark",
+  "note.tag": "Mark",
   "note.tag.none": "None",
+  "note.tag.ace": "Ace",
   "note.tag.reliable": "Reliable",
-  "note.tag.weak": "Weak",
+  "note.tag.weak": "Can't carry",
   "note.tag.toxic": "Toxic",
   "note.tag.troll": "Troll",
   "note.chip": "Note",
   "note.text": "Note text",
   "note.placeholder": 'Write anything, say "good duo partner"',
-  "note.privacy": "Notes stay on this PC and never go into a callout; they show on every account.",
+  "note.privacy":
+    "Kept on this PC only, never in a callout or a share card; every account of yours sees it.",
   "note.save": "Save",
-  "note.saved": "Note saved",
-  "note.removed": "Note deleted",
+  "note.saved": "Marked",
+  "note.removed": "Mark deleted",
   "note.delete": "Delete",
-  "note.list": "My notes",
-  "note.listHint":
-    "What you wrote about other players, newest first. Choose a name to open their history.",
-  "note.search": "Search names or text",
-  "note.empty": "No notes yet. Write one on a player's history page.",
-  "note.noMatch": "No note matches.",
+  "note.markOf": "Mark {name}",
+  "note.editOf": "Edit your mark on {name}",
   "note.unknown": "(name unknown)",
-  "note.deleteOf": "Delete the note on {name}",
+  "note.deleteOf": "Delete your mark on {name}",
+  "note.deletedOf": "Deleted your mark on {name}",
+  "note.undo": "Undo",
+  "note.restored": "Your mark on {name} is back",
+  "marks.title": "Player marks",
+  "marks.list": "Players you marked",
+  "marks.count": "{n} marked",
+  "marks.search": "Search names or notes",
+  "marks.add": "Add",
+  "marks.more": "More",
+  "marks.export": "Export all (JSON)",
+  "marks.import": "Import…",
+  "marks.clear": "Clear all…",
+  "marks.filter": "Filter by mark",
+  "marks.filter.all": "All",
+  "marks.filter.text": "Note only",
+  "marks.sort": "Sort",
+  "marks.sort.recent": "Recently updated",
+  "marks.sort.name": "Name",
+  "marks.updated": "Updated {date}",
+  "marks.footer":
+    "On this PC only · up to {limit} players, {text} characters of note each · never in a callout or a share card",
+  "marks.empty":
+    "No marks yet. Mark players on the History page, the Live page or a scoreboard, or choose Add.",
+  "marks.noMatch": "No mark matches.",
+  "marks.pages": "Pages of marks",
+  "marks.full": "{n} players, the most there can be: delete some to add new ones.",
+  "marks.movedAside":
+    "The marks file could not be read: it was set aside as notes.json.invalid, and this list starts empty.",
+  "marks.unreadable":
+    "The marks file could not be read: nothing is saved this run, so it is not overwritten. Restart winer to try again.",
+  "marks.clearTitle": "Clear every mark ({n})?",
+  "marks.clearBody":
+    "This cannot be undone. Export them first if you may want them: More › Import puts them back.",
+  "marks.clearConfirm": "Clear",
+  "marks.clearExport": "Export first",
+  "marks.cleared": "Marks cleared: {n}",
+  "marks.exported": "Exported to Downloads › {file}: {n} marked",
+  "marks.exportHint":
+    "The file names the players and holds their account IDs: keep it to yourself.",
+  "marks.imported":
+    "Imported: {n} in the file, {added} new, {updated} updated, {skipped} skipped (older than this PC's)",
+  "marks.importedInvalid": "left out as unreadable: {n}",
+  "marks.importedFull": "left out, the list being full at {limit}: {n}",
+  "marks.notMarks": "This file is not winer's player marks",
+  "marks.addTitle": "Add a mark",
+  "marks.addInput": "Name#tag",
+  "marks.find": "Find",
+  "marks.needTag": "Write the whole name#tag",
+  "marks.found": "Level {level}",
+  "marks.foundElsewhere": "Level {level} · on {region}",
+  "marks.already": "Already marked: edit it here",
+  "marks.alreadyHint":
+    "Below are the mark and note you have now; save your changes (there is never a second one).",
+  "marks.notFound": "No such player found.",
+  "marks.offline":
+    "No client: only players this PC kept (looked up, or met in a game) can be found.",
+  "marks.alertSection": "Alerts",
+  "marks.alert": "Alert me in a match",
+  "marks.alertHint": "When a player you marked joins your match, winer and the client say so once.",
+  "marks.alertTags": "Marks that alert",
+  "marks.alertTagsHint": "A note without a mark never alerts.",
+  "marks.noneChosen": "None",
+  "marks.enemies": "The enemies too",
+  "marks.enemiesHint":
+    "Once the game has loaded, and only in winer's window and the match details, never in the client.",
+  "marks.highlight": "Highlight and alert in the client",
+  "marks.highlightHint":
+    "In champ select, a stripe on a marked teammate's row with the mark first, and the teammates you marked listed at the top right; the mark on a lobby member's line. Off, the client shows no mark and no note at all.",
+  "marks.highlightOff": "In-client is switched off: the client shows none of it.",
+  "marks.highlightPanels":
+    "The champ select team panel and the lobby's form are both off: the client shows none of it.",
+  "marks.block.noTags": "No mark chosen: nothing alerts",
+  "marks.related": "Related:",
+  "marks.notice.alert": "Players you marked in this match: {n}",
+  "marks.notice.enemies": "Players you marked on the other team: {n}",
+  "marks.notice.both":
+    "Players you marked in this match: {n} ({allies} on your team, {enemies} on theirs)",
+  "marks.notice.view": "Show",
+  "marks.banner": "Players you marked",
+  "marks.banner.ally": "#{n}",
+  "marks.banner.enemy": "Enemy #{n}",
+  "marks.banner.manage": "Manage",
+  "marks.banner.close": "Hide for this match",
+  "marks.details": "You marked:",
+  "marks.details.allies": "{n} on your team",
+  "marks.details.enemies": "{n} on theirs",
   "history.view": "Show",
   "history.games": "Games",
   "history.champions": "Champions",
+  "history.ability": "Abilities",
   "history.champ.champion": "Champion",
   "history.champ.games": "Games",
   "history.champ.winRate": "Win rate",
@@ -870,6 +1073,8 @@ export const en: Record<MessageKey, string> = {
   "history.notice.staleTop": "Newest games not read",
   "history.notice.clientOnly": "Only the client's 20 cached games",
   "history.notice.offline": "Client not connected, showing the cache",
+  "history.notice.offlineStored": "Client not connected, showing the games saved on this PC",
+  "history.notice.offlineKept": "Only the newest {n} games are saved on this PC",
   "history.notice.newGames": "New games: {n}",
   "history.notice.view": "Show",
   "history.newGame": "New game",
@@ -960,7 +1165,47 @@ export const en: Record<MessageKey, string> = {
   // Storage: what winer keeps on disk and in memory, and the cleanup (Settings › About).
   "storage.title": "Storage",
   "storage.hint":
-    "What winer keeps on this PC, and the limit of each. Clear cache removes caches, old logs and spent update installers only, never the game settings backups, the settings or your own setups.",
+    "What winer keeps on this PC, and the limit of each. Clear cache removes caches, old logs and spent update installers only, never the history cache, the game settings backups, the settings or your own setups.",
+  // Storage: the history cache (战绩缓存), its switch, cap and clearing.
+  "storage.history.title": "History cache",
+  "storage.history.hint":
+    "Your history and the players you viewed open without the client too; opened again, only the newest games are checked with the match-history server.",
+  "storage.history.switch": "Save history on this PC",
+  "storage.history.offAsk":
+    "Turning it off deletes every game saved on this PC, your own included, and saves none from now on.",
+  "storage.history.offConfirm": "Turn off and delete",
+  "storage.history.off":
+    "Off: no history is saved on this PC; without the client, only what this run read can be shown.",
+  "storage.history.meter": "{used} of {cap} used",
+  "storage.history.me": "My history",
+  "storage.history.viewed": "Players viewed",
+  "storage.history.met": "Players met in games",
+  "storage.history.games": "{n} games",
+  "storage.history.recentGames": "newest {n} games",
+  "storage.history.players": "{n} players",
+  "storage.history.cap": "Limit",
+  "storage.history.capLabel": "History cache limit",
+  "storage.history.clear": "Clear history cache",
+  "storage.history.confirmClear": "Confirm: clear {size}",
+  "storage.history.confirmClearHint":
+    "Click again to delete every game saved on this PC, your own included; it cancels after 4 seconds. Afterwards the client has to read them again.",
+  "storage.history.rule":
+    "Past the limit, players met in games go first, then the players viewed longest ago, your own games last, until it is down to nine tenths of the limit. A finished game never changes, so one saved is never read from the server again.",
+  "storage.history.trimmed":
+    "Deleted {games} games of {players} players for the new limit, freeing {size}; all your own games are still there.",
+  "storage.history.trimmedOwn":
+    "Deleted {games} games of {players} players for the new limit, freeing {size}; some of your own oldest games went too.",
+  "storage.history.cleared": "The history saved on this PC was cleared.",
+  "storage.history.problem.rebuilt":
+    "winer did not exit cleanly last time and the history cache was found damaged, so it was made again; the damaged file was renamed history.db.corrupt and goes at the next start.",
+  "storage.history.problem.newer":
+    "The history cache came from a newer winer: it was renamed history.db.newer and made again; the renamed file goes at the next start.",
+  "storage.history.problem.damaged":
+    "The history cache was damaged while in use: it is not read or written for the rest of this run, and history comes from the server as before. It is checked and made again at the next start.",
+  "storage.history.problem.full":
+    "The disk is full: no more history is saved during this run. What is saved can still be viewed, and history comes from the server as before.",
+  "storage.history.problem.failed":
+    "The history cache file cannot be read or written: it is not used for the rest of this run, and history comes from the server as before.",
   "storage.clear": "Clear cache",
   "storage.loadFailed": "Could not read what winer keeps",
   "storage.files": "{n} files",
@@ -985,6 +1230,9 @@ export const en: Record<MessageKey, string> = {
   "storage.memoryValue": "{n} entries · pictures {images}",
   "storage.memoryNote":
     "Icons, history, players and builds; pictures {limit} at most, and what expires is let go on a schedule",
+  "storage.wegame": "WeGame login",
+  "storage.wegameNote":
+    "The login window of the experimental WeGame career figures: deleted as you log out, never by a cleanup",
   "storage.cleared": "Removed {items}.",
   "storage.cleared.separator": ", ",
   "storage.cleared.logs": "{n} old log files ({size})",
@@ -1083,18 +1331,32 @@ export const en: Record<MessageKey, string> = {
   "loadout.mineSavedOnly":
     "Your setup for this champion in this mode: {what}. It goes up once the champion is locked in.",
   "loadout.mineSavedOff":
-    "Your setup for this champion in this mode: {what}. With Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in.",
+    "Your setup for this champion in this mode: {what}. With Apply my setup automatically on for this mode in Automation, it goes up once the champion is locked in.",
   "loadout.saveMine": "Save as my setup",
+  "loadout.updateMine": "Update my setup",
   "loadout.saveMineHint":
-    "Keep the rune page and spells you have now as this champion's setup in this mode",
+    "Keep the client's current rune page and spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
+  "loadout.saveMineHintSpells":
+    "Keep the client's current spells as this champion's setup in this mode. The items come from the item set winer wrote in this champ select; without one, the setup keeps the items it has, and one with none takes the recommended build",
   "loadout.applyMine": "Apply my setup",
   "loadout.restore": "Back to recommended",
-  "loadout.restoreHint": "Delete the setup shown here and set up the recommended runes and spells",
+  "loadout.restoreHint":
+    "Delete the setup shown here and set up the recommended runes and spells; with Builds on, the recommended item set too",
+  "loadout.restoreHintSpells":
+    "Delete the setup shown here and set up the recommended spells; with Builds on, the recommended item set too",
   "loadout.savedMine": "Saved as your setup: this champion uses it first in this mode from now on",
   "loadout.savedMineOff":
-    "Saved as your setup; with Set up runes and summoner spells on for this mode in Automation, it goes up first once the champion is locked in",
+    "Saved as your setup; with Apply my setup automatically on for this mode in Automation, it goes up once the champion is locked in",
   "loadout.appliedMine": "Your setup is applied",
   "loadout.restored": "Back to the recommendation",
+  "loadout.restoredParts": "Back to the recommended {what}",
+  "loadout.restoredItemsLeft":
+    "Back to the recommended {what}; the item sets are as they were: {why}",
+  "loadout.restoredOnlyItemsLeft":
+    "Back to the recommendation; the item sets are as they were: {why}",
+  "loadout.itemsLeft.buildsOff": "the build panel is off",
+  "loadout.itemsLeft.noItemSets": "no item set is written in this mode",
+  "loadout.itemsLeft.noBuild": "no recommended build came back",
   "loadout.stale": "Champ select has changed; click again",
   "loadout.priority": "Max order",
   "loadout.sequence": "Points for the first {n} levels",
@@ -1118,15 +1380,16 @@ export const en: Record<MessageKey, string> = {
   "loadout.mode": "Mode",
   "loadout.rift": "Summoner's Rift",
   "loadout.section": "Runes and summoner spells",
-  "loadout.rule": "Set up runes and summoner spells",
+  "loadout.rule": "Apply my setup automatically",
   "loadout.ruleHint":
-    "Once a champion is locked in (in ARAM, each time it changes), winer sets up its runes and summoner spells: your own setup where you saved one, else the recommendation. On ranked and normal games it comes from Tencent 101 (or OP.GG, as chosen in Settings), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have no recommendation, so only your own setup goes up there. Once per champion, so a change you make afterwards stands.",
+    "Once a champion is locked in (in ARAM, each time it changes), the setup you saved for it in this mode (and lane, on ranked and normal games) goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up. On by default.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
-    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells; off, it sets up only your own setups.",
+    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells, and the half a setup of yours lacks too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Automation › Builds), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. It acts under Apply my setup automatically above. Off by default: only your own setups go up.",
   "loadout.presets": "My setups: {n}",
   "loadout.presetsHint":
-    "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too), on this computer only.",
+    "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too) with its items, on this computer only. Manage lists them, to see, change and delete one by one.",
+  "loadout.presetsManage": "Manage",
   "loadout.legacy": "Last-game setups of older versions (no longer used)",
   "loadout.legacyCount":
     "{n} in all: what winer up to 0.0.24 noted at the start of each game. Nothing uses them any more; you can delete them.",
@@ -1141,17 +1404,18 @@ export const en: Record<MessageKey, string> = {
   "loadout.itemSetsSection": "Item sets",
   "loadout.itemSets": "Write item sets",
   "loadout.itemSetsHint":
-    "Once your champion is locked in, writes the build as the champion's item set. Only winer's own sets change; yours stay as they are.",
+    "Once your champion is locked in, writes the build as the champion's item set. Only winer's own sets change; yours stay as they are. A champion whose setup of yours holds items needs no switch: with Apply my setup automatically on, its saved items go up once it is locked in.",
   "loadout.experimental": "Experimental",
   "loadout.itemSetsNote":
     "Not recommended yet, still an experiment: a set written in champ select is in that game's shop; one written after the game started, from the next game.",
-  "loadout.itemSetsNeedBuilds": "Needs Builds turned on in Settings › General.",
   "loadout.clearItemSets": "Remove winer's item sets",
   "loadout.clearedItemSets": "Removed {n} of winer's item sets",
   "loadout.builds": "Builds",
   "loadout.buildsHint":
     "Shows item, rune, spell, skill and matchup statistics on the Live game page, from public data by the Tencent League app, OP.GG and ARAM.GG. Off, nothing is fetched.",
   "loadout.sources": "Data sources",
+  "loadout.buildsLead":
+    "This panel only shows builds on the Live page and picks where their numbers come from; it does nothing for you. “Use the recommendation without a setup of mine” and “Write item sets” below use its numbers.",
   "loadout.riftSource": "Summoner's Rift data",
   "loadout.riftSourceHint": "Tencent 101 counts the Chinese servers; OP.GG counts the world.",
   "loadout.aramSource": "ARAM data",
@@ -1162,25 +1426,78 @@ export const en: Record<MessageKey, string> = {
   "loadout.hextechFallbackHint":
     "Falls back to ARAM.GG (third-party; it asks programs not to read its data files) when the Tencent League app has nothing. Off, only Tencent's numbers are used.",
   "loadout.source.off": "Off",
-  "loadout.sourceOff": "This mode's data source is switched off in Settings.",
+  "loadout.sourceOff": "This mode's data source is switched off in Automation › Builds.",
   "loadout.notice.noPage": "{champion}'s runes unchanged: no room for winer's rune page",
   "loadout.notice.noPageToo": "{applied}; runes unchanged: no room for winer's rune page",
   "loadout.notice.applied": "Set up {parts} for {champion}",
   "loadout.notice.part": "{what} ({origin})",
   "loadout.notice.and": " and ",
-  "loadout.notice.kept": "you had just changed the {what}, so they stay",
-  "loadout.notice.keptOnly": "You had just changed {champion}'s {what}, so they stay",
+  "loadout.notice.kept": "you changed the {what} yourself, so they stay",
+  "loadout.notice.keptOnly": "You changed {champion}'s {what} yourself, so they stay",
+  "loadout.notice.restored": "Put back the {what} you changed yourself for {champion}",
+  "loadout.notice.restoredToo": "{applied}; put back the {what} you changed yourself",
   "loadout.origin.mine": "my setup",
   "loadout.origin.recommended": "recommended",
   "loadout.origin.client": "the client's recommendation",
+  "loadout.origin.yours": "your own",
   "loadout.notice.itemSet": "Wrote the item set for {champion}",
+  "loadout.notice.itemSetMine": "Wrote the items of my setup as {champion}'s item set",
   "loadout.itemSetsFull":
     "The item set was not written: your own item sets fill the client's list (about 64 KB at most). Delete some in the client, then try again.",
   "loadout.what.both": "runes and summoner spells",
   "loadout.what.runes": "runes",
   "loadout.what.spells": "summoner spells",
+  "loadout.what.items": "items",
+  "loadout.what.sep": ", ",
 
-  "status.shortcuts": "Ctrl 1–7 pages · Ctrl , settings · Ctrl B sidebar",
+  // My setups (Automation › Runes and spells › Manage): the user's setups one by one.
+  "setups.hint":
+    "Each champion's setups are kept per mode, and on ranked and normal games per lane too, on this computer only. With Apply my setup automatically on, the setup here goes up once the champion is locked in. Runes are changed in the client: with a champion in hand in champ select, its setups for that mode offer Update from the client.",
+  "setups.empty": "No setups saved yet",
+  "setups.emptyHint":
+    "In champ select, set up the runes and spells you want, then click Save as my setup on the Live page or in the runes panel at the bottom right of the client.",
+  "setups.loadFailed": "Your setups did not load",
+  "setups.list": "Saved setups",
+  "setups.laneNone": "Any lane",
+  "setups.noRunes": "No runes",
+  "setups.noSpells": "No summoner spells",
+  "setups.noItems": "No items",
+  "setups.savedAt": "Saved {time}",
+  "setups.update": "Update from the client",
+  "setups.updateHint": "Update this setup with the client's current {what}",
+  "setups.updateHintItems":
+    ". The items come from the item set winer wrote in this champ select; without one, the saved items stay, and a setup with none takes the recommended build",
+  "setups.updateOff": "Only in champ select with this champion in hand, in a game of the same mode",
+  "setups.updated": "Updated with the client's current {what}",
+  "setups.updatedNothing": "The setup is updated",
+  "setups.updatedRunesKept": "; no full rune page was read, so the saved runes stay",
+  "setups.updatedItems":
+    "; the items come from the item set winer wrote in this champ select, else the saved ones stay, or the recommended build where there were none",
+  "setups.needsClient":
+    "winer does not know yet which summoner spells that mode offers: connect the client, then try again once winer has read them",
+  "setups.spells": "Change spells",
+  "setups.spellsPick": "Choose two summoner spells",
+  "setups.spellsNone": "Connect to the client to list the summoner spells of this mode.",
+  "setups.spellsSaved": "The summoner spells are changed",
+  "setups.copy": "Copy to…",
+  "setups.copyMode": "Mode to copy to",
+  "setups.copyLane": "Lane to copy to",
+  "setups.copyReplace": "A setup is saved there already; copying replaces it.",
+  "setups.copyNoRunes": "Hextech ARAM has no rune page: the runes are not copied.",
+  "setups.copyNoSpells": "{mode} does not offer these two summoner spells: they are not copied.",
+  "setups.copyNeedsClient":
+    "winer does not know yet which summoner spells {mode} offers: connect the client to copy a setup with spells there.",
+  "setups.copyNoItems": "No item set is written in {mode}: the items are not copied.",
+  "setups.copyNothing": "Nothing of this setup can be used in {mode}.",
+  "setups.copyRefused": "Nothing of this setup can be used there: nothing was copied",
+  "setups.copyDo": "Copy",
+  "setups.copied": "Copied to {where}",
+  "setups.delete": "Delete this setup",
+  "setups.confirmDelete": "Delete it",
+  "setups.deleted": "The setup is deleted",
+  "setups.gone": "That setup is gone; the list is up to date again",
+
+  "status.shortcuts": "Ctrl 1–8 pages · Ctrl , settings · Ctrl B sidebar",
   "error.title": "This page hit an error",
   "error.hint":
     "Other pages are fine. Retry, or open the log folder and send the newest log to the developers.",
@@ -1224,13 +1541,61 @@ export const en: Record<MessageKey, string> = {
   "social.hotkeyFailed":
     "Not registered: another program probably holds this combination. Try another.",
 
+  // Match details: both teams above the game while its shortcut is held.
+  "details.hotkey": "Match details shortcut",
+  "details.hotkeyHint":
+    "Press it in a game to show both teams above the game: each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. It works only while the game's window is in front and leaves the combination to other programs the rest of the time. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
+  "details.rightsNote":
+    "A game started from WeGame runs as administrator: unless winer does too, it hears no keys in the game, and match details never shows.",
+  "details.useSuggested": "Use {combo}",
+  "details.mode": "How match details shows",
+  "details.modeHold": "While held",
+  "details.modeToggle": "Press to show, press again to hide",
+  "details.hotkeyTaken": "This combination shows match details. Choose another.",
+  "details.notice.fullScreen":
+    "Match details no longer shows over the game in full screen: the game left full screen or minimized as it showed. Set the game's window mode to borderless to use it; winer tries full screen again once restarted.",
+  "details.title": "Match details",
+  "details.waiting": "Both teams show here once a game starts.",
+  // 赛后战报 (game/PostGameReport.tsx, Live › Post-game report): the report's own window after a
+  // matched game. Not 赛后喊话 (`postGame.*`), which types into the game.
+  "postGameReport.title": "Post-game report",
+  "postGameReport.switch": "Show the post-game report after each game",
+  "postGameReport.switchHint":
+    "At the bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share image a click from the clipboard, WeChat or QQ. It never takes the focus and goes by itself; never in a game or in champ select. Matchmade games of two teams only.",
+  "postGameReport.hide": "Hide after",
+  "postGameReport.hideHint": "It stays while the pointer is over it.",
+  "postGameReport.hideMeta": "hides after {n} s",
+  "postGameReport.kills": "Kills, both teams",
+  "postGameReport.fromClient":
+    "Scored from the client's own data; History may score it differently later",
+  "postGameReport.copy": "Copy image",
+  "postGameReport.toWechat": "To WeChat",
+  "postGameReport.toQq": "To QQ",
+  "postGameReport.more": "More",
+  "postGameReport.moreHint":
+    "Open this game's share in winer: another card, the name switches, the text, saving the image",
+  "postGameReport.copied": "Copied: paste it into a chat",
+  "postGameReport.openWechat": "Copied: open WeChat, then press Ctrl+V",
+  "postGameReport.openQq": "Copied: open QQ, then press Ctrl+V",
+  "postGameReport.refused": "The clipboard refused the image: save it from More",
+  "postGameReport.card.personal": "Personal card",
+  "postGameReport.card.full": "Full-game card",
+  "postGameReport.mine.on": "my name shown",
+  "postGameReport.mine.off": "my name hidden",
+  "postGameReport.others.on": "other names shown",
+  "postGameReport.others.off": "other names hidden",
+  "postGameReport.defaultsHint": "Change it in History › More › Share images",
+
   // The history panel in the client.
   "overlay.historyInClient": "Recent games inside the client",
   "overlay.historyInClientHint":
     "A click on a player in the lobby or in champ select shows their latest games in a panel inside the client; off, it opens their history in winer's window.",
   "overlay.loadoutPanel": "Runes panel in champ select",
   "overlay.loadoutPanelHint":
-    "In champ select, the client shows your runes and summoner spells and the recommended ones at the bottom right, with buttons that apply the recommendation, save your setup or go back to the recommendation. On, winer reads the recommendation for the champion you choose.",
+    "In champ select, the client shows your runes and summoner spells, your setup and the recommendation at the bottom right, with buttons that apply them, save or update your setup, or go back to the recommendation. On, winer reads the recommendation for the champion you choose.",
+  "overlay.loadoutPanelOpen": "Unfold at each champ select",
+  "overlay.loadoutPanelOpenHint":
+    "On, the panel starts unfolded at each champ select; off, it starts folded, and a click on its title unfolds it for that champ select only.",
   // Callout: the shortcut that sends it, and the enemy lines it types into the game's chat.
   "callout.hotkey": "Shortcut to send the callout",
   "callout.hotkeyHint":
@@ -1240,7 +1605,7 @@ export const en: Record<MessageKey, string> = {
   "callout.gameSection": "In-game callout",
   "callout.inGame": "In-game sending",
   "callout.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
+    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
   "callout.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service; you use it at your own risk. Off by default.",
   "callout.watch": "Enemy to watch",
@@ -1285,7 +1650,6 @@ export const en: Record<MessageKey, string> = {
   "callout.skip.nothingToSay": "nobody to talk about",
   "callout.skip.inGameOff": "in-game sending is off",
   "callout.skip.notInFront": "the game's window is not in front",
-  "callout.skip.keysHeld": "a key stayed held down",
   "callout.skip.blocked":
     "the system refused the key presses; winer may run with fewer rights than the game",
   "callout.skip.unsupported": "in-game sending works on Windows only",
@@ -1293,7 +1657,8 @@ export const en: Record<MessageKey, string> = {
     "the game runs as administrator and winer does not, so the system would drop its keys; restart winer as administrator and try again",
   "callout.skip.noLines":
     "there is nothing to send: add some on the Quick chat page, or download the online library and turn it on",
-  "callout.skip.tooSoon": "less than 3 seconds since the last line",
+  "callout.skip.tooSoon": "less than {s} s since the last line",
+  "callout.skip.busy": "the last line is still going out",
   // Typing into the game: a game started from WeGame runs as administrator, and Windows drops the
   // keys of a program that does not.
   "elevation.gameNote":
@@ -1321,6 +1686,32 @@ export const en: Record<MessageKey, string> = {
   "comeback.quickFull": "{n} at most.",
   "comeback.quickHotkey": "Shortcut",
   "comeback.quickHotkeyHint": "Press it to send this message. None by default.",
+  "postGame.title": "After the game",
+  "postGame.hint":
+    "Press the shortcut below while a game runs and winer types these sentences into the game's chat for everyone: in order, each its own message after /all (a long one in several), for example a gg as the game ends. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
+  "postGame.empty": "No sentences yet",
+  "postGame.emptyHint":
+    "Write a few things to say to everyone as the game ends, then give them a shortcut.",
+  "postGame.line": "Sentence {n}",
+  "postGame.remove": "Remove sentence {n}",
+  "postGame.new": "New sentence",
+  "postGame.newPlaceholder": "Write a sentence, press Enter to add it",
+  "postGame.hotkey": "Send the after-game sentences",
+  "postGame.hotkeyHint":
+    "Works only while a game runs with its window in front: one press types every sentence above into the all chat. Not set by default.",
+  "postGame.hotkeyTaken": "The after-game sentences use this combination already; choose another.",
+  "postGame.interval": "Between sentences",
+  "postGame.intervalHint":
+    "A game keeps 0.6 s between two messages anyway, for the last chat box to close; this wait comes on top, between the pieces of a long sentence too: 0.1 s by default, 0.1 to 3 s. The game's chat may drop sentences sent too close together; raise it if any go missing.",
+  "postGame.notice.sent": "Typed {n} after-game sentences to everyone in the game",
+  "postGame.notice.stopped":
+    "Typing the after-game sentences to everyone in the game stopped: {reason} ({sent} of {total} sent)",
+  "postGame.notice.skipped":
+    "The after-game sentences were not typed to everyone in the game: {reason}",
+  "postGame.skip.notNow":
+    "only while a game runs, not in the lobby, champ select or on the end-of-game screen",
+  "postGame.skip.noLines": "no sentences written (Quick chat › After the game)",
+  "postGame.skip.inGameOff": "Type in the game (Quick chat › In-game sending) is off",
   "comeback.target.team": "Team",
   "comeback.target.all": "Everyone",
   "comeback.lines": "Random lines",
@@ -1343,15 +1734,31 @@ export const en: Record<MessageKey, string> = {
   "comeback.hotkeyTakenByAll": "This combination sends a random line to everyone. Choose another.",
   "comeback.hotkeyTakenByMessage": "This combination sends quick message {n}. Choose another.",
   "comeback.spacing":
-    "Two lines go out at least 3 seconds apart, quick messages, random lines and champ-select phrases alike: a press within 3 seconds of the last line sends nothing, so the chat is never flooded.",
+    "Two lines go out at least {s} s apart, quick messages, random lines and champ-select phrases alike: a press within {s} s of the last line sends nothing, so the chat is never flooded.",
+  "comeback.spacingCustom":
+    "Custom spacing is on: two lines go out at least {s} s apart (your interval), quick messages, random lines and champ-select phrases alike; in a game two lines are also at least 0.6 s apart.",
   "comeback.noLinesYet":
     "There is no random line to send yet, so these shortcuts send nothing: add lines under Random lines above, or download the online library below and turn on Use the online library.",
   "comeback.gameSection": "In-game sending",
   "comeback.inGame": "Type in the game",
   "comeback.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages and random lines alike. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
+    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages, random lines and the after-game sentences alike. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
   "comeback.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service, and abusive chat gets reported. Either can get the account muted or banned; you use it at your own risk. Off by default.",
+  // Custom spacing (自定义发送间隔), experimental: the user's own spacing, shorter than 3 seconds.
+  "comeback.customSpacing": "Custom spacing",
+  "comeback.customSpacingAbout":
+    "One press of a shortcut sends one line. Switched on, two lines go out at least the interval below apart (0.1 to 3 s) instead of 3 seconds, quick messages, random lines and champ-select phrases alike: a press within that interval of the last line sends nothing.",
+  "comeback.customSpacingGame":
+    "In a game two lines are at least 0.6 s apart anyway: the next line is typed only once the last one's chat box has closed. A press while the last line is still going out (waiting or being typed) sends nothing.",
+  "comeback.customSpacingRisk":
+    "Flooding the chat easily gets you reported, and the account muted or banned. You use it at your own risk. Off by default.",
+  "comeback.customSpacingOn": "Use a custom spacing",
+  "comeback.customSpacingOnHint": "Off, two lines go out at least 3 seconds apart.",
+  "comeback.customSpacingInterval": "Interval",
+  "comeback.customSpacingIntervalHint":
+    "From the end of one line to the start of the next, 0.1 to 3 s.",
+  "comeback.customSpacingSeconds": "s",
   "comeback.library": "Online library",
   "comeback.libraryAbout":
     "The 祖安语录 trash-talk collection of the open project github.com/cndiandian/zuanbot.com (Apache-2.0), in two sets: 口吐芬芳 (mild) and 火力全开 (strong). winer does not ship it; it is downloaded only after you click Download and confirm.",
@@ -1434,7 +1841,7 @@ export const en: Record<MessageKey, string> = {
     "This combination sends the phrase to the teammate you asked to trade. Choose another.",
   "phrase.tradeAsk": "Send when you ask to trade",
   "phrase.tradeAskHint":
-    "In champ select, when you click Trade on a teammate in the client, the first phrase goes to the champ-select chat, their place and champion filled in. Once per teammate per champ select; within 3 seconds of the last line, it waits out the rest. Off by default.",
+    "In champ select, when you click Trade on a teammate in the client, the first phrase goes to the champ-select chat, their place and champion filled in. Once per teammate per champ select; within {s} s of the last line, it waits out the rest. Off by default.",
   "phrase.tradeDone": "Thank them once the trade goes through",
   "phrase.tradeDoneHint":
     "Once a trade you asked for has gone through and the champions are swapped, the thank-you below goes to the champ-select chat; {champion} is the champion you got. Once per teammate per champ select. Off by default.",
@@ -1442,7 +1849,7 @@ export const en: Record<MessageKey, string> = {
   "phrase.thanksReset": "Reset the thank-you",
   "phrase.thanksPreview": "Once the trade goes through: {text}",
   "phrase.spacing":
-    "Lines in the champ-select chat go out at least 3 seconds apart, quick chat and phrases alike: a press within 3 seconds sends nothing, an automatic message waits out the rest.",
+    "Lines in the champ-select chat go out at least {s} s apart, quick chat and phrases alike: a press within {s} s sends nothing, an automatic message waits out the rest.",
   // The quick phrase's shortcut and the trade's messages, which act while the window may be hidden.
   "phrase.notice.sent": "Sent the phrase to the champ-select chat",
   "phrase.notice.asked": "Sent the phrase to the teammate you asked to trade",
@@ -1451,7 +1858,8 @@ export const en: Record<MessageKey, string> = {
   "phrase.notice.thanksSkipped": "Thank-you not sent: {reason}",
   "phrase.skip.notChampSelect": "it goes out in champ select only",
   "phrase.skip.noTrade": "no trade asked yet: click Trade on that teammate in the client first",
-  "phrase.skip.tooSoon": "less than 3 seconds since the last line",
+  "phrase.skip.tooSoon": "less than {s} s since the last line",
+  "phrase.skip.busy": "the last line is still going out",
   // Share this game / Share recent games (pages/history/share): the dialog.
   "share.open": "Share",
   "share.gameTitle": "Share this game",
@@ -1571,4 +1979,371 @@ export const en: Record<MessageKey, string> = {
   "grade.quip.5": "the enemy's main source of gold",
   "grade.quip.6": "more grey screen than game",
   "grade.quip.7": "teammates read the stats and fall silent",
+
+  // A line's role in one game (role::game_role in crates/core).
+  "role.tank": "Tank",
+  "role.support": "Support",
+  "role.mage": "Mage",
+  "role.assassin": "Assassin",
+  "role.marksman": "Marksman",
+  "role.fighter": "Fighter",
+  "role.title": "Role in this game: {role}",
+
+  // The ability card (能力评价) on the Overview and History pages (crates/core/src/ability.rs).
+  "ability.title": "Abilities",
+  "ability.scope": "Last {n} games · {mode}",
+  "ability.modes": "Mode",
+  "ability.mode.normal": "Normal",
+  "ability.mode.swiftplay": "Swiftplay",
+  "ability.mode.solo": "Solo/Duo",
+  "ability.mode.flex": "Flex",
+  "ability.mode.aram": "ARAM",
+  "ability.mode.hextech": "Hextech ARAM",
+  "ability.roles": "Role",
+  "ability.chip": "{role}, {n} games",
+  "ability.axis.kills": "Kills",
+  "ability.axis.survival": "Survival",
+  "ability.axis.assists": "Assists",
+  "ability.axis.damage": "Damage",
+  "ability.axis.defense": "Defense",
+  "ability.axis.control": "CC",
+  "ability.axis.gold": "Gold",
+  "ability.perMinute": "Per minute",
+  "ability.me": "You",
+  "ability.them": "Player",
+  "ability.average": "Average",
+  "ability.tableCaption":
+    "Per minute, and the share of the team's damage taken: {who} and the sample's average",
+  "ability.row.damage": "Damage",
+  "ability.row.defense": "Share of team damage taken",
+  "ability.row.control": "CC time (s)",
+  "ability.row.assists": "Assists",
+  "ability.row.deaths": "Deaths",
+  "ability.row.gold": "Gold",
+  "ability.better": "better than average",
+  "ability.worse": "worse than average",
+  "ability.mix": "Damage mix",
+  "ability.mixLine": "Physical {physical} · Magic {magic} · True {true}",
+  "ability.mixAverage": "Sample average: physical {physical} · magic {magic} · true {true}",
+  "ability.legendWho": "{who} · {scope}, {n} games",
+  "ability.legendAverage": "Sample average · {scope}",
+  "ability.radar": "Ability chart, {scope}: {values}",
+  "ability.radarValue": "{axis} {value}, average {average} ({hint})",
+  "ability.hint.perMinute": "{axis} {value}/min · sample average {average}",
+  "ability.hint.deaths": "Deaths {value}/min · sample average {average}",
+  "ability.hint.control": "CC time {value} s/min · sample average {average}",
+  "ability.hint.defense": "Share of the team's damage taken {value} · sample average {average}",
+  "ability.footnote":
+    "Sample average · {platform} · {date} · {games} games: {mode} games winer sampled itself, not the whole server. The scale is a percentile among fifty-game averages put together from these games by role, the six roles a sixth each, 50 in the middle (the games of {players} sampled players); under {window} games each figure is first drawn toward the role's sample average, the more the fewer the games; a role is drawn from {min} games.",
+  "ability.loading": "Reading the {mode} games",
+  "ability.loadFailed": "Could not load the abilities",
+  "ability.noGames": "No {mode} games that count",
+  "ability.noGamesHint": "Remakes and games the player was away in do not count. Try another mode.",
+  "ability.noServer": "This region has no match-history server winer can read",
+  "ability.noServerHint": "The ability card is for Tencent's regions only.",
+  "ability.offline": "Available once the client is connected",
+  "ability.offlineHint":
+    "The ability card reads games from the match-history server one mode at a time; the history saved on this PC is not enough.",
+  "ability.noRole": "No role can be read from these games, so there is no chart",
+  "ability.tooFew": "{scope}: only {n} games; the chart needs {min}",
+  "ability.noSample": "No sample for this mode yet, so there is nothing to compare with",
+  // What's new: each version's manifest, bundled with the window (whats-new/releases.ts).
+  "whatsNew.title": "What's new in winer {version}",
+  "whatsNew.titleSince": "New since {version}",
+  "whatsNew.titleAll": "What's new in winer",
+  "whatsNew.list": "New features",
+  "whatsNew.thisUpdate": "This update",
+  "whatsNew.more": "Other improvements",
+  "whatsNew.moreOf": "Other improvements · {version}",
+  "whatsNew.moreFoot":
+    "Every change is in Full release notes, on GitHub's release page in your browser.",
+  "whatsNew.earlier": "Older versions: see Full release notes",
+  "whatsNew.new": "New",
+  "whatsNew.experimental": "Experimental",
+  "whatsNew.seen": "Seen",
+  "whatsNew.go": "Take a look",
+  "whatsNew.releases": "Full release notes",
+  "whatsNew.again": "Open it again from Settings › About › What's new",
+  "whatsNew.previous": "Previous",
+  "whatsNew.next": "Next",
+  "whatsNew.done": "Done",
+  "whatsNew.remaining": "{n} more new features",
+  "whatsNew.remainingHide": "Hide the new-features note",
+  "wn.0028.pills.rail": "Champ select tags",
+  "wn.0028.pills.title": "Champ select in the client: coloured tags and player cards",
+  "wn.0028.pills.line":
+    "Each teammate's line is now coloured tags: tier, recent win rate and KDA, then games, win rate and mastery on their pick. Point at it for a card; pin the card to keep it.",
+  "wn.0028.details.rail": "Match details",
+  "wn.0028.details.title": "Match details: hold a shortcut in the game to see all ten players",
+  "wn.0028.details.line":
+    "Hold a shortcut set on the Live game page in a game to see both teams' tiers, ranked and recent records, and mastery above it; one press can also toggle it. None is set by default.",
+  "wn.0028.marks.rail": "Player marks",
+  "wn.0028.marks.title":
+    "Player marks: tag players Ace or Can't carry, and know when one is your teammate again",
+  "wn.0028.marks.line":
+    "Mark a player wherever winer shows one: Ace, Reliable, Can't carry, Toxic, Troll, or just a note. When a teammate you marked joins your game you are told once (a note alone never alerts), and in the client's champ select their row gets a coloured bar; enemies are not alerted unless you turn it on on the Player marks page (Ctrl 8), where you also search, edit, import and export marks. Marks stay on this PC.",
+  "wn.0028.sideBySide.rail": "Side by side",
+  "wn.0028.sideBySide.title": "Both teams side by side: each row is a lane matchup",
+  "wn.0028.sideBySide.line":
+    "Once the enemy shows, in champ select or in game, Game analysis on the Live game page puts your team on the left and the enemy on the right; when every player has a lane, both teams run top, jungle, mid, bottom, support, so each row is a matchup. Drag a card by its handle to reorder it, for this game only; a narrow window, or a mode without sides such as Arena, shows one team at a time.",
+  "wn.0028.findability.rail": "Settings by feature",
+  "wn.0028.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
+  "wn.0028.findability.line":
+    "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview and status bar count what works and what needs you, and the overview holds no switches.",
+  "wn.0028.postGame.rail": "After the game",
+  "wn.0028.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
+  "wn.0028.postGame.line":
+    "Write up to 6 lines in Quick chat › After the game, set a shortcut and switch on Type in the game; one press in the game, as it ends for example, types them in order into the all chat, each its own message. winer ships no lines.",
+  "wn.0028.ability.title": "Abilities: seven measures against players of the same role",
+  "wn.0028.ability.line":
+    "Overview and History show an ability card: seven measures from your recent games of one mode and role, against that role's average in winer's sample. Tencent's regions only.",
+  "wn.0028.historyCache.title": "History cache: the games you viewed stay on this PC",
+  "wn.0028.historyCache.line":
+    "Your games and viewed players open at once, even offline, marked Offline · as of. On by default, up to 256 MB; change or clear it in Settings › About › Storage.",
+  "wn.0028.champSelect.title": "My setups, wishlist swaps and WeGame career figures",
+  "wn.0028.champSelect.line":
+    "At lock-in a setup now puts up its items with its runes and spells; wishlist swaps are timed on the bench's cooldown and succeed more often; WeGame career figures (experimental, off by default) show each pick's career games and win rate, turned on from the Live game page after its risk note.",
+  // Settings › About: the introduction again, and the Star's lasting place.
+  "settings.whatsNew": "What's new",
+  "settings.support": "Support winer",
+  "settings.supportHint":
+    "winer is free and open source. If you like it, a Star on GitHub helps more players find it.",
+  "settings.supportThanks":
+    "winer is free and open source. You have opened its GitHub page: thank you.",
+  "settings.supportStar": "GitHub Star",
+  // The GitHub Star invitation: two prompts at most in a version, fourteen days apart (crates/core/src/onboarding.rs).
+  "star.dialogTitle": "Is winer working well for you?",
+  "star.dialogSub": "In these {days} days, winer was there for {games} of your games",
+  "star.dialogBody":
+    "winer is a free, open-source project with no ads, and it collects nothing about your game account or games. If it helps, give it a Star on GitHub: the more Stars, the more players find it.",
+  "star.go": "Star it on GitHub",
+  "star.goShort": "Star on GitHub",
+  "star.later": "Not now",
+  "star.foot":
+    "Opens github.com/sunerpy/winer in your browser; a Star needs a GitHub login. Not starring changes nothing in winer.",
+  "star.firstTitle": "Your first game is done",
+  "star.firstBody": "If winer helped, a Star on GitHub helps more players find it.",
+  "star.sharedTitle": "Your card is ready",
+  "star.sharedBody":
+    "Like how it looks? Give winer a Star too: open-source projects are found by their Stars.",
+  "star.opened": "GitHub is open in your browser. Thank you for the support",
+  "star.failed": "The browser did not open. The address is github.com/sunerpy/winer",
+  "star.copyLink": "Copy link",
+  "star.copied": "Link copied",
+  "star.copyFailed": "Could not copy. The address is github.com/sunerpy/winer",
+  // winer's WeChat account: the card at rest and Settings › About's row (shell/WechatPrompt.tsx).
+  // Following is never asked for anything, and every place that suggests it says so.
+  "wechat.title": "Follow winer on WeChat",
+  "wechat.body":
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account too.",
+  "wechat.bodyNamed":
+    "Release news, how-to guides and messages for the community group are posted on winer's WeChat official account, {name}, too.",
+  "wechat.scan": "Scan the code with WeChat to follow winer's account.",
+  "wechat.scanNamed": "Scan the code with WeChat, or search WeChat for {name}.",
+  "wechat.free": "Following or not changes nothing in winer: every feature works either way.",
+  "wechat.later": "Not now",
+  "wechat.followed": "Already following",
+  "wechat.followedSaid":
+    "Thanks for following. This won't ask again; the code stays in Settings › About › WeChat.",
+  "wechat.qrAlt": "QR code of winer's WeChat official account",
+  "wechat.qrAltNamed": "QR code of winer's WeChat official account, {name}",
+  "settings.wechat": "WeChat",
+  "settings.wechatHint":
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account too. Following or not changes nothing in winer.",
+  "settings.wechatHintNamed":
+    "Release news, how-to guides and community group messages are posted on winer's WeChat official account, {name}, too. Following or not changes nothing in winer.",
+  "settings.wechatShow": "Show the QR code",
+  // The overview's Get started card, for a new install until its first game.
+  "welcome.eyebrow": "Get started",
+  "welcome.title": "winer in three steps",
+  "welcome.guide": "Full guide",
+  "welcome.hide": "Hide Get started",
+  "welcome.step1": "Connect to the client",
+  "welcome.step1Hint":
+    "Start League of Legends and sign in: winer finds the client and connects by itself, nothing to fill in.",
+  "welcome.searching": "Looking for the client",
+  "welcome.step2": "Turn on the automation you want",
+  "welcome.step2Hint":
+    "Accept matches, pick champions, take wishlist champions in ARAM… each one can be switched per mode.",
+  "welcome.step2Go": "Open Automation",
+  "welcome.step3": "See your teammates in the client's champ select",
+  "welcome.step3Hint":
+    "winer brings its own in-client features: in champ select, teammates' ranks and recent form are written into the client itself.",
+  "welcome.step3Go": "Open In-client",
+  "welcome.foot": "This card goes away after your first game; press ✕ if you don't need it now.",
+  "search.open": "Search settings",
+  "search.placeholder": "Search settings, e.g. callout, shortcut, tray, invisible",
+  "search.results": "Results",
+  "search.recent": "Just happened",
+  "search.attention": "Needs attention",
+  "search.active": "In effect",
+  "search.network": "Online",
+  "search.notCounted": "not counted",
+  "search.try": "Try",
+  "search.tries": "callout shortcut tray invisible runes source rank cache",
+  "search.none":
+    "No setting goes by that name; the client's own settings, such as graphics and keys, are changed in the client",
+  "search.select": "Select",
+  "search.go": "Go and highlight",
+  "search.count": "{n} results on {pages} pages",
+  "search.total": "All {n} settings",
+  "search.action": "Action",
+  "search.hotkeyTag": "Shortcut",
+  "search.on": "On",
+  "search.off": "Off",
+  "search.needsClient": "The Tools page shows its settings once the client is connected",
+  "search.notShown": "{label}: {when}",
+  "search.attentionLine": "{feature}: {reason}",
+  "search.elsewhere": "Settings on other pages",
+  "search.whenOn": "Shows once “{parent}” is on",
+  "search.whenChoice": "Shows while “{parent}” is “{choice}”",
+  "search.whenTier": "Shows for a tier with divisions",
+  "search.whenSet": "Shows once “{parent}” is set",
+  "search.whenMessage": "Shows once there is a quick message",
+  "search.whenLibrary": "Shows once the online library is downloaded",
+  "search.whenLegacy": "Shows only where an older version left setups behind",
+  "search.whenHistory": "Shows once there is a match history to show",
+  "search.whenNotDrawn": "This row is not shown right now",
+  "search.quickTarget": "Where each goes",
+  "search.syn.accept": "accept queue pop ready check match",
+  "search.syn.pick": "pick lock in hover instalock champion",
+  "search.syn.ban": "ban",
+  "search.syn.loadout": "runes talents spells setup page",
+  "search.syn.itemSets": "items build item set",
+  "search.syn.callout": "callout rating teammates form",
+  "search.syn.hotkey": "shortcut hotkey keybind key",
+  "search.syn.inGame": "in-game type typing administrator",
+  "search.syn.bench": "swap bench reroll wishlist aram",
+  "search.syn.presence": "invisible offline online status away mobile",
+  "search.syn.restartUi": "restart stuck blank reload",
+  "search.syn.rewards": "rewards claim pass gift",
+  "search.syn.rank": "fake rank disguise tier",
+  "search.syn.plugin": "plugin pengu loader in-client",
+  "search.syn.teamPanel": "teammates rank history panel",
+  "search.syn.promotions": "ads promotions home",
+  "search.syn.quick": "quick message send chat",
+  "search.syn.lines": "trash talk flame insult comeback lines",
+  "search.syn.spacing": "spam interval rate cooldown",
+  "search.syn.theme": "dark light mode skin colour color",
+  "search.syn.language": "language chinese english",
+  "search.syn.tray": "tray minimize background close",
+  "search.syn.builds": "items builds recommend runes",
+  "search.syn.sources": "data source tencent op.gg aram.gg online",
+  "search.syn.autostart": "startup boot launch",
+  "search.syn.share": "share card screenshot name",
+  "search.syn.rating": "rating tiers horses",
+  "search.syn.titles": "titles roast",
+  "search.syn.relaunch": "administrator elevated rights wegame",
+  "search.syn.telemetry": "telemetry statistics usage privacy install id device online heartbeat",
+  "search.syn.cache": "cache clean disk space",
+  "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
+  "search.syn.update": "update upgrade version",
+  "search.syn.wechat": "wechat official account follow qr code 公众号 微信 关注 二维码",
+  "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
+  "search.syn.postGameReport": "post-game popup end of game report score share MVP SVP",
+  "active.wait": "waits {s} s",
+  "active.wishlist": "{n} wished",
+  "active.pluginFeatures": "{n} in-client features: {names}",
+  "active.listSep": ", ",
+  "active.plugin.teamPanel": "team panel",
+  "active.plugin.bench": "bench clicks",
+  "active.plugin.friends": "friends' games",
+  "active.plugin.lobby": "lobby records",
+  "active.plugin.history": "history in the client",
+  "active.plugin.loadout": "runes panel",
+  "active.plugin.promotions": "no promotions",
+  "active.block.noModes": "No mode is chosen, so this never acts",
+  "active.block.noChampions": "The champion order is empty",
+  "active.block.noWishlist": "The wishlist is empty",
+  "active.block.buildsOff": "Builds are off, so nothing is written",
+  "active.block.applyMineOff": "Apply my setups is off, so this never acts",
+  "active.block.notElevated":
+    "winer isn't an administrator: a game started from WeGame drops what it types",
+  "active.block.noCalloutHotkey": "No callout shortcut is set, so nothing types it in the game",
+  "active.block.noLines": "There are no random lines and the online library is off",
+  "active.block.noPostGameLines": "There are no post-game lines yet",
+  "active.block.postGameInGameOff":
+    "Type in the game is off; the after-game sentences go out in a game only, so pressing it sends nothing",
+  "active.block.hotkeyRefused": "The system refused this combination",
+  "active.block.pluginOff": "In-client is off: {n} in-client features do nothing",
+  "active.block.refused": "The client keeps changing it back; winer stopped retrying",
+  "active.block.detailsNotElevated":
+    "winer isn't an administrator: in a game started from WeGame it never hears the keys",
+  "attention.noPickChampions":
+    "The champion order is empty: “{feature}” picks nothing though it is on",
+  "attention.noBanChampions":
+    "The champion order is empty: “{feature}” bans nothing though it is on",
+  "attention.noWishlist": "The wishlist is empty: “{feature}” swaps nothing though it is on",
+  "attention.noCalloutHotkey":
+    "“{feature}” is on, but this shortcut isn't set, so nothing types it in the game.",
+  "attention.noPostGameLines": "There are no post-game lines yet, so pressing it sends nothing",
+  "attention.postGameInGameOff": "While off, “{feature}”, set above, sends nothing in a game.",
+  "attention.pluginOff": "In-client is off, so this does nothing",
+  "attention.pluginOffPanel": "In-client is off, so the {n} switched on below do nothing",
+  "source.fix.open": "Turn on",
+  "source.fix.set": "Set",
+  "source.fix.add": "Add",
+  "source.fix.view": "View",
+  "source.go": "Go to {path}",
+  "source.goLeavesLive": "Go to {path}, leaving the Live page",
+  "deps.off": "While off, “{feature}”, switched on below, does nothing.",
+  "deps.offWrites": "While off, “{feature}”, switched on below, writes nothing.",
+  "deps.offOn": "While off, “{feature}”, switched on in {page}, does nothing.",
+  "related.calloutInGame": "The callout types in the game with a switch of its own:",
+  "related.comebackInGame": "Quick chat types in the game with a switch of its own:",
+  "related.postGameInGame": "To type them in the game, switch on:",
+  "notice.failedNamed": "{feature} did not work: {message}",
+  "overview.activityScope": "The last 30 this run",
+  "status.active": "{n} in effect",
+  "status.attention": "{n} to fix",
+  "status.activeTitle": "See what is on and what needs attention",
+  "status.search": "Ctrl K search settings",
+  "summary.none": "No automation or enhancement is in effect",
+  "summary.waiting": "{n} on, in effect once the client connects",
+  "summary.view": "View",
+  "summary.goAutomation": "Go to Automation",
+
+  "telemetry.title": "Usage statistics",
+  "telemetry.noticeTitle": "winer sends usage statistics",
+  "telemetry.noticeBody":
+    "From this version on, winer sends a device record to its author's statistics server while it runs, to learn how many PCs use winer and how many still run each version, so as to decide what to fix first and how long to support old versions. It sends only:",
+  "telemetry.sendId": "A random install id",
+  "telemetry.sendIdHint":
+    "Made at random on this PC, unrelated to its hardware, QQ, WeChat or game account",
+  "telemetry.sendVersions": "winer's version, Windows' version number, the display languages",
+  "telemetry.sendVersionsHint": "For example 0.0.28, 10.0.26100, Simplified Chinese",
+  "telemetry.sendClient": "Whether the client is connected",
+  "telemetry.sendClientHint": "Only yes or no",
+  "telemetry.noSend":
+    "It does not send your game account, summoner name, history, games, friends, notes or settings.",
+  "telemetry.noticeWhen":
+    "It sends at start, every 10 minutes while running and at exit. The server is in mainland China (Aliyun); the statistics keep no IP, only the province worked out from it, and a PC's records are deleted 180 days after it last sent. Settings › About › Usage statistics shows exactly what is sent, at any time.",
+  "telemetry.showPayload": "See exactly what is sent",
+  "telemetry.hidePayload": "Hide what is sent",
+  "telemetry.privacy": "Data and privacy",
+  "telemetry.gotIt": "Got it",
+  "telemetry.intro":
+    "While it runs, winer sends a device record that tells its author how many PCs use winer and how many still run each version. No game account, summoner, history or game is in it. The server, {host}, is on Aliyun in mainland China, and only the author looks at it.",
+  "telemetry.last": "Last sent",
+  "telemetry.lastHint": "At start, every 10 minutes while running and at exit.",
+  "telemetry.lastNone": "Nothing sent yet: the first goes 30 seconds after start",
+  "telemetry.delivered": "Delivered",
+  "telemetry.unreachable": "Could not connect",
+  "telemetry.refused": "Refused by the server (HTTP {status})",
+  "telemetry.failedNote": "A failed one is not sent again, and nothing else in winer is affected.",
+  "telemetry.today": "Today {time}",
+  "telemetry.payload": "What is sent",
+  "telemetry.payloadHint": "This PC's next report, exactly as it goes out.",
+  "telemetry.expand": "Show",
+  "telemetry.collapse": "Hide",
+  "telemetry.ipNote":
+    "The server sees your IP address; the statistics keep only the province worked out from it. The signature only shows the request was signed with this version's key, which can be extracted from winer, so it does not prove the request came from winer.",
+  "telemetry.id": "Install id",
+  "telemetry.idHint":
+    "Made at random on this PC, unrelated to its hardware, QQ or game account; quote it to have this PC's records deleted.",
+  "telemetry.copyId": "Copy the install id",
+  "telemetry.idCopied": "Install id copied",
+  "telemetry.idCopyFailed": "Could not copy; the install id is {id}",
+  "telemetry.none": "This build has no statistics server and sends nothing",
+  "telemetry.loadFailed": "Could not read the usage statistics' status",
 };

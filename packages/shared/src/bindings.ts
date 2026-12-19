@@ -12,13 +12,18 @@ friends: FriendsView | null,
 /**
  * The party, while the client shows the lobby (in it, in queue, match found).
  */
-lobby: LobbyView | null, };
+lobby: LobbyView | null, 
+/**
+ * The experimental WeGame source (`wegame`): its login as winer knows it; `None` while the
+ * feature is off.
+ */
+wegame: WegameStatus | null, };
 
 export type Update = { rev: number, patch: Patch, };
 
-export type Patch = { "key": "connection", "value": Connection } | { "key": "me", "value": Me | null } | { "key": "phase", "value": Phase } | { "key": "champSelect", "value": ChampSelectView | null } | { "key": "game", "value": GameView | null } | { "key": "friends", "value": FriendsView | null } | { "key": "lobby", "value": LobbyView | null };
+export type Patch = { "key": "connection", "value": Connection } | { "key": "me", "value": Me | null } | { "key": "phase", "value": Phase } | { "key": "champSelect", "value": ChampSelectView | null } | { "key": "game", "value": GameView | null } | { "key": "friends", "value": FriendsView | null } | { "key": "lobby", "value": LobbyView | null } | { "key": "wegame", "value": WegameStatus | null };
 
-export type Event = { "type": "update", "data": Update } | { "type": "notice", "data": Notice } | { "type": "settings", "data": Settings } | { "type": "gameData" } | { "type": "openHistory", "data": { puuid: string, } };
+export type Event = { "type": "update", "data": Update } | { "type": "notice", "data": Notice } | { "type": "settings", "data": Settings } | { "type": "gameData" } | { "type": "openHistory", "data": { puuid: string, } } | { "type": "postGame", "data": { gameId: number, } };
 
 export type Connection = { "status": "searching" } | { "status": "accessDenied" } | { "status": "connecting", port: number, } | { "status": "connected", port: number, platformId: string, };
 
@@ -63,7 +68,13 @@ recommendations: Array<Recommendation>,
  * kind of game has none to choose, or before a champion is in hand. Boxed: it is the largest
  * part of the view, and the view travels inside every update.
  */
-loadout?: LoadoutView, };
+loadout?: LoadoutView, 
+/**
+ * The marked teammates the alert names (`settings::MarkSettings`), those whose identity the
+ * client hides among them; empty while the alert is off. Never an enemy: the alert waits for
+ * the game to load for those, and the plugin draws this list in the client.
+ */
+marked: Array<MarkedPlayer>, };
 
 export type TimerView = { phase: string, 
 /**
@@ -89,7 +100,14 @@ callout: Array<string>,
  * The team's own lines, every rated teammate by champion (`callout::ally_lines`); empty
  * likewise.
  */
-allyCallout: Array<string>, };
+allyCallout: Array<string>, 
+/**
+ * The marked players the alert names while the game is loaded and running
+ * (`settings::MarkSettings`): the user's team, and the enemies when that switch is on; empty
+ * while the alert is off, and after the game. Drawn in winer's window and the match details
+ * panel only, never in the client.
+ */
+marked: Array<MarkedPlayer>, };
 
 export type Seat = { 
 /**
@@ -125,7 +143,78 @@ rating: SeatRating | null,
  * The seat's cell in champ select (`ChampSelectPlayer::cell_id`), which a quick phrase names
  * (`Service::send_phrase`); absent in a running game.
  */
-cellId?: number, };
+cellId?: number, 
+/**
+ * How the player has done with the champion on the seat (`analysis::pick_stats`); absent until
+ * stats arrive, and while the seat has no champion.
+ */
+pick?: PickStats, 
+/**
+ * The ranked queue the game is ranked by and the player's rank and record in it
+ * (`analysis::ranked_record`), shown in place of their best rank; absent where the game is not
+ * one of the Rift's against players, and, in a game outside ranked, where the player has no
+ * ranked games.
+ */
+rankedRecord?: RankedRecord, 
+/**
+ * WeGame's record of the player with the champion on the seat (`wegame`), or why there is
+ * none; absent while the experimental source is off, logged out, expired or paused, and while
+ * the seat has no champion. In champ select only the user's own team has one.
+ */
+career?: CareerLookup, };
+
+export type MarkedPlayer = { puuid: string, 
+/**
+ * The seat's Riot ID, else the one their record has, else the one the mark was saved under.
+ */
+name: RiotId | null, tag: NoteTag, 
+/**
+ * The note's text; may be empty.
+ */
+text: string, 
+/**
+ * On the user's team.
+ */
+ally: boolean, 
+/**
+ * The seat's place in its team as drawn, counted from 1: champ select's floor (楼层).
+ */
+place: number, championId: number, };
+
+export type PickStats = { championId: number, 
+/**
+ * Counted games with the champion within the window, remakes left out.
+ */
+games: number, wins: number, 
+/**
+ * The window's counted games (`RecentForm::games`): zero where the player has none of the kind
+ * of game being played.
+ */
+window: number, 
+/**
+ * Absent while the player's mastery is not read, or could not be.
+ */
+mastery: Mastery | null, };
+
+export type Mastery = { 
+/**
+ * Zero, with no points, where the player has never earned any with the champion: the client
+ * lists only champions with points.
+ */
+level: number, points: number, 
+/**
+ * Epoch milliseconds of the champion's last game; zero where there is none.
+ */
+lastPlayed: number, };
+
+export type RankedQueue = "solo" | "flex";
+
+export type RankedRecord = { queue: RankedQueue, 
+/**
+ * The player's rank in that queue with its wins and losses, from the client's ranked data;
+ * absent where they are unranked in it.
+ */
+rank: Rank | null, };
 
 export type SeatRating = { 
 /**
@@ -160,7 +249,13 @@ export type PlayerSummary = { puuid: string, name: RiotId | null, level: number,
 /**
  * The profile is private: rank and history are not shown to others.
  */
-private: boolean, ranked: Ranked, recent: RecentForm, };
+private: boolean, ranked: Ranked, recent: RecentForm, 
+/**
+ * Worked out from what this machine kept (`history_store`) without the server confirming the
+ * newest games now (no client, or the server too busy): when they were last confirmed, epoch
+ * milliseconds. `None` while it is up to date.
+ */
+asOf: number | null, };
 
 export type RecentForm = { 
 /**
@@ -203,8 +298,8 @@ export type RecentMatch = { gameId: number, queueId: number, championId: number,
  */
 startedAt: number, 
 /**
- * 0–10, the game's score as the strength reads it: against the game's other players, without
- * the healing bonus, or against the mode's average where only this player's row is known
+ * 0–10, the game's score as the strength reads it: the scoreboard's, against the game's other
+ * players, or against the mode's average line where only this player's row is known
  * (`RecentForm::source`). Absent for a remake and a mode with no average.
  */
 score: number | null, 
@@ -228,7 +323,23 @@ next: number, games: Array<MatchSummary>,
 /**
  * The page came back as full as it was asked of its source, so there may be more.
  */
-hasMore: boolean, source: HistorySource, };
+hasMore: boolean, source: HistorySource, 
+/**
+ * Some of the page came from the history kept on this machine (`history_store`): when the
+ * player's newest games were last confirmed with the server, epoch milliseconds. `None` for a
+ * page read just now, all of it, from the server or the client.
+ */
+checkedAt: number | null, 
+/**
+ * The newest games could not be confirmed now (no client, or the server too busy for them):
+ * newer games than those kept may exist.
+ */
+unconfirmed: boolean, 
+/**
+ * The places kept on this machine end here before the history does, and there is no client
+ * to read on from: `next` is how many there are.
+ */
+partial: boolean, };
 
 export type HistorySource = "server" | "client";
 
@@ -246,9 +357,31 @@ kind: GameKind, };
 
 export type MatchDetail = { gameId: number, queueId: number, gameMode: string, gameVersion: string, startedAt: number, duration: number, teams: Array<TeamDetail>, };
 
+export type PostGameView = { 
+/**
+ * The local player's line, with the game's kind, which the share card's queue name reads.
+ */
+game: MatchSummary, 
+/**
+ * Both teams, as History's scoreboard holds them: the report shows the user's own team alone,
+ * while the share card the user picks may show both.
+ */
+detail: MatchDetail, 
+/**
+ * The scoreboard is the client's own copy, read because the shard's server had none in time:
+ * it says nothing of healing and shielding on teammates, so a support's and a tank's scores,
+ * and the award, may differ from what History shows of the game later.
+ */
+fromClient: boolean, };
+
 export type TeamDetail = { teamId: number, win: boolean, bans: Array<number>, kills: number, gold: number, towers: number, dragons: number, barons: number, players: Array<PlayerLine>, };
 
-export type PlayerLine = { puuid: string, name: RiotId | null, iconId: number, championId: number, championLevel: number, position: Position | null, spells: [number, number], items: [number, number, number, number, number, number, number], 
+export type PlayerLine = { puuid: string, name: RiotId | null, iconId: number, championId: number, championLevel: number, position: Position | null, 
+/**
+ * What the line played in this game (`role::game_role`), shown as a chip; absent where the
+ * client's catalog does not name the champion's role.
+ */
+role: Role | null, spells: [number, number], items: [number, number, number, number, number, number, number], 
 /**
  * Arena and Hextech ARAM augments, in the order picked.
  */
@@ -258,10 +391,15 @@ augments: Array<number>, keystone: number, subStyle: number, kills: number, deat
  */
 healing: number, 
 /**
- * Healing and shielding on teammates, which the score's healing bonus reads; absent where the
- * game came from the client's own documents, which do not carry it.
+ * Healing and shielding on teammates, which a support's score counts (`rating`); absent where
+ * the game came from the client's own documents, which do not carry it. With the shields it
+ * can pass `healing`, which counts none: the two parts below say so.
  */
-healingOnTeammates: number | null, vision: number, largestMultiKill: number, win: boolean, remake: boolean, 
+healingOnTeammates: number | null, 
+/**
+ * Its two parts: the healing on teammates and the damage shielded on them.
+ */
+healsOnTeammates: number | null, shieldsOnTeammates: number | null, vision: number, largestMultiKill: number, win: boolean, remake: boolean, 
 /**
  * Arena placement, 1–8.
  */
@@ -299,7 +437,11 @@ perks: Array<AssetInfo>,
 /**
  * Arena and Hextech ARAM augments.
  */
-augments: Array<AugmentInfo>, queues: Array<QueueInfo>, };
+augments: Array<AugmentInfo>, queues: Array<QueueInfo>, 
+/**
+ * The summoner spells each kind of game offers (`catalog::mode_spells`), for the 我的方案 dialog.
+ */
+modeSpells: Array<ModeSpells>, };
 
 export type ChampionInfo = { id: number, 
 /**
@@ -331,15 +473,16 @@ export type Notice = {
  */
 at: number, kind: NoticeKind, };
 
-export type NoticeKind = { "kind": "accepted" } | { "kind": "declared", championId: number, } | { "kind": "picked", championId: number, locked: boolean, } | { "kind": "banned", championId: number, } | { "kind": "playedAgain" } | { "kind": "swapped", championId: number, } | { "kind": "calledOut", lines: number, } | { "kind": "presenceRestored", availability: string, } | { "kind": "presenceRefused" } | { "kind": "foreignLoader", program: string, yielded: boolean, } | { "kind": "diagnosticsFailed", version: string, failed: number, } | { "kind": "failed", action: string, message: string, } | { "kind": "loadoutApplied", championId: number, runes: LoadoutOrigin | null, spells: LoadoutOrigin | null, 
+export type NoticeKind = { "kind": "accepted" } | { "kind": "declared", championId: number, } | { "kind": "picked", championId: number, locked: boolean, } | { "kind": "banned", championId: number, } | { "kind": "playedAgain" } | { "kind": "swapped", championId: number, } | { "kind": "calledOut", lines: number, } | { "kind": "presenceRestored", availability: string, } | { "kind": "presenceRefused" } | { "kind": "foreignLoader", program: string, yielded: boolean, } | { "kind": "diagnosticsFailed", version: string, failed: number, } | { "kind": "failed", action: string, message: string, } | { "kind": "detailsFullScreen" } | { "kind": "loadoutApplied", championId: number, runes: LoadoutOrigin | null, spells: LoadoutOrigin | null, 
 /**
  * Runes were to go up, but no page could take them.
  */
 noPage: boolean, 
 /**
- * Halves the player changed while winer looked up the recommendation: left as they are.
+ * Halves the player changed themselves for the champion, or put up from a panel, and
+ * still had: left as they are.
  */
-kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, };
+kept: Array<LoadoutPart>, } | { "kind": "itemSetWritten", championId: number, origin: LoadoutOrigin, } | { "kind": "itemSetsFull" } | { "kind": "rewardsClaimed", claimed: number, left: number, } | { "kind": "rewardsFailed", failed: number, } | { "kind": "typedInGame", lines: number, } | { "kind": "typingStopped", lines: number, reason: CalloutSkip, } | { "kind": "calloutSkipped", reason: CalloutSkip, } | { "kind": "comebackSent", place: ComebackPlace, messages: number, message: number | null, } | { "kind": "comebackStopped", place: ComebackPlace, sent: number, reason: CalloutSkip, message: number | null, } | { "kind": "comebackSkipped", place: ComebackPlace, reason: CalloutSkip, message: number | null, spacingMs: number | null, } | { "kind": "phraseSent", trigger: PhraseTrigger, } | { "kind": "phraseSkipped", reason: PhraseSkip, trigger: PhraseTrigger, spacingMs: number | null, } | { "kind": "postGameSent", lines: number, } | { "kind": "postGameStopped", sent: number, total: number, reason: CalloutSkip, } | { "kind": "postGameSkipped", reason: CalloutSkip, } | { "kind": "markedPlayers", allies: number, enemies: number, };
 
 export type PlayerProfile = { puuid: string, name: RiotId | null, level: number, iconId: number, private: boolean, ranked: Ranked, 
 /**
@@ -371,19 +514,105 @@ export type UpdateStatus = { "state": "idle" } | { "state": "checking" } | { "st
 
 export type ExportFormat = "csv" | "json" | "png";
 
-export type NoteTag = "reliable" | "weak" | "toxic" | "troll";
+export type NoteTag = "ace" | "reliable" | "weak" | "toxic" | "troll";
 
 export type PlayerNote = { tag: NoteTag | null, text: string, 
 /**
- * The Riot ID the player had when the note was last saved, for the list of notes.
+ * The Riot ID the player had when last seen with the note (saved, or met in a match), for
+ * the list of notes. Never an earlier one: a new name takes its place.
  */
 name: RiotId | null, 
 /**
- * Epoch milliseconds.
+ * Epoch milliseconds of the last save; meeting the player under a new name leaves it.
  */
 updatedAt: number, };
 
 export type NoteEntry = { puuid: string, note: PlayerNote, };
+
+export type NoteImport = { 
+/**
+ * Players this PC had no note on.
+ */
+added: number, 
+/**
+ * Notes the file had newer than this PC's.
+ */
+updated: number, 
+/**
+ * Notes this PC had as new as the file's, or newer: kept as they are.
+ */
+skipped: number, 
+/**
+ * Entries that are no note: no player, neither a tag nor text, a text too long.
+ */
+invalid: number, 
+/**
+ * New players left out, the store holding [`MAX_NOTES`].
+ */
+full: number, };
+
+export type NoteExport = { file: string, count: number, };
+
+export type NotesStatus = { count: number, 
+/**
+ * [`MAX_NOTES`] and [`MAX_TEXT`].
+ */
+limit: number, textLimit: number, 
+/**
+ * The file did not parse when winer started: it was moved to `notes.json.invalid`, and the
+ * notes started empty.
+ */
+movedAside: boolean, 
+/**
+ * The file could not be read when winer started (or not moved aside): nothing is saved this
+ * run, so it is never overwritten.
+ */
+unreadable: boolean, };
+
+export type StarMoment = "firstSuccess" | "longUse" | "shared";
+
+export type ManifestEntry = { version: string, highlights: boolean, };
+
+export type WhatsNewDue = { 
+/**
+ * The versions to introduce, newest first; empty when nothing is due.
+ */
+versions: Array<string>, 
+/**
+ * The version seen last, when more than one is introduced: 自 0.0.25 以来的新功能.
+ */
+since: string | null, 
+/**
+ * Versions with features may lie before those listed: 更早的版本见完整更新说明.
+ */
+earlier: boolean, };
+
+export type OnboardingView = { whatsNew: WhatsNewDue, 
+/**
+ * The overview's 开始使用 card: a new install, before its first game and its ✕.
+ */
+welcome: boolean, days: number, games: number, 
+/**
+ * 前往 GitHub Star was clicked (设置 › 关于 then thanks).
+ */
+starOpened: boolean, 
+/**
+ * The Star was opened: no prompt ever again.
+ */
+starStopped: boolean, 
+/**
+ * The moments the caps allow now; the window adds the phase, the focus and the run.
+ */
+starMoments: Array<StarMoment>, 
+/**
+ * The usage statistics' notice is due: this build sends, and its notice was not shown yet.
+ * It goes before the introduction (`shell/prompts.ts`).
+ */
+telemetryNotice: boolean, 
+/**
+ * The WeChat card's caps allow it now; the window adds the phase, the focus and the run.
+ */
+wechat: boolean, };
 
 export type Recommendation = { championId: number, 
 /**
@@ -419,7 +648,7 @@ export type CheckFailure = { "kind": "timeout" } | { "kind": "connect" } | { "ki
 
 export type IpcError = { code: ErrorCode, message: string, };
 
-export type ErrorCode = "notConnected" | "notFound" | "invalid" | "busy" | "client" | "unavailable" | "full" | "stale" | "internal";
+export type ErrorCode = "notConnected" | "notFound" | "invalid" | "busy" | "client" | "unavailable" | "full" | "stale" | "unsupported" | "internal";
 
 export type FriendsView = { 
 /**
@@ -514,7 +743,11 @@ phrase: CalloutHotkeyStatus,
  * Each quick message's (`comeback.messages[i].hotkey`), in their order: always
  * `ComebackSettings::QUICK_LIMIT` of them, a slot without a message holding none.
  */
-messages: Array<CalloutHotkeyStatus>, };
+messages: Array<CalloutHotkeyStatus>, 
+/**
+ * The post-game sentences' (`comeback.post_game.hotkey`, 赛后喊话).
+ */
+postGame: CalloutHotkeyStatus, };
 
 export type Settings = { appearance: Appearance, general: General, automation: Automation, plugin: PluginSettings, profile: ProfileSettings, 
 /**
@@ -530,7 +763,17 @@ history: HistorySettings,
  * and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
  * here where 0.0.19 saved them (`comeback`).
  */
-comeback: ComebackSettings, };
+comeback: ComebackSettings, 
+/**
+ * 玩家标记: the alert when a player the user marked comes into their match, and the marks in
+ * the client (`notes`). Set on that page alone.
+ */
+marks: MarkSettings, 
+/**
+ * The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
+ * until the user turns it on, having read what it risks.
+ */
+experimental: ExperimentalSettings, };
 
 export type Appearance = { theme: Theme, accent: Accent, density: Density, 
 /**
@@ -566,7 +809,36 @@ hotkey: string | null,
  * winer checks for updates on its own and downloads what it finds; the title bar then offers
  * the restart that installs it. Off, it asks the update server only when the user checks.
  */
-autoUpdate: boolean, };
+autoUpdate: boolean, 
+/**
+ * The shortcut that shows both teams above the game (对局详情), in [`normalize_hotkey`]'s form;
+ * `None`, the default, turns it off. Heard only while a game runs with its window in front,
+ * through the game's keyboard hook, and never registered with the system: outside the game
+ * the combination stays every other program's. Never one another shortcut holds.
+ */
+detailsHotkey: string | null, 
+/**
+ * Whether the panel shows while the shortcut is held, or from one press to the next.
+ */
+detailsMode: DetailsMode, 
+/**
+ * 赛后战报: the report of each game just ended, in a small window of winer's own.
+ */
+postGame: PostGameSettings, };
+
+export type DetailsMode = "hold" | "toggle";
+
+export type PostGameSettings = { 
+/**
+ * 每局结束后弹出赛后战报. On by default (the owner's choice, 2026-12-17), for a file from
+ * before it too.
+ */
+enabled: boolean, 
+/**
+ * 自动收起: the seconds the report stays before it goes, one of
+ * [`PostGameSettings::HIDE_AFTER`]; the pointer over it holds it.
+ */
+hideAfter: number, };
 
 export type Language = "zh-CN" | "en";
 
@@ -580,8 +852,8 @@ playAgain: boolean, callout: CalloutRule, bench: BenchRule,
  */
 scopes: Scopes, 
 /**
- * Runes and summoner spells set up once a champion is the player's: the user's own setup, else
- * the recommendation (`loadout`).
+ * Runes and summoner spells set up once a champion is the player's: the user's own setup, and
+ * the recommendation where that switch is on (`loadout`).
  */
 loadout: LoadoutRule, 
 /**
@@ -760,7 +1032,38 @@ historyInClient: boolean,
  * In the client's champ select, a panel at the bottom right with the runes and spells the
  * player has, winer's recommendation and their own setup, and buttons that set them up.
  */
-loadoutPanel: boolean, };
+loadoutPanel: boolean, 
+/**
+ * 每次选人自动展开: that panel starts unfolded at each champ select; off, folded, a click on its
+ * head unfolding it. Either way what the user does with it lasts that champ select only.
+ */
+loadoutPanelOpen: boolean, };
+
+export type MarkSettings = { 
+/**
+ * 进对局时提醒: tell the user once in winer's window (a toast, the activity feed, the 对局
+ * page's banner) and in the client's champ select (with `highlight`): their teammates in champ
+ * select, those whose identity the client hides too, and once the game has loaded the ten. On
+ * by default.
+ */
+alert: boolean, 
+/**
+ * 提醒哪些标记: the tags that alert; all five by default. A note with text alone never does.
+ */
+alertTags: MarkTags, 
+/**
+ * 对面的玩家也提醒: the enemies too, once the game has loaded, and only in winer's window and the
+ * match details panel, never in the client. Off by default.
+ */
+enemies: boolean, 
+/**
+ * 在客户端里高亮和提醒: in the client (the plugin), the rows of marked teammates in champ
+ * select, the marked lobby members, and the panel of marked teammates the alert names. On by
+ * default.
+ */
+highlight: boolean, };
+
+export type MarkTags = { ace: boolean, reliable: boolean, weak: boolean, toxic: boolean, troll: boolean, };
 
 export type ProfileSettings = { rankDisguise: RankDisguise, presence: PresenceRule, };
 
@@ -974,9 +1277,14 @@ export type PluginMessage = { "type": "hello", version: string, context: string,
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
-export type LoadoutRule = { enabled: boolean, 
+export type LoadoutRule = { 
 /**
- * With nothing remembered for the champion, use the client's own recommended page.
+ * 自动应用我的方案: the user's own setup goes up. On by default.
+ */
+applyMine: boolean, 
+/**
+ * 没有我的方案时用推荐: the recommendation goes up where the user saved no setup, and for the
+ * half a setup lacks. Off by default.
  */
 recommended: boolean, };
 
@@ -1054,7 +1362,12 @@ takesRunes: boolean, current: LoadoutCurrent,
 /**
  * The user's own setup for the champion, kind of game and lane (我的方案).
  */
-mine: Setup | null, recommendation: RecommendationState, 
+mine: Setup | null, 
+/**
+ * The lane `mine` was saved for; `None` for the one every lane falls back to (saved with no
+ * lane assigned) and off the Rift.
+ */
+mineLane: Position | null, recommendation: RecommendationState, 
 /**
  * What winer set up for this champion in this champ select, by itself or when asked.
  */
@@ -1097,9 +1410,42 @@ export type Setup = {
  */
 runes: RunePage | null, spells: [number, number] | null, 
 /**
+ * The item set kept with it, written as winer's item set for the champion once it is locked
+ * in. `None` where there was none to keep, and in setups saved before items were (up to
+ * 0.0.27), whose file has no such field.
+ */
+items: ItemBuild | null, 
+/**
  * Epoch milliseconds the user saved it at.
  */
 savedAt: number, };
+
+export type ItemBuild = { blocks: Array<ItemBlock>, };
+
+export type ItemBlock = { 
+/**
+ * What the client shows over the block (its `type`): `核心装备 · 腾讯 101 16.19`.
+ */
+name: string, items: Array<ItemCount>, };
+
+export type ItemCount = { id: number, count: number, };
+
+export type PresetKey = { championId: number, mode: Mode, lane: Position | null, };
+
+export type SavedSetup = { key: PresetKey, setup: Setup, };
+
+export type SetupUpdate = { setups: Array<SavedSetup>, 
+/**
+ * The current rune page went in. Not where the kind of game takes none (Hextech ARAM), nor
+ * while the page is not a full one: the runes saved stay then.
+ */
+runes: boolean, 
+/**
+ * The two spells held went in.
+ */
+spells: boolean, };
+
+export type ModeSpells = { mode: Mode, spells: Array<number>, };
 
 export type RecommendationState = { "state": "loading" } | { "state": "ready", recommendation: LoadoutRecommendation, } | { "state": "off" } | { "state": "nothing" } | { "state": "failed", message: string, };
 
@@ -1127,7 +1473,7 @@ buildFrom: RecommendedBy | null, };
 
 export type RecommendedBy = "tencent" | "opGg" | "aramGg" | "client";
 
-export type LoadoutOrigin = "mine" | "recommended" | "client";
+export type LoadoutOrigin = "mine" | "recommended" | "client" | "yours";
 
 export type AppliedLoadout = { 
 /**
@@ -1149,7 +1495,19 @@ export type LoadoutDone = { runes: PageOutcome | null, spells: boolean,
 /**
  * winer's item set was written.
  */
-itemSet: boolean, };
+itemSet: boolean, 
+/**
+ * The items did not go up, the client's list of item sets being full; the runes and spells
+ * did.
+ */
+itemSetsFull: boolean, 
+/**
+ * Back to recommended left the client's item sets as they were, and why; `None` where it
+ * wrote winer's recommended set or tried to, and for the other requests.
+ */
+itemsLeft: ItemsLeft | null, };
+
+export type ItemsLeft = "noItemSets" | "buildsOff" | "noBuild";
 
 export type BuildSource = "tencent" | "tencentHextech" | "opGg" | "aramGg";
 
@@ -1300,7 +1658,15 @@ settings: DiskUse,
 /**
  * Update installers left in the system's temporary folder.
  */
-updates: DiskUse, memory: MemoryUse, limits: StorageLimits, };
+updates: DiskUse, 
+/**
+ * The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
+ */
+wegame: DiskUse, 
+/**
+ * The history cache (`history_store`), which a cleanup leaves alone.
+ */
+history: HistoryStoreReport, memory: MemoryUse, limits: StorageLimits, };
 
 export type CleanupReport = { 
 /**
@@ -1312,6 +1678,64 @@ logs: DiskUse, updates: DiskUse,
  * start.
  */
 webviewCache: DiskUse, memory: MemoryUse, };
+
+export type StoredKind = "me" | "viewed" | "met";
+
+export type StoredShare = { 
+/**
+ * Its part of the file, the games it alone keeps and its share of the rest.
+ */
+bytes: number, players: number, 
+/**
+ * Places kept in its players' lists.
+ */
+games: number, 
+/**
+ * Every list of the kind goes back to the start of its player's history.
+ */
+complete: boolean, };
+
+export type HistoryStoreProblem = "rebuilt" | "newer" | "damaged" | "full" | "failed";
+
+export type HistoryStoreReport = { 
+/**
+ * 在本机保存战绩.
+ */
+enabled: boolean, 
+/**
+ * The pages of the file in use, as SQLite counts them.
+ */
+bytes: number, 
+/**
+ * The cap the user chose.
+ */
+capBytes: number, me: StoredShare, viewed: StoredShare, met: StoredShare, problem: HistoryStoreProblem | null, };
+
+export type HistoryTrim = { players: number, games: number, bytes: number, 
+/**
+ * Some of the user's own oldest games went too.
+ */
+own: boolean, };
+
+export type StoredPlayer = { puuid: string, 
+/**
+ * The region the player was kept for, where it is not the account's own.
+ */
+platformId: string | null, name: RiotId | null, iconId: number, kind: StoredKind, 
+/**
+ * Places kept.
+ */
+games: number, 
+/**
+ * The list goes back to the start of the player's history.
+ */
+complete: boolean, 
+/**
+ * When the player was last shown, epoch milliseconds.
+ */
+usedAt: number, };
+
+export type OfflineHistory = { viewer: string, platformId: string, players: Array<StoredPlayer>, };
 
 export type PanelHistory = { puuid: string, 
 /**
@@ -1351,7 +1775,7 @@ active: boolean,
  */
 error: string | null, };
 
-export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "keysHeld" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon";
+export type CalloutSkip = "notNow" | "nothingToSay" | "inGameOff" | "notInFront" | "blocked" | "unsupported" | "needsAdmin" | "noLines" | "tooSoon" | "busy";
 
 export type GameTeams = "enemies" | "allies" | "both";
 
@@ -1394,9 +1818,23 @@ export type HistorySettings = {
  */
 hideCustomGames: boolean, 
 /**
- * Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+ * Where the share dialog starts each time it opens (战绩 › 更多 › 分享图).
  */
-share: ShareDefaults, };
+share: ShareDefaults, 
+/**
+ * The history kept on this machine (设置 › 关于 › 存储空间 › 战绩缓存, `history_store`).
+ */
+store: HistoryStoreSettings, };
+
+export type HistoryStoreSettings = { 
+/**
+ * 在本机保存战绩. On by default (the owner's choice, 2026-12-14); off, the file is removed.
+ */
+enabled: boolean, 
+/**
+ * 上限, in MB: one of [`HistoryStoreSettings::CAPS`].
+ */
+capMb: number, };
 
 export type ShareDefaults = { 
 /**
@@ -1463,7 +1901,19 @@ trade: TradeRule,
  * The Quick chat page's own messages (快捷消息), each sent whole by its own shortcut: at most
  * [`Self::QUICK_LIMIT`], none blank, of [`Self::LINE_LENGTH`] characters. winer ships none.
  */
-messages: Array<QuickMessage>, };
+messages: Array<QuickMessage>, 
+/**
+ * Experimental, off by default (自定义发送间隔): the interval set there spaces every line
+ * instead of `comeback::SPACING`. The test build of 2026-12-06 saved the same switch as
+ * `holdRepeat` (长按连发, since dropped), so that name is read too.
+ */
+spacing: CustomSpacing, 
+/**
+ * 赛后喊话 (the owner's requests of 2026-12-14 and 2026-12-16): the user's sentences, which one
+ * press of its shortcut types into the game's chat for everyone, each its own message, while
+ * the game runs and [`Self::in_game`] is on.
+ */
+postGame: PostGameRule, };
 
 export type QuickMessage = { 
 /**
@@ -1479,6 +1929,21 @@ hotkey: string | null,
  * In the game, to everyone (`/all ` before it) rather than the team.
  */
 all: boolean, };
+
+export type PostGameRule = { lines: Array<string>, 
+/**
+ * In [`normalize_hotkey`]'s form; never one the window, the callout or another chat shortcut
+ * holds.
+ */
+hotkey: string | null, 
+/**
+ * Between every two messages typed (two sentences, or two pieces of a long one), on top of
+ * the 0.6 s the typing keeps for the last chat box to close, within the custom spacing's
+ * bounds ([`CustomSpacing::MIN_MS`] to [`CustomSpacing::MAX_MS`]); 0.1 s by default, the
+ * owner's ask (2026-12-14). Whether the game's chat keeps every message that close is not
+ * measured: a user who sees some missing raises it.
+ */
+intervalMs: number, };
 
 export type LibraryRule = { 
 /**
@@ -1520,7 +1985,7 @@ strong: Array<string>, };
 
 export type ComebackLibrarySaved = { status: ComebackLibrary, lines: ComebackLibraryLines, };
 
-export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon";
+export type PhraseSkip = "notChampSelect" | "noTrade" | "tooSoon" | "busy";
 
 export type PhraseTrigger = "shortcut" | "asked" | "done";
 
@@ -1539,3 +2004,146 @@ onDone: boolean,
  * the language's own (`comeback::default_thanks`).
  */
 thanks: string, };
+
+export type CustomSpacing = { 
+/**
+ * Off by default: a chat flooded by one player gets them reported.
+ */
+on: boolean, 
+/**
+ * The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
+ * [`Self::MAX_MS`]. In a game two lines are also at least `game_chat::Pause::Message` apart
+ * (the shell's `game_chat::Floor`), whatever this says.
+ */
+intervalMs: number, };
+
+export type Role = "tank" | "support" | "mage" | "assassin" | "marksman" | "fighter";
+
+export type AbilityMode = "normal" | "swiftplay" | "solo" | "flex" | "aram" | "hextech";
+
+export type AbilityView = { mode: AbilityMode, 
+/**
+ * The role drawn: the one asked for, else the one played most in the tab's counted games;
+ * `None` where no counted game has a role.
+ */
+role: Role | null, 
+/**
+ * How many of the tab's newest games the card reads ([`GAMES`]).
+ */
+window: number, 
+/**
+ * The fewest counted games of the role that draw a radar ([`MIN_GAMES`]).
+ */
+minGames: number, 
+/**
+ * The counted games of the role among the tab's newest [`GAMES`].
+ */
+games: number, 
+/**
+ * The tab's counted games of every role: remakes and games the player was away in are not.
+ */
+total: number, 
+/**
+ * Each role's counted games, in the chips' order ([`ROLES`]), those without any included.
+ */
+roles: Array<RoleGames>, 
+/**
+ * The axes in [`AXES`]' order; empty under [`MIN_GAMES`] counted games, and where the sample
+ * has no numbers for the tab or the role.
+ */
+axes: Array<AbilityAxis>, 
+/**
+ * The role's counted games' damage to champions by type; absent without axes or damage.
+ */
+damageMix: DamageMix | null, 
+/**
+ * The sample's mix for the role; absent without axes.
+ */
+averageMix: DamageMix | null, 
+/**
+ * The sample the average line comes from; absent where the table has no entry for the tab.
+ */
+sample: SampleLabel | null, };
+
+export type RoleGames = { role: Role, games: number, };
+
+export type AbilityAxis = { key: AbilityKey, 
+/**
+ * 0 to 100: the share of the tab's reference players (fifty-game averages put together from
+ * the sample's games of a role, the six roles a sixth each) whose average the player's stands
+ * above, fewer deaths standing higher; under fifty games read, the figure drawn toward the
+ * role's average first ([`shrink`]).
+ */
+value: number, 
+/**
+ * The role's sample average on the same scale.
+ */
+average: number, 
+/**
+ * The player's figure as read, before it is drawn toward the average: a minute's (deaths for
+ * survival, seconds for control), and for defence the share of the team's damage taken and
+ * mitigated, 0 to 1.
+ */
+figure: number, 
+/**
+ * The role's sample average, in the same unit.
+ */
+averageFigure: number, };
+
+export type AbilityKey = "kills" | "survival" | "assists" | "damage" | "defense" | "control" | "gold";
+
+export type DamageMix = { physical: number, magic: number, true: number, };
+
+export type SampleLabel = { 
+/**
+ * The sample's games of the tab's queue.
+ */
+games: number, 
+/**
+ * The sampled players whose games the sample is (the scale is over fifty-game averages put
+ * together from those games, `percentile`).
+ */
+players: number, 
+/**
+ * The shard the sample was read on (`GZ100`).
+ */
+platform: string, 
+/**
+ * The day it was read (`2026-12-05`).
+ */
+date: string, };
+
+export type TelemetryEvent = "start" | "beat" | "stop";
+
+export type TelemetryOutcome = { "kind": "delivered" } | { "kind": "unreachable" } | { "kind": "refused", status: number, };
+
+export type TelemetrySend = { 
+/**
+ * Epoch milliseconds.
+ */
+at: number, event: TelemetryEvent, outcome: TelemetryOutcome, };
+
+export type TelemetryStatus = { 
+/**
+ * The statistics server, `https://host`; `None` in a build that has none and never sends.
+ */
+endpoint: string | null, 
+/**
+ * The install id (a random UUID made on the first run); `None` while nothing is sent.
+ */
+id: string | null, last: TelemetrySend | null, 
+/**
+ * The next report's body as it will be sent, byte for byte; `None` while nothing is sent.
+ */
+next: string | null, };
+
+export type ExperimentalSettings = { 
+/**
+ * WeGame 生涯数据: each player's games on their champion as WeGame records them, read with
+ * the WeGame login the user makes in winer's own window (`wegame`). Off by default.
+ */
+wegame: boolean, };
+
+export type WegameStatus = { "state": "loggedOut" } | { "state": "loggedIn" } | { "state": "expired" } | { "state": "paused", until: number, } | { "state": "incompatible" };
+
+export type CareerLookup = { "state": "loading" } | { "state": "found", total: number, wins: number, seasonTotal: number | null, seasonWins: number | null, } | { "state": "hidden" } | { "state": "notFound" } | { "state": "ambiguous" } | { "state": "overBudget" } | { "state": "failed" } | { "state": "loggedOut" } | { "state": "expired" } | { "state": "paused" } | { "state": "incompatible" };

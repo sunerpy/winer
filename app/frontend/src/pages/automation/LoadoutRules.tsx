@@ -1,15 +1,18 @@
 // The Automation page's runes and spells and its item sets: each a rule card like the others, with
-// the user's own setups (我的方案), the setups an older winer remembered, and a way to take winer's
-// own changes back out.
+// the user's own setups (我的方案, listed in a dialog of their own from 管理), the setups an older
+// winer remembered, and a way to take winer's own changes back out.
 import type { LoadoutRule } from "@winer/shared";
-import { Eraser, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Bookmark, Eraser, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
 import { useT } from "../../lib/i18n";
-import { useLive, useSettings, useStore } from "../../lib/store";
+import { useLive, useSetupsChanged, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
+import { useShell } from "../../shell/navigation";
 import { Badge, Button, Panel, Row, Toggle, toast } from "../../ui";
+import { AttentionLine } from "../related";
+import { SetupsDialog } from "../settings/SetupsSection";
 
 export function LoadoutPanel({
   eyebrow,
@@ -24,10 +27,22 @@ export function LoadoutPanel({
 }) {
   const t = useT();
   const store = useStore();
-  // A setup saved in champ select is one more: champ select's view moving is when to count again.
+  const [managing, setManaging] = useState(false);
+  // A jump to a setting on this page (the search, a toast's link) lands under the dialog: it
+  // closes, as the settings dialog does for a page's setting.
+  const { route } = useShell();
+  useEffect(() => {
+    if (route.jump) setManaging(false);
+  }, [route.jump]);
+  // A setup saved in champ select is one more: champ select's view moving is when to count again,
+  // and so is any change made in 我的方案's dialog, which keeps this page under it.
   const revision = useLive((snapshot) => snapshot.champSelect?.loadout?.revision ?? 0);
   const phase = useLive((snapshot) => snapshot.phase);
-  const summary = useAsync(() => store.backend.call("get_loadout_summary"), [phase, revision]);
+  const managed = useSetupsChanged();
+  const summary = useAsync(
+    () => store.backend.call("get_loadout_summary"),
+    [phase, revision, managed],
+  );
   const [busy, setBusy] = useState<"presets" | "legacy" | null>(null);
   const presets = summary.data?.presets ?? 0;
   const legacy = summary.data?.legacy ?? null;
@@ -45,22 +60,48 @@ export function LoadoutPanel({
   };
   return (
     <Panel eyebrow={eyebrow} className="col-span-12">
-      <Row label={t("loadout.rule")} help={t("loadout.ruleHint")}>
+      <Row
+        setting="automation.loadout"
+        label={t("loadout.rule")}
+        help={
+          <>
+            {t("loadout.ruleHint")}
+            <AttentionLine id="automation.loadout" />
+          </>
+        }
+      >
         <Toggle
-          checked={rule.enabled}
-          onChange={(enabled) => onChange((value) => ({ ...value, enabled }))}
+          checked={rule.applyMine}
+          onChange={(applyMine) => onChange((value) => ({ ...value, applyMine }))}
           label={t("loadout.rule")}
         />
       </Row>
       {scope}
-      <Row label={t("loadout.recommended")} help={t("loadout.recommendedHint")}>
+      <Row
+        setting="automation.loadout.recommended"
+        label={t("loadout.recommended")}
+        help={
+          <>
+            {t("loadout.recommendedHint")}
+            <AttentionLine id="automation.loadout.recommended" />
+          </>
+        }
+      >
         <Toggle
           checked={rule.recommended}
           onChange={(recommended) => onChange((value) => ({ ...value, recommended }))}
           label={t("loadout.recommended")}
         />
       </Row>
-      <Row label={t("loadout.presets", { n: presets })} help={t("loadout.presetsHint")}>
+      <Row
+        spot="action.forgetSetups"
+        setting="action.forgetSetups"
+        label={t("loadout.presets", { n: presets })}
+        help={t("loadout.presetsHint")}
+      >
+        <Button size="sm" variant="ghost" icon={Bookmark} onClick={() => setManaging(true)}>
+          {t("loadout.presetsManage")}
+        </Button>
         <Button
           size="sm"
           variant="ghost"
@@ -74,6 +115,7 @@ export function LoadoutPanel({
       </Row>
       {legacy !== null && (
         <Row
+          setting="action.deleteLegacy"
           label={t("loadout.legacy")}
           help={legacy > 0 ? t("loadout.legacyCount", { n: legacy }) : t("loadout.legacyNone")}
         >
@@ -90,6 +132,7 @@ export function LoadoutPanel({
         </Row>
       )}
       <p className="pt-3 text-[12px] leading-4 text-fg-muted">{t("loadout.pageNote")}</p>
+      <SetupsDialog open={managing} onClose={() => setManaging(false)} />
     </Panel>
   );
 }
@@ -107,7 +150,6 @@ export function ItemSetsPanel({
 }) {
   const t = useT();
   const store = useStore();
-  const builds = useSettings().builds.enabled;
   const connected = useLive((snapshot) => snapshot.connection.status === "connected");
   const [busy, setBusy] = useState(false);
   const clear = async () => {
@@ -127,13 +169,23 @@ export function ItemSetsPanel({
       right={<Badge tone="warning">{t("loadout.experimental")}</Badge>}
       className="col-span-12"
     >
-      <Row label={t("loadout.itemSets")} help={t("loadout.itemSetsHint")}>
+      <Row
+        setting="automation.itemSets"
+        label={t("loadout.itemSets")}
+        help={
+          <>
+            {t("loadout.itemSetsHint")}
+            <AttentionLine id="automation.itemSets" />
+          </>
+        }
+      >
         <Toggle checked={enabled} onChange={onChange} label={t("loadout.itemSets")} />
       </Row>
       {scope}
       <Row
+        setting="action.clearItemSets"
         label={t("loadout.clearItemSets")}
-        help={builds ? t("loadout.itemSetsNote") : t("loadout.itemSetsNeedBuilds")}
+        help={t("loadout.itemSetsNote")}
       >
         <Button
           size="sm"

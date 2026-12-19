@@ -11,13 +11,46 @@ const page = (ids: number[], next = ids.length): MatchPage => ({
   games: games(...ids),
   hasMore: true,
   source: "server",
+  checkedAt: null,
+  unconfirmed: false,
+  partial: false,
 });
+
+/** A row as the core scored it. */
+const scored = (gameId: number, score: number) =>
+  ({ gameId, line: { score } }) as unknown as MatchSummary;
+const scores = (rows: MatchSummary[] | undefined) =>
+  rows?.map((row) => [row.gameId, row.line?.score ?? null]);
 
 describe("reading a cached list again", () => {
   const before = { games: games(9, 8, 7, 6), next: 50 };
 
   it("keeps the list when the newest games are the same", () => {
-    expect(mergeTop(before, page([9, 8, 7, 6]))).toBe("same");
+    expect(mergeTop(before, page([9, 8, 7, 6]))).toEqual({
+      games: games(9, 8, 7, 6),
+      next: 50,
+      added: [],
+    });
+  });
+
+  it("takes the rows the page read again holds, scored as the core scores them now", () => {
+    // Read before the client's champion list came, the roles unknown: 6.5, where they are 7.2.
+    const stale = { games: [scored(9, 6.5), scored(8, 4.1), scored(7, 5.0)], next: 50 };
+    const again = { ...page([9, 8]), games: [scored(9, 7.2), scored(8, 4.1)] };
+    expect(scores(mergeTop(stale, again)?.games)).toEqual([
+      [9, 7.2],
+      [8, 4.1],
+      [7, 5.0],
+    ]);
+    const played = { ...page([10, 9]), games: [scored(10, 8.0), scored(9, 7.2)] };
+    const merged = mergeTop(stale, played);
+    expect(scores(merged?.games)).toEqual([
+      [10, 8.0],
+      [9, 7.2],
+      [8, 4.1],
+      [7, 5.0],
+    ]);
+    expect(merged).toMatchObject({ next: 51, added: [10] });
   });
 
   it("puts new games on top of what was read, every later page moved down by as many", () => {

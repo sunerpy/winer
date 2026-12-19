@@ -6,6 +6,7 @@ import type {
   AugmentInfo,
   Build,
   BuildSource,
+  ItemBuild,
   ItemOption,
   LoadoutAction,
   LoadoutCurrent,
@@ -15,11 +16,15 @@ import type {
   LoadoutTarget,
   LoadoutView,
   Mode,
+  ModeSpells,
   Position,
+  PresetKey,
   Rates,
   RunePage,
+  SavedSetup,
   Settings,
   Setup,
+  SetupUpdate,
 } from "@winer/shared";
 
 import type { Commands } from "./backend";
@@ -61,6 +66,19 @@ export const DEMO_SPELLS: AssetInfo[] = (
     [32, "标记"],
   ] as [number, string][]
 ).map(asset);
+
+/** The spells each kind of game offers in the demo's catalog, as the core reads them from the
+ *  client's (`catalog::mode_spells`): the Rift's for the other modes too. */
+export const DEMO_MODE_SPELLS: ModeSpells[] = (
+  [
+    ["ranked", [4, 6, 7, 12, 14, 21]],
+    ["normal", [4, 6, 7, 12, 14, 21]],
+    ["aram", [4, 6, 7, 14, 21, 32]],
+    ["hextech", [4, 6, 7, 14, 21, 32]],
+    ["arena", []],
+    ["other", [4, 6, 7, 12, 14, 21]],
+  ] as [Mode, number[]][]
+).map(([mode, spells]) => ({ mode, spells }));
 
 export const DEMO_PERKS: AssetInfo[] = (
   [
@@ -251,11 +269,100 @@ const DOMINATION: RunePage = {
   subStyle: 8000,
   perks: [8112, 8139, 8138, 8135, 8009, 9103, 5008, 5008, 5001],
 };
+const SORCERY_FALLBACK: RunePage = {
+  primaryStyle: 8200,
+  subStyle: 8000,
+  perks: [8229, 8226, 8210, 8237, 8009, 9103, 5008, 5008, 5001],
+};
 const SORCERY: RunePage = {
   primaryStyle: 8200,
   subStyle: 8100,
   perks: [8229, 8226, 8210, 8237, 8139, 8135, 5008, 5008, 5001],
 };
+
+/** The items a save keeps in the demo: winer's set for the champion, as the client holds it. */
+const DEMO_SAVED_ITEMS: ItemBuild = {
+  blocks: [
+    {
+      name: "起始装备 · 腾讯 101 16.19",
+      items: [
+        { id: 1056, count: 1 },
+        { id: 2003, count: 2 },
+      ],
+    },
+    { name: "鞋子 · 腾讯 101 16.19", items: [{ id: 3020, count: 1 }] },
+    {
+      name: "核心装备 · 腾讯 101 16.19",
+      items: [
+        { id: 6655, count: 1 },
+        { id: 4645, count: 1 },
+        { id: 3089, count: 1 },
+      ],
+    },
+    {
+      name: "后期可选 · 腾讯 101 16.19",
+      items: [
+        { id: 3157, count: 1 },
+        { id: 3135, count: 1 },
+      ],
+    },
+  ],
+};
+
+/** Where a setup lives, as the core keys it (`loadout::preset_key`). */
+export function presetKey({ championId, mode, lane }: PresetKey): string {
+  const rift = mode === "ranked" || mode === "normal";
+  return rift && lane ? `${championId}:${mode}:${lane}` : `${championId}:${mode}`;
+}
+
+function parseKey(key: string): PresetKey {
+  const [champion, mode, lane] = key.split(":");
+  return {
+    championId: Number(champion),
+    mode: mode as Mode,
+    lane: (lane as Position | undefined) ?? null,
+  };
+}
+
+/** The setups the demo starts with, beside the one the champ select saves. */
+function demoPresets(now: number): Map<string, Setup> {
+  const hour = 3_600_000;
+  return new Map<string, Setup>([
+    [
+      "222:ranked:bottom",
+      {
+        runes: {
+          primaryStyle: 8000,
+          subStyle: 8100,
+          perks: [8008, 8009, 9104, 8014, 8139, 8135, 5005, 5008, 5001],
+        },
+        spells: [4, 7],
+        items: {
+          blocks: [
+            {
+              name: "核心装备",
+              items: [
+                { id: 6676, count: 1 },
+                { id: 3031, count: 1 },
+                { id: 3094, count: 1 },
+              ],
+            },
+            { name: "鞋子", items: [{ id: 3006, count: 1 }] },
+          ],
+        },
+        savedAt: now - 26 * hour,
+      },
+    ],
+    [
+      "103:hextech",
+      { runes: null, spells: [4, 6], items: DEMO_SAVED_ITEMS, savedAt: now - 3 * hour },
+    ],
+    [
+      "89:aram",
+      { runes: SORCERY_FALLBACK, spells: [4, 14], items: null, savedAt: now - 72 * hour },
+    ],
+  ]);
+}
 
 /** The demo's champ select runes and spells, and what the panels ask of them, as the core answers:
  *  a request made against an older view is refused as stale. */
@@ -264,11 +371,28 @@ export interface DemoLoadout {
   act(target: LoadoutTarget, action: LoadoutAction): LoadoutDone;
   presets(): number;
   clearPresets(): void;
+  /** 我的方案's dialog. */
+  list(): SavedSetup[];
+  remove(key: PresetKey): SavedSetup[];
+  copy(from: PresetKey, to: PresetKey): SavedSetup[];
+  setSpells(key: PresetKey, spells: [number, number]): SavedSetup[];
+  update(key: PresetKey): SetupUpdate;
 }
 
-export function demoLoadout(gameId: number, championId: number, changed: () => void): DemoLoadout {
+export function demoLoadout(
+  gameId: number,
+  championId: number,
+  changed: () => void,
+  /** Start with a few setups saved, for the browser preview. */
+  seeded = false,
+  /** Whether the build panel is on: back to recommended writes the recommended item set then. */
+  buildsOn: () => boolean = () => true,
+): DemoLoadout {
   let revision = 1;
-  let mine: Setup | null = null;
+  const presets = seeded ? demoPresets(Date.now()) : new Map<string, Setup>();
+  // The demo's champ select is a ranked game (queue 420) with no lane assigned.
+  const here: PresetKey = { championId, mode: "ranked", lane: null };
+  const own = presetKey(here);
   let current: LoadoutCurrent = { runes: DOMINATION, page: "winer · 阿狸", spells: [4, 32] };
   let applied: AppliedLoadout = { runes: "client", spells: "client", noPage: false };
   const recommendation: LoadoutRecommendation = {
@@ -289,10 +413,26 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
     buildFrom: null,
   };
   const stale = () => ({ code: "stale", message: "champ select has changed since" });
+  const gone = () => ({ code: "stale", message: "that setup is not there any more" });
+  const invalid = (message: string) => ({ code: "invalid", message });
   const set = (runes: RunePage | null, spells: [number, number] | null) => {
     if (runes) current = { ...current, runes };
     if (spells) current = { ...current, spells };
   };
+  /** A change to the setups draws champ select again, as the core does. */
+  const touched = () => {
+    revision += 1;
+    changed();
+  };
+  /** One made in 我的方案's dialog changes the view only where it shows that setup: the core's view
+   *  keeps its revision while its contents stay. */
+  const touchedAt = (key: string) => {
+    if (key === own) touched();
+  };
+  const list = (): SavedSetup[] =>
+    [...presets.entries()].map(([key, setup]) => ({ key: parseKey(key), setup }));
+  const offered = (mode: Mode) =>
+    DEMO_MODE_SPELLS.find((entry) => entry.mode === mode)?.spells ?? [];
   return {
     view: () => ({
       gameId,
@@ -306,7 +446,9 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
       auto: "mineOrRecommended",
       takesRunes: true,
       current,
-      mine,
+      mine: presets.get(own) ?? null,
+      // The demo's champ select assigns no lane: its setup is the one every lane falls back to.
+      mineLane: null,
       recommendation: { state: "ready", recommendation },
       applied,
       assets: [],
@@ -318,10 +460,23 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
         target.revision !== revision
       )
         throw stale();
-      let done: LoadoutDone = { runes: null, spells: false, itemSet: false };
+      const mine = presets.get(own) ?? null;
+      let done: LoadoutDone = {
+        runes: null,
+        spells: false,
+        itemSet: false,
+        itemSetsFull: false,
+        itemsLeft: null,
+      };
       switch (action.kind) {
         case "saveMine":
-          mine = { runes: current.runes, spells: current.spells, savedAt: Date.now() };
+          // With winer's item set for the champion, as the client holds it.
+          presets.set(own, {
+            runes: current.runes,
+            spells: current.spells,
+            items: DEMO_SAVED_ITEMS,
+            savedAt: Date.now(),
+          });
           break;
         case "applyMine":
           if (!mine) throw stale();
@@ -334,7 +489,9 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
           done = {
             runes: mine.runes ? "written" : null,
             spells: mine.spells !== null,
-            itemSet: false,
+            itemSet: mine.items !== null,
+            itemSetsFull: false,
+            itemsLeft: null,
           };
           break;
         case "applyRunes": {
@@ -342,7 +499,13 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
           if (!option) throw stale();
           set(option.page, null);
           applied = { ...applied, runes: "client", noPage: false };
-          done = { runes: "written", spells: false, itemSet: false };
+          done = {
+            runes: "written",
+            spells: false,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          };
           break;
         }
         case "applySpells": {
@@ -350,25 +513,85 @@ export function demoLoadout(gameId: number, championId: number, changed: () => v
           if (!option) throw stale();
           set(null, option.spells);
           applied = { ...applied, spells: "client" };
-          done = { runes: null, spells: true, itemSet: false };
+          done = {
+            runes: null,
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          };
           break;
         }
         case "restoreRecommended":
-          mine = null;
+          presets.delete(own);
           set(DOMINATION, [4, 32]);
           applied = { runes: "client", spells: "client", noPage: false };
-          done = { runes: "written", spells: true, itemSet: false };
+          // The demo's ranked game has a map for an item set: the recommended one goes up with
+          // the build panel on.
+          done = {
+            runes: "written",
+            spells: true,
+            itemSet: buildsOn(),
+            itemSetsFull: false,
+            itemsLeft: buildsOn() ? null : "buildsOff",
+          };
           break;
       }
-      revision += 1;
-      changed();
+      touched();
       return done;
     },
-    presets: () => (mine ? 1 : 0),
+    presets: () => presets.size,
     clearPresets: () => {
-      mine = null;
-      revision += 1;
-      changed();
+      presets.clear();
+      touched();
+    },
+    list,
+    remove: (key) => {
+      if (!presets.delete(presetKey(key))) throw gone();
+      touchedAt(presetKey(key));
+      return list();
+    },
+    copy: (from, to) => {
+      const target: PresetKey = { ...to, championId: from.championId };
+      const setup = presets.get(presetKey(from));
+      if (!setup) throw gone();
+      if (target.mode === "arena" || presetKey(target) === presetKey(from))
+        throw invalid("a setup cannot be copied there");
+      const spells =
+        setup.spells && setup.spells.every((spell) => offered(target.mode).includes(spell))
+          ? setup.spells
+          : null;
+      const runes = target.mode === "hextech" ? null : setup.runes;
+      // No item set is written in the other modes, whose map the queue does not say.
+      const items = target.mode === "other" ? null : setup.items;
+      if (!runes && !spells && !items)
+        throw invalid("nothing of the setup is for that kind of game");
+      presets.set(presetKey(target), { runes, spells, items, savedAt: Date.now() });
+      touchedAt(presetKey(target));
+      return list();
+    },
+    setSpells: (key, spells) => {
+      const setup = presets.get(presetKey(key));
+      if (!setup) throw gone();
+      if (spells[0] === spells[1] || !spells.every((spell) => offered(key.mode).includes(spell)))
+        throw invalid(`not two summoner spells of ${key.mode} games`);
+      presets.set(presetKey(key), { ...setup, spells, savedAt: Date.now() });
+      touchedAt(presetKey(key));
+      return list();
+    },
+    update: (key) => {
+      if (key.championId !== here.championId || key.mode !== here.mode)
+        throw { code: "stale", message: "champ select has another champion or kind of game" };
+      const setup = presets.get(presetKey(key));
+      if (!setup) throw gone();
+      presets.set(presetKey(key), {
+        runes: current.runes ?? setup.runes,
+        spells: current.spells,
+        items: DEMO_SAVED_ITEMS,
+        savedAt: Date.now(),
+      });
+      touchedAt(presetKey(key));
+      return { setups: list(), runes: current.runes !== null, spells: true };
     },
   };
 }
@@ -382,7 +605,12 @@ type LoadoutCommand =
   | "get_loadout_summary"
   | "clear_loadouts"
   | "clear_loadout_presets"
-  | "loadout_action";
+  | "loadout_action"
+  | "list_loadout_presets"
+  | "delete_loadout_preset"
+  | "copy_loadout_preset"
+  | "set_loadout_preset_spells"
+  | "update_loadout_preset";
 
 /** The demo's answers to the build panel, the runes panels and the rule cards. */
 export function demoLoadoutHandlers(
@@ -418,5 +646,10 @@ export function demoLoadoutHandlers(
       return summary();
     },
     loadout_action: ({ target, action }) => loadout.act(target, action),
+    list_loadout_presets: () => loadout.list(),
+    delete_loadout_preset: ({ key }) => loadout.remove(key),
+    copy_loadout_preset: ({ from, to }) => loadout.copy(from, to),
+    set_loadout_preset_spells: ({ key, spells }) => loadout.setSpells(key, spells),
+    update_loadout_preset: ({ key }) => loadout.update(key),
   };
 }

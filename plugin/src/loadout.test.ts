@@ -1,4 +1,4 @@
-import type { LoadoutView, Settings, Snapshot } from "@winer/shared";
+import type { LoadoutDone, LoadoutView, Settings, Snapshot } from "@winer/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadoutResult } from "./bridge";
@@ -45,6 +45,7 @@ function loadout(change: Partial<LoadoutView> = {}): LoadoutView {
     takesRunes: true,
     current: { runes: ELECTROCUTE, page: "winer · 阿狸", spells: [4, 32] },
     mine: null,
+    mineLane: null,
     recommendation: {
       state: "ready",
       recommendation: {
@@ -106,7 +107,7 @@ describe("what the runes panel shows", () => {
 
     expect(currentIs(loadout())).toBe("recommended");
     // Snowball swapped for Ghost and kept as their own: theirs.
-    const ghost = { runes: null, spells: [4, 6] as [number, number], savedAt: 1 };
+    const ghost = { runes: null, spells: [4, 6] as [number, number], items: null, savedAt: 1 };
     const mine = loadout({
       mine: ghost,
       current: { runes: ELECTROCUTE, page: "winer · 阿狸", spells: [6, 4] },
@@ -126,6 +127,12 @@ describe("what the runes panel shows", () => {
       "neither theirs nor the recommendation, which may be the page they always had",
     ).toBe("其他");
     expect(currentIs(loadout({ current: { runes: null, page: "", spells: [4, 32] } }))).toBeNull();
+    // A setup with items only has no say in the runes and spells: those are the recommendation's.
+    const items = { blocks: [{ name: "核心装备", items: [{ id: 3031, count: 1 }] }] };
+    expect(
+      currentIs(loadout({ mine: { runes: null, spells: null, items, savedAt: 1 } })),
+      "the recommendation's, not the setup's",
+    ).toBe("recommended");
   });
 
   it("names where the numbers come from and says the rates the source gives", () => {
@@ -163,7 +170,7 @@ describe("what the runes panel shows", () => {
     expect(keep.textContent).toContain("未保存，锁定后不自动更换");
 
     const busy = loadoutBody(
-      loadout({ mine: { runes: COMET, spells: [4, 6], savedAt: 1 } }),
+      loadout({ mine: { runes: COMET, spells: [4, 6], items: null, savedAt: 1 } }),
       "zh-CN",
       { state: "busy", action: { kind: "saveMine" } },
       () => acted.push("never"),
@@ -184,7 +191,7 @@ describe("what the runes panel shows", () => {
       ),
     ).toEqual(["应用", "正在设置…"]);
     expect(busy.querySelector('[data-action="restoreRecommended"]')).not.toBeNull();
-    expect(busy.textContent).toContain("已保存符文和召唤师技能");
+    expect(busy.querySelector('[data-action="applyMine"]')?.hasAttribute("disabled")).toBe(true);
 
     const loading = loadoutBody(
       loadout({ recommendation: { state: "loading" } }),
@@ -196,6 +203,213 @@ describe("what the runes panel shows", () => {
     expect(loading.querySelector(".winer-loadout-said--bad")?.textContent).toBe(
       "选人已经变化，请再点一次",
     );
+  });
+
+  it("shows what the player's setup holds in one row, under the mode and lane it is for", () => {
+    const items = {
+      blocks: [
+        { name: "核心装备", items: [{ id: 6655, count: 1 }] },
+        { name: "鞋子", items: [{ id: 3020, count: 1 }] },
+      ],
+    };
+    /** The setup's section: its title, and its row's icons and words. */
+    const own = (change: Partial<LoadoutView>) => {
+      const section = loadoutBody(loadout(change), "zh-CN", null, () => undefined).children[1];
+      const row = section?.querySelector(".winer-loadout-option");
+      return {
+        title: section?.querySelector(".winer-loadout-title")?.textContent,
+        page: row?.querySelector(".winer-loadout-page") !== null,
+        spells: row?.querySelector(".winer-loadout-spells")?.children.length ?? 0,
+        words: row?.querySelector(".winer-loadout-rates")?.textContent ?? "",
+        apply: row?.querySelector('[data-action="applyMine"]')?.textContent,
+      };
+    };
+    const lane = own({
+      mode: "ranked",
+      lane: "jungle",
+      mine: { runes: COMET, spells: [4, 11], items, savedAt: 1 },
+      mineLane: "jungle",
+    });
+    expect(lane).toEqual({
+      title: "我的方案 · 排位 · 打野",
+      page: true,
+      spells: 2,
+      words: "出装 2 件",
+      apply: "应用",
+    });
+    expect(
+      own({
+        mode: "ranked",
+        lane: "jungle",
+        mine: { runes: COMET, spells: null, items: null, savedAt: 1 },
+      }),
+      "the one every lane falls back to: the mode alone",
+    ).toEqual({ title: "我的方案 · 排位", page: true, spells: 0, words: "", apply: "应用" });
+    expect(own({ mine: { runes: null, spells: [4, 6], items, savedAt: 1 } })).toEqual({
+      title: "我的方案 · 极地大乱斗",
+      page: false,
+      spells: 2,
+      words: "出装 2 件",
+      apply: "应用",
+    });
+    // Hextech ARAM has no rune page: its spells and items only.
+    expect(
+      own({
+        mode: "hextech",
+        takesRunes: false,
+        mine: { runes: COMET, spells: [4, 6], items, savedAt: 1 },
+      }),
+    ).toEqual({
+      title: "我的方案 · 海克斯大乱斗",
+      page: false,
+      spells: 2,
+      words: "出装 2 件",
+      apply: "应用",
+    });
+    // Without one, the line says what lock-in does.
+    expect(own({}).title).toBe("我的方案 · 未保存，锁定后用推荐");
+    expect(own({}).apply).toBeUndefined();
+  });
+
+  it("puts the player's setup above the recommendation, and the setup's requests under both", () => {
+    const acted: string[] = [];
+    const mine = { runes: COMET, spells: [4, 6] as [number, number], items: null, savedAt: 1 };
+    const body = loadoutBody(loadout({ mine }), "zh-CN", null, (action) => acted.push(action.kind));
+    const parts = [...body.children].map(
+      (part) =>
+        `${part.className.split(" ")[0]}:${part.querySelector(".winer-loadout-title")?.textContent ?? ""}`,
+    );
+    expect(parts).toEqual([
+      "winer-loadout-now:",
+      "winer-loadout-section:我的方案 · 极地大乱斗",
+      "winer-loadout-section:推荐 · 客户端推荐",
+      "winer-loadout-actions:",
+      "winer-loadout-said:",
+    ]);
+    const actions = body.children[3] as HTMLElement;
+    expect([...actions.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "更新我的方案",
+      "恢复推荐",
+    ]);
+    expect(
+      body.querySelectorAll('[data-action="applyMine"]'),
+      "the setup's row applies it: no button of its own below",
+    ).toHaveLength(1);
+    (body.querySelector('[data-action="applyMine"]') as HTMLButtonElement).click();
+    (actions.querySelector('[data-action="saveMine"]') as HTMLButtonElement).click();
+    expect(acted).toEqual(["applyMine", "saveMine"]);
+
+    // Without a setup: saved, not updated, and nothing to go back from.
+    const none = loadoutBody(loadout(), "zh-CN", null, () => undefined).children[3] as HTMLElement;
+    expect([...none.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "保存为我的方案",
+    ]);
+  });
+
+  it("lights the update while the client holds something else than the player's setup", () => {
+    const mine = { runes: COMET, spells: [4, 6] as [number, number], items: null, savedAt: 1 };
+    const hot = (change: Partial<LoadoutView>) =>
+      loadoutBody(loadout(change), "zh-CN", null, () => undefined)
+        .querySelector('[data-action="saveMine"]')
+        ?.classList.contains("winer-loadout-button--hot");
+    expect(hot({ mine }), "the recommendation's page on").toBe(true);
+    expect(hot({ mine, current: { runes: COMET, page: "winer · 阿狸", spells: [6, 4] } })).toBe(
+      false,
+    );
+    expect(
+      hot({ mine, current: { runes: COMET, page: "winer · 阿狸", spells: [4, 32] } }),
+      "other spells",
+    ).toBe(true);
+    expect(hot({}), "no setup to update").toBe(false);
+    expect(
+      hot({ mine: { runes: null, spells: null, items: { blocks: [] }, savedAt: 1 } }),
+      "nothing of the runes or spells to differ from",
+    ).toBe(false);
+    expect(
+      hot({ mine, current: { runes: null, page: "", spells: [4, 6] } }),
+      "the page not read yet",
+    ).toBe(false);
+    // Hovered, not locked in: the setup goes up once the champion is the player's, so the last
+    // champion's page still on is no reason to update it, unless nothing puts the setup up.
+    expect(hot({ mine, held: false }), "its turn not come yet").toBe(false);
+    expect(hot({ mine, held: false, auto: "mine" })).toBe(false);
+    expect(hot({ mine, held: false, auto: "off" }), "nothing puts it up by itself").toBe(true);
+    // Hextech ARAM: the spells alone.
+    expect(
+      hot({
+        mode: "hextech",
+        takesRunes: false,
+        mine: { runes: null, spells: [4, 6], items: null, savedAt: 1 },
+        current: { runes: null, page: "", spells: [4, 32] },
+      }),
+    ).toBe(true);
+  });
+
+  it("asks whether to keep a recommended page or spells just put up", () => {
+    const applied = (action: "applyRunes" | "applySpells", mine: boolean, language = "zh-CN") =>
+      answerText(
+        {
+          type: "loadoutResult",
+          requestId: 1,
+          done: {
+            runes: action === "applyRunes" ? "written" : null,
+            spells: action === "applySpells",
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          },
+          error: null,
+        },
+        action,
+        language as "zh-CN" | "en",
+        mine,
+      );
+    expect(applied("applyRunes", true)).toEqual({
+      text: "已换上推荐的这页符文。以后都用它？点「更新我的方案」。",
+      ok: true,
+    });
+    expect(applied("applySpells", true).text).toBe(
+      "已换上推荐的这两个召唤师技能。以后都用它？点「更新我的方案」。",
+    );
+    expect(applied("applyRunes", false).text).toBe(
+      "已换上推荐的这页符文。以后都用它？点「保存为我的方案」。",
+    );
+    expect(applied("applySpells", false).text).toBe(
+      "已换上推荐的这两个召唤师技能。以后都用它？点「保存为我的方案」。",
+    );
+    expect(applied("applyRunes", true, "en").text).toBe(
+      "The recommended rune page is on. Use it from now on? Press Update my setup.",
+    );
+
+    // In the panel, the line under the buttons says it once winer answers.
+    let asked = 0;
+    const panel = new LoadoutPanel(
+      document,
+      "c-1",
+      () => ++asked,
+      () => undefined,
+      memoryStore(),
+    );
+    const mine = { runes: COMET, spells: [4, 6] as [number, number], items: null, savedAt: 1 };
+    panel.show(loadout({ mine }), "zh-CN");
+    (document.querySelector('[data-action="applyRunes"]') as HTMLButtonElement).click();
+    panel.answer({
+      type: "loadoutResult",
+      requestId: asked,
+      done: {
+        runes: "written",
+        spells: false,
+        itemSet: false,
+        itemSetsFull: false,
+        itemsLeft: null,
+      },
+      error: null,
+    });
+    panel.show(loadout({ mine, revision: 5 }), "zh-CN");
+    expect(document.querySelector(".winer-loadout-said")?.textContent).toBe(
+      "已换上推荐的这页符文。以后都用它？点「更新我的方案」。",
+    );
+    panel.hide();
   });
 
   it("shows Hextech ARAM's spells, augment tiers and items, and no runes", () => {
@@ -287,7 +501,7 @@ describe("what the runes panel shows", () => {
         {
           type: "loadoutResult",
           requestId: 1,
-          done: { runes: null, spells: false, itemSet: true },
+          done: { runes: null, spells: false, itemSet: true, itemSetsFull: false, itemsLeft: null },
           error: null,
         },
         "writeItemSet",
@@ -318,7 +532,15 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: null, spells: false, itemSet: false } }),
+        result({
+          done: {
+            runes: null,
+            spells: false,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          },
+        }),
         "saveMine",
         "zh-CN",
       ),
@@ -328,11 +550,135 @@ describe("what the runes panel shows", () => {
     });
     expect(
       answerText(
-        result({ done: { runes: "noPage", spells: true, itemSet: false } }),
+        result({
+          done: {
+            runes: "noPage",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+          },
+        }),
         "applyMine",
         "zh-CN",
       ).ok,
     ).toBe(false);
+    // A full list of item sets keeps back only the setup's items: the rest went up.
+    expect(
+      answerText(
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: true,
+            itemsLeft: null,
+          },
+        }),
+        "applyMine",
+        "zh-CN",
+      ),
+    ).toEqual({
+      text: "已应用，但出装没有写入：装备方案放满了，在客户端里删掉一些后再试",
+      ok: false,
+    });
+    expect(
+      answerText(
+        result({
+          done: { runes: null, spells: false, itemSet: false, itemSetsFull: true, itemsLeft: null },
+        }),
+        "applyMine",
+        "en",
+      ),
+    ).toEqual({
+      text: "The item sets are full: delete some in the client and try again",
+      ok: false,
+    });
+    // Back to recommended: winer's recommended item set went up with it, or why the item sets
+    // stayed as they were.
+    const restored = (change: Partial<LoadoutDone>) =>
+      answerText(
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: null,
+            ...change,
+          },
+        }),
+        "restoreRecommended",
+        "zh-CN",
+      );
+    expect(restored({ itemSet: true })).toEqual({
+      text: "已恢复推荐的符文、召唤师技能和出装",
+      ok: true,
+    });
+    expect(restored({ itemsLeft: "buildsOff" })).toEqual({
+      text: "已恢复推荐的符文和召唤师技能；装备方案没有改动：配装推荐已关闭",
+      ok: true,
+    });
+    expect(restored({ itemsLeft: "noItemSets" }).text).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：这个模式不写入装备方案",
+    );
+    expect(restored({ itemsLeft: "noBuild" }).text).toBe(
+      "已恢复推荐的符文和召唤师技能；装备方案没有改动：没有拿到推荐出装",
+    );
+    expect(
+      answerText(
+        result({
+          done: {
+            runes: "written",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: false,
+            itemsLeft: "buildsOff",
+          },
+        }),
+        "restoreRecommended",
+        "en",
+      ).text,
+    ).toBe(
+      "Back to the recommended runes and spells; the item sets are as they were: the build panel is off",
+    );
+    // Only what went up is named: no runes in Hextech ARAM, nothing of an empty recommendation.
+    expect(restored({ runes: null, itemSet: true }).text).toBe("已恢复推荐的召唤师技能和出装");
+    expect(restored({ runes: null, itemsLeft: "buildsOff" }).text).toBe(
+      "已恢复推荐的召唤师技能；装备方案没有改动：配装推荐已关闭",
+    );
+    expect(restored({ runes: null, spells: false, itemSet: true }).text).toBe("已恢复推荐的出装");
+    expect(restored({ runes: null, spells: false, itemsLeft: "noBuild" }).text).toBe(
+      "已恢复推荐；装备方案没有改动：没有拿到推荐出装",
+    );
+    expect(
+      answerText(
+        result({
+          done: { runes: null, spells: true, itemSet: true, itemSetsFull: false, itemsLeft: null },
+        }),
+        "restoreRecommended",
+        "en",
+      ).text,
+    ).toBe("Back to the recommended spells and items");
+    // No room for the rune page, and the list of item sets full too: both, in one line.
+    expect(
+      answerText(
+        result({
+          done: {
+            runes: "noPage",
+            spells: true,
+            itemSet: false,
+            itemSetsFull: true,
+            itemsLeft: null,
+          },
+        }),
+        "applyMine",
+        "zh-CN",
+      ),
+    ).toEqual({
+      text: "没有空位放 winer 的符文页，出装也没有写入：装备方案放满了，在客户端里删掉一些后再试",
+      ok: false,
+    });
     expect(
       answerText(result({ error: { code: "stale", message: "old" } }), "applyRunes", "zh-CN"),
     ).toEqual({ text: "选人已经变化，请再点一次", ok: false, stale: true });
@@ -375,7 +721,7 @@ describe("the runes panel on the page", () => {
       panel.answer({
         type: "loadoutResult",
         requestId: 1,
-        done: { runes: null, spells: false, itemSet: false },
+        done: { runes: null, spells: false, itemSet: false, itemSetsFull: false, itemsLeft: null },
         error: null,
       }),
     ).toBe(true);
@@ -460,7 +806,7 @@ describe("the runes panel on the page", () => {
     panel.show(loadout(), "zh-CN");
     const head = document.querySelector<HTMLButtonElement>(".winer-head");
     head?.click();
-    expect(store.values.get(COLLAPSED_KEY)).toBe(true);
+    expect(store.values.get(COLLAPSED_KEY), "kept for this champ select, game 9").toBe(9);
     expect(document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed).toBe("true");
     panel.hide();
     const again = new LoadoutPanel(
@@ -478,6 +824,140 @@ describe("the runes panel on the page", () => {
     again.hide();
     panel.show(loadout(), "zh-CN");
     expect(document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed).toBe("false");
+  });
+
+  it("starts unfolded in every champ select, and a fold lasts its own champ select only", () => {
+    const store = memoryStore();
+    const folded = () => document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed;
+    const panel = new LoadoutPanel(
+      document,
+      "c-1",
+      () => null,
+      () => undefined,
+      store,
+    );
+    panel.show(loadout(), "zh-CN");
+    expect(folded()).toBe("false");
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    // Another champion in the same champ select, and the panel drawn again: still folded.
+    panel.show(loadout({ championId: 22, revision: 5 }), "zh-CN");
+    expect(folded()).toBe("true");
+    panel.hide();
+    panel.show(loadout({ championId: 22, revision: 6 }), "zh-CN");
+    expect(folded()).toBe("true");
+    // The next champ select: unfolded, whether the panel was taken away in between or not.
+    panel.show(loadout({ gameId: 10, revision: 7 }), "zh-CN");
+    expect(folded()).toBe("false");
+    expect(
+      document.querySelector(".winer-head")?.getAttribute("aria-expanded"),
+      "said to a screen reader too",
+    ).toBe("true");
+    panel.hide();
+    panel.show(loadout({ gameId: 11 }), "zh-CN");
+    expect(folded()).toBe("false");
+    // Folded, then unfolded: nothing is kept.
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    expect(store.values.get(COLLAPSED_KEY)).toBe(11);
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    expect(store.values.get(COLLAPSED_KEY)).toBe(false);
+    panel.hide();
+
+    // What an older version kept folds nothing.
+    store.values.set(COLLAPSED_KEY, true);
+    panel.show(loadout(), "zh-CN");
+    expect(folded()).toBe("false");
+    // Champ select over: the fold kept for it goes, written once.
+    document.querySelector<HTMLButtonElement>(".winer-head")?.click();
+    panel.hide();
+    const set = vi.spyOn(store, "set");
+    panel.endFold();
+    panel.endFold();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(store.values.get(COLLAPSED_KEY)).toBe(false);
+    panel.show(loadout(), "zh-CN");
+    expect(folded(), "the same game id again, after champ select ended").toBe("false");
+  });
+
+  it("starts folded in every champ select while 每次选人自动展开 is off, an unfold lasting its own", () => {
+    const store = memoryStore();
+    const folded = () => document.querySelector<HTMLElement>(".winer-panel")?.dataset.collapsed;
+    const head = () => document.querySelector<HTMLButtonElement>(".winer-head");
+    const panel = new LoadoutPanel(
+      document,
+      "c-1",
+      () => null,
+      () => undefined,
+      store,
+    );
+    panel.show(loadout(), "zh-CN", false);
+    expect(folded()).toBe("true");
+    expect(head()?.getAttribute("aria-expanded"), "said to a screen reader too").toBe("false");
+    head()?.click();
+    expect(folded()).toBe("false");
+    // Unfolded in game 9: so it stays across a reload of the page, and in the other context.
+    panel.hide();
+    const again = new LoadoutPanel(
+      document,
+      "c-2",
+      () => null,
+      () => undefined,
+      store,
+    );
+    again.show(loadout({ revision: 5 }), "zh-CN", false);
+    expect(folded()).toBe("false");
+    // The next champ select starts folded again.
+    again.show(loadout({ gameId: 10, revision: 6 }), "zh-CN", false);
+    expect(folded()).toBe("true");
+    // Unfolded, then folded: it reads as the start does.
+    head()?.click();
+    head()?.click();
+    again.hide();
+    panel.show(loadout({ gameId: 10, revision: 7 }), "zh-CN", false);
+    expect(folded()).toBe("true");
+    // Champ select over: what was kept for it goes, and the same game id starts folded.
+    head()?.click();
+    panel.hide();
+    panel.endFold();
+    panel.show(loadout({ gameId: 10, revision: 8 }), "zh-CN", false);
+    expect(folded()).toBe("true");
+    panel.hide();
+
+    // A fold or an unfold lasts its champ select whichever the switch says when the page reloads.
+    const both = memoryStore();
+    const first = new LoadoutPanel(
+      document,
+      "c-1",
+      () => null,
+      () => undefined,
+      both,
+    );
+    first.show(loadout(), "zh-CN", true);
+    head()?.click();
+    first.hide();
+    first.show(loadout(), "zh-CN", false);
+    expect(folded(), "folded with the switch on, then switched off").toBe("true");
+    head()?.click();
+    first.hide();
+    first.show(loadout(), "zh-CN", true);
+    expect(folded(), "unfolded since").toBe("false");
+    first.hide();
+
+    // Switched while the panel shows: it follows, unless the player folded or unfolded it here.
+    const third = new LoadoutPanel(
+      document,
+      "c-1",
+      () => null,
+      () => undefined,
+      memoryStore(),
+    );
+    third.show(loadout(), "zh-CN", true);
+    third.show(loadout({ revision: 5 }), "zh-CN", false);
+    expect(folded(), "switched off in winer's window").toBe("true");
+    expect(head()?.getAttribute("aria-expanded")).toBe("false");
+    head()?.click();
+    third.show(loadout({ revision: 6 }), "zh-CN", true);
+    third.show(loadout({ revision: 7 }), "zh-CN", false);
+    expect(folded(), "unfolded by the player: so it stays").toBe("false");
   });
 
   it("hands a click Pengu's root took over one of its buttons to that button", () => {
@@ -540,10 +1020,12 @@ describe("the runes panel in the controller", () => {
       side: null,
       recommendations: [],
       loadout: view,
+      marked: [],
     },
     game: null,
     friends: null,
     lobby: null,
+    wegame: null,
   });
   const panel = () => document.querySelector(`.winer-panel[data-winer-panel="${LOADOUT_PANEL}"]`);
 
@@ -589,6 +1071,32 @@ describe("the runes panel in the controller", () => {
     controller.render();
     expect(root.dataset.winerTeamPanel).toBeUndefined();
     expect(root.style.getPropertyValue("--winer-team-bottom")).toBe("");
+  });
+
+  it("starts the panel folded while 每次选人自动展开 is off, unfolded while it is on", () => {
+    const controller = new Controller(document);
+    const closed = settings(true);
+    closed.plugin.loadoutPanelOpen = false;
+    controller.state.hello(snapshot("ChampSelect", loadout()), closed);
+    controller.render();
+    expect(panel()?.getAttribute("data-collapsed")).toBe("true");
+    controller.loadout.hide();
+    controller.state.hello(snapshot("ChampSelect", loadout()), settings(true));
+    controller.render();
+    expect(panel()?.getAttribute("data-collapsed"), "a file from before the switch").toBe("false");
+  });
+
+  it("ends the panel's fold once champ select is over, and not before", () => {
+    const controller = new Controller(document);
+    const ended = vi.spyOn(controller.loadout, "endFold");
+    controller.state.hello(snapshot("ChampSelect", loadout()), settings(true));
+    controller.render();
+    controller.state.hello(snapshot("ChampSelect", undefined), settings(true));
+    controller.render();
+    expect(ended, "in champ select with no champion in hand yet").not.toHaveBeenCalled();
+    controller.state.hello(snapshot("InProgress", loadout()), settings(true));
+    controller.render();
+    expect(ended).toHaveBeenCalled();
   });
 
   it("asks winer only from the context that draws", () => {

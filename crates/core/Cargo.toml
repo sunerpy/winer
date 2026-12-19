@@ -13,10 +13,14 @@ workspace = true
 [dependencies]
 # A PNG the window exports (a share card) arrives as base64 (`export`).
 base64.workspace = true
+# The games the history cache keeps, deflated (`history_store`).
+flate2.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 lcu.workspace = true
 reqwest.workspace = true
+# The history cache's file (`history_store`).
+rusqlite.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 serde.workspace = true
@@ -31,6 +35,8 @@ tracing.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]
+# `Lcu::plain`: the tests' stand-in for the client answers plain HTTP.
+lcu = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 # `test-util`: tests that wait minutes on the client run on a paused clock.
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

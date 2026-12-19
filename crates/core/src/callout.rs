@@ -752,6 +752,9 @@ fn sample(me: &PlayerSummary, ranking: &Ranking, tier: usize, is_self: bool) -> 
             quip: ranking.quip(tier as u8, &me.puuid, 0),
         }),
         cell_id: None,
+        pick: None,
+        ranked_record: None,
+        career: None,
     }
 }
 
@@ -785,6 +788,7 @@ pub fn preview(
         side: Some(Side::Blue),
         recommendations: Vec::new(),
         loadout: None,
+        marked: Vec::new(),
     };
     lines(
         &view,
@@ -1123,6 +1127,7 @@ pub fn game_preview(
         sides: true,
         callout: Vec::new(),
         ally_callout: Vec::new(),
+        marked: Vec::new(),
     };
     view.callout = game_lines(&view, &rule, general.language, &champion);
     view.ally_callout = ally_lines(&view, &rule, general.language, &champion);
@@ -1174,6 +1179,7 @@ mod tests {
     /// A rated seat in the three-horse set: tier 0 上等马, 1 中等马, 2 下等马.
     fn seat(name: &str, champion_id: i64, is_self: bool, rating: Option<(f64, u8)>) -> Seat {
         let summary = PlayerSummary {
+            as_of: None,
             puuid: name.into(),
             name: RiotId::new(name, "1"),
             level: 30,
@@ -1219,6 +1225,9 @@ mod tests {
                 quip: None,
             }),
             cell_id: None,
+            pick: None,
+            ranked_record: None,
+            career: None,
         }
     }
 
@@ -1238,6 +1247,7 @@ mod tests {
             side: None,
             recommendations: Vec::new(),
             loadout: None,
+            marked: Vec::new(),
         }
     }
 
@@ -1831,6 +1841,7 @@ mod tests {
         let stats = |puuid: &str| {
             let wins = 6 + 2 * puuid[1..].parse::<u32>().unwrap();
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: RiotId::new(&puuid.to_uppercase(), "1"),
                 level: 30,
@@ -1917,6 +1928,7 @@ mod tests {
         };
         let stats = |puuid: &str| {
             PlayerStats::Ready(Box::new(PlayerSummary {
+                as_of: None,
                 puuid: puuid.into(),
                 name: None,
                 level: 30,
@@ -2074,6 +2086,7 @@ mod tests {
             sides: true,
             callout: Vec::new(),
             ally_callout: Vec::new(),
+            marked: Vec::new(),
         }
     }
 

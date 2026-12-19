@@ -18,6 +18,9 @@ export function applyPatch(snapshot: Snapshot, patch: Patch): Snapshot {
       return { ...snapshot, friends: patch.value };
     case "lobby":
       return { ...snapshot, lobby: patch.value };
+    // Not shown in the client, but kept, so the snapshot is whole.
+    case "wegame":
+      return { ...snapshot, wegame: patch.value };
   }
 }
 

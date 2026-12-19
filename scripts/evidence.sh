@@ -42,6 +42,10 @@ run pnpm-format pnpm format:check
 run pnpm-lint pnpm lint
 run pnpm-typecheck pnpm typecheck
 run pnpm-test pnpm test
+# The statistics server, a Cargo workspace of its own (server/README.md).
+run server-fmt cargo fmt --manifest-path server/Cargo.toml --check
+run server-clippy cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
+run server-test cargo test --manifest-path server/Cargo.toml
 # The tree must not have moved while the gates ran.
 if ! sources | diff "$dir/sources.sha256" - > "$dir/tree-drift.diff"; then
   echo "the tree changed during the run: see $dir/tree-drift.diff"

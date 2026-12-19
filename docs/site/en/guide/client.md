@@ -48,12 +48,44 @@ has already asked for those rights to connect to it, so the activation asks noth
 
 ## What you see in the client
 
-- **Teammate panel in champ select**: a line under each teammate's name in champ select: tier and
-  title, rank, recent win rate, KDA and streak; your own line also carries your side of the map.
-  Where the client's team list cannot be found, a compact panel shows the same. A click on the line,
-  or on a teammate in the panel, shows their history: see **Recent games inside the client** below.
-- **Instant bench swaps in the client**: in ARAM, a click on a bench champion in the client swaps it
-  in without the client's cooldown.
+- **Teammate panel in champ select**: a line of coloured pills under each teammate's name in champ
+  select: tier, recent win rate ("Last 48 60%") and KDA. Once a teammate picks or hovers a champion,
+  the last two give way to that champion's: their games and win rate with it in the recent games
+  ("This champ 8 63%") and their mastery level ("Mastery 32"). Under 5 games with the champion the
+  pill gives the count alone ("This champ 1"), not a win rate: one game is 100% or 0%, which says
+  nothing. A high win rate is green, a low one red. The party number, on your own line the side
+  you are on, and a note of text alone come after the first two pills. A teammate you marked
+  ([Player marks](/en/guide/settings#player-marks)) has a stripe in the mark's colour at the start
+  of their row and the mark as the first pill, and winer's panel at champ select's top right lists
+  the teammates you marked; a teammate whose name ranked champ select hides is no different. The
+  client never shows anyone of the other team. With "Highlight and alert in the client" off on the
+  **Player marks** page, the client shows no mark and no note at all. The line has little room:
+  what does not fit is cut with "…", and the tier and the first figure always show. Point at the
+  line and the teammate's card shows beside it at once: name, mark, tier, title, side and party, rank and
+  ranked record, form score, four figures, and the tier's quip; it goes when the pointer leaves,
+  and has everything the line cut. The pointer can move from the line into the card (it waits
+  0.3 s before it goes), and the pin at its top right holds it. Unpinned, the card takes the pointer
+  only on its pin and its foot: a press or the wheel over the rest of it reaches the client under
+  it, and the card goes. A pinned card stays, shows every text whole, and does not go on a click
+  elsewhere, a scroll, or a switch to another window for a screenshot. Press the pin again to let
+  it go, or ✕ to close it; it also closes as champ select ends or the teammate's line goes. One
+  card is pinned at a time: pinning another replaces it, and a history card opens over it. Its
+  foot, Click for their full history, does what a click on the line does. Teammates whose names ranked champ select hides get the line
+  and the card too. Where the client's team list cannot be found, a compact panel shows the same,
+  and pointing at a teammate in it shows the card as well. A click on the line, or on a teammate in
+  the panel, shows their history: see **Recent games inside the client** below. The card's four
+  figures are:
+  - **Last N win rate**: its label says how many games it counts ("Last 44 win rate"), and under
+    it are the mode and the streak ("ARAM · 2W streak").
+  - **KDA**: the average over those games.
+  - **This champion**: only the games with the champion among those, not every game the player has
+    had with it. From 5 games on it shows the win rate, with the scope and the wins and losses under
+    it ("Last 44 ARAM: 8 games · 5W 3L"); under 5 it shows the count ("1 game", over "Last 44
+    ARAM: only 1 · 0W 1L"); with none, "Last 44 ARAM: none".
+  - **Mastery**: level, points and when they last played the champion.
+- **Bench clicks**: in ARAM, a click on a bench champion in the client swaps it in; while it is
+  still on its cooldown, winer keeps trying until it comes free. Its switch, **Bench clicks at any
+  time in the client**, is in [Automation › Bench](/en/guide/automation#bench), beside the wishlist.
 - **Friends' games in the friends list**: in the client's friends list on the right, a friend in a
   game gets a line under their name with the mode and how long the game has run, counted by the
   second; friends in one game or one party carry a stripe of the same colour on the left.
@@ -62,7 +94,8 @@ has already asked for those rights to connect to it, so the activation asks noth
   inside the client** below. A compact **Lobby** panel at the client's top right lists the same for
   each member: on the lobby screen, and on the client's other screens such as the store and the home
   page. Its members open their history too, and a click on its title folds it; it is hidden while
-  the match-found prompt shows.
+  the match-found prompt shows. A member you marked has the mark before that line and after their
+  name in the panel.
 - **Recent games inside the client**: a click on a player in the lobby or in champ select opens a
   card beside them in the client, with no need to switch to winer's window. At the top are their
   rank, recent win rate, KDA, form score and streak (in champ select also their tier and title);
@@ -73,20 +106,44 @@ has already asked for those rights to connect to it, so the activation asks noth
   closes the card; it also closes when the client leaves the lobby or champ select, or shows the
   match-found prompt. With this option off, a click on a player opens their history in winer's
   window instead.
-- **Runes panel in champ select**: in champ select, a panel at the client's bottom right shows the
-  runes and spells you have now (marked as your setup, the recommendation, or other), the
-  recommended runes and spells (each with **Apply**), and **Save as my setup**, **Apply my setup**
-  and **Back to recommended**, explained in [My setup](/en/guide/automation#my-setup). It sits above
-  the client's bottom bar, clear of the lock-in, rune and spell buttons; a click on its title folds
-  it, and it stays folded when the client restarts. Hextech ARAM has no rune page: there the panel
-  shows the spells, the champion's augment tiers (S to C and how often each is taken, its name on
-  hover; Riot's developer policy does not allow showing augment win rates), the core items and boots
-  (pick and win rates), and **Write the item set**. Arena has no rune page and shows no panel.
+- **Runes panel in champ select**: in champ select, a panel at the client's bottom right shows, from
+  the top:
+  - **Now**: the runes and spells you have now, marked as your setup, the recommendation, or other.
+  - **My setup**: its title names the mode and lane the setup is for ("My setup · Ranked · Jungle";
+    the mode alone for the one every lane falls back to), and one row shows its runes, spells and
+    how many items it holds, with **Apply** to put it up at once. Without a setup, the line says
+    what lock-in does.
+  - **Recommended**: the recommended runes and spells, each with **Apply**.
+  - **Save as my setup** (**Update my setup** once there is one) and **Back to recommended**,
+    explained in [My setup](/en/guide/automation#my-setup). Once the champion is yours (locked in,
+    or handed out in ARAM), **Update my setup** lights up while the client holds other runes or
+    spells than the setup; before lock-in the setup has not gone up yet and it stays unlit, unless
+    Apply my setup automatically is off. After **Apply** on a recommended page or
+    pair of spells, the line at the bottom asks whether to use it from now on: **Update my setup**
+    (**Save as my setup** without one) keeps it.
+
+  A save keeps the items too; back to recommended writes the recommended item set too with
+  **Builds** on, and the panel says why where it does not. The panel sits above the client's bottom
+  bar, clear of the lock-in, rune and spell buttons. By default every champ select opens with the
+  panel unfolded; a click on its title folds it for the rest of that champ select (through champion
+  changes and reloads of the client's interface), and the next champ select opens it unfolded
+  again. With **Unfold at each champ select** (below) off, it is the other way round: every champ
+  select opens with the panel folded, and a click on its title unfolds it for that champ select
+  only. Hextech ARAM has no rune page: there the setup's row shows its spells and items, and the
+  recommendation the spells, the champion's augment tiers (S to C and how often each is taken, its
+  name on hover; Riot's developer policy does not allow showing augment win rates), the core items
+  and boots (pick and win rates), and **Write the item set**. Arena has no rune page and shows no
+  panel.
+
+- **Unfold at each champ select** (on by default): under the runes panel's switch, and fixed while
+  that is off. On, the panel starts unfolded at each champ select; off, it starts folded, and a
+  click on its title unfolds it for that champ select only.
 - **Hide home-page promotions**: hides the esports pop-up and puts a short note in place of the
   news and events on the client's home page. **Show for now** on the note brings them back until the
   client restarts; with the option off, the home page shows as usual.
 
-Each has its own switch under **In-client › In-client features** and takes effect at once.
+Each but the bench clicks (switched in **Automation › Bench**) has its own switch under
+**In-client › In-client features** and takes effect at once.
 
 ## The plugin needs winer running
 
@@ -98,4 +155,6 @@ usual.
 
 Choose **Turn off the in-client features** on the **In-client** page: winer removes the plugin and
 the `version.dll` link it created (a Pengu Loader of your own stays as it is), from the client's
-next start. **Turn on the in-client features** brings it back.
+next start. **Turn on the in-client features** brings it back. While it is off, the **In-client
+features** panel says at its top that the ones switched on below do nothing, with **Turn on the
+in-client features** right there; the bench-click row on the Automation page says so too.

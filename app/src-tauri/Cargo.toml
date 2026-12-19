@@ -30,6 +30,8 @@ qa = []
 embed-resource.workspace = true
 serde_json.workspace = true
 tauri-build.workspace = true
+# Whether this build sends usage statistics (`build.rs`): `config` alone, without cryptography.
+winer-telemetry.workspace = true
 # Not used directly. tauri 2.11.5 accepts the 2.12-era runtime and the 2.7-era macros by semver
 # but does not compile against them (changed trait signatures, a missing error variant), so the
 # set it was released with is pinned here where `cargo update` cannot drift it.
@@ -41,6 +43,11 @@ tauri-runtime-wry = "=2.11.4"
 tauri-utils = "=2.9.3"
 
 [dependencies]
+# The usage statistics' install id (`telemetry.rs`).
+getrandom.workspace = true
+# The usage statistics' request (`telemetry.rs`), on winer-core's client; the same version and
+# features, so nothing new is built.
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri.workspace = true
@@ -54,10 +61,17 @@ tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 winer-core.workspace = true
+winer-telemetry = { workspace = true, features = ["protocol"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
+  # The Windows version the usage statistics send (`telemetry.rs`): RtlGetVersion.
+  "Wdk_System_SystemServices",
+  # The Windows display language the usage statistics send (`telemetry.rs`).
+  "Win32_Globalization",
+  # What match details logs over a game in full screen (`details.rs`): the game's screen.
+  "Win32_Graphics_Gdi",
   "Win32_Security",
   # The chat apps a share card is pasted into (`chat_apps.rs`): the running processes' names.
   "Win32_System_Diagnostics_ToolHelp",
@@ -66,12 +80,18 @@ windows-sys = { workspace = true, features = [
   "Win32_System_Registry",
   # The chat apps of winer's own session only (`chat_apps.rs`).
   "Win32_System_RemoteDesktop",
+  # RtlGetVersion's OSVERSIONINFOW (`telemetry.rs`).
+  "Win32_System_SystemInformation",
   "Win32_System_Threading",
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
   # The callout typed into the game's chat (`game_chat.rs`): SendInput and the keys' state.
   "Win32_UI_Input_KeyboardAndMouse",
 ] }
+# The match details panel's owner, as tauri's `owner_raw` takes it (`details.rs`).
+windows = { workspace = true, features = ["Win32_Foundation"] }
+# The WeGame login window's tracking prevention (`wegame.rs`).
+webview2-com.workspace = true
 
 [dev-dependencies]
 sha2.workspace = true

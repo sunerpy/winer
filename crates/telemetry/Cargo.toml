@@ -1,0 +1,24 @@
+[package]
+name = "winer-telemetry"
+description = "winer's usage statistics protocol: the report, its checks, the per-release key and the signature. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["protocol"]
+# The report, the key and the signature. `app/src-tauri/build.rs` takes this crate without it, for
+# `config` alone, so the build script compiles no cryptography.
+protocol = ["dep:base64", "dep:ring", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+base64 = { workspace = true, optional = true }
+# HMAC-SHA256 and SHA-256. 0.17.14 is in Cargo.lock already, through rustls.
+ring = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }

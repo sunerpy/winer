@@ -1,0 +1,10 @@
+# ip2region's IPv4 database, as deploy/fetch-ip2region.sh downloads and checks it: the file at
+# this commit of github.com/lionsoul2014/ip2region, of this size and git blob id.
+#
+# sha256 was filled in by the first download (2026-12-15), once the size and the blob id matched;
+# every later download is checked against it.
+commit=f1781b7f9b7a17c96246433d83804404f0a22120
+path=data/ip2region_v4.xdb
+size=11123858
+blob=c6fabeda4715a7400f36ad9091eea662204b1937
+sha256=a29fb3e8b204dfdf45b9bc082e12845b5eaac18cd467849d2888baa9fde383c8

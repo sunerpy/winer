@@ -191,6 +191,29 @@ pub fn surplus(mut ids: Vec<i64>) -> Vec<i64> {
     ids.into_iter().skip(KEEP).collect()
 }
 
+/// How the game draws itself (`General.WindowMode` in [`GAME_SETTINGS`]): over the whole screen,
+/// or in a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowMode {
+    /// 0: full screen; a window shown above the game may make it leave full screen.
+    FullScreen,
+    /// 1 or 2: a window, framed or borderless (无边框). Which number is which is not settled:
+    /// Riot publishes neither, and the tools that write the setting disagree.
+    Window,
+}
+
+impl WindowMode {
+    /// The mode `settings`, the game's settings as the client gives them, name; `None` when they
+    /// name none, or one the game never writes.
+    pub fn of(settings: &serde_json::Value) -> Option<Self> {
+        match settings.get("General")?.get("WindowMode")?.as_i64()? {
+            0 => Some(Self::FullScreen),
+            1 | 2 => Some(Self::Window),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,5 +331,29 @@ mod tests {
         .unwrap();
         assert_eq!(hotkeys.channels(), vec![BackupChannel::Hotkeys]);
         assert!(parse(&" ".repeat(MAX_BYTES + 1)).is_err());
+    }
+
+    #[test]
+    fn the_window_mode_is_read_from_the_games_general_settings() {
+        assert_eq!(
+            WindowMode::of(&fixture("live/profile/game-settings.json")),
+            Some(WindowMode::FullScreen),
+            "the owner's settings, 2026-10-06"
+        );
+        for (value, mode) in [
+            (serde_json::json!(1), Some(WindowMode::Window)),
+            (serde_json::json!(2), Some(WindowMode::Window)),
+            (serde_json::json!(3), None),
+            (serde_json::json!("2"), None),
+        ] {
+            let settings = serde_json::json!({ "General": { "WindowMode": value } });
+            assert_eq!(WindowMode::of(&settings), mode, "{value}");
+        }
+        assert_eq!(WindowMode::of(&serde_json::json!({ "General": {} })), None);
+        assert_eq!(
+            WindowMode::of(&serde_json::json!({})),
+            None,
+            "not loaded yet"
+        );
     }
 }

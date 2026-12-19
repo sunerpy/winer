@@ -18,6 +18,7 @@ import { Lamp, Skeleton } from "../ui";
 import { FeatChips } from "./Feats";
 import { AssetIcon, AugmentIcon, ChampionIcon } from "./icons";
 import { AwardChip, ResultDot, outcome, resultText, scoreTone } from "./marks";
+import { RoleChip } from "./roles";
 import { KdaValue } from "./stats";
 
 const DAY = 86_400_000;
@@ -236,6 +237,7 @@ export function MatchRow({
             {/* Named, so the row's button says what the dot shows. */}
             {fresh && <Lamp tone="accent" size={6} label={t("history.newGame")} />}
             <Played game={game} now={now} length="full" className="shrink-0" />
+            <RoleChip role={line.role} />
             <FeatChips feats={line.feats} limit={dense ? 2 : 3} />
           </span>
         </span>

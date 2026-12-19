@@ -14,6 +14,7 @@ import {
   CircleAlert,
   Download,
   Info,
+  HardDrive,
   ListChecks,
   Share2,
   TriangleAlert,
@@ -40,6 +41,8 @@ import {
   queueName,
 } from "../../game/MatchRow";
 import { AwardChip, FeatPips, ResultDot, resultText } from "../../game/marks";
+import { RoleChip } from "../../game/roles";
+import { ROLE_NAME } from "../../lib/ability";
 import { KdaValue, WinRate } from "../../game/stats";
 import { cx } from "../../lib/cx";
 import { FEATS } from "../../lib/feats";
@@ -62,7 +65,7 @@ import { outcome, scoreTone } from "./look";
 import { PAGE_SIZES, type PageSize, fitRows } from "./paging";
 import { PICK_LIMIT, canPickPage } from "./picking";
 
-/** What a row says, in words: `新对局，胜利，单双排，阿狸，5/2/7，评分 8.1，MVP，三杀，3 小时前`. */
+/** What a row says, in words: `新对局，胜利，单双排，阿狸，法师，5/2/7，评分 8.1，MVP，三杀，3 小时前`. */
 function rowLabel(
   game: MatchSummary,
   fresh: boolean,
@@ -76,6 +79,7 @@ function rowLabel(
     outcome(game, t).word,
     queueShort(game, catalog, t),
     catalog?.champions.get(line.championId)?.shortName,
+    line.role ? t(ROLE_NAME[line.role]) : null,
     `${line.kills}/${line.deaths}/${line.assists}`,
     line.score !== null ? t("history.rowScore", { score: line.score.toFixed(1) }) : null,
     line.award?.toUpperCase(),
@@ -217,6 +221,7 @@ function MatchListItem({
             length={pick ? null : wide ? "full" : "short"}
             className="min-w-0 truncate"
           />
+          <RoleChip role={line.role} />
           <FeatPips feats={line.feats} limit={2} />
           <span className="ml-auto flex shrink-0 items-baseline gap-1">
             {pick && award}
@@ -660,6 +665,7 @@ export function GameList({
   filling,
   waiting,
   range,
+  local = null,
   rangeTitle,
   notice,
   totals,
@@ -699,6 +705,9 @@ export function GameList({
   /** Nothing to show yet, the first games on their way: skeleton rows. */
   waiting: boolean;
   range: string;
+  /** The games shown came from the history cache and are being confirmed with the server: the
+   *  本机 mark's tooltip, how many and how fast; `null` otherwise. */
+  local?: string | null;
   rangeTitle: string;
   notice: ListNotice | null;
   totals: Sums;
@@ -911,6 +920,16 @@ export function GameList({
             >
               {filling && <Lamp tone="accent" size={6} pulse />}
               {range}
+              {local && (
+                <span
+                  title={local}
+                  aria-label={t("history.local")}
+                  role="img"
+                  className="inline-flex h-[18px] shrink-0 items-center rounded-4 bg-fg/8 px-1 text-fg-subtle"
+                >
+                  <HardDrive size={11} strokeWidth={2} aria-hidden />
+                </span>
+              )}
             </span>
           )}
           <span className="flex shrink-0 items-center">

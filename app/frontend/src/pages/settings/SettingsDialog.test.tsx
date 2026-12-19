@@ -1,15 +1,17 @@
-// 设置 › 通用 › 分享图: where the share dialog starts each time it opens, kept in the history's
-// settings (`HistorySettings::share`).
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+// The settings dialog: winer's own settings (外观, 通用, 关于) and 评级, the one feature setting it
+// keeps; 通用's shortcut, which takes no other shortcut's combination; and the line for whoever
+// looks there for what moved to the pages in 0.0.28.
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { demoBackend } from "../../lib/demo";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
+import { Toaster } from "../../ui";
+import { ComebackHotkeyRow } from "./HotkeyRow";
 import { SettingsDialog } from "./SettingsDialog";
 
-async function openGeneral() {
+async function openGeneral(section: "general" | "about" = "general") {
   const backend = demoBackend();
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
@@ -17,49 +19,81 @@ async function openGeneral() {
   render(
     <StoreContext value={store}>
       <SettingsDialog
-        section="general"
+        section={section}
         onSection={() => undefined}
         onClose={() => undefined}
         onOpenUpdate={() => undefined}
       />
+      <Toaster closeLabel="关闭" />
     </StoreContext>,
   );
   return { call, store, dialog: screen.getByRole("dialog", { name: zhCN["settings.title"] }) };
 }
 
-describe("settings › 通用 › 分享图", () => {
-  it("starts with my name, no other names and the personal card, and saves each switch", async () => {
-    const user = userEvent.setup();
-    const { call, store, dialog } = await openGeneral();
-    expect(within(dialog).getByRole("heading", { name: zhCN["settings.share"] })).toBeVisible();
-    const own = within(dialog).getByRole("switch", { name: zhCN["settings.share.ownName"] });
-    const others = within(dialog).getByRole("switch", { name: zhCN["settings.share.otherNames"] });
-    const card = within(dialog).getByRole("radiogroup", { name: zhCN["settings.share.card"] });
-    const choice = (label: "share.card.personal" | "share.card.full") =>
-      within(card).getByRole("radio", { name: zhCN[label] });
-    expect(own).toHaveAttribute("aria-checked", "true");
-    expect(others).toHaveAttribute("aria-checked", "false");
-    expect(choice("share.card.personal")).toHaveAttribute("aria-checked", "true");
+describe("settings › 通用", () => {
+  it("has four sections, and 通用 holds winer's own four settings and where the rest went", async () => {
+    const { dialog } = await openGeneral();
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      zhCN["settings.appearance"],
+      zhCN["settings.general"],
+      zhCN["settings.rating"],
+      zhCN["settings.about"],
+    ]);
+    const marks = [...dialog.querySelectorAll<HTMLElement>("[data-setting]")].map(
+      (element) => element.dataset.setting,
+    );
+    expect(marks).toEqual([
+      "general.language",
+      "general.closeToTray",
+      "general.hotkey",
+      "general.autostart",
+    ]);
+    // Drawn alone, out of the shell, the places are named rather than linked.
+    expect(dialog).toHaveTextContent(
+      "0.0.28 起，配装推荐和数据源在自动化 › 配装推荐，分享图在战绩 › 更多 › 分享图，对局详情在对局 › 对局详情",
+    );
+  });
+});
 
-    // Each change keeps the others and the history's own switch as they were.
-    const saved = (share: object) =>
-      waitFor(() =>
-        expect(call).toHaveBeenCalledWith("set_settings", {
-          settings: expect.objectContaining({ history: { hideCustomGames: true, share } }),
+describe("the other shortcuts never take match details' combination", () => {
+  it("refuses it in the window's row and in a quick chat row, and changes neither", async () => {
+    const { call, store, dialog } = await openGeneral();
+    await store.updateSettings((value) => ({
+      ...value,
+      general: { ...value.general, detailsHotkey: "Ctrl+Backquote" },
+    }));
+    const windowRow = within(dialog).getByRole("group", { name: zhCN["social.hotkey"] });
+    fireEvent.click(within(windowRow).getByRole("button", { name: zhCN["social.hotkeyChange"] }));
+    fireEvent.keyDown(window, { code: "Backquote", key: "`", ctrlKey: true });
+    expect(await within(windowRow).findByText(zhCN["details.hotkeyTaken"])).toBeVisible();
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    cleanup();
+
+    // The Quick chat page's rows refuse it as well.
+    render(
+      <StoreContext value={store}>
+        <ComebackHotkeyRow all={false} />
+      </StoreContext>,
+    );
+    const team = screen.getByRole("group", { name: zhCN["comeback.hotkey"] });
+    fireEvent.click(within(team).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    fireEvent.keyDown(window, { code: "Backquote", key: "`", ctrlKey: true });
+    expect(await within(team).findByText(zhCN["details.hotkeyTaken"])).toBeVisible();
+    const general = store.settings.get()?.general;
+    expect(general?.hotkey, "the window's own is kept").toBe("Alt+Backquote");
+    expect(general?.detailsHotkey).toBe("Ctrl+Backquote");
+    expect(store.settings.get()?.comeback.hotkey).toBeNull();
+    expect(call).not.toHaveBeenCalledWith(
+      "set_settings",
+      expect.objectContaining({
+        settings: expect.objectContaining({
+          general: expect.objectContaining({ hotkey: "Ctrl+Backquote" }),
         }),
-      );
-    await user.click(others);
-    await saved({ ownName: true, otherNames: true, card: "personal" });
-    await user.click(choice("share.card.full"));
-    await saved({ ownName: true, otherNames: true, card: "full" });
-    await user.click(own);
-    await saved({ ownName: false, otherNames: true, card: "full" });
-    expect(store.settings.get()?.history.share).toEqual({
-      ownName: false,
-      otherNames: true,
-      card: "full",
-    });
-    expect(own).toHaveAttribute("aria-checked", "false");
-    expect(choice("share.card.full")).toHaveAttribute("aria-checked", "true");
+      }),
+    );
   });
 });

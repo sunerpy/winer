@@ -7,9 +7,8 @@ in the search box at the right end of the profile strip to look up anyone; in a 
 box is behind a **Search** button. Choosing a name in the game analysis or on a scoreboard opens
 that player's history too; opened from a scoreboard, the strip gains a back arrow at its left end,
 which returns to that game in the history you came from. A new lookup needs the active client's
-sign-in credentials. After the client closes, players and games already read during this app run
-remain searchable and pageable in memory; winer does not persist the login token or that history
-cache to disk.
+sign-in credentials, and the login token is never written to disk. Without the client, the history
+saved on this PC can still be searched, paged and opened (see [Offline](#offline) below).
 
 A `name#tag` is unique across every region, so there is no region to choose: winer looks on the
 region you are signed in to first and, when the player is not there, on every other Tencent region
@@ -41,14 +40,16 @@ and flex ranks, their recent form, and the tier that form earns.
 The overview's Recent form reads the same numbers and says "Last N · all modes" as well; the wins
 and losses on its rank cards are ranked games, not recent form.
 
-### My note
+### Player marks
 
-On someone else's history, a note button sits at the right end of the profile strip: a pen until
-you write a note, then the note's own chip. Open it, choose a tag (Reliable, Weak, Toxic, Troll, or
-**None**) and write a line of up to 200 characters, then **Save**. From then on their name carries
-the tag in champ select, in the game and in the lobby, with the note on hover, and the in-client
-teammate stats show it too. Notes stay on this PC, follow the other player across your accounts and
-never go into a callout or a share card. **Tools › My notes** lists, searches and deletes them all.
+On someone else's history, a **Mark** button sits at the right end of the profile strip: a bookmark
+until you mark them, then the mark's own badge. Open it, choose a mark (Ace, Reliable, Can't carry,
+Toxic, Troll, or **None**) and write a line of up to 200 characters, then **Save**. Each line of the
+scoreboard marks the same way. From then on their name carries the mark in champ select, in the game
+and in the lobby, with the note on hover, and the in-client teammate stats show it too. Marks stay
+on this PC, follow the other player across your accounts and never go into a callout or a share
+card. The sidebar's [Player marks](/en/guide/settings#player-marks) page lists, searches, exports,
+imports and deletes them all, and sets the alert when they join your match.
 
 ## The list and the selected game
 
@@ -77,16 +78,28 @@ no number is ever cut. Hovering over the line says what it counts.
 
 Each game in the list takes two lines. The first holds the result (in Arena, the placing), then MVP
 or SVP when the player earned one, then the mode, with the kills/deaths/assists on the right. The
-second holds how long ago the game was (its date after a week), its length and its feats, with the
-game score and the grade's letter on the right, or the KDA for a game without a score. The
+second holds how long ago the game was (its date after a week), its length, the role played in it
+(tank, mage and so on, read from the game's items; see [How rating works](/en/rating#the-role-of-a-line))
+and its feats, with the game score and the grade's letter on the right, or the KDA for a game without
+a score. The
 champion's level sits in the bottom right corner of its picture. Hover over the time for when the
 game started and its full length. With one column, each row also shows the summoner spells and
 runes (augments in Hextech ARAM and Arena), and the items, CS and damage where there is room.
 
 - **MVP / SVP**: the MVP is the best score on the winning side, marked in the gold of winer's logo
-  whatever the theme and accent; the SVP is the best on the losing side, in grey. In the list it
+  whatever the theme and accent; the SVP is the best on the losing side, in grey. Scores show one
+  decimal: of two players shown at the same score, the award goes to the one who scored higher. In the list it
   follows the result; for the selected game it sits on top of the grade crest in **This game**, and
-  after the name on the scoreboard.
+  after the name on the scoreboard. The list, **This game**, the scoreboard and the share cards
+  score a game from the same copy of it, so its scores, grades, MVP and SVP agree everywhere: a
+  game the list read from the match-history server keeps that server's copy on its scoreboard,
+  asked of the server again once the copy kept in memory has expired. Only when the server cannot
+  send it then does the scoreboard fall back to the client's own record, which has neither the
+  healing and shields on teammates, nor the kills set up by immobilizing a champion, nor the lanes:
+  the first two are left out there (a tank's, a support's and a fighter's crowd control, a support's
+  healing; see [How rating works](/en/rating)), and the lane is read from the lane quest items,
+  which Swiftplay does not have, so there only a player with the support item plays support. Any
+  role's score, and the MVP and SVP, may then differ from the list's.
 - **Feats**: in the list, a game's feats take two places at most, as small marks (a multikill shows
   its number) that name the feat and its condition on hover; more go into "+N", which names them on
   hover. With one column the feats are written out, three at most.
@@ -120,10 +133,11 @@ The filter bar, from left to right:
   ✕ beside it clears the choice.
 - **More**: **Time** (**All**, **Today**, **Last 7 days**), **Highlights · any of them** (penta,
   quadra and triple kills, Legendary and first blood; a triple kill means the game's best was a
-  triple), and **Hide custom games**. The number on the button counts the time and highlights
-  chosen; in a wide enough window they also show in the bar, each with a ✕ to remove it.
+  triple), **Hide custom games** under **Display**, and the three [share image](#names) defaults.
+  The number on the button counts the time and highlights chosen; in a wide enough window they also
+  show in the bar, each with a ✕ to remove it.
 - **Clear filters**: shows while anything is filtered and removes it all at once, leaving
-  **Hide custom games** as it is.
+  **Hide custom games** and the share image defaults as they are.
 
 Hover over a choice for how many games it would leave; highlights show that count beside them. A
 mode, result, MVP, SVP or highlight that would leave no game cannot be chosen. The filters apply to
@@ -138,11 +152,23 @@ When the history falls back to the client's own 20 games (see
 [Pages and reading](#pages-and-reading)), those games have no score and no MVP or SVP record, so
 **MVP** and **SVP** cannot be chosen; a selected game's scoreboard is still complete.
 
-**Games / Champions** at the right end of the filter bar switches the view. **Champions** waits for
+**Games / Champions / Abilities** at the right end of the filter bar switches the view. **Champions** waits for
 the complete available history, then sums it by champion: games, win rate, KDA, average score, MVP
 and SVP awards and the last game, the most played first, remakes left out. It counts by the mode
 and time above only, and follows **Hide custom games**; the other filters are off meanwhile. Choose
 a champion to go back to the list with that champion's games only.
+
+**Abilities** shows the player's ability card, the same as the Overview's: each of the tabs
+**Normal**, **Swiftplay**, **Solo/Duo**, **Flex**, **ARAM** and **Hextech ARAM** reads that mode's
+newest 50 games from the match-history server, and the card opens on the tab of the newest game and
+the role played most there. Each role chip shows that role's games, and a role is drawn from five.
+The seven axes are kills, survival, assists, damage, defence, CC (seconds of crowd control on enemies) and gold: the solid line is
+the player, the dashed one the sample average of winer's own sample of the same mode and role, and
+hovering an axis' name shows the figures ("Damage 812/min · sample average 784"); beside the chart
+are the figures and the damage mix, and under it which shard, day and games the sample is. The
+filters above do not narrow it; **Refresh** reads it again. Only Tencent shards whose
+match-history server can be read have it; elsewhere the card says the region has no such server. The rules are in
+[How rating works](/en/rating#the-ability-card).
 
 **Export the filtered games** offers **Export CSV** and **Export JSON**, which save every game the
 filters leave into your Downloads folder and show the file in Explorer: one game a row, the
@@ -189,9 +215,34 @@ page reads the newest games by itself too.
 Histories seen a moment ago stay in memory for this app run: going back to a player shows their
 profile and games at once, with the filters and the selected game as you left them, while winer
 checks for new games in the background, and a game opened before opens without being read again.
-They remain readable after the client closes, and are cleared when winer exits or another account
-signs in. The newest page is kept for a minute and a half at most, and after one of your games ends
-it is read again when next shown.
+The newest page is kept for a minute and a half at most, and after one of your games ends it is
+read again when next shown.
+
+### History cache
+
+By default winer saves the history it reads on this PC (the **history cache**): your own, the
+players you viewed, and the players whose history champ select, the game or the lobby read. A
+finished game never changes, so a game saved is never read from the match-history server again;
+opening a player again draws the list from this PC at once and checks only the newest 10 games with
+the server, putting any new ones on top. When the server is too busy for the newest games (the
+evening peak), the list's head says **Newest games not read · Retry** over the games saved here,
+and **As of** at the right end of the profile strip gives the time of the last check that worked.
+Scores, MVP, recent form and recent strength are not saved: they are worked out from the games each
+time.
+
+### Offline
+
+Without the client (winer started with Windows before the client, say), the **History** page shows
+the account last connected: your own history, the players viewed and those met in games can be
+paged, filtered and opened to their full scoreboard, with **Offline · as of** and the time at the
+right end of the profile strip. For a player saved only in part, the list's head says "Only the
+newest N games are saved on this PC". The search finds only players saved here (by exact
+`name#tag`), and its popover lists the most recently viewed with where they came from and how many
+games are saved. Refreshing and the **Ability** view need the client; offline, champion and item
+icons are not shown. Another account's history is never shown.
+
+The history cache's limit, switch and clearing are in **Settings › About › Storage**; see
+[Settings](/en/guide/settings).
 
 ## The selected game
 
@@ -240,9 +291,9 @@ name no side; each squad's head adds its towers, and dragons and barons when the
 
 - **Player**: the champion and both summoner spells, then the name, with its `#tag` after it where
   there is room (hover for the full name and tag), and MVP or SVP after the name. The second line
-  holds the game's roast title (with a flame; hover for what earned it) and the feat marks; in modes
-  with augments, it holds the augments and the title instead, and the feat marks move up after the
-  name. Choose another player's name to open their history.
+  holds the role played in the game, the game's roast title (with a flame; hover for what earned it)
+  and the feat marks; in modes with augments, it holds the role, the augments and the title instead,
+  and the feat marks move up after the name. Choose another player's name to open their history.
 - **KDA**: kills/deaths/assists, with the KDA under them.
 - **Score** (0–10): the hexagon on its left is the game grade (S+ to F), with the grade's name on
   hover. The MVP's score is in winer's gold, or on the amber ground when it is also the game's best,
@@ -252,10 +303,11 @@ name no side; each squad's head adds its towers, and dragons and barons when the
   trinket in one row. In a narrow window, taken, healing and gold are the first columns to fold
   away.
 - **Healing** is the player's healing done, the same figure the client shows, their own healing
-  (life steal, healing abilities and the like) included. The small figure with a hand icon under it
-  is the healing and shields they gave teammates; only the match-history server's data has it, so
-  from the client's own records it does not show. The score's healing bonus reads only that part:
-  what goes beyond the game's average adds to the score, more for support champions.
+  (life steal, healing abilities and the like) included, shields not. The small figure with a shield
+  icon under it is the healing and shields they gave teammates together, so it can be larger than
+  the healing above it; the pointer over it shows each part. Only the match-history server's data
+  has it, so from the client's own records it does not show. The score counts it for supports only, against
+  what the champion usually gives as a support: more raises the score, less lowers it.
 - The game's most damage, most damage taken, most healing, most gold, fewest deaths and best score
   sit on an amber ground that says on hover what it is; when everyone has the same, nothing is
   picked out.
@@ -285,6 +337,10 @@ options and the card's text on the right.
   **Recent games** card. Like export, it waits until the whole history is read.
 - **Share** in the bar of **Select games** (Share picked games): **List** gives each selected game a
   row, **Summary** puts them on one **Recent games** card.
+
+The [post-game report](/en/guide/live#post-game-report) shown after each game shares the same card
+of the game, its card and names from the defaults under [Names](#names); its **More** opens this
+dialog here, the game selected, even before the list has read the game.
 
 ### What each card shows
 
@@ -347,5 +403,14 @@ Sharing a game, **Names** on the right has two switches; sharing recent form or 
 
 A card and its copied text never carry a `#tag`, a game ID, the account's internal ID or a note of
 yours. Each time the share dialog opens, these two switches and the card start from
-**Settings › General › Share images**, and changes in the dialog apply to that share only; see
-[Tools and settings](/en/guide/settings#general).
+**History › More › Share images**, and changes in the dialog apply to that share only:
+
+- **Show my name by default**: on by default. Cards of your own history carry your game name,
+  never the `#tag`.
+- **Show other players' names by default**: off by default. It covers the other players on the
+  full-game card and, when you share someone else's history, that player's name too.
+- **Default card for Share this game**: **Personal** or **Full game**, **Personal** by default.
+  Arena has the personal card only.
+
+Up to 0.0.27 they were in the settings dialog's **General**. With no history yet the page has no
+toolbar, so they can be changed once there are games to see.

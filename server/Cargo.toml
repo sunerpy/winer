@@ -1,0 +1,61 @@
+[package]
+name = "winer-stats"
+description = "winer's statistics server: takes the signed usage reports, keeps no IP, and serves the owner's read-only dashboard."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+repository = "https://github.com/sunerpy/winer"
+publish = false
+
+# A Cargo workspace of its own, outside winer's (whose root `Cargo.toml` excludes it): winer's
+# builds never compile the server. CI checks it in the `server` job of .github/workflows/ci.yml.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Every version is exact, as in winer's own Cargo.toml; where winer's Cargo.lock has a crate, the
+# same version.
+[dependencies]
+# The admin password's hash (argon2id). Without `rand`: the salt comes from ring's SystemRandom.
+argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+axum = { version = "=0.8.9", default-features = false, features = [
+  "form",
+  "http1",
+  "json",
+  "query",
+  "tokio",
+] }
+# HMAC-SHA1 for TOTP, SHA-256 for the session tokens, and the system's randomness.
+ring = { version = "=0.17.14", default-features = false }
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.151"
+tokio = { version = "=1.53.1", default-features = false, features = [
+  "macros",
+  "net",
+  "rt-multi-thread",
+  "signal",
+  "sync",
+  "time",
+] }
+toml = { version = "=1.1.6", default-features = false, features = ["parse", "serde", "std"] }
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
+# The report, the key and the signature, shared with winer itself.
+winer-telemetry = { path = "../crates/telemetry" }
+
+[dev-dependencies]
+http-body-util = "=0.1.5"
+tempfile = "=3.27.0"
+tower = { version = "=0.5.3", default-features = false, features = ["util"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "debuginfo"

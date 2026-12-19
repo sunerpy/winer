@@ -32,6 +32,7 @@ const HOUR = 3_600_000;
 
 function summary(puuid: string, wins: number, games: number): PlayerSummary {
   return {
+    asOf: null,
     puuid,
     name: { gameName: puuid, tagLine: "1" },
     level: 30,
@@ -432,6 +433,7 @@ function champSelect(seats: Seat[]): ChampSelectView {
     callout: [],
     side: null,
     recommendations: [],
+    marked: [],
   };
 }
 
@@ -456,7 +458,10 @@ describe("clicks on winer's lines", () => {
     );
     const lines = [...document.querySelectorAll<HTMLElement>(".winer-inline")];
     expect(lines.map((line) => line.getAttribute("data-winer-puuid"))).toEqual(["p", null]);
-    expect(lines[0]?.title).toBe("查看战绩");
+    // What a click does is in the player's card, shown at once; no system tooltip waits under it.
+    expect(lines[0]?.getAttribute("title")).toBeNull();
+    expect(lines[0]?.hasAttribute("data-winer-card")).toBe(true);
+    expect(lines[1]?.hasAttribute("data-winer-card"), "a hidden player has no card").toBe(false);
 
     const picked: [string, Element][] = [];
     let take = true;
@@ -559,6 +564,7 @@ describe("the controller", () => {
     game: null,
     friends: null,
     lobby: lobbyView(),
+    wegame: null,
     ...extra,
   });
   /** Moves the view on by one patch and draws it. */

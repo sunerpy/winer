@@ -58,7 +58,30 @@ for one client build or one privilege level, it says so.
   `aram-mayhem-augments.{zh_cn,en_us}.json` (247 entries, tooltip markup with `%i:...%` icon
   tokens and `?` where a value was not resolved).
 - Champion mastery lives at `/lol-champion-mastery/v1/{puuid}/champion-mastery`; the
-  `lol-collections` path 404s.
+  `lol-collections` path 404s. It answers for **other players** too (the owner's PC, idle client,
+  2026-12-01): two players of the owner's newest game (Hextech ARAM) and two challengers, 200 in
+  9–79 ms, 102–173 rows of 46–79 KB, one row per champion the player has points with (none with
+  zero points); the local player's own (`local-player/champion-mastery`) had 156 rows, 71 KB. A row
+  has `championId`, `championLevel`, `championPoints`, `lastPlayTime` (epoch ms), the points to and
+  since the level, `championSeasonMilestone`, `milestoneGrades`, `nextSeasonMilestone`,
+  `highestGrade`, `tokensEarned` and `puuid`: no games and no wins
+  (`fixtures/live/mastery/champion-mastery.json`, the puuid zeroed).
+- Others' ranked records (same day): `/lol-ranked/v1/ranked-stats/{puuid}` carries each queue's
+  `wins` and `losses` for any player: two challengers read Solo/Duo 263–105 and 317–127, one of them
+  Flex Diamond II 71–0. Their `currentSeasonWinsForRewards` (87, 97) is smaller than their wins, so
+  the wins are not the split's reward count; which period they span is not measured, so winer does
+  not call them this season's. Players without ranked games read `tier: ""`, 0–0 and
+  `isProvisional` in every queue. The map also lists `JADE_RANKED_SOLO_5x5` and
+  `RANKED_PREMADE_5x5`, and no `CHERRY`; `seasons` gives each queue's `currentSeasonId` (23) and end.
+- **Scouting answers outside Clash, with small numbers** (same day, phase `None`):
+  `GET /lol-clash/v1/scouting/champions?puuids=["…"]` and `POST /lol-champion-mastery/v1/scouting`
+  with the puuids as a JSON array both answered 200 in 82–176 ms, five `topSeasonChampions`
+  (`championId`, `gameCount`, `winCount`; the Clash route also `winRate`, `kda`,
+  `kdaClassification`), five `topMasteries` and `totalMasteryScore` a player
+  (`/lol-platform-config/v1/namespaces/ClashConfig` has `ScoutingEnabled: true`). The two challengers'
+  five read 8, 4, 3, 2, 2 and 8, 4, 4, 3, 3 games against 368 and 444 Solo/Duo games, so they are no
+  season's champion totals; players without ranked games got five rows of 0 or 1 game. winer does
+  not use them.
 - Endpoints that 404 on an idle client: `gameflow/v1/session`, `lobby/v2/lobby`,
   `replays/v1/metadata/{id}`. Treat 404 as "absent", not as an error.
 - Custom lobby for testing: `POST /lol-lobby/v2/lobby` with `queueId` set to the shard's own Custom
@@ -157,6 +180,40 @@ for one client build or one privilege level, it says so.
   matchmade champ selects run on, not measured), logs what the session shows (debug,
   `the session shows the action open`), and reports a failure while the action stays open. A hovered ban was completed when the ban turn's timer ran out. Locking a pick with
   the one `PATCH` is not measured: a lone custom player's lock starts the game.
+- **The current rune page in champ select** (one capture, `fixtures/loadout/perks-currentpage.json`
+  and `perks-pages.json`): with no page of the player's in use, the current page was the client's
+  temporary page `皮城女警 - 强攻` (`isTemporary: true`, `recommendationChampionId: 51`, a
+  `runeRecommendationId`), holding the client's recommended runes for Caitlyn. Not measured: when
+  the client makes that page over as the champion in hand changes (a hover, the lock, an ARAM swap),
+  whether a temporary page the player edits stays temporary and keeps its
+  `recommendationChampionId`, and whether the client changes the current page or the spells by
+  itself in any other case (Quickplay's `quickPlayChampionIds` pages, say). winer takes a change
+  that lands on the temporary page for the client's when another champion is in hand than at the
+  read before, or when the temporary page before named another champion
+  (`service::loadout::page_change`), and every other change it did not write for the player's,
+  which the loadout rule then leaves. To measure next: whether the client ever makes its temporary
+  page current in place of one of the player's own pages as the champion in hand changes. If it
+  does, and a read of the page falls between the champion changing and the page changing (the 2 s
+  poll, another `currentpage` event, a set-up's own read), the two reads around the page change hold
+  the same champion and the page before is not temporary, so winer takes the client's page for the
+  player's and leaves it in place of their setup or the recommendation. Telling it apart would take
+  a temporary page with another id whose `recommendationChampionId` names the champion in hand.
+  Not measured either whether the temporary page keeps its id when the client makes it over: capture
+  `/lol-perks/v1/pages` and the `currentpage` events across an ARAM bench swap and a draft hover or
+  lock, for whether the id changes and whether that comes before or after the session's update. It
+  matters because a set-up writes the runes only while the current page still has the id it decided
+  on (`service::loadout::page_moved`): a page made over under another id in between makes winer
+  leave the runes, reported as the player's own.
+- **Item sets edited in the client's editor**: not measured whether the editor keeps a set's `uid`,
+  by which winer finds its own sets again (`ItemSets::ours_for`), nor its title or its associated
+  champion and maps.
+- **Connecting while champ select is under way**: not measured whether a client that restarts, or a
+  websocket that comes back, while champ select is under way ever answers the first
+  `/lol-gameflow/v1/gameflow-phase` read with another phase than `ChampSelect`. winer takes a
+  champ select first seen through a connection that has not seen another phase for one under way
+  before it, and leaves the champion already locked in as the client holds it
+  (`Watch::joined`); any other phase first, and the champ select counts as seen from its start, so
+  that champion is set up, over whatever the player had made before winer connected.
 
 ## Profile and chat presence
 
@@ -282,7 +339,9 @@ Measured on NJ100, 16.19, 2026-10-05.
   beyond none). Fifty games are about 6.5 MB and took 0.4–0.75 s; each game carries all ten
   players.
 - `tag=q_<queue>` keeps one queue; two tags, repeated or comma-joined, return nothing. Entries are
-  also tagged `normal`, `custom` or `tutorial`.
+  also tagged `normal`, `custom` or `tutorial`. Read for the role-rating sample on 2026-12-05, 254
+  pages asked with a queue's tag held that queue's games only; the ability card reads each queue of
+  a tab so (`crates/core/src/ability.rs`, `MODE_QUEUES`).
 - The newest entry can be a game left before it was recorded: `gameId` 0, no players. Custom and
   tutorial games are marked `private: true` but complete.
 - Twenty games (`count=20`) are about 2.2 MB and took 0.07–3.0 s, 0.7 s on average (41 players on
@@ -296,19 +355,47 @@ Measured on NJ100, 16.19, 2026-10-05.
 - Each participant carries `teamPosition`: `TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM` or `UTILITY` on the
   Rift, empty in ARAM. `lane` and `role` are the older guess and often wrong (ARAM games read `TOP`
   and `SUPPORT`); the client's own documents have only those.
+- Each participant also carries `roleBoundItem`, the role-bound slot: the role quest, its reward
+  (1200–1222 and 1201, 1206 …; boots there are the bottom lane's reward) or the support's control
+  ward (2055). The client's own documents carry it too, under `stats`, so the role classifier reads
+  a Rift position from it where `teamPosition` is missing (`crates/core/src/role.rs`).
+- Each participant carries `challenges`, 119 figures in a Hextech ARAM game of 16.23, all but one
+  (`legendaryItemUsed`, a list) written as decimals: `"immobilizeAndKillWithAlly": 15.0`. The game
+  score reads that one, the kills teammates joined after the player immobilized the champion;
+  `sgp.rs` reads it leniently, so an odd value costs that figure and not the game. The client's own
+  documents have no `challenges`.
 - Turned into the LCU's shape (`crates/core/src/sgp.rs`), a game reads as
   `/lol-match-history/v1/games/{id}` does for the analysis (the test
   `a_page_from_the_server_describes_its_game_as_the_client_does`, on both captures of one game),
   but for healing on teammates. So a scoreboard opened from a server page is drawn from that page's
-  game, with no request.
+  game while winer keeps the page, with no request (`HistoryCache::game`, which finds it in a kept
+  page though more than 600 whole games have been kept since). A game no kept page holds any more
+  (half an hour after its page was read, or its page trimmed past the cap) is read again from the
+  single-game endpoint below; the client's copy stands in only where the shard has no server or
+  the server cannot answer, and is not kept then, because it scores supports and tanks otherwise
+  (below).
+- One game alone: `GET https://gz100-sgp.lol.qq.com:21019/match-history-query/v1/products/lol/GZ100_{gameId}/SUMMARY`,
+  the platform id before the game id, with the same bearer token and user agent, answered `200`
+  with the game as a single entry, `{metadata, json}` where a page holds `{games: [...]}`: all ten
+  players, `totalHealsOnTeammates` and `totalDamageShieldedOnTeammates` included, 113 KB for a
+  Hextech ARAM game (GZ100, 16.23, 2026-12-05 about 11:20 Beijing, a quiet hour; not measured at
+  the evening's peak). Another region's scoreboard reads it (`match_detail_in`), and since
+  2026-12-05 so does the connected shard's for a game no kept page holds (`shard_game`): on a slot
+  of its own beside the ten that pages share, so the records champ select reads at the peak do not
+  queue ahead of it, and asked again while refused as too busy (502–504, `Failure::Busy` as for
+  pages), three tries as a place of a history gets. In the same hour
+  `player/{puuid}/SUMMARY?startIndex=600&count=1` answered one game from 2026-08-28 and
+  `startIndex=1500&count=1` none (`200`, `games: []`): the owner's history held between 600 and
+  1,500 games, more than winer keeps whole, which is how the newest games' copies had gone (the
+  History page reads the whole history through, and the earliest kept go first).
 - Only the server's copy of a game carries `totalHealsOnTeammates` and
   `totalDamageShieldedOnTeammates`. The client's has `totalHeal` and `totalUnitsHealed`, and
   `totalHeal` counts the champion's own healing too: in that Hextech ARAM game (16.17) Vladimir has
   163,277 `totalHeal` and nothing on teammates, Soraka 60,536 of which 39,348 on teammates, and
   Morgana shielded 7,941 and healed 658. Both copies carry the same `totalHeal`, the healing the
   client's own scoreboard shows, so the scoreboard's healing and its most-healing lead read it from
-  either; only the score's healing bonus, which reads healing and shielding on teammates, needs the
-  server's copy. (0.0.25's test build first showed healing on teammates in the column: most players
+  either; only the game score, which reads a support's healing and shielding on teammates and every
+  line's `challenges.immobilizeAndKillWithAlly`, needs the server's copy. (0.0.25's test build first showed healing on teammates in the column: most players
   read 0 against the client's figures, and the owner flagged it on 2026-11-26.)
 - Under load (GZ100, 2026-10-11, 12:50–14:15Z) the server answered `503` with
   `X-Riot-Error-Type: UPSTREAM_RESPONSE_TIMEOUT` and `Service Unavailable - Connection retries
@@ -341,6 +428,32 @@ constant ...InfoType`). The client's own match history failed the same way that 
 - The server compresses when asked (GZ100, 2026-10-07): a page of 20 games was 22,485 bytes as
   JSON and 4,067 on the wire with `Accept-Encoding: gzip` (`content-encoding: gzip`), the same
   bytes unpacked. winer's internet client asks for it; the LCU's does not.
+
+## The role-rating sample (2026-12-05)
+
+The role classifier's rules, the game score's typical ratios and per-minute averages, the recent
+strength's models and the ability card's table were all measured on one sample: 10,494 games read
+from GZ100's match-history server on 2026-12-05 with the signed-in client's token, per queue by its
+tag (Solo/Duo 420, Flex 440, Normal 430, Swiftplay 480, ARAM 450, Hextech ARAM 2400), the players
+found by spreading out from the owner's games, 16.23 mostly (some 16.13–16.22). Nothing that
+identifies a player or a game was kept: no puuids, names, account ids, game ids or times. The
+ability card calls its line 样本平均 and names the shard, the day and the games; it is never the whole
+server's.
+
+- The client's champion list that day differed from the repository's fixture
+  (`fixtures/live/static/champion-summary.json`, 16.19) in two champions: Kayle (10) read
+  `[marksman, mage]` against the fixture's `[mage, marksman]`, and Zaahen (904) `[fighter]` against
+  the fixture's `[fighter, assassin]`. The analysis and the shipped tables follow the fixture; read with
+  that day's list, 78 of the sample's lines would change role (69 of Kayle's from mage to marksman,
+  9 of Zaahen's from assassin to fighter), and their champion entries in the tables were built on
+  the fixture's roles. winer reads the connected client's list, so those two champions' lines may
+  read otherwise there.
+- Item 226668 (Hextech ARAM's ultimate Hydra, 6,000 gold) is not in the fixture's `items.json`;
+  the analysis left it out of 345 lines' builds. The live client lists and prices it, so those
+  lines' roles may differ there.
+- Item stats are read off the zh_CN client's words (`<attention>45</attention>攻击力`); another
+  language's client reads as no stat at all, which leaves the position rules and the first role. No
+  en_US `items.json` was there to check against.
 
 ## Kinds of game
 
@@ -391,6 +504,72 @@ Linux build host the same day; each answers a plain GET with no key, cookie or u
   ARAM.GG's own.
 - Arena hands out its summoner spells: the client's `summoner-spells.json` lists two for `CHERRY`
   (2201 and 2202), and Arena has no rune page, so the rune and spell memory does not act there.
+
+## WeGame's web API (the experimental WeGame source)
+
+Step 0 of the plan for 实验功能 › WeGame 生涯数据: the owner's check in their own browser, 2026-12-08,
+with a probe that only asked `www.wegame.com.cn` itself, 0.8 s apart, and printed field names,
+codes and counts (no account in these notes). Nothing was captured: the tests build their answers
+from these field names with made-up values.
+
+- **The page logged in on matters.** Calls made from `https://www.wegame.com.cn/home/` all answered
+  `8000120`, `error_message` `登录信息过期`, both ways of searching. After logging in on the 战绩
+  page `https://www.wegame.com.cn/helper/lol/v2/index.html` they all answered. So winer's login
+  window opens that page and keeps it loaded, hidden, so that its own scripts keep the login fresh;
+  `8000120` counts as an expired login, as `8000102`, `8025004` and `8025009` do.
+- Others can be looked up: a teammate's `GetChampion` answered 173 champions.
+- `SearchPlayer` by the full Riot ID (`name#tag`) found the one account, its `tag_num` the tag. winer
+  searches by the full Riot ID first and by the name only when that finds nobody, and takes a
+  candidate only when it alone fits the tag and the region's areas.
+- `GetChampion` with `flag: 2` answered as without it: winer sends no `flag`.
+- A search's players carry `openid, area, icon_id, level, tier, queue, tag_num`; a champion's row
+  `champion_id, total, wins, expire_day, used_exp, instance_id, lanes, sid_exp, sid_total, sid_wins`.
+- `sid_total` and `sid_wins` were 0 for the top five champions of both players: no season figures are
+  shown.
+- Both players were in area 4, one of GZ100's (`4, 8, 11, 15, 24, 25`, after LeagueAkari's platform
+  table).
+- **`total` and `wins` do not count ARAM** (the owner's check, 2026-12-11): the owner's Lillia read
+  2 games here and 73 (60%) in 掌盟's 我的英雄, whose footnote says it counts every mode but bots and
+  custom games since 2013-10. WeGame's own 我的英雄 page shows the same `total` as 场次, and its
+  scripts (helper v2, 100 chunks read 2026-12-09) have no other per-champion call and no mode field.
+  The figures are labelled WeGame 生涯 (WeGame career), the hover saying ARAM is not counted. Whether
+  other modes (URF, Arena) count is not checked.
+- **A WeGame login lasts about a day** (the owner's PC): logged in on 2026-12-09 at 12:09Z and
+  answered until 13:50Z; the first lookup on 2026-12-10, at 12:46Z, answered `8025004` (expired), as
+  did every one on 2026-12-11. The cookies were still on disk (kept 30 days) and still named the
+  login (`tgp_id`), so winer started as logged in each time. WeGame's helper v2 scripts hold no
+  renewal of the login: it is made again with a code scanned. Not measured: whether winer staying up
+  with the page loaded renews it.
+- The code for a player who hides their record was not seen: an unknown code counts as a failure
+  (读取失败, asked again after five minutes).
+
+- **The login window on the owner's PC** (test build 0ce4af1, 2026-12-08): 登录 WeGame opened WeGame's
+  home page and the owner scanned QQ's code there; the page did not change, and winer never saw a
+  `tgp_id` cookie (its log has no check at all). WeGame's login script (`wegame-login.desktop.js`,
+  read 2026-12-08) logs in inside frames: QQ's in a `xui.ptlogin2.qq.com` frame (`target: self`,
+  then WeGame's own callback page in it), WeChat's in an `open.weixin.qq.com` frame
+  (`self_redirect`); TCaptcha may load from `turing.captcha.qcloud.com`. QQ's code login keeps its
+  state in a `ptlogin2.qq.com` cookie of that embedded frame, which WebView2's tracking prevention
+  (Balanced by default) may hold back. From the next build the WeGame window's profile sets it to
+  None, and the window logs its page, host, whether it holds a login and how many cookies (no
+  names nor values) as they change, and every navigation or new window it refuses (host only).
+  Not measured yet whether that was the cause.
+- **The login went with a restart** (test build 0dc25bc, 2026-12-08): QQ's code logged in (the
+  window's log went from 5 cookies to 14 with a `tgp_id`, 14:52:50Z); at 14:53:48Z winer restarted
+  elevated, the client being elevated, and the new process found 5 cookies and no `tgp_id`, so both
+  champ selects that followed ran logged out. WeGame's login cookies are session cookies (its login
+  script sets `tgp_env` and `tgp_user_type` with no expiry, and the server's went too), and WebView2
+  never writes a session cookie down (an `Expires` of -1). From the next build winer gives WeGame's
+  session cookies the API is sent an expiry 30 days on as it finds a login (the owner's choice),
+  and looks again every 30 s while the window is there, for cookies WeGame's page sets again. It
+  does so through the WebView's own cookie manager: tauri's `set_cookie` cannot, as the cookie
+  crate (0.18) drops the leading dot of `.wegame.com.cn`, which WebView2 takes for another domain. Chromium
+  writes its cookie store about every 30 s, so a restart within that of a login may still lose it.
+
+Not run yet on real hardware: a login kept across a restart, the
+figures in champ select (own team) and in a game (all ten), a player who hides their record, the
+budget's log lines, the folder gone after logging out, and that the QA build's DevTools port
+(`/json`) does not list the WeGame window.
 
 ## Pengu Loader (injected surface)
 
@@ -454,6 +633,9 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   `.name-text` › `.player-name-wrapper`. A line put after the name stays inside that box and never
   shows; at the end of the column, with the column's overflow let go, it shows in the 14px the row
   leaves below it. The column's left edge moves with the row's state, 87–127px from the window's.
+  The line's pills and the card shown while the pointer is on it (`card.ts`, from the next build)
+  are not measured on the client yet: where Pengu's root lies over the rows, the card finds the
+  line under the pointer as the clicks do (`elementsFromPoint`), which only the tests have shown.
 - **The Home tab is the activity centre** (16.19, 2026-10-06):
   `div.screen-root[data-screen-name="rcp-fe-lol-activity-center"]` › `section#activity-center` ›
   `main.activity-center__contents` (1055×718), filled by one iframe of Tencent's news and events hub
@@ -467,8 +649,27 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   `sessionStorage` is usable.
 - The page is `visibilityState: hidden` while the client window is minimized or hidden, and then
   `requestAnimationFrame` never fires: anything the plugin draws waits until the window is shown.
+- **Closing the client from the post-game screen** (the owner's PC, four times, 2026-12-07 to
+  12-12): the plugin's bridge dropped about 9 s after the game ended; within the next second
+  `POST /lol-lobby/v2/play-again` answered `500 Game Mode not set` and
+  `GET /lol-rewards/v1/grants?status=PENDING_SELECTION` answered `503 REWARDS_UNAVAILABLE`, and the
+  event socket closed 1.1–2.4 s after that. winer waits up to 5 s after such a failure and, the
+  connection gone by then, logs it rather than telling it.
 - `POST /lol-champ-select/v1/session/bench/swap/{id}` answered OK for a champion that was on the
   client's cooldown, sent through the bridge from a page-level mouse click in the client.
+- **An OK swap may move nothing** (the owner's PC, Hextech ARAM, 2026-12-11, build f5016da): twice,
+  8 and 9 s into champ select, winer's automatic swap answered OK four times over 2 s and the
+  session read back showed the champion still on the bench and the old one in hand; the second
+  time the owner's own click on the same champion, 0.7 s after winer gave up, took it at once. It
+  fits the bench's cooldown (above) holding the swap back on the server. How long the cooldown
+  lasts is not measured; the owner's clicks on a champion often came several in a row
+  (2026-12-09). Riot's rules (patch 14.13 notes, the League wiki): a champion that comes onto the
+  bench (rerolled or swapped there) is held 3 s; with champion cards (`allowSubsetChampionPicks`) a teammate's card
+  stays theirs while the cards are revealed and the whole bench is held 3 s once finalization
+  begins; a player who swapped waits 3 s. `crates/core/src/bench.rs` times its requests on those
+  rules, and its log lines (`bench: phase`, `bench: on`, `bench: try ok`, `bench: swap landed`,
+  with the milliseconds since champ select opened and since the champion came) are there to
+  measure them on the Chinese servers.
 - **Pengu Loader 1.2.0-dev (`+dab9d75`) activates through IFEO**, measured on windows-local
   (elevated) on 2026-10-07: `Pengu Loader.exe --install` exits 0 and writes
   `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\LeagueClientUx.exe`
@@ -578,3 +779,149 @@ pressed in the game`, then `typing into the game's chat messages=1 all=false ele
 game=Elevated` and `ComebackSent { place: Team }`, and the owner read the line in the team chat.
   So an elevated winer's synthesized keys do reach a WeGame game, and nothing dropped them. Still
   not measured: `/all ` on Tencent's servers, and the callout typed in a game.
+- **A key held by something else stopped every line** (the owner's PC, test build 9d35b2c,
+  2026-12-05): Ctrl+1, a quick message to all, logged `a shortcut pressed in the game` each time,
+  then `a key was still down after the wait; nothing typed keys=["0x11", "0x85", "0xa2"]` 1.5 s
+  later (Ctrl and left Ctrl, held between presses), and once `keys=["0x85"]` alone; six minutes
+  later in the next game, 0x85 again. 0x85 is F22, which no keyboard has: some mouse's or
+  keyboard's software kept it down all along (which one was not found). Typing waited for every
+  key from Backspace up; from then on it waited only for the modifiers, since a key held from
+  before the shortcut does not repeat (only the last key pressed does: the shortcut's own, whose
+  repeats the hook takes), and from 2026-12-07 it waits for none of them (below).
+
+### Typing a line at once (2026-12-07)
+
+The owner's decision of 2026-12-07: one press sends one line, typed as soon as the shortcut is
+pressed. What typing does since (`game_chat`), and what of it is measured:
+
+- **Lifting rather than waiting.** Every typing, a quick message's, a random line's or the
+  callout's, reads the modifiers' own keys (`VK_LSHIFT` to `VK_RWIN`) before each batch it sends and
+  injects the key-up of each one down at the head of that batch (`game_chat::type_on`,
+  `game_chat::lifts`; right Ctrl and Alt and both Windows keys as extended keys), and never presses
+  them again: the ones held as the shortcut was pressed come up with the first `Enter`, and one
+  pressed while the line is typed (Shift for the game, or a shortcut pressed again while a line of
+  several messages goes out) with the next batch, so no `Enter` typed is a Shift+Enter or an
+  Alt+Enter. The owner's Ctrl+1 above is why typing lifts rather than waits: Ctrl held between
+  presses, so every press waited 1.5 s and typed nothing. `SendInput` "does not reset the keyboard's
+  current state. Any keys that are already pressed when the function is called might interfere
+  with the events that this function generates. To avoid this problem, check the keyboard's state
+  with the GetAsyncKeyState function and correct as necessary" (learn.microsoft.com, `SendInput`).
+  Before an Alt or Windows key-up it presses and releases virtual key 0xE8, "Unassigned" in
+  Microsoft's list: the hook took the shortcut's own key from the game, so Windows saw Alt or
+  Windows go down with no key after it, and would open Start when Windows comes up so, or give the
+  window's menu the keyboard when Alt does (AutoHotkey's `#MenuMaskKey` masks a hotkey's Alt and
+  Windows the same way, `vkE8` the usual choice). A batch that lifts any logs `lifting the modifiers
+held lifted=["0xa2"]` just before it goes.
+- While the user still holds a lifted modifier Windows reads it up, so the hook's
+  `GetAsyncKeyState` no longer sees it. The hook keeps which modifiers the user holds from the
+  events it sees, and one an injected key-up lifted still counts until the user's own key-up
+  (`Matcher::injected`): Ctrl+1 pressed again with Ctrl still held is still Ctrl+1. A hook put in
+  again forgets them, and the presses it had taken too. It keeps up to three presses other keys
+  went down over, each still told when its key comes up (match details' release).
+- **The text as one batch.** Each message's characters go out in one `SendInput` call, between
+  `Pause::Open` (150 ms after the `Enter` that opens the chat) and `Pause::Send` (80 ms before the
+  `Enter` that sends); the typing measured on 2026-11-03 waited 8 ms between two characters
+  (`Pause::Char`, gone). `SendInput`'s events "are not interspersed with other keyboard or mouse
+  input events inserted either by the user (with the keyboard or mouse) or by ... other calls to
+  SendInput" (learn.microsoft.com), so a key of the user's can still land in either pause, not
+  between two characters. `Pause::Open`, `Pause::Send` and `Pause::Message` stay as measured.
+- **The 600 ms floor.** Typing starts no sooner than `Pause::Message` (600 ms) after the last line
+  it typed, whatever sent it (`game_chat::Floor`): two shortcuts, the callout and a line, or a
+  custom spacing under 0.6 s never put an `Enter` into a chat box still open. A line that typed
+  nothing does not count. The pause is the measured typing's, not a measured minimum.
+- **One press at a time.** The shell carries out one press of the chat shortcuts at a time
+  (`hotkey::Hotkey::sending`), from the press until its line has gone out: posted to champ
+  select's chat, or typed into the game, the floor's wait included. A press meanwhile is not
+  queued; its notice says so (`CalloutSkip::Busy`, `PhraseSkip::Busy`: 上一句还没发完), where until
+  2026-12-07 it vanished without one. With a custom spacing under 0.6 s and presses 0.4 s apart,
+  about every other press is such a one.
+- **The custom spacing** (`comeback.spacing`, 自定义发送间隔, experimental, off): 0.1 to 3 s instead
+  of `comeback::SPACING` (3 s) between two lines of the Quick chat page and a trade's; a press within
+  it sends nothing, and its notice names the spacing in force (`spacingMs`). The test build of
+  2026-12-06 saved the same switch as `comeback.holdRepeat`, which is still read.
+- **Not measured**: lifting before every batch (Ctrl+1 with Ctrl held between presses; a quick tap
+  whose own key-ups come after winer's; a held Alt or Windows shortcut, where Start should stay
+  shut and the game's chat still open on `Enter`; what the game makes of 0xE8, of the injected
+  key-ups, of the user's own key-up later for a key Windows already reads up, and of a modifier the
+  user still holds: Ctrl+Q right after a line may reach it as Q); the text as one batch (that the
+  chat box takes up to 80 UTF-16 units arriving at once, and that 80 ms is enough for them before
+  the last `Enter`); champ select's chat at a custom spacing of 0.1 s (whether the server limits or
+  drops lines sent that close).
+- **Hold to repeat** (长按连发, the test build of 2026-12-06, never measured) was dropped on
+  2026-12-07: a held shortcut sent its line again at the interval until let go. What it read from
+  the locked libraries' sources: global-hotkey 0.8.0 registers every combination with
+  `MOD_NOREPEAT`, so a held one posts a single `WM_HOTKEY`, and reports `Released` from a thread
+  that polls the key's `GetAsyncKeyState` every 50 ms, which reads 0 when "UI Privilege Isolation
+  (UIPI) prevents the calling thread from accessing the foreground thread" (learn.microsoft.com).
+  winer ignores that release again: a chat shortcut's repeats and release do nothing, and match
+  details' release comes from the hook.
+
+### A window above the game (match details)
+
+The match details panel (`details.rs`) is a second window shown above the game while its shortcut
+is held. What the locked libraries do with it, read from their sources (tauri 2.11.5, tao 0.35.3,
+wry 0.55.1, 2026-12-02); **nothing here is measured on hardware yet** but the two full-screen runs
+below:
+
+- `WebviewWindowBuilder::focused(false)` makes tao show the window with `SW_SHOWNOACTIVATE` at every
+  `show()` (the flag is set once at creation and kept), and wry skips `MoveFocus` as the page loads.
+  `focusable(false)` is `WS_EX_NOACTIVATE`. No show path calls `SetForegroundWindow`, `SetFocus`,
+  `BringWindowToTop` or `SetActiveWindow`; `set_focus()` does (`SetForegroundWindow`, then a
+  synthesized Alt and again), so winer's `window::show` cannot show the panel.
+- tao rewrites `GWL_STYLE` and `GWL_EXSTYLE` from its own flags whenever they change, every show and
+  hide included: a style winer adds itself (`WS_EX_TOOLWINDOW`, `WS_DISABLED`) is gone after the next
+  `show()`. tao gives every window without an owner `WS_EX_APPWINDOW`, and `skip_taskbar` only calls
+  `ITaskbarList::DeleteTab`. So the panel is owned by a hidden window of winer's own, and disabled
+  again after each show.
+- An owned window follows its owner's topmost state (`SetWindowPos`: a topmost window made
+  non-topmost takes its owned windows with it), which is why the panel's owner is not the main
+  window: `hotkey::unpin` takes the main window off the top.
+- Both WebViews must start with the same browser arguments: WebView2 refuses a second one with
+  others in the same user data folder (`HRESULT_FROM_WIN32(ERROR_INVALID_STATE)`, 0x8007139F,
+  learn.microsoft.com, `CreateCoreWebView2EnvironmentWithOptions`). wry's own default arguments
+  also carry `--autoplay-policy=no-user-gesture-required`, which `window.rs`'s list leaves out for
+  both windows alike.
+- A medium-integrity process's `WH_KEYBOARD_LL` hook hears no keys meant for an elevated window in
+  front (UIPI: reading input at every integrity level is UIAccess's alone, learn.microsoft.com,
+  "Windows Integrity Mechanism Design"). Only an elevated winer has been measured in a game (above).
+- The game's `General.WindowMode` (`/lol-game-settings/v1/game-settings`, also `game.cfg`): the
+  owner's PC reads 0 (2026-12-01). That 0 is full screen is what the tools that write the setting
+  agree on, and what the two games below that read 0 did (the owner's PC, 2026-12-04 and
+  2026-12-05): each left the front as the panel showed, the second leaving full screen too. Which
+  of 1 and 2 is borderless those tools disagree on, and Riot publishes neither. winer only tells 0
+  apart: over full screen it still shows the panel, and stops for the run once the game leaves the
+  front within 2 s of a showing (`details.rs`).
+- **Measured over full screen** (the owner's PC, 2026-12-04, winer's log, Hextech ARAM,
+  `WindowMode` 0, fullscreen optimizations not disabled: `GameConfigStore` `FSEBehaviorMode` 0, no
+  `DISABLEDXMAXIMIZEDWINDOWEDMODE` layer): `match details shown over a game in full screen`, then
+  157 ms later `match details hidden reason="the game left the foreground"`, then `not shown over
+full screen again in this run minimized=false after_ms=150`. Which window took the front, and what
+  the game did next, was not recorded.
+- **Measured with the panel kept up over full screen** (the owner's PC, test build 9d35b2c,
+  2026-12-05 15:49:20Z, winer's log, Hextech ARAM, `WindowMode` 0). The test builds had an
+  experimental switch, `general.details_full_screen_force` (设置 › 通用, 「全屏下也弹出，不自动收起」),
+  that kept the panel up over full screen with the game out of the front; it was on. The panel
+  showed (`forced=true`); 154 ms later no window was in front at all (`process` and `class` logged
+  as `-`, so not the panel either), and the game's window was `0,0,1,1`: the game had left full
+  screen. At 306 ms the panel went, and Windows brought the game back to the front when winer asked
+  (`SetForegroundWindow`); a second after the showing the game was in front at 2560×1440. So no
+  window stays over a game in exclusive full screen: the game leaves full screen instead. Only
+  drawing into the game would show above it, and that was declined (ban risk). The switch was
+  removed for this on the owner's decision (2026-12-06), before any release. What stays is the
+  path the 2026-12-04 run took: over full screen winer still shows the panel, and once the game
+  leaves the front within 2 s of a showing it takes the panel down, shows it over full screen no
+  more in this run, and says once to set the game's window mode to 「无边框」 (borderless), the way
+  to see the panel over a game. The panel over a borderless game is not measured yet.
+- The game binds `` ` `` alone to "Target champions only" (`evtChampionOnly` in the captured
+  `input-settings.json`); nothing there binds `Ctrl` + `` ` ``. The hook takes the combination, so
+  the game never sees it; whether the game would have read `` ` `` with `Ctrl` held is not measured.
+
+To measure on the QA host, with the owner's consent for a game: the panel above a borderless game
+and the game still in front (`GetForegroundWindow` before and after); a click on the panel; Alt+Tab
+and the taskbar while it shows; `WindowMode` read after choosing full screen in the game (expected
+0), then windowed and borderless (1 and 2, in some order); over a game in full screen, whether the
+panel shows and the game stays in front and in full screen (winer logs `match details over a game in
+full screen: what is in front` as the watch first looks and a second on, with the foreground
+window's `process` and `class`, `panel`, `game`, `minimized`, `game_rect` and `monitor`, and a
+warning when the game left the front as it showed); an elevated game with winer not elevated
+(expected: no key heard).

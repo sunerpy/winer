@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/lcu", "crates/core", "app/src-tauri"]
+members = ["crates/lcu", "crates/core", "crates/telemetry", "app/src-tauri"]
+# The statistics server is a Cargo workspace of its own (`server/`), so winer's builds never compile it.
+exclude = ["server"]
 
 [workspace.package]
 # Static on purpose: the app's version lives in the root package.json alone (release-please bumps it,
@@ -16,10 +18,16 @@ repository = "https://github.com/sunerpy/winer"
 [workspace.dependencies]
 lcu = { path = "crates/lcu" }
 winer-core = { path = "crates/core" }
+winer-telemetry = { path = "crates/telemetry", default-features = false }
 
 base64 = "=0.22.1"
+# The history cache (`crates/core/src/history_store.rs`) deflates each game it keeps.
+flate2 = "=1.1.10"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "=0.4.3"
+# HMAC-SHA256 for the usage statistics' signature (`crates/telemetry`): the version rustls already
+# brings, so nothing new is built.
+ring = { version = "=0.17.14", default-features = false }
 # `system-proxy` lets a client read the proxy set in Windows' settings, which a GUI app otherwise
 # never sees (it has no HTTPS_PROXY). It is on for the updater, whose reqwest is this one: in
 # China GitHub is often reachable only through that proxy. The LCU and game-data clients opt out
@@ -30,6 +38,9 @@ reqwest = { version = "=0.13.4", default-features = false, features = [
   "rustls-no-provider",
   "system-proxy",
 ] }
+# The history cache's file. `bundled` compiles SQLite into winer, so nothing is needed on the
+# user's machine and every install runs the same SQLite; `cache` keeps its prepared statements.
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled", "cache"] }
 rustls = { version = "=0.23.32", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "=0.7.0"
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -43,6 +54,12 @@ tokio-tungstenite = { version = "=0.29.0", default-features = false, features = 
 tracing = "=0.1.44"
 ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
 windows-sys = "=0.61.2"
+# The window handle type tauri's `owner_raw` takes (`app/src-tauri/src/details.rs`): the version
+# tauri 2.11.5 and tao use, so nothing new is built.
+windows = { version = "=0.61.3", default-features = false }
+# The WeGame window's WebView2 profile (`app/src-tauri/src/wegame.rs`): the version wry 0.57 and
+# tauri 2.11.5 use, so nothing new is built.
+webview2-com = "=0.38.2"
 
 tauri = { version = "=2.11.5", features = ["tray-icon"] }
 tauri-build = "=2.6.3"

@@ -10,6 +10,34 @@ export const LINE_LIMIT = 100;
 export const PHRASE_LIMIT = 20;
 export const QUICK_LIMIT = 10;
 export const LINE_LENGTH = 200;
+/** At most this many post-game sentences (赛后喊话, `PostGameRule::LIMIT`). */
+export const POST_GAME_LIMIT = 6;
+
+/** The least time between two lines in milliseconds (`comeback::SPACING`), and the bounds of the
+ *  custom spacing's interval while it is on (`CustomSpacing::MIN_MS`, `MAX_MS`). */
+export const SPACING_MS = 3000;
+export const SPACING_MIN_MS = 100;
+export const SPACING_MAX_MS = 3000;
+
+/** The spacing in force under `rule`, in milliseconds (`comeback::spacing`): the custom spacing's
+ *  interval while it is on, three seconds otherwise. */
+export function spacingOf(rule: ComebackSettings): number {
+  return rule.spacing.on ? rule.spacing.intervalMs : SPACING_MS;
+}
+
+/** The interval typed in seconds, as the core keeps it: in milliseconds, to a tenth of a second
+ *  and within 0.1 to 3 seconds; `null` for anything that is no number. */
+export function intervalMs(text: string): number | null {
+  const trimmed = text.trim();
+  const seconds = Number(trimmed);
+  if (trimmed === "" || !Number.isFinite(seconds)) return null;
+  return Math.min(SPACING_MAX_MS, Math.max(SPACING_MIN_MS, Math.round(seconds * 10) * 100));
+}
+
+/** `ms` in seconds as the window writes them: 0.5, 3. */
+export function secondsText(ms: number): string {
+  return String(ms / 1000);
+}
 
 /** The language's quick phrases while the user has none (`comeback::default_phrases`): the
  *  owner's own words, with the teammate's seat and champion. */

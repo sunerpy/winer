@@ -121,6 +121,7 @@ describe("store", () => {
       comebackAll: { shortcut: null, active: false, error: null },
       phrase: { shortcut: null, active: false, error: null },
       messages: [],
+      postGame: { shortcut: null, active: false, error: null },
     });
     expect(store.hotkey.get()?.error).toBe("taken");
   });

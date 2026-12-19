@@ -35,6 +35,17 @@ const GAMES: usize = 600;
 /// Riot IDs looked up.
 const FOUND: usize = 64;
 
+/// How long a newest page kept serves ([`HistoryCache::page_from`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Newest {
+    /// Within [`NEWEST_TTL`], as [`HistoryCache::page`] takes it: a new game shows soon.
+    Fresh,
+    /// Until the player finishes a game or the user asks again ([`HistoryCache::expire_newest`]),
+    /// within [`OLDER_TTL`]: the same games looked at again another way, which a new game would
+    /// change under the eye.
+    UntilDue,
+}
+
 /// One page of a player's history: an entry per place, `None` where the source listed a game it
 /// never recorded (`sgp`).
 #[derive(Clone, Debug, PartialEq)]
@@ -64,6 +75,33 @@ impl Kept {
         } else {
             age < OLDER_TTL
         }
+    }
+
+    /// [`fresh`](Self::fresh), the newest games as `newest` takes them.
+    fn fresh_as(&self, begin: u32, newest: Newest, now: Instant) -> bool {
+        match newest {
+            Newest::UntilDue if begin == 0 => {
+                !self.due && now.saturating_duration_since(self.fetched) < OLDER_TTL
+            }
+            _ => self.fresh(begin, now),
+        }
+    }
+
+    /// Up to `count` entries from the `begin`-th, where this page holds that one: fewer where the
+    /// page ends first, none where the history ends there.
+    fn from(&self, begin: u32, count: u32) -> Option<Page> {
+        let (start, len) = (self.begin as usize, self.page.entries.len());
+        let begin = begin as usize;
+        if begin < start || (self.page.more && begin >= start + len) {
+            return None;
+        }
+        let end = begin + count as usize;
+        let (from, to) = (begin.min(start + len), end.min(start + len));
+        Some(Page {
+            entries: self.page.entries[from - start..to - start].to_vec(),
+            more: end < start + len || self.page.more,
+            source: self.page.source,
+        })
     }
 
     /// The `count` entries from the `begin`-th, where this page has them all, or has what there is
@@ -99,6 +137,12 @@ pub struct HistoryCache {
     /// `games`' ids, oldest kept first.
     order: VecDeque<i64>,
     found: HashMap<String, (PlayerProfile, Instant)>,
+    /// When each player's newest games were last asked for again ([`expire_newest`]): a newest
+    /// page read from before then is kept as due ([`put_read`]).
+    ///
+    /// [`expire_newest`]: HistoryCache::expire_newest
+    /// [`put_read`]: HistoryCache::put_read
+    expired: HashMap<String, Instant>,
 }
 
 impl HistoryCache {
@@ -141,15 +185,56 @@ impl HistoryCache {
         Some(page)
     }
 
+    /// As [`page`](Self::page), for a reader that goes on from where a page's entries end: a kept
+    /// page that holds the `begin`-th entry serves as many as it has from there, though fewer than
+    /// `count`, as a busy server's pages of ten do (`history_page`); its newest games as `newest`
+    /// says. The kept page that serves the most.
+    pub fn page_from(
+        &mut self,
+        viewer: &str,
+        puuid: &str,
+        begin: u32,
+        count: u32,
+        newest: Newest,
+        now: Instant,
+    ) -> Option<Page> {
+        self.scope(viewer);
+        let player = self.players.get_mut(puuid)?;
+        let page = player
+            .pages
+            .iter()
+            .filter(|kept| kept.fresh_as(begin, newest, now))
+            .filter_map(|kept| kept.from(begin, count))
+            .max_by_key(|page| page.entries.len())?;
+        player.used = Some(now);
+        Some(page)
+    }
+
     /// Keeps a page fetched for `viewer`, and the server's games in it whole, for their
     /// scoreboards. A newest page that starts with other games than the last one means new games
     /// arrived and moved every older one down: the player's older pages go. One that starts with
     /// the same games is the same history; the longer of the two stays, fresh again. A page
     /// fetched for an account that has since signed out is dropped.
     pub fn put_page(&mut self, viewer: &str, puuid: &str, begin: u32, page: Page, now: Instant) {
+        self.put_read(viewer, puuid, begin, page, now, now);
+    }
+
+    /// [`put_page`](Self::put_page) for a page read from `started` on: a newest page whose player
+    /// was asked for again while it was being read (a game ended, the user refreshed) is kept as
+    /// due, so the reader waiting behind it reads the page again rather than take it.
+    pub fn put_read(
+        &mut self,
+        viewer: &str,
+        puuid: &str,
+        begin: u32,
+        page: Page,
+        started: Instant,
+        now: Instant,
+    ) {
         if self.viewer != viewer {
             return;
         }
+        let due = begin == 0 && self.expired.get(puuid).is_some_and(|&at| at > started);
         if page.source == HistorySource::Server {
             for game in page.entries.iter().flatten() {
                 self.keep_game(game.clone(), now);
@@ -161,7 +246,7 @@ impl HistoryCache {
             begin,
             page,
             fetched: now,
-            due: false,
+            due,
         };
         if begin > 0 {
             player.pages.retain(|old| old.begin != begin);
@@ -173,7 +258,7 @@ impl HistoryCache {
                         *old = kept;
                     } else {
                         old.fetched = now;
-                        old.due = false;
+                        old.due = due;
                     }
                 }
                 _ => {
@@ -185,10 +270,23 @@ impl HistoryCache {
         self.trim(puuid);
     }
 
-    /// A finished game, whole, as a page of the server's or the client's own copy brought it.
+    /// A finished game, whole, as a page of the server's or the client's own copy brought it. A game
+    /// a kept page of the server's holds is found there too, though more than [`GAMES`] games have
+    /// been kept since: reading a long history through keeps the newest games first, so they are
+    /// the first to go, while the newest page stays and its list is still shown. Its scoreboard is
+    /// to be scored from the copy the list was.
     pub fn game(&mut self, viewer: &str, game_id: i64) -> Option<Arc<Game>> {
         self.scope(viewer);
-        self.games.get(&game_id).map(|(game, _)| game.clone())
+        if let Some((game, _)) = self.games.get(&game_id) {
+            return Some(game.clone());
+        }
+        self.players
+            .values()
+            .flat_map(|player| &player.pages)
+            .filter(|kept| kept.page.source == HistorySource::Server)
+            .flat_map(|kept| kept.page.entries.iter().flatten())
+            .find(|game| game.game_id == game_id)
+            .cloned()
     }
 
     pub fn put_game(&mut self, viewer: &str, game: Arc<Game>, now: Instant) {
@@ -218,9 +316,10 @@ impl HistoryCache {
     }
 
     /// `puuids` have just finished a game, or the user asked for theirs again (the History page's
-    /// refresh): their newest pages are asked for again.
-    pub fn expire_newest<'a>(&mut self, puuids: impl IntoIterator<Item = &'a str>) {
+    /// refresh), at `now`: their newest pages are asked for again, and so is one being read now.
+    pub fn expire_newest<'a>(&mut self, puuids: impl IntoIterator<Item = &'a str>, now: Instant) {
         for puuid in puuids {
+            self.expired.insert(puuid.to_owned(), now);
             if let Some(player) = self.players.get_mut(puuid) {
                 for kept in player.pages.iter_mut().filter(|kept| kept.begin == 0) {
                     kept.due = true;
@@ -321,6 +420,8 @@ impl HistoryCache {
         self.players.retain(|_, player| !player.pages.is_empty());
         self.found
             .retain(|_, (_, at)| now.saturating_duration_since(*at) < FOUND_TTL);
+        // A read takes seconds, not this long.
+        self.expired.retain(|_, at| !old(*at));
         let paged: HashSet<i64> = self
             .players
             .values()
@@ -536,7 +637,7 @@ mod tests {
             start + NEWEST_TTL,
         );
         assert_eq!(server.requests, 3);
-        cache.expire_newest(["a"]);
+        cache.expire_newest(["a"], start + NEWEST_TTL);
         ask(
             &mut cache,
             &mut server,
@@ -668,6 +769,119 @@ mod tests {
     }
 
     #[test]
+    fn a_busy_servers_pages_of_ten_serve_a_reader_going_on_from_each_ones_end() {
+        let now = Instant::now();
+        let mut cache = HistoryCache::default();
+        cache.scope(ME);
+        let mut server = Server::new(25);
+        for begin in [0, 10, 20] {
+            let page = server.page(begin, 10);
+            cache.put_page(ME, "a", begin, page, now);
+        }
+        // Fifty asked for: the page holding the first serves its ten, as the server did.
+        assert!(cache.page(ME, "a", 0, 50, now).is_none());
+        let mut read = Vec::new();
+        let mut begin = 0;
+        loop {
+            let page = cache
+                .page_from(ME, "a", begin, 50 - begin, Newest::Fresh, now)
+                .unwrap();
+            read.push((begin, page.entries.len(), page.more));
+            begin += page.entries.len() as u32;
+            if !page.more {
+                break;
+            }
+        }
+        assert_eq!(read, [(0, 10, true), (10, 10, true), (20, 5, false)]);
+        // Past a full page that is not the last, the server is asked.
+        let mut long = Server::new(120);
+        let page = long.page(0, 10);
+        cache.put_page(ME, "b", 0, page, now);
+        assert!(
+            cache
+                .page_from(ME, "b", 10, 40, Newest::Fresh, now)
+                .is_none()
+        );
+        // The longest of two pages holding the place serves.
+        let page = long.page(0, 50);
+        cache.put_page(ME, "b", 0, page, now);
+        let page = long.page(10, 10);
+        cache.put_page(ME, "b", 10, page, now);
+        let served = cache
+            .page_from(ME, "b", 10, 40, Newest::Fresh, now)
+            .unwrap();
+        assert_eq!((served.entries.len(), served.more), (40, true));
+    }
+
+    #[test]
+    fn a_newest_page_read_while_its_player_was_asked_again_is_read_again() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut cache = HistoryCache::default();
+        cache.scope(ME);
+        let mut server = Server::new(30);
+        // Read from 0 s on; the user refreshes at 1 s; the page comes at 2 s.
+        cache.expire_newest(["a"], at(1));
+        let page = server.page(0, 50);
+        cache.put_read(ME, "a", 0, page, at(0), at(2));
+        assert!(
+            cache.page(ME, "a", 0, 50, at(2)).is_none(),
+            "read from before the refresh"
+        );
+        assert!(
+            cache
+                .page_from(ME, "a", 0, 50, Newest::UntilDue, at(2))
+                .is_none()
+        );
+        // Read again after it: kept.
+        let page = server.page(0, 50);
+        cache.put_read(ME, "a", 0, page, at(3), at(4));
+        assert!(cache.page(ME, "a", 0, 50, at(4)).is_some());
+        // A shorter page of the same games, read across another refresh, leaves the kept one due.
+        cache.expire_newest(["a"], at(6));
+        let page = server.page(0, 10);
+        cache.put_read(ME, "a", 0, page, at(5), at(7));
+        assert!(cache.page(ME, "a", 0, 10, at(7)).is_none());
+        let page = server.page(0, 10);
+        cache.put_read(ME, "a", 0, page, at(8), at(9));
+        assert_eq!(
+            cache
+                .page(ME, "a", 0, 50, at(9))
+                .map(|page| page.entries.len()),
+            Some(30),
+            "the longer page kept, fresh again"
+        );
+        // Older pages are not the newest: a refresh leaves them.
+        cache.expire_newest(["a"], at(11));
+        let page = server.page(30, 50);
+        cache.put_read(ME, "a", 30, page, at(10), at(12));
+        assert!(cache.page(ME, "a", 30, 50, at(12)).is_some());
+    }
+
+    #[test]
+    fn the_newest_games_looked_at_again_another_way_stay_until_a_game_ends() {
+        let now = Instant::now();
+        let mut cache = HistoryCache::default();
+        let mut server = Server::new(30);
+        ask(&mut cache, &mut server, (ME, "a"), (0, 50), now);
+        let later = now + NEWEST_TTL;
+        let newest = |cache: &mut HistoryCache, how, at| {
+            cache
+                .page_from(ME, "a", 0, 50, how, at)
+                .map(|page| page.entries.len())
+        };
+        assert_eq!(newest(&mut cache, Newest::Fresh, later), None);
+        assert_eq!(newest(&mut cache, Newest::UntilDue, later), Some(30));
+        assert_eq!(
+            newest(&mut cache, Newest::UntilDue, now + OLDER_TTL),
+            None,
+            "no longer than an older page"
+        );
+        cache.expire_newest(["a"], now);
+        assert_eq!(newest(&mut cache, Newest::UntilDue, now), None);
+    }
+
+    #[test]
     fn the_clients_own_games_are_kept_as_pages_but_not_as_scoreboards() {
         let now = Instant::now();
         let mut cache = HistoryCache::default();
@@ -690,6 +904,39 @@ mod tests {
         assert!(
             cache.game(ME, 3).is_none(),
             "a list row carries one player, not the game"
+        );
+    }
+
+    /// The History page reads a history through in the background, fifty games a request. Past
+    /// [`GAMES`] the whole games let go of the earliest kept, the newest page's, while that page
+    /// stays: its games are still found there for their scoreboards, until the page goes.
+    #[test]
+    fn the_newest_pages_games_stay_scoreboards_after_a_long_history_is_read_through() {
+        let start = Instant::now();
+        let mut cache = HistoryCache::default();
+        let mut long = Server::new(1000);
+        for chunk in 0..14 {
+            ask(&mut cache, &mut long, (ME, "long"), (chunk * 50, 50), start);
+        }
+        assert!(
+            !cache.games.contains_key(&1000),
+            "the newest game went first"
+        );
+        assert!(
+            cache.page(ME, "long", 0, 50, start).is_some(),
+            "its page stays"
+        );
+        for id in [1000, 992, 951] {
+            assert_eq!(cache.game(ME, id).map(|game| game.game_id), Some(id));
+        }
+        assert!(
+            cache.game(ME, 950).is_none(),
+            "the second page went past the cap, and nothing holds its games"
+        );
+        cache.sweep(start + OLDER_TTL);
+        assert!(
+            cache.game(ME, 1000).is_none(),
+            "nor the newest page's once it went"
         );
     }
 
@@ -795,6 +1042,7 @@ mod tests {
     /// `games` counted games, `wins` of them won, at a strength of `score`.
     fn summary(games: u32, wins: u32, score: f64) -> PlayerSummary {
         PlayerSummary {
+            as_of: None,
             puuid: "p".into(),
             name: None,
             level: 30,

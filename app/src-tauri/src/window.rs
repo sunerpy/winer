@@ -22,6 +22,25 @@ fn browser_args(devtools_port: Option<&str>) -> String {
     args
 }
 
+/// What every WebView of this run starts with: the main window's and the match details panel's
+/// (`details`) share one browser process, which refuses a WebView asking for other arguments
+/// (`HRESULT_FROM_WIN32(ERROR_INVALID_STATE)`).
+pub(crate) fn browser_args_now() -> String {
+    #[allow(unused_mut)]
+    let mut devtools_port = None::<String>;
+    #[cfg(feature = "qa")]
+    if let Ok(port) = std::env::var("WINER_DEVTOOLS_PORT") {
+        devtools_port = Some(port);
+    }
+    browser_args(devtools_port.as_deref())
+}
+
+/// What the WeGame login window's WebView starts with (`wegame`): its folder is its own, so it has
+/// a browser process of its own too, which never opens the QA build's DevTools port.
+pub(crate) fn isolated_browser_args() -> String {
+    browser_args(None)
+}
+
 /// Builds the main window from its `tauri.conf.json` entry (`create: false` there), so it can have
 /// browser arguments the config cannot express.
 pub(crate) fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
@@ -33,15 +52,12 @@ pub(crate) fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         .find(|window| window.label == MAIN)
         .cloned()
         .expect("tauri.conf.json declares the main window");
-    #[allow(unused_mut)]
-    let mut devtools_port = None::<String>;
     #[cfg(feature = "qa")]
     if let Ok(port) = std::env::var("WINER_DEVTOOLS_PORT") {
         tracing::warn!(%port, "QA build: WebView2 DevTools port open");
-        devtools_port = Some(port);
     }
     WebviewWindowBuilder::from_config(app.handle(), &config)?
-        .additional_browser_args(&browser_args(devtools_port.as_deref()))
+        .additional_browser_args(&browser_args_now())
         .build()
         .map(drop)
 }
@@ -54,9 +70,33 @@ pub(crate) fn show<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// The windows a close asked of only hides, whatever the settings say: the match details panel
+/// and the post-game report have no close button of the system's, and the WeGame login window's
+/// close button keeps its page loaded, and the login with it. None of them ends winer.
+fn hides_on_close(label: &str) -> bool {
+    [
+        crate::details::LABEL,
+        crate::postgame::LABEL,
+        crate::wegame::LABEL,
+    ]
+    .contains(&label)
+}
+
 /// The close button's contract: with "close to tray" on, the window hides and the process stays
-/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit).
+/// (acceptance asserts `IsWindowVisible` going false with the process alive, not an exit). A close
+/// asked of the windows of [`hides_on_close`] some other way (Alt+F4 on a report clicked) only
+/// hides them; the report then goes as its page would have closed it.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if hides_on_close(window.label()) {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window.hide();
+            if window.label() == crate::postgame::LABEL {
+                crate::postgame::close(window.app_handle(), None);
+            }
+        }
+        return;
+    }
     if let WindowEvent::CloseRequested { api, .. } = event {
         let close_to_tray = window
             .app_handle()
@@ -87,6 +127,21 @@ mod tests {
         assert_eq!(
             browser_args(Some("9333")),
             format!("{} --remote-debugging-port=9333", browser_args(None))
+        );
+        assert!(
+            !isolated_browser_args().contains("remote-debugging"),
+            "the WeGame window never opens the DevTools port"
+        );
+    }
+
+    #[test]
+    fn a_close_asked_of_the_panel_the_report_or_the_wegame_window_only_hides_it() {
+        for label in ["details", "postgame", "wegame"] {
+            assert!(hides_on_close(label), "{label}");
+        }
+        assert!(
+            !hides_on_close(MAIN),
+            "the main window follows close to tray"
         );
     }
 }

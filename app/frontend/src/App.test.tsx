@@ -9,6 +9,8 @@ import type {
   ChampSelectView,
   Event,
   GameView,
+  LoadoutAction,
+  LoadoutDone,
   MatchSummary,
   Mode,
   Seat,
@@ -18,10 +20,11 @@ import type {
 
 import { App } from "./App";
 import type { Backend, CommandName } from "./lib/backend";
-import { demoBackend, demoGame, demoLobby } from "./lib/demo";
+import { demoBackend, demoGame, demoLobby, demoPostGame } from "./lib/demo";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "./lib/store";
 import { LivePage } from "./pages/Live";
 import { ShellContext } from "./shell/navigation";
+import { shares } from "./shell/prompts";
 import { translate } from "./lib/i18n";
 import { en } from "./lib/i18n/en";
 import { zhCN } from "./lib/i18n/zh-CN";
@@ -260,7 +263,7 @@ describe("App", () => {
     );
   });
 
-  it("opens a game on the player's own team, its side named, and switches to the other", async () => {
+  it("opens a game with the player's own team on the left, its side named, the other on the right", async () => {
     const seat = (puuid: string, isSelf = false): Seat => ({
       puuid,
       name: { gameName: puuid, tagLine: "1" },
@@ -283,6 +286,7 @@ describe("App", () => {
       sides: true,
       callout: [],
       allyCallout: [],
+      marked: [],
     };
     const store = new AppStore(demoBackend());
     // As the shell does before any page: the settings are loaded first.
@@ -293,20 +297,32 @@ describe("App", () => {
       phase: "InProgress",
       game,
     });
+    const navigate = vi.fn();
     const user = userEvent.setup();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate: vi.fn(), openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate,
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
     );
-    const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
-    expect(within(teams).getByRole("radio", { name: "我方 · 红色方" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "查看 me#1 的战绩" })).toBeInTheDocument();
-    await user.click(within(teams).getByRole("radio", { name: "敌方 · 蓝色方" }));
-    expect(screen.getByRole("button", { name: "查看 blue-1#1 的战绩" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "查看 me#1 的战绩" })).toBeNull();
+    // Both teams side by side (jsdom measures no width: the board is taken as wide), the user's
+    // first though the client lists it second.
+    expect(screen.queryByRole("radiogroup", { name: zhCN["live.board"] })).toBeNull();
+    const [left, right] = screen.getAllByRole("region");
+    expect(left).toHaveAccessibleName("我方 · 红色方");
+    expect(right).toHaveAccessibleName("敌方 · 蓝色方");
+    expect(within(left!).getByRole("button", { name: "查看 me#1 的战绩" })).toBeInTheDocument();
+    await user.click(within(right!).getByRole("button", { name: "查看 blue-1#1 的战绩" }));
+    expect(navigate).toHaveBeenCalledWith({ page: "history", puuid: "blue-1" });
   });
 
   it("marks the callout as sent by itself only where its modes include this game", async () => {
@@ -389,7 +405,12 @@ describe("App", () => {
     await user.click(screen.getByRole("button", { name: zhCN["plugin.disable"] }));
     expect(call).toHaveBeenCalledWith("disable_plugin");
     expect(await screen.findByText(zhCN["plugin.loaderOff"])).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: zhCN["plugin.enable"] }));
+    // 客户端内功能 says what that keeps from working, with a button of its own to turn it on.
+    const [, fromFeatures] = screen.getAllByRole("button", { name: zhCN["plugin.enable"] });
+    expect(fromFeatures?.closest("[data-attention]")).toHaveTextContent(
+      /^客户端增强已停用，下面开着的 \d+ 项不会生效/,
+    );
+    await user.click(fromFeatures as HTMLElement);
     expect(call).toHaveBeenCalledWith("enable_plugin");
     expect(await screen.findByRole("button", { name: zhCN["plugin.disable"] })).toBeInTheDocument();
   });
@@ -1175,6 +1196,8 @@ describe("social", () => {
 
   it("shows the party in the lobby with their lanes and form", async () => {
     const store = new AppStore(demoBackend());
+    // The page's own settings (match details, WeGame) are drawn under the party.
+    store.settings.set(await demoBackend().call("get_settings"));
     store.live.set({
       ...EMPTY_SNAPSHOT,
       connection: { status: "connected", port: 1, platformId: "NJ100" },
@@ -1185,7 +1208,15 @@ describe("social", () => {
     const user = userEvent.setup();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate, openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate,
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
@@ -1242,14 +1273,14 @@ describe("social", () => {
     });
     expect(await screen.findByText(zhCN["note.saved"])).toBeInTheDocument();
 
-    // The list on the Tools page: the newest first, searchable, a name opening the history.
-    await user.click(within(nav).getByRole("button", { name: zhCN["nav.tools"] }));
-    const list = await screen.findByRole("list", { name: zhCN["note.list"] });
+    // The list on the 玩家标记 page: the newest first, searchable, a name opening the history.
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.marks"] }));
+    const list = await screen.findByRole("list", { name: zhCN["marks.list"] });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByText("野区观光客#10005")).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText("野区观光客")).toBeInTheDocument();
     expect(within(rows[0] as HTMLElement).getByText(zhCN["note.tag.toxic"])).toBeInTheDocument();
-    await user.type(screen.getByRole("textbox", { name: zhCN["note.search"] }), "投降");
+    await user.type(screen.getByRole("textbox", { name: zhCN["marks.search"] }), "投降");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     await user.click(
       screen.getByRole("button", {
@@ -1257,7 +1288,23 @@ describe("social", () => {
       }),
     );
     expect(call).toHaveBeenCalledWith("delete_player_note", { puuid: "demo-7" });
-    expect(await screen.findByText(zhCN["note.noMatch"])).toBeInTheDocument();
+    expect(await screen.findByText(zhCN["marks.noMatch"])).toBeInTheDocument();
+    // A delete can be undone from its toast: the same mark, the same note.
+    expect(
+      screen.getByText(translate("zh-CN", "note.deletedOf", { name: "上等马#10010" })),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: zhCN["note.undo"] }));
+    expect(call).toHaveBeenCalledWith("set_player_note", {
+      puuid: "demo-7",
+      tag: "weak",
+      text: "上把逆风一直送，还开了投降",
+      name: { gameName: "上等马", tagLine: "10010" },
+    });
+    expect(
+      await within(await screen.findByRole("list", { name: zhCN["marks.list"] })).findByText(
+        zhCN["note.tag.weak"],
+      ),
+    ).toBeInTheDocument();
 
     // On the user's own history there is nothing to note.
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
@@ -1313,7 +1360,9 @@ describe("social", () => {
     expect(within(dialog).getByText("Q")).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: zhCN["social.hotkeyClear"] }));
-    expect(await within(dialog).findByText(zhCN["social.hotkeyOff"])).toBeInTheDocument();
+    // The window's own row: match details' row beside it is off as well, by default.
+    const windowRow = within(dialog).getByRole("group", { name: zhCN["social.hotkey"] });
+    expect(await within(windowRow).findByText(zhCN["social.hotkeyOff"])).toBeInTheDocument();
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
         settings: expect.objectContaining({
@@ -1391,6 +1440,7 @@ describe("loadout", () => {
     callout: [],
     side: "blue",
     recommendations: [],
+    marked: [],
   };
   const live = (snapshot: Partial<Snapshot>): Snapshot => ({
     ...EMPTY_SNAPSHOT,
@@ -1419,18 +1469,23 @@ describe("loadout", () => {
       action: { kind: "saveMine" },
     });
     expect(await screen.findByText(zhCN["loadout.savedMine"])).toBeInTheDocument();
-    // The core draws champ select again with the setup, under the next revision.
+    // The core draws champ select again with the setup, under the next revision; the save kept
+    // winer's item set for the champion with it.
     expect(
       await within(bar).findByText(
-        "已保存这个英雄在这个模式的方案：符文和召唤师技能。锁定后先用它，没有的部分用推荐。",
+        "已保存这个英雄在这个模式的方案：符文、召唤师技能和出装。锁定后先用它，没有的部分用推荐。",
       ),
     ).toBeInTheDocument();
+    // With a setup saved, the same request updates it.
+    expect(within(bar).getByRole("button", { name: "更新我的方案" })).toBeInTheDocument();
+    expect(within(bar).queryByRole("button", { name: zhCN["loadout.saveMine"] })).toBeNull();
     await user.click(within(bar).getByRole("button", { name: zhCN["loadout.restore"] }));
     expect(call).toHaveBeenCalledWith("loadout_action", {
       target: { gameId: 1, championId: 103, revision: 2 },
       action: { kind: "restoreRecommended" },
     });
-    expect(await screen.findByText(zhCN["loadout.restored"])).toBeInTheDocument();
+    // With the build panel on, winer's recommended item set went up too.
+    expect(await screen.findByText("已恢复推荐的符文、召唤师技能和出装")).toBeInTheDocument();
     expect(await within(bar).findByText(zhCN["loadout.mineNone"])).toBeInTheDocument();
   });
 
@@ -1537,6 +1592,40 @@ describe("loadout", () => {
     expect(await screen.findByText(zhCN["loadout.itemSetsFull"])).toBeInTheDocument();
   });
 
+  it("says only the items stayed out when my setup is applied and the item sets are full", async () => {
+    const base = demoBackend();
+    const call = base.call.bind(base) as (
+      command: CommandName,
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    const backend: Backend = {
+      ...base,
+      call: (async (command: CommandName, ...args: unknown[]) => {
+        const answer = await call(command, ...args);
+        const asked = args[0] as { action?: LoadoutAction } | undefined;
+        return command === "loadout_action" && asked?.action?.kind === "applyMine"
+          ? { ...(answer as LoadoutDone), itemSet: false, itemSetsFull: true }
+          : answer;
+      }) as Backend["call"],
+    };
+    const { user } = await openLive(backend);
+    const bar = await screen.findByRole("group", { name: zhCN["loadout.mine"] });
+    await user.click(within(bar).getByRole("button", { name: zhCN["loadout.saveMine"] }));
+    await user.click(await within(bar).findByRole("button", { name: zhCN["loadout.applyMine"] }));
+    // The newest toasts: an earlier test's may still be listed above them.
+    const toasts = () =>
+      Array.from(
+        document.querySelectorAll('ol[aria-live="polite"] > li'),
+        (toast) => toast.textContent,
+      );
+    await waitFor(() =>
+      expect(toasts().slice(-2), "the runes and spells are up; the items are not").toEqual([
+        zhCN["loadout.appliedMine"],
+        zhCN["loadout.itemSetsFull"],
+      ]),
+    );
+  });
+
   it("shows the pick suggestions with their reasons, and nothing to click in them", async () => {
     const backend = demoWith({
       get_snapshot: () =>
@@ -1638,6 +1727,7 @@ describe("loadout", () => {
       sides: true,
       callout: [],
       allyCallout: [],
+      marked: [],
     };
     await openLive(demoWith({ get_snapshot: () => live({ phase: "InProgress", game }) }));
     const tabs = await screen.findByRole("radiogroup", { name: zhCN["loadout.tabs"] });
@@ -1721,6 +1811,37 @@ describe("loadout", () => {
     expect(call).not.toHaveBeenCalledWith("get_build", expect.anything());
   });
 
+  it("opens 我的方案 in a dialog of its own from the automation page's setups, and gives the focus back", async () => {
+    const { user, nav } = await renderApp(demoBackend({ setups: true }));
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    expect(await screen.findByText("我的方案 3 套")).toBeInTheDocument();
+    const manage = screen.getByRole("button", { name: zhCN["loadout.presetsManage"] });
+    await user.click(manage);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.setups"] });
+    expect(
+      await within(dialog).findByRole("listitem", { name: "金克丝 · 排位 · 下路" }),
+    ).toBeInTheDocument();
+    // Not the settings dialog, and no second 自动应用我的方案: its switch is on this page.
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
+    expect(within(dialog).queryByRole("switch", { name: zhCN["loadout.rule"] })).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: zhCN["settings.setups"] })).toBeNull();
+    expect(manage).toHaveFocus();
+  });
+
+  it("counts the setups again once one changes in 我的方案", async () => {
+    const { user, nav } = await renderApp(demoBackend({ setups: true }));
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    expect(await screen.findByText("我的方案 3 套")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: zhCN["loadout.presetsManage"] }));
+    const dialog = await screen.findByRole("dialog", { name: zhCN["settings.setups"] });
+    // Leona's setup is not the champion in hand's: champ select is not drawn again for it.
+    const leona = await within(dialog).findByRole("listitem", { name: "蕾欧娜 · 极地大乱斗" });
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.delete"] }));
+    await user.click(within(leona).getByRole("button", { name: zhCN["setups.confirmDelete"] }));
+    expect(await screen.findByText("我的方案 2 套")).toBeInTheDocument();
+  });
+
   it("names the old file without calling it unreadable when it holds nothing", async () => {
     const backend = demoWith({ get_loadout_summary: () => ({ presets: 0, legacy: 0 }) });
     const { user, nav } = await renderApp(backend);
@@ -1734,12 +1855,16 @@ describe("loadout", () => {
     const { user, nav } = await renderApp(backend);
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
 
-    await user.click(await screen.findByRole("switch", { name: zhCN["loadout.rule"] }));
+    // 自动应用我的方案 is on in the demo, as by default: switched off, the recommendation's switch
+    // stays as it was.
+    const rule = await screen.findByRole("switch", { name: "自动应用我的方案" });
+    expect(rule).toHaveAttribute("aria-checked", "true");
+    await user.click(rule);
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
         settings: expect.objectContaining({
           automation: expect.objectContaining({
-            loadout: { enabled: true, recommended: true },
+            loadout: { applyMine: false, recommended: true },
           }),
         }),
       }),
@@ -1825,29 +1950,32 @@ describe("loadout", () => {
     );
   });
 
-  it("switches builds and each mode's data source in settings", async () => {
+  it("switches builds and each mode's data source on the automation page", async () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
-    const { user } = await renderApp(backend);
-    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
-    const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });
-    await user.click(within(dialog).getByRole("tab", { name: zhCN["settings.general"] }));
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    const panel = (
+      await screen.findByRole("heading", { level: 2, name: zhCN["loadout.builds"] })
+    ).closest("div.rounded-10") as HTMLElement;
+    // It acts for no one, and says so above its rows.
+    expect(within(panel).getByText(zhCN["loadout.buildsLead"])).toBeInTheDocument();
     const saved = (builds: Record<string, unknown>) =>
       waitFor(() =>
         expect(call).toHaveBeenCalledWith("set_settings", {
           settings: expect.objectContaining({ builds: expect.objectContaining(builds) }),
         }),
       );
-    const sources = within(dialog).getByRole("radiogroup", { name: zhCN["loadout.riftSource"] });
+    const sources = within(panel).getByRole("radiogroup", { name: zhCN["loadout.riftSource"] });
     await user.click(within(sources).getByRole("radio", { name: "OP.GG" }));
     await saved({ enabled: true, riftSource: "opGg", aramSource: "opGg" });
-    const aram = within(dialog).getByRole("radiogroup", { name: zhCN["loadout.aramSource"] });
+    const aram = within(panel).getByRole("radiogroup", { name: zhCN["loadout.aramSource"] });
     await user.click(within(aram).getByRole("radio", { name: zhCN["loadout.source.off"] }));
     await saved({ aramSource: "off", arenaSource: "opGg", hextechFallback: true });
-    await user.click(within(dialog).getByRole("switch", { name: zhCN["loadout.hextechFallback"] }));
+    await user.click(within(panel).getByRole("switch", { name: zhCN["loadout.hextechFallback"] }));
     await saved({ aramSource: "off", hextechFallback: false });
     // The augment descriptions sit with the sources now, and still save into General.
-    await user.click(within(dialog).getByRole("switch", { name: zhCN["settings.augmentDetails"] }));
+    await user.click(within(panel).getByRole("switch", { name: zhCN["settings.augmentDetails"] }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("set_settings", {
         settings: expect.objectContaining({
@@ -1855,9 +1983,9 @@ describe("loadout", () => {
         }),
       }),
     );
-    await user.click(within(dialog).getByRole("switch", { name: zhCN["loadout.recommend"] }));
+    await user.click(within(panel).getByRole("switch", { name: zhCN["loadout.recommend"] }));
     await saved({ recommend: false });
-    await user.click(within(dialog).getByRole("switch", { name: zhCN["loadout.builds"] }));
+    await user.click(within(panel).getByRole("switch", { name: zhCN["loadout.builds"] }));
     await saved({ enabled: false, riftSource: "opGg" });
     expect(within(sources).getByRole("radio", { name: "腾讯 101" })).toBeDisabled();
     expect(within(aram).getByRole("radio", { name: "OP.GG" })).toBeDisabled();
@@ -1902,6 +2030,33 @@ describe("the history panel in the client", () => {
       }),
     );
   });
+
+  it("unfolds the runes panel at each champ select unless switched off, under the panel's own switch", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.plugin"] }));
+    const open = await screen.findByRole("switch", { name: "每次选人自动展开" });
+    expect(open).toBeChecked();
+    expect(
+      screen.getByText(
+        "开着时，每次选人面板都先展开；关掉后，每次选人都先收起，点标题展开，只管这一次选人。",
+      ),
+    ).toBeInTheDocument();
+    await user.click(open);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("set_settings", {
+        settings: expect.objectContaining({
+          plugin: expect.objectContaining({ loadoutPanel: true, loadoutPanelOpen: false }),
+        }),
+      }),
+    );
+    // With the panel itself off, there is nothing to unfold.
+    await user.click(screen.getByRole("switch", { name: zhCN["overlay.loadoutPanel"] }));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "每次选人自动展开" })).toBeDisabled(),
+    );
+  });
 });
 
 describe("callout", () => {
@@ -1930,7 +2085,15 @@ describe("callout", () => {
     const navigate = vi.fn();
     render(
       <StoreContext value={store}>
-        <ShellContext value={{ route: { page: "live" }, navigate, openSettings: vi.fn() }}>
+        <ShellContext
+          value={{
+            route: { page: "live" },
+            navigate,
+            openSettings: vi.fn(),
+            reveal: vi.fn(),
+            openSearch: vi.fn(),
+          }}
+        >
           <LivePage />
         </ShellContext>
       </StoreContext>,
@@ -2029,6 +2192,7 @@ describe("callout", () => {
         comebackAll: { shortcut: null, active: false, error: null },
         phrase: { shortcut: null, active: false, error: null },
         messages: [],
+        postGame: { shortcut: null, active: false, error: null },
       }),
     );
     expect(panel().getByText(zhCN["callout.liveHotkeyFailed"])).toBeInTheDocument();
@@ -2581,6 +2745,7 @@ describe("history", () => {
           history: {
             hideCustomGames: false,
             share: { ownName: true, otherNames: false, card: "personal" },
+            store: { enabled: true, capMb: 256 },
           },
         }),
       }),
@@ -2649,6 +2814,30 @@ describe("history", () => {
     expect(
       within(screen.getByRole("listbox", { name: zhCN["history.list"] })).getAllByRole("option")[2],
     ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows the signed-in player's ability card on the overview, under the two cards about them and the activity", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    await renderApp(backend);
+    const radar = await screen.findByRole("img", { name: /^能力图，海克斯大乱斗 · 法师：/ });
+    expect(call.mock.calls.find(([name]) => name === "get_ability")?.[1]).toEqual({
+      puuid: "demo-me",
+      mode: null,
+      role: null,
+    });
+    const card = radar.closest("div.rounded-10") as HTMLElement;
+    expect(within(card).getByText(zhCN["ability.title"])).toBeInTheDocument();
+    const follows = (first: Element, then: Element) =>
+      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
+    expect(follows(heading(zhCN["overview.form"]), card)).toBe(true);
+    // The summary's one line comes first, and 动态, the whole row's width, between the two cards
+    // and the ability card, as the design places them.
+    const summary = document.querySelector('[data-spot="overview.summary"]') as HTMLElement;
+    expect(follows(summary, heading(zhCN["overview.me"]))).toBe(true);
+    expect(follows(heading(zhCN["overview.form"]), heading(zhCN["overview.activity"]))).toBe(true);
+    expect(follows(heading(zhCN["overview.activity"]), card)).toBe(true);
   });
 
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {
@@ -2742,10 +2931,10 @@ describe("comebacks", () => {
     const tabs = screen.getByRole("radiogroup", { name: zhCN["comeback.tabs"] });
     await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
     expect(title, "one page with two tabs").toHaveTextContent(zhCN["comeback.title"]);
-    expect(screen.getByText(zhCN["phrase.spacing"])).toBeInTheDocument();
+    expect(screen.getByText(translate("zh-CN", "phrase.spacing", { s: "3" }))).toBeInTheDocument();
     expect(entry).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(zhCN["error.title"])).toBeNull();
-    expect(screen.getByText(/^Ctrl 1–7 切换页面/)).toBeInTheDocument();
+    expect(screen.getByText(/^Ctrl 1–8 切换页面/)).toBeInTheDocument();
   });
 
   it("adds, edits and removes the user's own lines, saving each change", async () => {
@@ -2785,7 +2974,13 @@ describe("comebacks", () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     const { user } = await openComebacks(backend);
-    const record = screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] });
+    // The random lines' two rows; the post-game sentences' row has a recorder of its own.
+    const postGame = screen.getByText(zhCN["postGame.hotkey"]).closest("div.flex") as HTMLElement;
+    const recorders = () =>
+      screen
+        .getAllByRole("button", { name: zhCN["social.hotkeyRecord"] })
+        .filter((button) => !postGame.contains(button));
+    const record = recorders();
     expect(
       record,
       "the team's and the all chat's; the quick phrase's is on its own page",
@@ -2813,9 +3008,7 @@ describe("comebacks", () => {
           name === "suspend_hotkey" && (args as { suspended: boolean }).suspended === false,
       ).length;
     const before = resumed();
-    await user.click(
-      screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] })[0] as HTMLElement,
-    );
+    await user.click(recorders()[0] as HTMLElement);
     expect(screen.getAllByText(zhCN["social.hotkeyListening"])).toHaveLength(1);
     expect(screen.getByRole("button", { name: zhCN["social.hotkeyChange"] })).toBeInTheDocument();
     expect(resumed(), "still let go for the second recorder").toBe(before);
@@ -2833,7 +3026,9 @@ describe("comebacks", () => {
     const { user } = await openComebacks(backend);
     expect(screen.getByText(zhCN["comeback.quickEmpty"])).toBeInTheDocument();
     expect(screen.getByText("0 / 10")).toBeInTheDocument();
-    expect(screen.getByText(zhCN["comeback.spacing"])).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+    ).toBeInTheDocument();
 
     const field = screen.getByRole("textbox", { name: zhCN["comeback.quickNew"] });
     await user.type(field, "  集合打龙  {Enter}");
@@ -2926,6 +3121,118 @@ describe("comebacks", () => {
     ).toHaveLength(3 - 1);
   });
 
+  it("keeps the post-game sentences with one shortcut that no other shortcut holds", async () => {
+    const backend = demoBackend();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: {
+        ...settings,
+        comeback: {
+          ...settings.comeback,
+          messages: [
+            { text: "集合", hotkey: "Alt+1", all: false },
+            { text: "撤退", hotkey: null, all: false },
+          ],
+        },
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const { user } = await openComebacks(backend);
+    expect(screen.getByText(zhCN["postGame.empty"])).toBeInTheDocument();
+    expect(screen.getByText("0 / 6")).toBeInTheDocument();
+
+    const field = screen.getByRole("textbox", { name: zhCN["postGame.new"] });
+    await user.type(field, "gg{Enter}");
+    await user.type(field, "大家辛苦了{Enter}");
+    await saved(call, { postGame: { lines: ["gg", "大家辛苦了"], hotkey: null, intervalMs: 100 } });
+    expect(screen.getByText("2 / 6")).toBeInTheDocument();
+
+    const row = screen.getByText(zhCN["postGame.hotkey"]).closest("div.flex") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    fireEvent.keyDown(window, { code: "Digit1", key: "1", altKey: true });
+    expect(screen.getByText("这个组合键已用于发送第 1 条快捷消息，请换一个。")).toBeInTheDocument();
+    fireEvent.keyDown(window, { code: "KeyG", key: "g", ctrlKey: true, altKey: true });
+    await saved(call, {
+      postGame: { lines: ["gg", "大家辛苦了"], hotkey: "Ctrl+Alt+G", intervalMs: 100 },
+    });
+
+    // 0.1 s between sentences until the user sets more.
+    const interval = screen.getByRole("spinbutton", { name: zhCN["postGame.interval"] });
+    expect(interval).toHaveValue(0.1);
+    await user.clear(interval);
+    await user.type(interval, "0.3{Enter}");
+    await saved(call, {
+      postGame: { lines: ["gg", "大家辛苦了"], hotkey: "Ctrl+Alt+G", intervalMs: 300 },
+    });
+
+    // A quick message takes the post-game combination no more than the window's.
+    const second = within(screen.getByRole("list", { name: zhCN["comeback.quick"] })).getAllByRole(
+      "listitem",
+    )[1] as HTMLElement;
+    await user.click(within(second).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    fireEvent.keyDown(window, { code: "KeyG", key: "g", ctrlKey: true, altKey: true });
+    expect(screen.getByText(zhCN["postGame.hotkeyTaken"])).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+
+  it("says the post-game sentences are typed in the game for everyone, and that typing into the game must be on", async () => {
+    const backend = demoBackend();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: {
+        ...settings,
+        comeback: {
+          ...settings.comeback,
+          inGame: false,
+          postGame: { lines: ["gg"], hotkey: "Ctrl+Alt+G", intervalMs: 100 },
+        },
+      },
+    });
+    const { user } = await openComebacks(backend);
+    const panel = document.querySelector('[data-spot="comeback.postGame"]') as HTMLElement;
+    expect(panel).toHaveTextContent(zhCN["postGame.hint"]);
+    for (const words of ["游戏进行中", "所有人", "每句一条消息", "gg"])
+      expect(zhCN["postGame.hint"], words).toContain(words);
+    expect(zhCN["postGame.hint"]).not.toContain("结算页的聊天");
+    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too.
+    expect(zhCN["postGame.hint"]).toContain("太长的一句分成几条");
+    expect(en["postGame.hint"]).toContain("a long one in several");
+    expect(panel).toHaveTextContent(zhCN["postGame.intervalHint"]);
+    expect(zhCN["postGame.intervalHint"]).toContain("一句分成的几条之间也一样");
+    expect(en["postGame.intervalHint"]).toContain("between the pieces of a long sentence too");
+    // 在游戏里输入 is the consent for this typing too: its hint names it among what it types.
+    expect(document.body).toHaveTextContent(zhCN["comeback.inGameHint"]);
+    expect(zhCN["comeback.inGameHint"]).toContain("快捷消息、随机语句和赛后喊话都是这样");
+    expect(en["comeback.inGameHint"]).toContain(
+      "Quick messages, random lines and the after-game sentences alike",
+    );
+    expect(panel).toHaveTextContent(zhCN["postGame.hotkeyHint"]);
+    // The switch it needs, linked with its value.
+    const related = panel.querySelector('[data-related="comeback.inGame"]') as HTMLElement;
+    expect(related).toHaveTextContent(zhCN["related.postGameInGame"]);
+    expect(within(related).getByRole("button")).toHaveTextContent(zhCN["comeback.inGame"]);
+
+    // With 在游戏里输入 off, the shortcut is kept from working by another setting: a warning with
+    // the way to the switch, not the quiet line of its own setup.
+    const warning = panel.querySelector(
+      '[data-attention="comeback.postGame.hotkey"]',
+    ) as HTMLElement;
+    expect(warning).toHaveTextContent(zhCN["active.block.postGameInGameOff"]);
+    expect(warning).not.toHaveAttribute("data-quiet");
+    expect(within(warning).getByRole("button")).toHaveTextContent(zhCN["comeback.inGame"]);
+    // The switch's row says what it keeps from working, with the way back.
+    const fix = document.querySelector('[data-attention="comeback.inGame"]') as HTMLElement;
+    expect(fix).toHaveTextContent(
+      translate("zh-CN", "attention.postGameInGameOff", { feature: zhCN["postGame.hotkey"] }),
+    );
+
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.inGame"] }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-attention="comeback.postGame.hotkey"]')).toBeNull(),
+    );
+    expect(document.querySelector('[data-attention="comeback.inGame"]')).toBeNull();
+  });
+
   it("takes ten quick messages at most", async () => {
     const backend = demoBackend();
     const settings = await backend.call("get_settings");
@@ -2957,7 +3264,7 @@ describe("comebacks", () => {
     const call = vi.spyOn(backend, "call");
     const { user } = await openPhrases(backend);
     expect(screen.getByText(zhCN["phrase.hotkeyHint"])).toBeInTheDocument();
-    expect(screen.getByText(zhCN["phrase.spacing"])).toBeInTheDocument();
+    expect(screen.getByText(translate("zh-CN", "phrase.spacing", { s: "3" }))).toBeInTheDocument();
     const record = screen.getAllByRole("button", { name: zhCN["social.hotkeyRecord"] });
     expect(record, "only the quick phrase's").toHaveLength(1);
     await user.click(record[0] as HTMLElement);
@@ -2977,8 +3284,17 @@ describe("comebacks", () => {
     expect(page.queryByText(zhCN["phrase.hotkey"])).toBeNull();
   });
 
-  it("warns that the shortcuts send nothing until there is a line or the library is on", async () => {
+  it("warns that a shortcut set sends nothing until there is a line or the library is on", async () => {
+    // Neither shortcut is set: nothing would be pressed, so there is nothing to warn about.
+    await openComebacks();
+    expect(screen.queryByText(zhCN["comeback.noLinesYet"])).toBeNull();
+    cleanup();
+
     const backend = demoBackend();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: { ...settings, comeback: { ...settings.comeback, hotkey: "Control+Shift+Digit1" } },
+    });
     const call = vi.spyOn(backend, "call");
     const { user } = await openComebacks(backend);
     expect(screen.getByText(zhCN["comeback.noLinesYet"])).toBeInTheDocument();
@@ -2988,6 +3304,23 @@ describe("comebacks", () => {
     );
     await saved(call, { lines: ["泉水见"] });
     expect(screen.queryByText(zhCN["comeback.noLinesYet"])).toBeNull();
+  });
+
+  it("warns that there is nothing to send while the shortcut set is refused by the system too", async () => {
+    const combo = "Control+Shift+Digit2";
+    const status = await demoBackend().call("get_hotkey_status");
+    const backend = demoWith({
+      get_hotkey_status: () => ({
+        ...status,
+        comebackAll: { shortcut: combo, active: false, error: "taken by another program" },
+      }),
+    });
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: { ...settings, comeback: { ...settings.comeback, allHotkey: combo } },
+    });
+    await openComebacks(backend);
+    expect(await screen.findByText(zhCN["comeback.noLinesYet"])).toBeInTheDocument();
   });
 
   it("types into the game only once switched on, and says what that risks", async () => {
@@ -3002,10 +3335,83 @@ describe("comebacks", () => {
     expect(inGame).toBeChecked();
   });
 
+  it("spaces the lines by the user's interval only once switched on, 0.1 to 3 seconds, and says what that risks", async () => {
+    const backend = demoBackend();
+    const call = vi.spyOn(backend, "call");
+    const { user } = await openComebacks(backend);
+    const section = within(screen.getByRole("region", { name: zhCN["comeback.customSpacing"] }));
+    expect(section.getByText(zhCN["loadout.experimental"])).toBeInTheDocument();
+    expect(
+      section.getByText(zhCN["comeback.customSpacingAbout"]),
+      "one press, one line; a press within the interval sends nothing",
+    ).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.customSpacingGame"])).toBeInTheDocument();
+    expect(section.getByText(zhCN["comeback.customSpacingRisk"])).toBeInTheDocument();
+    const custom = section.getByRole("switch", { name: zhCN["comeback.customSpacingOn"] });
+    expect(custom, "off until asked").not.toBeChecked();
+    expect(section.queryByRole("spinbutton"), "no interval while off").toBeNull();
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/长按|按住/), "nothing is sent by holding a shortcut").toBeNull();
+
+    await user.click(custom);
+    await saved(call, { spacing: { on: true, intervalMs: 500 } });
+    expect(custom).toBeChecked();
+    const interval = section.getByRole("spinbutton", {
+      name: zhCN["comeback.customSpacingInterval"],
+    });
+    expect(interval).toHaveValue(0.5);
+    expect(interval).toHaveAttribute("min", "0.1");
+    expect(interval).toHaveAttribute("max", "3");
+    expect(interval).toHaveAttribute("step", "0.1");
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacingCustom", { s: "0.5" })),
+      "the spacing sentence names the interval, and no longer says the chat is not flooded",
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(translate("zh-CN", "comeback.spacing", { s: "0.5" })),
+    ).not.toBeInTheDocument();
+
+    await user.clear(interval);
+    await user.type(interval, "0.2{Enter}");
+    await saved(call, { spacing: { on: true, intervalMs: 200 } });
+    await user.clear(interval);
+    await user.type(interval, "9{Enter}");
+    await saved(call, { spacing: { on: true, intervalMs: 3000 } });
+    expect(interval, "three seconds at most").toHaveValue(3);
+    await user.clear(interval);
+    await user.type(interval, "0.04{Enter}");
+    await saved(call, { spacing: { on: true, intervalMs: 100 } });
+    expect(interval, "a tenth of a second at least").toHaveValue(0.1);
+    call.mockClear();
+    await user.clear(interval);
+    await user.tab();
+    expect(interval, "left empty: the interval as it was").toHaveValue(0.1);
+    expect(call.mock.calls.filter(([command]) => command === "set_settings")).toEqual([]);
+
+    // The phrases' tab counts the same spacing.
+    const tabs = screen.getByRole("radiogroup", { name: zhCN["comeback.tabs"] });
+    await user.click(within(tabs).getByRole("radio", { name: zhCN["phrase.title"] }));
+    expect(
+      screen.getByText(translate("zh-CN", "phrase.spacing", { s: "0.1" })),
+    ).toBeInTheDocument();
+    await user.click(within(tabs).getByRole("radio", { name: zhCN["comeback.title"] }));
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.customSpacingOn"] }));
+    await saved(call, { spacing: { on: false, intervalMs: 100 } });
+    expect(
+      screen.getByText(translate("zh-CN", "comeback.spacing", { s: "3" })),
+      "off again: three seconds, the interval kept for next time",
+    ).toBeInTheDocument();
+  });
+
   it("says a game started from WeGame needs winer as administrator, where in-game typing is switched on", async () => {
     const backend = await notElevated();
     const call = vi.spyOn(backend, "call");
     const { user, nav } = await openComebacks(backend);
+    // Off, the rights are nobody's concern.
+    expect(screen.queryByText(zhCN["elevation.gameNote"])).toBeNull();
+    await user.click(screen.getByRole("switch", { name: zhCN["comeback.inGame"] }));
     const note = (await screen.findByText(zhCN["elevation.gameNote"])).closest("[role=note]");
     expect(note).not.toBeNull();
     await user.click(
@@ -3013,9 +3419,11 @@ describe("comebacks", () => {
     );
     expect(call).toHaveBeenCalledWith("relaunch_elevated");
 
-    // Automation's callout: the same line under its in-game sending switch.
+    // Automation's callout: the same line under its in-game sending switch, once it is on.
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
     const section = await screen.findByRole("region", { name: zhCN["callout.gameSection"] });
+    expect(within(section).queryByText(zhCN["elevation.gameNote"])).toBeNull();
+    await user.click(within(section).getByRole("switch", { name: zhCN["callout.inGame"] }));
     expect(await within(section).findByText(zhCN["elevation.gameNote"])).toBeInTheDocument();
     cleanup();
 
@@ -3486,5 +3894,115 @@ describe("comebacks", () => {
     writeText.mockRejectedValue(new Error("denied"));
     await user.click(within(dialog).getByRole("button", { name: zhCN["settings.communityCopy"] }));
     expect(await screen.findByText("无法写入剪贴板，群号是 1109319256")).toBeInTheDocument();
+  });
+});
+
+// 赛后战报: the report's own window, and what it asks of the main window: a card it sent out counts
+// for the Star invitation there, and its 更多 opens 分享这一局 on its game in the history.
+describe("the post-game report", () => {
+  /** The demo client, its main window hearing the report's two events when the test says. */
+  function reported(answers: Partial<Record<CommandName, (args: never) => unknown>> = {}) {
+    const base = demoWith(answers);
+    const shared = new Set<() => void>();
+    const opened = new Set<(request: { gameId: number }) => void>();
+    const backend: Backend = {
+      ...base,
+      onShared: (handler) => {
+        shared.add(handler);
+        return () => shared.delete(handler);
+      },
+      onOpenShare: (handler) => {
+        opened.add(handler);
+        return () => opened.delete(handler);
+      },
+    };
+    const call = vi.spyOn(backend, "call");
+    return {
+      backend,
+      call,
+      shared: () => act(() => shared.forEach((handler) => handler())),
+      openShare: (gameId: number) => act(() => opened.forEach((handler) => handler({ gameId }))),
+    };
+  }
+
+  it("is the whole page of its own window: the report alone, no navigation, no title bar", async () => {
+    render(<App backend={demoBackend({ postGame: { result: "win" } })} view="postgame" />);
+    const main = await screen.findByRole("main", { name: zhCN["postGameReport.title"] });
+    const team = await within(main).findByRole("list", { name: zhCN["live.myTeam"] });
+    expect(within(team).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(main).getByText(zhCN["history.victory"])).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    // The title bar's controls: the report's own ✕ is all it has.
+    expect(screen.queryByRole("button", { name: zhCN["window.minimize"] })).toBeNull();
+    expect(screen.getAllByRole("button", { name: zhCN["common.close"] })).toHaveLength(1);
+    expect(screen.queryByRole("contentinfo"), "no status bar").toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      zhCN["postGameReport.title"],
+    );
+  });
+
+  it("counts a card the report sent out for the Star invitation, in the main window", async () => {
+    const { backend, shared } = reported();
+    await renderApp(backend);
+    const before = shares.get();
+    shared();
+    expect(shares.get()).toBe(before + 1);
+  });
+
+  it("opens 分享这一局 on the report's game, selected in the history", async () => {
+    const { backend, call, openShare } = reported();
+    await renderApp(backend);
+    const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });
+    const game = page.games.filter((entry) => entry.kind === "matched")[3]!;
+    openShare(game.gameId);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
+    // Selected in the list, its scoreboard beside it.
+    const panel = screen.getByLabelText(zhCN["history.detail"]);
+    expect(await within(panel).findByText(`#${game.gameId}`)).toBeInTheDocument();
+    const selected = within(screen.getByRole("listbox", { name: zhCN["history.list"] })).getByRole(
+      "option",
+      { selected: true },
+    );
+    expect(selected.id.endsWith(`-${game.gameId}`)).toBe(true);
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("get_match_detail", { gameId: game.gameId }),
+    );
+  });
+
+  it("opens it on a game the list does not hold yet, from the report's own line", async () => {
+    const report = demoPostGame("win");
+    const unseen = {
+      ...report,
+      game: { ...report.game, gameId: 42 },
+      detail: { ...report.detail, gameId: 42 },
+    };
+    const { backend, call, openShare } = reported({ get_post_game: () => unseen });
+    await renderApp(backend);
+    openShare(42);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(call).toHaveBeenCalledWith("get_match_detail", { gameId: 42 }));
+    expect(call).toHaveBeenCalledWith("get_post_game");
+  });
+
+  it("opens 分享这一局 again from a history already open", async () => {
+    const { backend, openShare } = reported();
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
+    expect(await screen.findByText("第 1–10 场 · 共 60 场")).toBeInTheDocument();
+    const page = await backend.call("get_match_history", { puuid: "demo-me", begin: 0, count: 10 });
+    const game = page.games.filter((entry) => entry.kind === "matched")[1]!;
+    openShare(game.gameId);
+    const dialog = await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] });
+    await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    openShare(game.gameId);
+    expect(
+      await screen.findByRole("dialog", { name: zhCN["share.gameTitle"] }),
+    ).toBeInTheDocument();
   });
 });

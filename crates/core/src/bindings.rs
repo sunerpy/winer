@@ -5,7 +5,8 @@
 use ts_rs::{Config, TS};
 
 use crate::{
-    backup, bridge, builds, export, loadout, notes, plugin, profile, rewards, settings, view,
+    ability, backup, bridge, builds, export, loadout, notes, onboarding, plugin, profile, rating,
+    rewards, settings, view,
 };
 
 pub fn typescript() -> String {
@@ -37,6 +38,11 @@ pub fn typescript() -> String {
         view::TimerView,
         view::GameView,
         view::Seat,
+        view::MarkedPlayer,
+        view::PickStats,
+        view::Mastery,
+        view::RankedQueue,
+        view::RankedRecord,
         view::SeatRating,
         view::PlayerStats,
         view::PlayerSummary,
@@ -50,6 +56,7 @@ pub fn typescript() -> String {
         view::Side,
         view::MatchSummary,
         view::MatchDetail,
+        view::PostGameView,
         view::TeamDetail,
         view::PlayerLine,
         view::Award,
@@ -71,6 +78,13 @@ pub fn typescript() -> String {
         notes::NoteTag,
         notes::PlayerNote,
         notes::NoteEntry,
+        notes::NoteImport,
+        notes::NoteExport,
+        notes::NotesStatus,
+        onboarding::StarMoment,
+        onboarding::ManifestEntry,
+        onboarding::WhatsNewDue,
+        onboarding::OnboardingView,
         view::Recommendation,
         view::RecommendReason,
         view::DiagnosticsReport,
@@ -95,6 +109,8 @@ pub fn typescript() -> String {
         settings::Accent,
         settings::Density,
         settings::General,
+        settings::DetailsMode,
+        settings::PostGameSettings,
         settings::Language,
         settings::Automation,
         settings::AcceptRule,
@@ -109,6 +125,8 @@ pub fn typescript() -> String {
         settings::Mode,
         settings::ChampionPool,
         settings::PluginSettings,
+        settings::MarkSettings,
+        settings::MarkTags,
         // The profile tools: background, challenges, rank disguise, remembered status, backups.
         settings::ProfileSettings,
         settings::RankDisguise,
@@ -153,6 +171,15 @@ pub fn typescript() -> String {
         loadout::LoadoutAuto,
         loadout::AugmentPick,
         loadout::Setup,
+        loadout::ItemBuild,
+        loadout::ItemBlock,
+        loadout::ItemCount,
+        // The 我的方案 dialog: each setup with what it is for, what an update took from the client,
+        // and the spells each mode offers.
+        loadout::PresetKey,
+        loadout::SavedSetup,
+        loadout::SetupUpdate,
+        view::ModeSpells,
         loadout::RecommendationState,
         loadout::LoadoutRecommendation,
         loadout::RecommendedBy,
@@ -162,6 +189,7 @@ pub fn typescript() -> String {
         loadout::LoadoutTarget,
         loadout::LoadoutAction,
         loadout::LoadoutDone,
+        loadout::ItemsLeft,
         builds::BuildSource,
         builds::Build,
         builds::Rates,
@@ -183,6 +211,13 @@ pub fn typescript() -> String {
         view::StorageLimits,
         view::StorageReport,
         view::CleanupReport,
+        view::StoredKind,
+        view::StoredShare,
+        view::HistoryStoreProblem,
+        view::HistoryStoreReport,
+        view::HistoryTrim,
+        view::StoredPlayer,
+        view::OfflineHistory,
     );
     // The history panel in the client.
     declare!(bridge::PanelHistory, bridge::PanelGame);
@@ -200,6 +235,7 @@ pub fn typescript() -> String {
         view::FormScope,
         view::PlayerStanding,
         settings::HistorySettings,
+        settings::HistoryStoreSettings,
         // Where the share dialog starts.
         settings::ShareDefaults,
         settings::ShareGameCard,
@@ -208,6 +244,7 @@ pub fn typescript() -> String {
     declare!(
         settings::ComebackSettings,
         settings::QuickMessage,
+        settings::PostGameRule,
         settings::LibraryRule,
         settings::LibraryLevel,
         view::ComebackPlace,
@@ -217,6 +254,31 @@ pub fn typescript() -> String {
         view::PhraseSkip,
         view::PhraseTrigger,
         settings::TradeRule,
+        settings::CustomSpacing,
+    );
+    // The ability card (能力评价) and each game's role.
+    declare!(
+        rating::Role,
+        ability::AbilityMode,
+        ability::AbilityView,
+        ability::RoleGames,
+        ability::AbilityAxis,
+        ability::AbilityKey,
+        ability::DamageMix,
+        ability::SampleLabel,
+    );
+    // 设置 › 关于 › 使用统计 (the shell's `telemetry.rs`).
+    declare!(
+        view::TelemetryEvent,
+        view::TelemetryOutcome,
+        view::TelemetrySend,
+        view::TelemetryStatus,
+    );
+    // 对局 › WeGame 生涯数据, and the experimental WeGame source's figures on each seat (`wegame`).
+    declare!(
+        settings::ExperimentalSettings,
+        view::WegameStatus,
+        view::CareerLookup,
     );
     out
 }

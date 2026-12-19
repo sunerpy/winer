@@ -27,6 +27,14 @@ build time by firlab's `winer/src/.vitepress/theme/data/home-schema.ts`: `facts`
 `public/screens/*.webp`, 1440 × 900, one light and one dark capture of each, taken from the demo
 client (`pnpm dev`) so no real player appears: the light theme for light, Hextech for dark.
 
+The 0.0.28 set was taken at a 1440 × 900 viewport (DPR 1), WebP quality 80, the theme switched in 设置 › 外观
+between the two captures of a pair. `live` is the Live page during a game with both teams side by side: the
+demo shows a game there only with a local change that is not committed, the one
+`app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side` (`?qagame`, every seat's lane). For
+`share`, the copy also had `pages/history/share/render.ts` report no missing image: a browser tab has no
+client behind it, so the dialog would otherwise add its two "icons not read" lines, which a real window never
+shows; the card's images stay text tiles, as before.
+
 ## Publishing
 
 Two workflows connect this repository to the site:

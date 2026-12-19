@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "details",
+  "description": "The match details panel shown above the game (details.rs): it only listens to the event bus. winer's own commands need no capability.",
+  "windows": ["details"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

@@ -11,6 +11,7 @@ use ts_rs::TS;
 
 use crate::{
     callout, comeback,
+    notes::NoteTag,
     view::{Position, Tier},
 };
 
@@ -30,6 +31,91 @@ pub struct Settings {
     /// and the Phrases page's (快捷语) quick phrases, their shortcut and the trade's messages, kept
     /// here where 0.0.19 saved them (`comeback`).
     pub comeback: ComebackSettings,
+    /// 玩家标记: the alert when a player the user marked comes into their match, and the marks in
+    /// the client (`notes`). Set on that page alone.
+    pub marks: MarkSettings,
+    /// The experimental switches, each on its feature's page (对局 › WeGame 生涯数据): what is off
+    /// until the user turns it on, having read what it risks.
+    pub experimental: ExperimentalSettings,
+}
+
+/// What is off until the user turns it on, set on its feature's own page (对局 › WeGame 生涯数据).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExperimentalSettings {
+    /// WeGame 生涯数据: each player's games on their champion as WeGame records them, read with
+    /// the WeGame login the user makes in winer's own window (`wegame`). Off by default.
+    pub wegame: bool,
+}
+
+/// 玩家标记 (`notes`): the alert when a player the user marked comes into their match, once a match
+/// for each, and the marks in the client's champ select and lobby. A file from before 0.0.28 has
+/// none of it and gets these defaults.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MarkSettings {
+    /// 进对局时提醒: tell the user once in winer's window (a toast, the activity feed, the 对局
+    /// page's banner) and in the client's champ select (with `highlight`): their teammates in champ
+    /// select, those whose identity the client hides too, and once the game has loaded the ten. On
+    /// by default.
+    pub alert: bool,
+    /// 提醒哪些标记: the tags that alert; all five by default. A note with text alone never does.
+    pub alert_tags: MarkTags,
+    /// 对面的玩家也提醒: the enemies too, once the game has loaded, and only in winer's window and the
+    /// match details panel, never in the client. Off by default.
+    pub enemies: bool,
+    /// 在客户端里高亮和提醒: in the client (the plugin), the rows of marked teammates in champ
+    /// select, the marked lobby members, and the panel of marked teammates the alert names. On by
+    /// default.
+    pub highlight: bool,
+}
+
+impl Default for MarkSettings {
+    fn default() -> Self {
+        Self {
+            alert: true,
+            alert_tags: MarkTags::default(),
+            enemies: false,
+            highlight: true,
+        }
+    }
+}
+
+/// A switch for each tag, all on by default. Kept as switches rather than a list: a tag a later
+/// winer adds is on in a file without it, and a file naming a tag this version does not know
+/// still reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MarkTags {
+    pub ace: bool,
+    pub reliable: bool,
+    pub weak: bool,
+    pub toxic: bool,
+    pub troll: bool,
+}
+
+impl Default for MarkTags {
+    fn default() -> Self {
+        Self {
+            ace: true,
+            reliable: true,
+            weak: true,
+            toxic: true,
+            troll: true,
+        }
+    }
+}
+
+impl MarkTags {
+    pub fn covers(&self, tag: NoteTag) -> bool {
+        match tag {
+            NoteTag::Ace => self.ace,
+            NoteTag::Reliable => self.reliable,
+            NoteTag::Weak => self.weak,
+            NoteTag::Toxic => self.toxic,
+            NoteTag::Troll => self.troll,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -108,6 +194,15 @@ pub struct General {
     /// winer checks for updates on its own and downloads what it finds; the title bar then offers
     /// the restart that installs it. Off, it asks the update server only when the user checks.
     pub auto_update: bool,
+    /// The shortcut that shows both teams above the game (对局详情), in [`normalize_hotkey`]'s form;
+    /// `None`, the default, turns it off. Heard only while a game runs with its window in front,
+    /// through the game's keyboard hook, and never registered with the system: outside the game
+    /// the combination stays every other program's. Never one another shortcut holds.
+    pub details_hotkey: Option<String>,
+    /// Whether the panel shows while the shortcut is held, or from one press to the next.
+    pub details_mode: DetailsMode,
+    /// 赛后战报: the report of each game just ended, in a small window of winer's own.
+    pub post_game: PostGameSettings,
 }
 
 impl Default for General {
@@ -119,6 +214,57 @@ impl Default for General {
             titles: true,
             hotkey: Some(DEFAULT_HOTKEY.to_owned()),
             auto_update: true,
+            details_hotkey: None,
+            details_mode: DetailsMode::Hold,
+            post_game: PostGameSettings::default(),
+        }
+    }
+}
+
+/// How the match details shortcut shows the panel.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DetailsMode {
+    /// While the shortcut is held, gone once it is let go, as WeGame's 对局详情.
+    #[default]
+    Hold,
+    /// One press shows it, the next hides it.
+    Toggle,
+}
+
+/// 赛后战报: once a game matched against other players ends, its report (the user's team's five
+/// lines, their scores and the MVP or SVP among them, and the share card a click away) shows in a
+/// small window of winer's own at the bottom right of the client's screen, then goes by itself
+/// (`Service::post_game`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PostGameSettings {
+    /// 每局结束后弹出赛后战报. On by default (the owner's choice, 2026-12-17), for a file from
+    /// before it too.
+    pub enabled: bool,
+    /// 自动收起: the seconds the report stays before it goes, one of
+    /// [`PostGameSettings::HIDE_AFTER`]; the pointer over it holds it.
+    pub hide_after: u32,
+}
+
+impl PostGameSettings {
+    /// 10 s, 15 s, 30 s and 60 s.
+    pub const HIDE_AFTER: [u32; 4] = [10, 15, 30, 60];
+    pub const DEFAULT_HIDE_AFTER: u32 = 15;
+
+    /// A time that is not one of the choices becomes the default.
+    fn normalize(&mut self) {
+        if !Self::HIDE_AFTER.contains(&self.hide_after) {
+            self.hide_after = Self::DEFAULT_HIDE_AFTER;
+        }
+    }
+}
+
+impl Default for PostGameSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            hide_after: Self::DEFAULT_HIDE_AFTER,
         }
     }
 }
@@ -129,6 +275,11 @@ impl Default for General {
 /// already held by another program on the QA host (2026-10-06), as was Ctrl+Shift+Q; this one was
 /// free there.
 pub const DEFAULT_HOTKEY: &str = "Alt+Backquote";
+
+/// The match details shortcut the settings page offers to switch it on with: beside the window's,
+/// and bound to nothing in the game by default. It is heard only in the game, so the editors that
+/// use Ctrl+` outside it keep it.
+pub const DETAILS_HOTKEY: &str = "Ctrl+Backquote";
 
 /// The keys a combination can end in besides letters, digits and F1–F24, by the names
 /// [`normalize_hotkey`] writes. Each is one the shell's shortcut parser accepts.
@@ -262,8 +413,8 @@ pub struct Automation {
     pub bench: BenchRule,
     /// The kinds of game each rule acts in; a switched-on rule does nothing elsewhere.
     pub scopes: Scopes,
-    /// Runes and summoner spells set up once a champion is the player's: the user's own setup, else
-    /// the recommendation (`loadout`).
+    /// Runes and summoner spells set up once a champion is the player's: the user's own setup, and
+    /// the recommendation where that switch is on (`loadout`).
     pub loadout: LoadoutRule,
     /// Experimental: write winer's item set for a champion once it is locked in (`loadout`).
     pub item_sets: bool,
@@ -278,9 +429,9 @@ impl Automation {
         self.play_again && self.scopes.covers(Scoped::PlayAgain, mode)
     }
 
-    /// Whether runes and spells are set up in a game of `mode`.
+    /// Whether runes and spells are set up in a game of `mode` (自动应用我的方案).
     pub fn restores_loadout(&self, mode: Option<Mode>) -> bool {
-        self.loadout.enabled && self.scopes.covers(Scoped::Loadout, mode)
+        self.loadout.apply_mine && self.scopes.covers(Scoped::Loadout, mode)
     }
 
     /// Whether winer's item set is written by itself in a game of `mode`.
@@ -648,6 +799,80 @@ pub struct ComebackSettings {
     /// The Quick chat page's own messages (快捷消息), each sent whole by its own shortcut: at most
     /// [`Self::QUICK_LIMIT`], none blank, of [`Self::LINE_LENGTH`] characters. winer ships none.
     pub messages: Vec<QuickMessage>,
+    /// Experimental, off by default (自定义发送间隔): the interval set there spaces every line
+    /// instead of `comeback::SPACING`. The test build of 2026-12-06 saved the same switch as
+    /// `holdRepeat` (长按连发, since dropped), so that name is read too.
+    #[serde(alias = "holdRepeat")]
+    pub spacing: CustomSpacing,
+    /// 赛后喊话 (the owner's requests of 2026-12-14 and 2026-12-16): the user's sentences, which one
+    /// press of its shortcut types into the game's chat for everyone, each its own message, while
+    /// the game runs and [`Self::in_game`] is on.
+    pub post_game: PostGameRule,
+}
+
+/// 赛后喊话: up to [`Self::LIMIT`] sentences of [`ComebackSettings::LINE_LENGTH`] characters, none
+/// blank, typed in order into the game's chat for everyone (`/all `) by one press of
+/// [`Self::hotkey`] while the game runs, [`Self::interval_ms`] more between every two messages than
+/// the typing's own wait for the chat box to close. winer ships none, and no shortcut.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PostGameRule {
+    pub lines: Vec<String>,
+    /// In [`normalize_hotkey`]'s form; never one the window, the callout or another chat shortcut
+    /// holds.
+    pub hotkey: Option<String>,
+    /// Between every two messages typed (two sentences, or two pieces of a long one), on top of
+    /// the 0.6 s the typing keeps for the last chat box to close, within the custom spacing's
+    /// bounds ([`CustomSpacing::MIN_MS`] to [`CustomSpacing::MAX_MS`]); 0.1 s by default, the
+    /// owner's ask (2026-12-14). Whether the game's chat keeps every message that close is not
+    /// measured: a user who sees some missing raises it.
+    pub interval_ms: u32,
+}
+
+impl Default for PostGameRule {
+    fn default() -> Self {
+        Self {
+            lines: Vec::new(),
+            hotkey: None,
+            interval_ms: Self::INTERVAL_MS,
+        }
+    }
+}
+
+impl PostGameRule {
+    /// As many as the callout posts one a message.
+    pub const LIMIT: usize = 6;
+    pub const INTERVAL_MS: u32 = 100;
+}
+
+/// The Quick chat page's experimental custom spacing (自定义发送间隔), the owner's request of
+/// 2026-12-06: while it is on, [`Self::interval_ms`] replaces `comeback::SPACING` between every two
+/// lines the page's shortcuts and a trade send (`comeback::spacing`). One press still sends one
+/// line, and a press within the spacing of the last line sends nothing; holding a shortcut down to
+/// repeat its line was tried and dropped on 2026-12-07.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CustomSpacing {
+    /// Off by default: a chat flooded by one player gets them reported.
+    pub on: bool,
+    /// The least time from one line's end to the next one's start, [`Self::MIN_MS`] to
+    /// [`Self::MAX_MS`]. In a game two lines are also at least `game_chat::Pause::Message` apart
+    /// (the shell's `game_chat::Floor`), whatever this says.
+    pub interval_ms: u32,
+}
+
+impl CustomSpacing {
+    pub const MIN_MS: u32 = 100;
+    pub const MAX_MS: u32 = 3000;
+}
+
+impl Default for CustomSpacing {
+    fn default() -> Self {
+        Self {
+            on: false,
+            interval_ms: 500,
+        }
+    }
 }
 
 /// One of the Quick chat page's messages (快捷消息): in champ select its shortcut posts it in its
@@ -877,6 +1102,9 @@ pub struct PluginSettings {
     /// In the client's champ select, a panel at the bottom right with the runes and spells the
     /// player has, winer's recommendation and their own setup, and buttons that set them up.
     pub loadout_panel: bool,
+    /// 每次选人自动展开: that panel starts unfolded at each champ select; off, folded, a click on its
+    /// head unfolding it. Either way what the user does with it lasts that champ select only.
+    pub loadout_panel_open: bool,
 }
 
 impl Default for PluginSettings {
@@ -893,6 +1121,7 @@ impl Default for PluginSettings {
             // The history panel in the client.
             history_in_client: true,
             loadout_panel: true,
+            loadout_panel_open: true,
         }
     }
 }
@@ -932,22 +1161,60 @@ impl Default for RankDisguise {
 
 // Runes, spells, builds and item sets (`loadout`, `builds`).
 
-/// In champ select, set up the runes and summoner spells last played on the champion in this kind
-/// of game, once the champion is locked in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
+/// In champ select, once the champion is the player's: the user's own setup for it in this kind of
+/// game and lane (我的方案) goes up, and winer's recommendation where they saved none, or for a
+/// half the setup lacks. Read through `LoadoutRuleFile`, which brings a file from before the rename
+/// over.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct LoadoutRule {
-    pub enabled: bool,
-    /// With nothing remembered for the champion, use the client's own recommended page.
+    /// 自动应用我的方案: the user's own setup goes up. On by default.
+    pub apply_mine: bool,
+    /// 没有我的方案时用推荐: the recommendation goes up where the user saved no setup, and for the
+    /// half a setup lacks. Off by default.
     pub recommended: bool,
 }
 
 impl Default for LoadoutRule {
     fn default() -> Self {
         Self {
-            enabled: false,
-            recommended: true,
+            apply_mine: true,
+            recommended: false,
         }
+    }
+}
+
+/// `automation.loadout` as a file holds it. Up to 0.0.27 the rule was 自动配置符文和召唤师技能,
+/// `enabled` (off by default, `recommended` on by default); a file written since names it
+/// `applyMine`, which is how the two are told apart. From an older file every user gets their own
+/// setups put up, and the recommendation stays only where the old rule was on with it: one who had
+/// the rule off does not start getting recommendations.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct LoadoutRuleFile {
+    apply_mine: Option<bool>,
+    enabled: Option<bool>,
+    recommended: Option<bool>,
+}
+
+impl From<LoadoutRuleFile> for LoadoutRule {
+    fn from(file: LoadoutRuleFile) -> Self {
+        match file.apply_mine {
+            Some(apply_mine) => Self {
+                apply_mine,
+                recommended: file.recommended.unwrap_or(Self::default().recommended),
+            },
+            None => Self {
+                apply_mine: true,
+                recommended: file.enabled.unwrap_or(false) && file.recommended.unwrap_or(true),
+            },
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for LoadoutRule {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        LoadoutRuleFile::deserialize(deserializer).map(Self::from)
     }
 }
 
@@ -1074,8 +1341,10 @@ pub struct HistorySettings {
     /// Custom games stay out of the lists. On by default: practice and lobbies among friends are
     /// not the games a history is opened for, and they push those down the first page.
     pub hide_custom_games: bool,
-    /// Where the share dialog starts each time it opens (设置 › 通用 › 分享图).
+    /// Where the share dialog starts each time it opens (战绩 › 更多 › 分享图).
     pub share: ShareDefaults,
+    /// The history kept on this machine (设置 › 关于 › 存储空间 › 战绩缓存, `history_store`).
+    pub store: HistoryStoreSettings,
 }
 
 impl Default for HistorySettings {
@@ -1083,6 +1352,51 @@ impl Default for HistorySettings {
         Self {
             hide_custom_games: true,
             share: ShareDefaults::default(),
+            store: HistoryStoreSettings::default(),
+        }
+    }
+}
+
+/// 战绩缓存: the games of one's own, of the players looked at and of those met in a game, kept on
+/// this machine so a history read once opens at once, offline too, and is not read again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HistoryStoreSettings {
+    /// 在本机保存战绩. On by default (the owner's choice, 2026-12-14); off, the file is removed.
+    pub enabled: bool,
+    /// 上限, in MB: one of [`HistoryStoreSettings::CAPS`].
+    pub cap_mb: u32,
+}
+
+impl HistoryStoreSettings {
+    /// 128 MB, 256 MB, 512 MB, 1 GB and 2 GB. A game takes about 5.5 KB, so 256 MB holds some
+    /// 46,000 games; the owner's whole history of 1,500 games about 8 MB.
+    pub const CAPS: [u32; 5] = [128, 256, 512, 1024, 2048];
+    pub const DEFAULT_CAP: u32 = 256;
+
+    pub fn cap_bytes(&self) -> u64 {
+        u64::from(self.cap_mb) * 1024 * 1024
+    }
+
+    /// The cap as one of the choices: another value takes the nearest choice below it, or the
+    /// smallest.
+    fn normalize(&mut self) {
+        if !Self::CAPS.contains(&self.cap_mb) {
+            self.cap_mb = Self::CAPS
+                .iter()
+                .rev()
+                .copied()
+                .find(|&cap| cap <= self.cap_mb)
+                .unwrap_or(Self::CAPS[0]);
+        }
+    }
+}
+
+impl Default for HistoryStoreSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            cap_mb: Self::DEFAULT_CAP,
         }
     }
 }
@@ -1144,6 +1458,8 @@ pub enum ModeSource {
 impl Settings {
     /// Clamps every value into range. Applied to anything read from disk or sent by the window.
     pub fn normalized(mut self) -> Self {
+        self.history.store.normalize();
+        self.general.post_game.normalize();
         let appearance = &mut self.appearance;
         appearance.font_size = appearance.font_size.clamp(12, 16);
         let automation = &mut self.automation;
@@ -1227,13 +1543,23 @@ impl Settings {
                 .messages
                 .iter_mut()
                 .map(|message| &mut message.hotkey),
-        ) {
+        )
+        .chain(std::iter::once(&mut comeback.post_game.hotkey))
+        {
             *shortcut = shortcut
                 .as_deref()
                 .and_then(normalize_hotkey)
                 .filter(|combination| !held.contains(&Some(combination.clone())));
             held.push(shortcut.clone());
         }
+        // Match details: the same spelling, and last, so it never takes a combination a shortcut
+        // from before it held. The game's keyboard hook would hear one press as two.
+        self.general.details_hotkey = self
+            .general
+            .details_hotkey
+            .as_deref()
+            .and_then(normalize_hotkey)
+            .filter(|combination| !held.contains(&Some(combination.clone())));
         comeback.lines = comeback::clean_lines(
             &comeback.lines,
             ComebackSettings::LINE_LIMIT,
@@ -1244,6 +1570,15 @@ impl Settings {
             ComebackSettings::PHRASE_LIMIT,
             ComebackSettings::LINE_LENGTH,
         );
+        comeback.post_game.lines = comeback::clean_lines(
+            &comeback.post_game.lines,
+            PostGameRule::LIMIT,
+            ComebackSettings::LINE_LENGTH,
+        );
+        comeback.post_game.interval_ms = comeback
+            .post_game
+            .interval_ms
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
         comeback.trade.thanks = comeback::clean_lines(
             std::slice::from_ref(&comeback.trade.thanks),
             1,
@@ -1251,6 +1586,10 @@ impl Settings {
         )
         .pop()
         .unwrap_or_default();
+        let spacing = &mut comeback.spacing;
+        spacing.interval_ms = spacing
+            .interval_ms
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
         self
     }
 
@@ -1369,7 +1708,7 @@ impl SettingsStore {
 
 /// Temp file, `sync_all`, then `rename`. On Windows `rename` replaces an open destination where
 /// `MoveFileExW` was measured failing (`docs/platform-notes.md`).
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -2059,6 +2398,113 @@ mod tests {
     }
 
     #[test]
+    fn the_runes_panel_unfolds_at_each_champ_select_unless_switched_off() {
+        assert!(PluginSettings::default().loadout_panel_open);
+        let old: Settings = serde_json::from_str(r#"{"plugin":{"loadoutPanel":true}}"#).unwrap();
+        assert!(
+            old.plugin.loadout_panel_open,
+            "a file from before it gets it on"
+        );
+        let off: Settings =
+            serde_json::from_str(r#"{"plugin":{"loadoutPanelOpen":false}}"#).unwrap();
+        assert!(!off.normalized().plugin.loadout_panel_open);
+    }
+
+    /// The rule's two switches as a file `json` gives them (`automation.loadout`).
+    fn loadout_rule(json: &str) -> (bool, bool) {
+        let settings: Settings = serde_json::from_str(json).unwrap();
+        let rule = settings.automation.loadout;
+        (rule.apply_mine, rule.recommended)
+    }
+
+    #[test]
+    fn my_setups_go_up_by_default_and_a_file_from_before_the_rename_is_brought_over() {
+        // A fresh install: my setups go up, the recommendation does not.
+        let rule = Settings::default().automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+        let dir = tempfile::tempdir().unwrap();
+        let fresh = SettingsStore::open(dir.path().join("settings.json")).get();
+        let rule = fresh.automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+
+        // Up to 0.0.27 the rule was 自动配置符文和召唤师技能 (`enabled`): everyone gets their setups
+        // put up now; the recommendation stays only where that rule was on with it.
+        let old = |rule: &str| loadout_rule(&format!(r#"{{"automation":{{"loadout":{rule}}}}}"#));
+        assert_eq!(
+            old(r#"{"enabled":false,"recommended":true}"#),
+            (true, false),
+            "the rule off: no recommendation starts now"
+        );
+        assert_eq!(old(r#"{"enabled":true,"recommended":true}"#), (true, true));
+        assert_eq!(
+            old(r#"{"enabled":true,"recommended":false}"#),
+            (true, false)
+        );
+        assert_eq!(
+            old(r#"{"enabled":true}"#),
+            (true, true),
+            "the recommendation was on by default then"
+        );
+        assert_eq!(old(r#"{"recommended":true}"#), (true, false));
+        assert_eq!(old("{}"), (true, false));
+        assert_eq!(
+            loadout_rule(r#"{"automation":{"scopes":{"accept":["ranked"]}}}"#),
+            (true, false),
+            "a file from before the rule"
+        );
+
+        // A file this version wrote keeps both switches as the user left them, both off too.
+        for (apply_mine, recommended) in
+            [(false, false), (false, true), (true, true), (true, false)]
+        {
+            let mut settings = Settings::default();
+            settings.automation.loadout = LoadoutRule {
+                apply_mine,
+                recommended,
+            };
+            let written = serde_json::to_value(&settings).unwrap();
+            let loadout = &written["automation"]["loadout"];
+            assert_eq!(loadout["applyMine"], apply_mine);
+            assert!(
+                loadout.get("enabled").is_none(),
+                "the old name is not written"
+            );
+            let read: Settings = serde_json::from_value(written).unwrap();
+            let rule = read.automation.loadout;
+            assert_eq!(
+                (rule.apply_mine, rule.recommended),
+                (apply_mine, recommended)
+            );
+        }
+        // The new name wins over an old one beside it.
+        assert_eq!(
+            old(r#"{"applyMine":false,"enabled":true,"recommended":true}"#),
+            (false, true)
+        );
+
+        // Through the store: an old file is brought over as it is read, and written in the new
+        // form once the settings are saved.
+        let path = dir.path().join("old.json");
+        std::fs::write(
+            &path,
+            r#"{"automation":{"loadout":{"enabled":false,"recommended":true}}}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::open(&path);
+        let rule = store.get().automation.loadout;
+        assert_eq!((rule.apply_mine, rule.recommended), (true, false));
+        let mut settings = store.get();
+        settings.automation.loadout.apply_mine = false;
+        store.set(settings).unwrap();
+        let rule = SettingsStore::open(&path).get().automation.loadout;
+        assert_eq!(
+            (rule.apply_mine, rule.recommended),
+            (false, false),
+            "switched off since: it stays off"
+        );
+    }
+
+    #[test]
     fn the_history_panel_in_the_client_starts_on_and_can_be_switched_off() {
         assert!(PluginSettings::default().history_in_client);
         let old: Settings =
@@ -2073,10 +2519,10 @@ mod tests {
     }
 
     #[test]
-    fn loadouts_and_item_sets_start_off_and_act_only_where_they_can() {
+    fn my_setups_start_on_item_sets_off_and_each_acts_only_where_it_can() {
         let settings = Settings::default();
         let automation = &settings.automation;
-        assert!(!automation.loadout.enabled && automation.loadout.recommended);
+        assert!(automation.loadout.apply_mine && !automation.loadout.recommended);
         assert!(!automation.item_sets);
         assert!(
             settings.builds.enabled,
@@ -2090,7 +2536,7 @@ mod tests {
         assert!(!Scoped::ItemSets.applicable().contains(&Mode::Other));
 
         let mut on = Settings::default();
-        on.automation.loadout.enabled = true;
+        on.automation.loadout.apply_mine = true;
         on.automation.item_sets = true;
         on.automation.scopes.loadout = vec![Mode::Arena, Mode::Aram, Mode::Ranked];
         let on = on.normalized();
@@ -2104,7 +2550,7 @@ mod tests {
         assert!(on.automation.writes_item_sets(Some(Mode::Arena)));
         assert!(!on.automation.writes_item_sets(Some(Mode::Other)));
 
-        // A file from before these existed keeps them off and scoped everywhere they can act.
+        // A file from before these existed gets them scoped everywhere they can act.
         let old: Settings =
             serde_json::from_str(r#"{"automation":{"scopes":{"accept":["ranked"]}}}"#).unwrap();
         assert_eq!(old.automation.scopes.loadout, Scoped::Loadout.applicable());
@@ -2297,6 +2743,307 @@ mod tests {
     }
 
     #[test]
+    fn the_post_game_sentences_are_cleaned_and_their_shortcut_takes_no_combination_held_before() {
+        let mut settings = Settings::default();
+        settings.comeback.post_game = PostGameRule {
+            lines: ["  gg  ", "", "下把继续", "\u{7}", "1", "2", "3", "4", "5"]
+                .map(str::to_owned)
+                .to_vec(),
+            hotkey: Some("ctrl+alt+g".into()),
+            interval_ms: 20,
+        };
+        let rule = settings.normalized().comeback.post_game;
+        assert_eq!(
+            rule.interval_ms,
+            CustomSpacing::MIN_MS,
+            "0.1 s at the least"
+        );
+        assert_eq!(
+            rule.lines,
+            ["gg", "下把继续", "1", "2", "3", "4"],
+            "trimmed, blanks dropped, at most six"
+        );
+        assert_eq!(rule.hotkey.as_deref(), Some("Ctrl+Alt+G"));
+
+        let mut settings = Settings::default();
+        settings.comeback.messages = vec![QuickMessage {
+            text: "集合".into(),
+            hotkey: Some("Alt+6".into()),
+            all: false,
+        }];
+        settings.comeback.post_game.hotkey = Some("Alt+6".into());
+        settings.general.details_hotkey = Some("Alt+7".into());
+        settings.comeback.post_game.lines = vec!["gg".into()];
+        let normalized = settings.clone().normalized();
+        assert_eq!(
+            normalized.comeback.post_game.hotkey, None,
+            "the quick message had it first"
+        );
+        settings.comeback.post_game.hotkey = Some("Alt+7".into());
+        let normalized = settings.normalized();
+        assert_eq!(
+            normalized.comeback.post_game.hotkey.as_deref(),
+            Some("Alt+7")
+        );
+        assert_eq!(
+            normalized.general.details_hotkey, None,
+            "match details comes after every chat shortcut"
+        );
+
+        let old: Settings = serde_json::from_str(r#"{"comeback":{"lines":["hi"]}}"#).unwrap();
+        assert_eq!(old.comeback.post_game, PostGameRule::default());
+        assert_eq!(
+            old.comeback.post_game.interval_ms, 100,
+            "0.1 s apart by default"
+        );
+        let partial: Settings =
+            serde_json::from_str(r#"{"comeback":{"postGame":{"lines":["gg"]}}}"#).unwrap();
+        assert_eq!(partial.comeback.post_game.interval_ms, 100);
+    }
+
+    #[test]
+    fn the_wegame_source_is_off_by_default_and_in_files_from_before_it() {
+        assert!(!Settings::default().experimental.wegame);
+        let old: Settings = serde_json::from_str(r#"{"general":{}}"#).unwrap();
+        assert!(!old.experimental.wegame);
+        let mut on = Settings::default();
+        on.experimental.wegame = true;
+        let saved = serde_json::to_value(&on).unwrap();
+        assert_eq!(saved["experimental"], serde_json::json!({"wegame": true}));
+        let read: Settings = serde_json::from_value(saved).unwrap();
+        assert!(read.normalized().experimental.wegame);
+    }
+
+    #[test]
+    fn the_custom_spacing_starts_off_at_half_a_second_and_is_kept_within_its_bounds() {
+        let rule = Settings::default().comeback.spacing;
+        assert_eq!(
+            rule,
+            CustomSpacing {
+                on: false,
+                interval_ms: 500
+            },
+            "experimental, off by default"
+        );
+        let old: Settings = serde_json::from_str(r#"{"comeback":{"lines":["hi"]}}"#).unwrap();
+        assert_eq!(
+            old.normalized().comeback.spacing,
+            rule,
+            "a file from before it"
+        );
+        let partial: Settings =
+            serde_json::from_str(r#"{"comeback":{"spacing":{"on":true}}}"#).unwrap();
+        assert_eq!(
+            partial.comeback.spacing,
+            CustomSpacing {
+                on: true,
+                interval_ms: 500
+            }
+        );
+        let with = |interval_ms: u32| {
+            let mut settings = Settings::default();
+            settings.comeback.spacing = CustomSpacing {
+                on: true,
+                interval_ms,
+            };
+            settings.normalized().comeback.spacing.interval_ms
+        };
+        assert_eq!(
+            with(0),
+            CustomSpacing::MIN_MS,
+            "a tenth of a second at least"
+        );
+        assert_eq!(with(50), 100);
+        assert_eq!(with(100), 100);
+        assert_eq!(with(1234), 1234);
+        assert_eq!(with(3000), 3000);
+        assert_eq!(with(60_000), CustomSpacing::MAX_MS, "three seconds at most");
+        // Read from disk under the test build's name, and clamped there too.
+        let store_dir = tempfile::tempdir().unwrap();
+        let path = store_dir.path().join("settings.json");
+        fs::write(
+            &path,
+            r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":5}}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            SettingsStore::open(&path).get().comeback.spacing,
+            CustomSpacing {
+                on: true,
+                interval_ms: 100
+            },
+            "clamped when read from disk"
+        );
+    }
+
+    #[test]
+    fn the_custom_spacing_is_saved_as_spacing_and_takes_the_hold_to_repeat_builds_value() {
+        let comeback =
+            |settings: &Settings| serde_json::to_value(settings).unwrap()["comeback"].clone();
+        assert_eq!(
+            comeback(&Settings::default())["spacing"],
+            serde_json::json!({ "on": false, "intervalMs": 500 }),
+            "experimental, off by default: three seconds"
+        );
+        // The test build of 2026-12-06 (长按连发) saved the same switch as `holdRepeat`.
+        let test_build: Settings =
+            serde_json::from_str(r#"{"comeback":{"holdRepeat":{"on":true,"intervalMs":200}}}"#)
+                .unwrap();
+        let written = comeback(&test_build.normalized());
+        assert_eq!(
+            written["spacing"],
+            serde_json::json!({ "on": true, "intervalMs": 200 }),
+            "its value kept"
+        );
+        assert!(
+            written.get("holdRepeat").is_none(),
+            "written under the new name alone"
+        );
+        let read: Settings =
+            serde_json::from_str(r#"{"comeback":{"spacing":{"on":true,"intervalMs":5}}}"#).unwrap();
+        assert_eq!(
+            comeback(&read.normalized())["spacing"]["intervalMs"],
+            100,
+            "a tenth of a second at least"
+        );
+    }
+
+    #[test]
+    fn the_match_details_shortcut_starts_off_and_takes_no_combination_another_holds() {
+        let defaults = Settings::default().general;
+        assert_eq!(defaults.details_hotkey, None, "off until the user sets it");
+        assert_eq!(
+            defaults.details_mode,
+            DetailsMode::Hold,
+            "held, as WeGame's"
+        );
+        let old: Settings = serde_json::from_str(r#"{"general":{"hotkey":"Alt+Q"}}"#).unwrap();
+        assert_eq!(old.general.details_hotkey, None, "a file from before it");
+        assert_eq!(old.general.details_mode, DetailsMode::Hold);
+        assert_eq!(
+            normalize_hotkey(DETAILS_HOTKEY).as_deref(),
+            Some(DETAILS_HOTKEY),
+            "the suggested one is spelled as the settings write it"
+        );
+        let with = |details: &str| {
+            let mut settings = Settings::default();
+            settings.general.hotkey = Some("Alt+Backquote".into());
+            settings.automation.callout.hotkey = Some("Alt+3".into());
+            settings.comeback.hotkey = Some("Alt+5".into());
+            settings.comeback.all_hotkey = Some("Alt+6".into());
+            settings.comeback.phrase_hotkey = Some("Alt+7".into());
+            settings.comeback.messages = vec![QuickMessage {
+                text: "集合".into(),
+                hotkey: Some("Alt+1".into()),
+                all: false,
+            }];
+            settings.general.details_hotkey = Some(details.into());
+            settings.normalized().general.details_hotkey
+        };
+        assert_eq!(
+            with(" ctrl + backquote ").as_deref(),
+            Some("Ctrl+Backquote")
+        );
+        for taken in ["alt+backquote", "Alt+3", "Alt+5", "Alt+6", "Alt+7", "Alt+1"] {
+            assert_eq!(with(taken), None, "{taken} is another shortcut's");
+        }
+        assert_eq!(with("Backquote"), None, "a key alone is typed in the game");
+        let toggle: Settings =
+            serde_json::from_str(r#"{"general":{"detailsMode":"toggle"}}"#).unwrap();
+        assert_eq!(toggle.general.details_mode, DetailsMode::Toggle);
+    }
+
+    /// 赛后战报 is on by default and goes after 15 s, for a file from before it too; a time that is
+    /// not one of the choices becomes 15 s.
+    #[test]
+    fn the_post_game_report_is_on_and_goes_after_one_of_its_choices() {
+        let defaults = Settings::default().general.post_game;
+        assert_eq!(
+            defaults,
+            PostGameSettings {
+                enabled: true,
+                hide_after: 15
+            }
+        );
+        let older: Settings = serde_json::from_str(r#"{"general":{"hotkey":"Alt+Q"}}"#).unwrap();
+        assert_eq!(
+            older.normalized().general.post_game,
+            defaults,
+            "a 0.0.27 file"
+        );
+        for (asked, kept) in [
+            (10, 10),
+            (15, 15),
+            (30, 30),
+            (60, 60),
+            (0, 15),
+            (20, 15),
+            (600, 15),
+        ] {
+            let mut settings = Settings::default();
+            settings.general.post_game.hide_after = asked;
+            assert_eq!(
+                settings.normalized().general.post_game.hide_after,
+                kept,
+                "{asked}"
+            );
+        }
+        let off: Settings =
+            serde_json::from_str(r#"{"general":{"postGame":{"enabled":false}}}"#).unwrap();
+        assert_eq!(
+            off.normalized().general.post_game,
+            PostGameSettings {
+                enabled: false,
+                hide_after: 15
+            }
+        );
+        let written = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            written["general"]["postGame"],
+            serde_json::json!({ "enabled": true, "hideAfter": 15 })
+        );
+    }
+
+    #[test]
+    fn a_file_with_the_test_builds_full_screen_switch_loads_and_is_written_back_without_it() {
+        // Test builds had `detailsFullScreenForce`, an experimental switch removed before any
+        // release: a file one of them saved opens with everything else it holds, and the next
+        // save leaves the switch out.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let file = serde_json::json!({
+            "general": {
+                "detailsHotkey": "Ctrl+Backquote",
+                "detailsMode": "toggle",
+                "detailsFullScreenForce": true,
+            },
+        });
+        fs::write(&path, file.to_string()).unwrap();
+        let store = SettingsStore::open(&path);
+        assert!(
+            !path.with_extension("json.invalid").exists(),
+            "not moved aside as invalid"
+        );
+        let general = store.get().general;
+        assert_eq!(general.details_hotkey.as_deref(), Some("Ctrl+Backquote"));
+        assert_eq!(general.details_mode, DetailsMode::Toggle);
+
+        store.set(store.get()).unwrap();
+        let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["general"]["detailsHotkey"], "Ctrl+Backquote");
+        assert_eq!(written["general"]["detailsMode"], "toggle");
+        assert!(
+            written["general"].get("detailsFullScreenForce").is_none(),
+            "written back without it"
+        );
+        assert_eq!(
+            SettingsStore::open(&path).get(),
+            store.get(),
+            "and read back the same"
+        );
+    }
+
+    #[test]
     fn the_callouts_shortcut_is_spelled_one_way_and_never_takes_the_windows() {
         let with = |window: Option<&str>, callout: Option<&str>| {
             let mut settings = Settings::default();
@@ -2383,7 +3130,47 @@ mod tests {
                     other_names: true,
                     card: ShareGameCard::Personal,
                 },
+                store: HistoryStoreSettings::default(),
             }
+        );
+    }
+
+    /// 战绩缓存 is on and holds 256 MB by default, older files included; a cap that is not a
+    /// choice becomes the nearest choice below it.
+    #[test]
+    fn the_history_cache_is_on_with_a_cap_among_the_choices() {
+        let store = Settings::default().history.store;
+        assert!(store.enabled);
+        assert_eq!((store.cap_mb, store.cap_bytes()), (256, 256 * 1024 * 1024));
+        let older: Settings =
+            serde_json::from_str(r#"{"history":{"hideCustomGames":false}}"#).unwrap();
+        assert_eq!(older.normalized().history.store, store);
+        for (asked, kept) in [
+            (128, 128),
+            (1024, 1024),
+            (2048, 2048),
+            (300, 256),
+            (5000, 2048),
+            (0, 128),
+            (100, 128),
+        ] {
+            let mut settings = Settings::default();
+            settings.history.store.cap_mb = asked;
+            assert_eq!(settings.normalized().history.store.cap_mb, kept, "{asked}");
+        }
+        let off: Settings =
+            serde_json::from_str(r#"{"history":{"store":{"enabled":false}}}"#).unwrap();
+        assert_eq!(
+            off.normalized().history.store,
+            HistoryStoreSettings {
+                enabled: false,
+                cap_mb: 256
+            }
+        );
+        let written = serde_json::to_value(Settings::default()).unwrap();
+        assert_eq!(
+            written["history"]["store"],
+            serde_json::json!({ "enabled": true, "capMb": 256 })
         );
     }
 
@@ -2402,5 +3189,88 @@ mod tests {
         );
         let read: Settings = serde_json::from_value(written).unwrap();
         assert_eq!(read.normalized().history.share, settings.history.share);
+    }
+    #[test]
+    fn the_marks_alert_starts_on_for_every_tag_and_a_file_from_before_it_gets_it() {
+        let marks = Settings::default().marks;
+        assert_eq!(
+            (marks.alert, marks.enemies, marks.highlight),
+            (true, false, true),
+            "the alert and the client's marks on, the enemies off"
+        );
+        assert!(
+            NoteTag::ALL
+                .into_iter()
+                .all(|tag| marks.alert_tags.covers(tag))
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        // A file 0.0.27 wrote: no `marks` at all.
+        fs::write(
+            &path,
+            r#"{"general": {"language": "en"}, "plugin": {"teamPanel": true}}"#,
+        )
+        .unwrap();
+        let read = SettingsStore::open(&path).get();
+        assert_eq!(read.marks, MarkSettings::default());
+        assert_eq!(read.general.language, Language::En, "the rest as it was");
+
+        // Part of it, and a tag a later winer knows: the rest default, nothing moved aside.
+        fs::write(
+            &path,
+            r#"{"marks": {"alert": false, "alertTags": {"toxic": false, "legend": true}, "later": 1}}"#,
+        )
+        .unwrap();
+        let marks = SettingsStore::open(&path).get().marks;
+        assert!(!path.with_extension("json.invalid").exists());
+        assert_eq!(
+            marks,
+            MarkSettings {
+                alert: false,
+                alert_tags: MarkTags {
+                    toxic: false,
+                    ..MarkTags::default()
+                },
+                enemies: false,
+                highlight: true,
+            }
+        );
+        assert!(!marks.alert_tags.covers(NoteTag::Toxic));
+        assert!(marks.alert_tags.covers(NoteTag::Ace));
+    }
+
+    #[test]
+    fn the_marks_settings_are_written_as_the_window_reads_them_and_round_trip() {
+        let settings = Settings {
+            marks: MarkSettings {
+                alert: true,
+                alert_tags: MarkTags {
+                    ace: false,
+                    ..MarkTags::default()
+                },
+                enemies: true,
+                highlight: false,
+            },
+            ..Settings::default()
+        };
+        let written = serde_json::to_value(&settings).unwrap();
+        assert_eq!(
+            written["marks"],
+            serde_json::json!({
+                "alert": true,
+                "alertTags": {"ace": false, "reliable": true, "weak": true, "toxic": true, "troll": true},
+                "enemies": true,
+                "highlight": false
+            })
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::open(dir.path().join("settings.json"));
+        store.set(settings.clone()).unwrap();
+        assert_eq!(
+            SettingsStore::open(dir.path().join("settings.json"))
+                .get()
+                .marks,
+            settings.marks
+        );
     }
 }

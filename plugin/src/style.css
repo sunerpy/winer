@@ -162,6 +162,20 @@
   color: #9ba7b3;
 }
 
+/* A panel's text column is about 170px: a long line is cut with an ellipsis short of the results
+ * beside it. An ellipsis cuts inline content only, so the line's parts flow inline here. The
+ * history card's summary is not in a panel's rows and keeps wrapping. */
+.winer-rows .winer-who .winer-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winer-rows .winer-who .winer-line > * + * {
+  margin-left: 6px;
+}
+
 .winer-ticks {
   display: inline-flex;
   flex: none;
@@ -257,25 +271,196 @@
   background: var(--winer-group, #9ba7b3);
 }
 
+/* 玩家标记: the user's mark as a filled pill, as the line's figures are (DESIGN.md, Player marks):
+ * 大神 solid green, 靠谱 a soft green, 带不动 amber, 喷子 and 演员 red, a note of text alone slate.
+ * Never the brand gold (the MVP's) nor blue (a side's). */
 .winer-note {
-  padding: 0 4px;
-  border-radius: 3px;
+  display: inline-block;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 10.5px;
   font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
   background: #223142;
   color: #c8c1ae;
 }
 
+.winer-note--ace {
+  background: #3fc58a;
+  color: #06150f;
+}
+
 .winer-note--reliable {
+  background: rgba(127, 208, 127, 0.2);
   color: #7fd07f;
 }
 
 .winer-note--weak {
+  background: rgba(240, 180, 76, 0.22);
   color: #f0b44c;
 }
 
 .winer-note--toxic,
 .winer-note--troll {
+  background: rgba(239, 111, 108, 0.22);
   color: #ef6f6c;
+}
+
+/* A marked teammate's party row in champ select: a 3px stripe at its start and a faint wash of the
+ * mark's colour (no color-mix() in Chromium 108: the values are written out). The row is the
+ * client's; the attribute is winer's (team.ts). */
+.summoner-wrapper[data-winer-mark="ace"] {
+  box-shadow: inset 3px 0 0 #3fc58a;
+  background-image: linear-gradient(
+    90deg,
+    rgba(63, 197, 138, 0.14),
+    rgba(63, 197, 138, 0.04) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="reliable"] {
+  box-shadow: inset 3px 0 0 #7fd07f;
+  background-image: linear-gradient(
+    90deg,
+    rgba(127, 208, 127, 0.12),
+    rgba(127, 208, 127, 0.03) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="weak"] {
+  box-shadow: inset 3px 0 0 #f0b44c;
+  background-image: linear-gradient(
+    90deg,
+    rgba(240, 180, 76, 0.14),
+    rgba(240, 180, 76, 0.04) 70%,
+    transparent
+  );
+}
+
+.summoner-wrapper[data-winer-mark="toxic"],
+.summoner-wrapper[data-winer-mark="troll"] {
+  box-shadow: inset 3px 0 0 #ef6f6c;
+  background-image: linear-gradient(
+    90deg,
+    rgba(239, 111, 108, 0.14),
+    rgba(239, 111, 108, 0.04) 70%,
+    transparent
+  );
+}
+
+/* A marked player's row in winer's own panels: a 2px stripe, as the user's own row has in gold. */
+.winer-row--mark-ace {
+  box-shadow: inset 2px 0 0 #3fc58a;
+}
+
+.winer-row--mark-reliable {
+  box-shadow: inset 2px 0 0 #7fd07f;
+}
+
+.winer-row--mark-weak {
+  box-shadow: inset 2px 0 0 #f0b44c;
+}
+
+.winer-row--mark-toxic,
+.winer-row--mark-troll {
+  box-shadow: inset 2px 0 0 #ef6f6c;
+}
+
+/* The marked teammates' panel (index.ts): its head folds it, its ✕ closes it for this champ select. */
+.winer-head-bar {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid #223142;
+}
+
+.winer-head-bar .winer-head {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.winer-panel[data-collapsed="true"] .winer-head-bar {
+  border-bottom: 0;
+}
+
+.winer-head-close {
+  flex: none;
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: #748190;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.winer-head-close:hover {
+  background: #162230;
+  color: #ece6d6;
+}
+
+.winer-marked .winer-row {
+  padding: 6px 8px;
+}
+
+.winer-floor {
+  flex: none;
+  width: 28px;
+  color: #748190;
+  font:
+    11px/16px "JetBrains Mono",
+    monospace;
+}
+
+.winer-marked-name {
+  flex: none;
+  max-width: 110px;
+}
+
+.winer-marked-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #9ba7b3;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In the team panel, the marked teammates come first under a line of their own. */
+.winer-subhead {
+  padding: 8px 12px 0;
+  color: #d9bf86;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.winer-panel[data-collapsed="true"] .winer-subhead {
+  display: none;
+}
+
+/* The lobby panel's name, with the mark after it. */
+.winer-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.winer-lobby > .winer-note {
+  margin-right: 5px;
+}
+
+/* A marked player's card: what the user wrote, after the mark. */
+.winer-card-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .winer-group--inferred::before {
@@ -747,6 +932,289 @@
   color: #ece6d6;
 }
 
+/* A line with a card (card.ts) takes the pointer for it, a hidden player's included, whose line
+ * opens no history. */
+.winer-inline[data-winer-card] {
+  width: max-content;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+/* The line's figures as filled pills, each its own, so they read at a glance in the client's dark
+ * rows (DESIGN.md, In the client). 14px: the row leaves that much below the name. */
+.winer-pill {
+  display: inline-block;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.winer-pill--neutral {
+  background: rgba(155, 167, 179, 0.16);
+  color: #dfe5ea;
+}
+
+.winer-pill--win {
+  background: rgba(76, 203, 147, 0.2);
+  color: #6fe0ad;
+}
+
+.winer-pill--loss {
+  background: rgba(240, 115, 106, 0.2);
+  color: #ff8f86;
+}
+
+.winer-pill--gold {
+  background: rgba(227, 189, 102, 0.2);
+  color: #f1d58f;
+}
+
+/* The tier, filled in its tone: best gold, good green, middle slate, weak amber, worst red; every
+ * pair is at least 5:1. */
+.winer-pill--tier {
+  background: #5b6b7c;
+  color: #f2f5f7;
+}
+
+.winer-pill--tier.winer-pill--best {
+  background: #e3bd66;
+  color: #0f1a26;
+}
+
+.winer-pill--tier.winer-pill--good {
+  background: #2fa877;
+  color: #06150f;
+}
+
+.winer-pill--tier.winer-pill--weak {
+  background: #d99a3a;
+  color: #1a1204;
+}
+
+.winer-pill--tier.winer-pill--worst {
+  background: #b8372f;
+  color: #fff4f3;
+}
+
+/* A player's card beside their line (card.ts): the panels' frame, above the page. Unpinned, only its
+ * pin and its foot take the pointer, so a press or the wheel over the rest reaches the client; a
+ * click on the line works as before. */
+.winer-card {
+  position: fixed;
+  z-index: 9100;
+  width: 300px;
+  border: 1px solid #2e4157;
+  border-radius: 10px;
+  background: #101923;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(200, 170, 110, 0.08);
+  color: #ece6d6;
+  font:
+    12px/16px "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
+}
+
+.winer-card[hidden] {
+  display: none;
+}
+
+.winer-card:not(.winer-card--pinned) {
+  pointer-events: none;
+}
+
+.winer-card:not(.winer-card--pinned) .winer-card-control,
+.winer-card:not(.winer-card--pinned) .winer-card-foot {
+  pointer-events: auto;
+}
+
+/* Pinned (card.ts): held on screen, its edge in the brand's gold, every text whole; it takes the
+ * pointer, below winer's panels (9000), so a history its foot or its line opens draws over it. */
+.winer-card--pinned {
+  z-index: 8990;
+  border-color: rgba(200, 170, 110, 0.55);
+}
+
+.winer-card--pinned .winer-card-name,
+.winer-card--pinned .winer-card-meta,
+.winer-card--pinned .winer-card-sub {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* The pin, and once pinned the close, at the top right, over the head's first line, which leaves
+ * them room (.winer-card-name). */
+.winer-card-controls {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.winer-card-control {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9ba7b3;
+  font:
+    600 12px/24px "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+}
+
+.winer-card-control:hover {
+  background: rgba(236, 230, 214, 0.08);
+  color: #ece6d6;
+}
+
+.winer-card-control[aria-pressed="true"] {
+  color: #d9bf86;
+}
+
+.winer-card-control[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.winer-card-control:focus-visible {
+  outline: 2px solid #d9bf86;
+  outline-offset: 1px;
+}
+
+.winer-card-foot {
+  cursor: pointer;
+}
+
+.winer-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #223142;
+}
+
+.winer-card-head > .winer-icon {
+  border-radius: 50%;
+}
+
+.winer-card-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.winer-card-name {
+  overflow: hidden;
+  padding-right: 24px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.winer-card--pinned .winer-card-name {
+  padding-right: 52px;
+}
+
+.winer-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-meta {
+  margin-top: 3px;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px 12px 4px;
+}
+
+.winer-card-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #162230;
+}
+
+.winer-card-label {
+  color: #748190;
+  font-size: 10.5px;
+  line-height: 14px;
+}
+
+.winer-card-figure {
+  font:
+    700 18px/22px "JetBrains Mono",
+    Consolas,
+    monospace;
+}
+
+.winer-card-sub {
+  overflow: hidden;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The champion tile's sub (team.ts, `pickTile`): the window, then the games in a span of their own.
+ * At 11px `近44场大乱斗里只玩了1场 · 0胜1负` takes about 170px, the tile's text about 118px: it breaks only
+ * at the `wbr` between the two, so the games go whole onto the second line. */
+.winer-card-sub--wrap {
+  white-space: normal;
+}
+
+.winer-card-sub--wrap > span {
+  white-space: nowrap;
+}
+
+.winer-card-quip,
+.winer-card-line {
+  padding: 4px 12px 0;
+  color: #9ba7b3;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.winer-card-body > :last-child:not(.winer-card-foot) {
+  padding-bottom: 10px;
+}
+
+.winer-card-foot {
+  margin-top: 6px;
+  padding: 7px 12px 9px;
+  border-top: 1px solid #223142;
+  color: #d9bf86;
+  font-size: 11px;
+  line-height: 14px;
+}
+
 /* Champ select (16.19): the client clips a row's details column to its three lines, and the name's
  * box inside it to one 16px line. The line goes at the end of the column (team.ts) and shows below
  * it, in the 14px the 78px row leaves there, cut with an ellipsis short of the champion grid. */
@@ -769,6 +1237,12 @@
 
 .player-details > .winer-inline > .winer-line > * + * {
   margin-left: 6px;
+}
+
+/* Pills sit closer: their own fill parts them. At 3px the tier, 本英雄 21场 71% and 熟练 47级 fit
+ * the 220px (215px measured in Microsoft YaHei UI). */
+.player-details > .winer-inline > .winer-line > .winer-pill + .winer-pill {
+  margin-left: 3px;
 }
 
 /* A fallback panel's own row keeps its highlight as a button. */
@@ -927,6 +1401,14 @@ html[data-winer-team-panel="true"] .winer-panel[data-winer-panel="loadout"] {
 .winer-loadout-button--primary {
   border-color: #785a28;
   color: #d9bf86;
+}
+
+/* The client holds other runes or spells than the setup, the champion being the player's: updating
+ * it is the step to take. */
+.winer-loadout-button--hot {
+  border-color: #c8aa6e;
+  background: #1d2a1f;
+  color: #f1d58f;
 }
 
 .winer-loadout-button[disabled] {

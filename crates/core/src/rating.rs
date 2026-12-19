@@ -1,15 +1,26 @@
 //! winer's own performance numbers: a 0–10 score for every line of a scoreboard, the MVP and SVP
 //! it implies, and a form score that ranks teammates in champ select. Both formulas are written
-//! out here and on the site's rating page (`docs/site/rating.md`). WeGame does not publish its
-//! rating; the game score's weights were fitted so that its MVP and SVP fall where WeGame's do as
-//! often as possible (`Weights`), all but the bonus for healing teammates (`HEALING`).
+//! out here and on the site's rating page (`docs/site/rating.md`).
+//!
+//! The game score sets each line against its game and each part of it against what its role
+//! usually reaches: a tank's damage taken and a support's healing are read against tanks' and
+//! supports', the same champion built another way against that other role's (`role::decide`).
+//! Its typical ratios (`data/scoring-typical.json`), its per-minute averages and the recent
+//! strength's models were measured on 10,494 games sampled on one Tencent shard on 2026-12-05;
+//! `fixtures/rating/scoring-vectors.json` pins the score to the analysis's own implementation.
+//! WeGame does not publish its rating; the weights start from the ones fitted on its MVPs and SVPs.
 
-use std::{cmp::Ordering, collections::HashMap};
+use std::{cmp::Ordering, collections::HashMap, sync::LazyLock};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::view::{Award, ModeFamily, Position, RecentForm};
 
-/// What a champion is for, as the client's champion list names it first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// What a champion is for, in the client's champion list's words. A line's role in one game is
+/// `role::decide`'s, which the window shows as a chip (坦克, 法师, …).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub enum Role {
     Tank,
     Support,
@@ -32,308 +43,460 @@ impl Role {
             _ => None,
         }
     }
+
+    /// The client's word, which the shipped tables key their numbers by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Tank => "tank",
+            Self::Support => "support",
+            Self::Mage => "mage",
+            Self::Assassin => "assassin",
+            Self::Marksman => "marksman",
+            Self::Fighter => "fighter",
+        }
+    }
 }
 
-/// Each champion's first role, by champion id, from the client's champion list.
-pub type Roles = HashMap<i64, Role>;
+// ---- The game score: every line against its game, every part against its role's usual ----
 
-/// What one player did in one game, as the score reads it.
+/// The parts of a line the score reads, in the order the tables list them
+/// (`data/scoring-typical.json`).
+const KILLS: usize = 0;
+const ASSISTS: usize = 1;
+const DAMAGE: usize = 2;
+/// Damage taken plus damage mitigated.
+const TANKED: usize = 3;
+const GOLD: usize = 4;
+/// Kills of a champion the player immobilized that a teammate joined in on.
+const CROWD_CONTROL: usize = 5;
+const SURVIVAL: usize = 6;
+/// Healing and shielding on teammates.
+const HEALING: usize = 7;
+const VISION: usize = 8;
+const PARTS: usize = 9;
+/// The parts a game's lines are averaged on: all but survival and healing.
+const SHARED: [usize; 7] = [KILLS, ASSISTS, DAMAGE, TANKED, GOLD, CROWD_CONTROL, VISION];
+
+/// What the score reads of one line.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Contribution {
+pub struct Line {
     pub kills: i64,
     pub deaths: i64,
     pub assists: i64,
     pub damage: i64,
-    /// Damage taken: what a frontline soaked for the team, as WeGame counts it (no mitigation).
+    /// Damage taken plus damage mitigated: what a frontline soaked for the team.
     pub tanked: i64,
     pub gold: i64,
-    /// Lane minions and jungle monsters.
-    pub minions: i64,
+    /// Kills of a champion the player immobilized that a teammate joined in on
+    /// (`immobilizeAndKillWithAlly`); `None` where the row has no challenges, as the client's own
+    /// rows have none.
+    pub crowd_control: Option<i64>,
+    /// Healing and shielding on teammates; `None` where the row says neither, as the client's own
+    /// rows do not.
+    pub healing: Option<i64>,
     pub vision: i64,
-    pub crowd_control: i64,
-    /// Healing and shielding on teammates, which only the shard's server sends; zero where the
-    /// game's data does not say.
-    pub healing: i64,
-    /// The champion's role, where the client's champion list names one.
+    /// The role the line played (`role::decide`).
     pub role: Option<Role>,
+    /// The Rift position the role was read with (`role::decide`); `None` in ARAM, and where
+    /// nothing says.
+    pub position: Option<Position>,
+    pub champion: i64,
 }
 
-/// How much each part of a line counts. Every part but survival is the line's value over the
-/// game's per-player average; survival is dying less than that average player.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Weights {
-    pub kills: f64,
-    pub assists: f64,
-    pub damage: f64,
-    pub tanked: f64,
-    pub gold: f64,
-    pub minions: f64,
-    pub vision: f64,
-    pub crowd_control: f64,
-    pub survival: f64,
-}
-
-impl Weights {
-    fn parts(&self) -> [f64; 8] {
-        [
-            self.kills,
-            self.assists,
-            self.damage,
-            self.tanked,
-            self.gold,
-            self.minions,
-            self.vision,
-            self.crowd_control,
-        ]
-    }
-}
-
-/// How one kind of game is scored: a set of weights for any line, and where the champion's role
-/// changes what an ordinary line looks like, a set per role.
-///
-/// Fitted on games WeGame scored (October 2026, `fixtures/wegame/`), so that the best line of each
-/// side is the one WeGame names MVP or SVP. On those games winer's MVP and SVP are WeGame's in 85%
-/// and 83% of 126 Summoner's Rift games and in 80% and 73% of 139 Hextech ARAM games; the previous
-/// weights, one set for every mode, managed 68%/58% and 68%/56%. The two kinds of game want
-/// different weights: farming and vision only exist on a map with lanes, and gold says more where
-/// nobody farms. WeGame is said to compare each player with others on the same champion; in ARAM,
-/// where the champion is random, weighing each role against its own ordinary line (a tank's kills
-/// count more, its damage taken less) gained most of what that could be measured to give. On the
-/// Rift the role added nothing that would show.
-#[derive(Debug, PartialEq)]
-pub struct Scoring {
-    /// For a champion without a known role, and the yardstick every line is divided by, so that an
-    /// ordinary line of any role still scores about 6.0.
-    pub base: Weights,
-    pub roles: &'static [(Role, Weights)],
-}
-
-/// One role's ARAM weights, in the order kills, assists, damage, damage taken, gold, crowd control
-/// and survival.
-const fn aram(
-    kills: f64,
-    assists: f64,
-    damage: f64,
-    tanked: f64,
-    gold: f64,
-    crowd_control: f64,
-    survival: f64,
-) -> Weights {
-    Weights {
-        kills,
-        assists,
-        damage,
-        tanked,
-        gold,
-        minions: 0.0,
-        vision: 0.0,
-        crowd_control,
-        survival,
-    }
-}
-
-const ARAM_ROLES: [(Role, Weights); 6] = [
-    (Role::Tank, aram(0.12, 0.09, 0.11, 0.06, 0.35, 0.0, 0.21)),
-    (Role::Support, aram(0.14, 0.09, 0.13, 0.10, 0.35, 0.0, 0.20)),
-    (Role::Mage, aram(0.10, 0.09, 0.09, 0.10, 0.34, 0.0, 0.21)),
-    (
-        Role::Assassin,
-        aram(0.07, 0.08, 0.09, 0.09, 0.34, 0.02, 0.22),
-    ),
-    (
-        Role::Marksman,
-        aram(0.07, 0.08, 0.09, 0.11, 0.33, 0.02, 0.22),
-    ),
-    (
-        Role::Fighter,
-        aram(0.08, 0.08, 0.10, 0.08, 0.34, 0.01, 0.22),
-    ),
-];
-
-impl Scoring {
-    /// Summoner's Rift and every other mode on a map with lanes.
-    pub const RIFT: Self = Self {
-        base: Weights {
-            kills: 0.12,
-            assists: 0.09,
-            damage: 0.09,
-            tanked: 0.05,
-            gold: 0.36,
-            minions: 0.06,
-            vision: 0.04,
-            crowd_control: 0.0,
-            survival: 0.19,
-        },
-        roles: &[],
-    };
-    /// ARAM and Hextech ARAM.
-    pub const ARAM: Self = Self {
-        base: aram(0.09, 0.09, 0.10, 0.09, 0.34, 0.01, 0.22),
-        roles: &ARAM_ROLES,
-    };
-
-    /// How a game of `game_mode` (`CLASSIC`, `ARAM`, `KIWI`, …) is scored.
-    pub fn of(game_mode: &str) -> &'static Self {
-        match game_mode.to_ascii_uppercase().as_str() {
-            "ARAM" | "KIWI" => &Self::ARAM,
-            _ => &Self::RIFT,
+impl Line {
+    /// A part the game's lines are averaged on ([`SHARED`]).
+    fn shared(&self, part: usize) -> Option<i64> {
+        match part {
+            KILLS => Some(self.kills),
+            ASSISTS => Some(self.assists),
+            DAMAGE => Some(self.damage),
+            TANKED => Some(self.tanked),
+            GOLD => Some(self.gold),
+            CROWD_CONTROL => self.crowd_control,
+            VISION => Some(self.vision),
+            _ => None,
         }
     }
+}
 
-    fn weights(&self, role: Option<Role>) -> &Weights {
-        role.and_then(|role| self.roles.iter().find(|(known, _)| *known == role))
-            .map_or(&self.base, |(_, weights)| weights)
+/// No single part may count for more than three typical lines.
+const CAP: f64 = 3.0;
+/// A part whose game average is below this says nothing (vision in ARAM, crowd control in a game
+/// where nobody set up a kill).
+const MEANINGFUL: f64 = 1.0;
+/// The logistic curve's steepness: lines in one game sit close together (an ARAM team shares most
+/// fights), so the curve is steep around the middle and flat at both ends.
+const STEEPNESS: f64 = 4.0;
+/// `1 − ln(1.5)/k`: a line typical in every part scores 6.0 before its mode's shift ([`shift`]).
+const CENTRE: f64 = 1.0 - 0.405_465_108_108_164_4 / STEEPNESS;
+/// What is added to a part's ratio and to its typical ratio, as a share of the role's typical one:
+/// crowd control and healing, which many lines of a role barely do, so that a little more or less
+/// of them does not swing the score.
+const FLOOR: [f64; PARTS] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.5, 0.0];
+
+/// How much each part counts on the Rift, by role, in the parts' order: kills, assists, damage,
+/// damage taken and mitigated, gold, crowd control, survival, healing, vision. The shape is the one
+/// fitted on WeGame's MVPs and SVPs (October 2026), minions folded into gold. Each role then gives
+/// part of it to what the role is for: a tank 0.10 to crowd control and 0.06 more to damage taken,
+/// a support 0.10 to crowd control, 0.08 to healing and 0.06 more to vision, a fighter 0.0333 to
+/// crowd control; a tank's and a support's own shape counts kills less and assists more. These were
+/// set, not fitted. Mages, assassins and marksmen keep the shape, as does a line without a role.
+const RIFT_WEIGHTS: [(Option<Role>, [f64; PARTS]); 7] = [
+    (None, [0.12, 0.09, 0.09, 0.05, 0.42, 0.0, 0.19, 0.0, 0.04]),
+    (
+        Some(Role::Tank),
+        [
+            0.042, 0.1344, 0.0756, 0.102, 0.3528, 0.1, 0.1596, 0.0, 0.0336,
+        ],
+    ),
+    (
+        Some(Role::Support),
+        [
+            0.038, 0.1216, 0.0684, 0.038, 0.3192, 0.1, 0.1444, 0.08, 0.0904,
+        ],
+    ),
+    (
+        Some(Role::Mage),
+        [0.12, 0.09, 0.09, 0.05, 0.42, 0.0, 0.19, 0.0, 0.04],
+    ),
+    (
+        Some(Role::Assassin),
+        [0.12, 0.09, 0.09, 0.05, 0.42, 0.0, 0.19, 0.0, 0.04],
+    ),
+    (
+        Some(Role::Marksman),
+        [0.12, 0.09, 0.09, 0.05, 0.42, 0.0, 0.19, 0.0, 0.04],
+    ),
+    (
+        Some(Role::Fighter),
+        [
+            0.116, 0.087, 0.087, 0.0483, 0.406, 0.0333, 0.1837, 0.0, 0.0387,
+        ],
+    ),
+];
+/// The same for ARAM and Hextech ARAM, which have no vision to speak of.
+const ARAM_WEIGHTS: [(Option<Role>, [f64; PARTS]); 7] = [
+    (
+        None,
+        [
+            0.0968, 0.0968, 0.1075, 0.0968, 0.3656, 0.0, 0.2366, 0.0, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Tank),
+        [
+            0.0361, 0.1265, 0.0903, 0.1413, 0.3071, 0.1, 0.1987, 0.0, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Support),
+        [
+            0.0353, 0.1234, 0.0882, 0.0794, 0.2998, 0.1, 0.194, 0.08, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Mage),
+        [
+            0.0968, 0.0968, 0.1075, 0.0968, 0.3656, 0.0, 0.2366, 0.0, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Assassin),
+        [
+            0.0968, 0.0968, 0.1075, 0.0968, 0.3656, 0.0, 0.2366, 0.0, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Marksman),
+        [
+            0.0968, 0.0968, 0.1075, 0.0968, 0.3656, 0.0, 0.2366, 0.0, 0.0,
+        ],
+    ),
+    (
+        Some(Role::Fighter),
+        [
+            0.0935, 0.0935, 0.1039, 0.0935, 0.3534, 0.0333, 0.2287, 0.0, 0.0,
+        ],
+    ),
+];
+/// How far each role's lines are spread around a typical line, `x' = 1 + gain × (x − 1)`, so that
+/// every role's scores spread as wide as its family's; 1.0 without a role.
+const RIFT_GAIN: [(Role, f64); 6] = [
+    (Role::Tank, 1.047),
+    (Role::Support, 1.177),
+    (Role::Mage, 0.998),
+    (Role::Assassin, 0.961),
+    (Role::Marksman, 0.955),
+    (Role::Fighter, 0.937),
+];
+const ARAM_GAIN: [(Role, f64); 6] = [
+    (Role::Tank, 0.997),
+    (Role::Support, 0.966),
+    (Role::Mage, 1.034),
+    (Role::Assassin, 1.028),
+    (Role::Marksman, 0.987),
+    (Role::Fighter, 0.961),
+];
+
+fn is_aram(game_mode: &str) -> bool {
+    matches!(game_mode.to_ascii_uppercase().as_str(), "ARAM" | "KIWI")
+}
+
+fn weights(game_mode: &str, role: Option<Role>) -> &'static [f64; PARTS] {
+    let table = if is_aram(game_mode) {
+        &ARAM_WEIGHTS
+    } else {
+        &RIFT_WEIGHTS
+    };
+    table
+        .iter()
+        .find(|(known, _)| role.is_some() && *known == role)
+        .map_or(&table[0].1, |(_, weights)| weights)
+}
+
+fn gain(game_mode: &str, role: Option<Role>) -> f64 {
+    let table = if is_aram(game_mode) {
+        &ARAM_GAIN
+    } else {
+        &RIFT_GAIN
+    };
+    role.and_then(|role| table.iter().find(|(known, _)| *known == role))
+        .map_or(1.0, |(_, gain)| *gain)
+}
+
+/// The centre's shift per game mode, so that the mode's lines average 6.0: most lines fall a
+/// little short of typical in some part. Every mode without tables (Arena, URF, …) takes the
+/// Rift's, unmeasured, with the Rift's weights and gains.
+fn shift(game_mode: &str) -> f64 {
+    match game_mode.to_ascii_uppercase().as_str() {
+        "SWIFTPLAY" => -0.0231,
+        "ARAM" => -0.0091,
+        "KIWI" => -0.0098,
+        _ => -0.028,
     }
 }
 
-/// No single part may count for more than three average players.
-const CAP: f64 = 3.0;
-/// Healing and shielding on teammates count only above the game's average player, as a bonus of
-/// `weight × (healing / average − 1)`, the ratio capped at [`CAP`]. Most champions heal no one, so
-/// falling short of the average costs nothing, and the bonus adds no weight to what a line is
-/// divided by: a line at or under the average scores exactly as it would without it. A support
-/// champion's healing counts four times anyone else's: keeping teammates alive is what it is for,
-/// where another champion's comes from a summoner spell or an item. At most it adds 0.08 to a
-/// support's weighted parts and 0.02 to anyone else's, about 0.8 and 0.2 of a point in the middle
-/// of the scale. The owner asked for it (2026-11-26), and it was set rather than fitted: WeGame
-/// appears to weigh healing less, and of the 155 Hextech ARAM games it scored, two of winer's MVPs
-/// and one SVP stop matching WeGame's with it.
-const HEALING: f64 = 0.04;
-/// The same for every champion that is not a support.
-const HEALING_OTHERS: f64 = 0.01;
-/// A part whose game average is below this says nothing (vision in ARAM).
-const MEANINGFUL: f64 = 1.0;
-/// The logistic curve's steepness. Lines in one game sit close together (an ARAM team shares
-/// most fights), so the curve is steep around the average and flat at both ends.
-const STEEPNESS: f64 = 4.0;
-/// `1 − ln(1.5)/k`: puts exactly one average player at 6.0.
-const CENTRE: f64 = 1.0 - 0.405_465_108_108_164_4 / STEEPNESS;
+/// What the average line of a mode does a minute, for a line scored alone ([`lite_score`]):
+/// kills, assists, damage, damage taken plus mitigated, gold, vision score, then deaths. Measured
+/// on the full games of December 2026's sample: 50,510 lines of `CLASSIC`, 13,070 of `SWIFTPLAY`,
+/// 18,150 of `ARAM` and 18,900 of `KIWI`. Arena and the rotating modes have none.
+fn per_minute(game_mode: &str) -> Option<[f64; 7]> {
+    Some(match game_mode.to_ascii_uppercase().as_str() {
+        "CLASSIC" => [0.2376, 0.2955, 757.9, 1684.0, 419.2, 1.019, 0.2384],
+        "SWIFTPLAY" => [0.3139, 0.3425, 1004.0, 2248.0, 785.7, 0.862, 0.3148],
+        "ARAM" => [0.62, 1.477, 1649.0, 3333.0, 740.5, 0.004956, 0.6217],
+        "KIWI" => [0.6722, 1.533, 2247.0, 4903.0, 967.7, 0.005166, 0.6735],
+        _ => return None,
+    })
+}
 
-fn parts(player: &Contribution) -> [f64; 8] {
-    [
-        player.kills,
-        player.assists,
-        player.damage,
-        player.tanked,
-        player.gold,
-        player.minions,
-        player.vision,
-        player.crowd_control,
-    ]
-    .map(|value| value as f64)
+// ---- What a role usually does (`data/scoring-typical.json`) ----
+
+/// The typical ratios, measured on December 2026's sample: per game mode, the ratio of a line's
+/// part to its game's average that a role, and a champion played as that role, usually reach
+/// (`t`). Already shrunk: a role's toward its mode's, `(Σr + 50·t_mode) / (n + 50)`; a champion's
+/// toward its role's, by 5 lines for kills, assists, damage, gold and vision, 20 for survival, 2
+/// for damage taken, 1 for crowd control and healing.
+#[derive(Debug, Deserialize)]
+struct Typical {
+    modes: HashMap<String, ModeTypical>,
+}
+
+/// Typical ratios in the parts' order, `null` where no line had the part.
+type Ratios = Vec<Option<f64>>;
+
+/// One game mode's typical ratios. Positions are the Rift's five and `""` for a line without one,
+/// ARAM's only.
+#[derive(Debug, Deserialize)]
+struct ModeTypical {
+    mode: Ratios,
+    /// By position and role.
+    role: HashMap<String, HashMap<Role, Ratios>>,
+    /// By position, champion and role; the last number of each list is its lines.
+    champion: HashMap<String, HashMap<i64, HashMap<Role, Ratios>>>,
+}
+
+impl ModeTypical {
+    /// (t, t_role) of one part of one line: the champion's as the role (at its Rift position),
+    /// else the role's, else the mode's; the mode's for both without a role.
+    fn of(&self, position: &str, champion: i64, role: Option<Role>, part: usize) -> (f64, f64) {
+        let mode = self.mode.get(part).copied().flatten().unwrap_or(1.0);
+        let Some(role) = role else {
+            return (mode, mode);
+        };
+        let at = |list: Option<&Ratios>| list.and_then(|t| t.get(part).copied().flatten());
+        let role_t = at(self.role.get(position).and_then(|roles| roles.get(&role))).unwrap_or(mode);
+        let champion_t = at(self
+            .champion
+            .get(position)
+            .and_then(|champions| champions.get(&champion))
+            .and_then(|roles| roles.get(&role)))
+        .unwrap_or(role_t);
+        (champion_t, role_t)
+    }
+}
+
+/// The table's text, compiled in.
+const TYPICAL: &str = include_str!("../data/scoring-typical.json");
+
+static PARSED_TYPICAL: LazyLock<Typical> = LazyLock::new(|| {
+    serde_json::from_str(TYPICAL).expect("data/scoring-typical.json parses (a test reads it)")
+});
+
+/// A game's table, and whether its lines are looked up by their Rift position: a mode without
+/// tables (Arena, URF, …) reads `CLASSIC`'s without positions.
+fn typical_of(game_mode: &str) -> (&'static ModeTypical, bool) {
+    let mode = game_mode.to_ascii_uppercase();
+    let modes = &PARSED_TYPICAL.modes;
+    let table = modes
+        .get(&mode)
+        .or_else(|| modes.get("CLASSIC"))
+        .expect("the table has CLASSIC");
+    (table, matches!(mode.as_str(), "CLASSIC" | "SWIFTPLAY"))
+}
+
+/// `min((r + f) / (t + f), CAP)` for one part of `line`, `f` the part's floor.
+fn normalised(table: &ModeTypical, line: &Line, positions: bool, part: usize, r: f64) -> f64 {
+    let position = match (positions, line.position) {
+        (true, Some(position)) => position.key(),
+        _ => "",
+    };
+    let (t, t_role) = table.of(position, line.champion, line.role, part);
+    let floor = FLOOR[part] * t_role;
+    ((r + floor) / (t + floor)).min(CAP)
+}
+
+/// How many typical lines each line of one game was worth (`x`): each part is the line's value
+/// over the game's average (its total over the lines, so ten lines totalling ten average exactly
+/// one), against the ratio its role and champion usually reach ([`ModeTypical::of`]), weighted
+/// by its role's weights. A part any line lacks, or whose average is under [`MEANINGFUL`], counts
+/// for no one, its weight included. Survival is `(the game's average deaths + 1) / (deaths + 1)`;
+/// healing is set against the game's average damage to champions, and counts only where the line
+/// says it.
+fn game_x(lines: &[Line], game_mode: &str) -> Vec<f64> {
+    let count = lines.len() as f64;
+    let mut average = [None; PARTS];
+    for part in SHARED {
+        let values: Option<Vec<i64>> = lines.iter().map(|line| line.shared(part)).collect();
+        average[part] = values.map(|values| values.iter().sum::<i64>() as f64 / count);
+    }
+    let deaths = lines.iter().map(|line| line.deaths).sum::<i64>() as f64 / count;
+    let rift = !is_aram(game_mode);
+    let (table, positions) = typical_of(game_mode);
+    lines
+        .iter()
+        .map(|line| {
+            let (mut total, mut weight) = (0.0, 0.0);
+            for (part, &w) in weights(game_mode, line.role).iter().enumerate() {
+                if w <= 0.0 || (part == VISION && !rift) {
+                    continue;
+                }
+                let r = match part {
+                    SURVIVAL => (deaths + 1.0) / (line.deaths as f64 + 1.0),
+                    HEALING => match (line.healing, average[DAMAGE]) {
+                        (Some(healing), Some(damage)) if damage >= MEANINGFUL => {
+                            healing as f64 / damage
+                        }
+                        _ => continue,
+                    },
+                    _ => match (line.shared(part), average[part]) {
+                        (Some(value), Some(usual)) if usual >= MEANINGFUL => value as f64 / usual,
+                        _ => continue,
+                    },
+                };
+                total += w * normalised(table, line, positions, part, r);
+                weight += w;
+            }
+            total / weight
+        })
+        .collect()
+}
+
+/// A line's score from its `x`: `10 / (1 + e^(−k·(x' − c)))`, `x' = 1 + gain·(x − 1)` and `c` the
+/// centre with its mode's shift.
+fn score_of(x: f64, game_mode: &str, role: Option<Role>) -> f64 {
+    let moved = 1.0 + gain(game_mode, role) * (x - 1.0);
+    10.0 / (1.0 + (-STEEPNESS * (moved - (CENTRE + shift(game_mode)))).exp())
 }
 
 fn round1(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
-/// Each player's score in one game, in the order given, under `scoring`.
-///
-/// Every part is the player's value over the game's per-player average, capped at [`CAP`]; the
-/// weighted sum of the parts, with the weights of the player's role, over the sum of the base
-/// weights is how many "average players" the line was worth, and the logistic
-/// `10 / (1 + e^(−k·(x − c)))` maps that onto 0–10: one average at 6.0, 1.25 at 8.0, 1.5 at 9.2,
-/// 0.75 at 3.6 and half of one at 1.7. No line can score past 10. Healing and shielding on
-/// teammates above the game's average adds to the weighted parts ([`HEALING`]).
-pub fn game_scores(players: &[Contribution], scoring: &Scoring) -> Vec<f64> {
-    if players.is_empty() {
+/// A game's score as shown: to a tenth.
+pub fn shown(score: f64) -> f64 {
+    round1(score)
+}
+
+/// Each line's score in one game of `game_mode`, in the order given, as scored ([`game_x`],
+/// [`score_of`]): what [`awards`] is decided on, so that of two lines shown at the same tenth the
+/// better is the MVP. A line typical in every part scores 6.3 on the Rift and 6.1 in ARAM, and each
+/// mode's lines average 6.0, since most fall a little short of typical in some part. No line can
+/// score past 10.
+pub fn exact_scores(lines: &[Line], game_mode: &str) -> Vec<f64> {
+    if lines.is_empty() {
         return Vec::new();
     }
-    let count = players.len() as f64;
-    let mut average = Average::default();
-    for player in players {
-        for (sum, value) in average.parts.iter_mut().zip(parts(player)) {
-            *sum += value / count;
-        }
-        average.deaths += player.deaths as f64 / count;
-        average.healing += player.healing as f64 / count;
-    }
-    players
-        .iter()
-        .map(|player| round1(line_score(player, &average, scoring)))
+    game_x(lines, game_mode)
+        .into_iter()
+        .zip(lines)
+        .map(|(x, line)| score_of(x, game_mode, line.role))
         .collect()
 }
 
-/// The average player a line is set against: the eight parts of [`Weights`], deaths, and healing
-/// on teammates ([`HEALING`]), zero where nothing is known of it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Average {
-    parts: [f64; 8],
-    deaths: f64,
-    healing: f64,
-}
-
-/// One line's score against `average` under `scoring`, unrounded (see [`game_scores`]).
-fn line_score(player: &Contribution, average: &Average, scoring: &Scoring) -> f64 {
-    let (own, base) = (scoring.weights(player.role), &scoring.base);
-    let (mut total, mut weight) = (0.0, 0.0);
-    for (((value, usual), part_weight), base_weight) in parts(player)
+/// [`exact_scores`] as shown, to a tenth.
+pub fn game_scores(lines: &[Line], game_mode: &str) -> Vec<f64> {
+    exact_scores(lines, game_mode)
         .into_iter()
-        .zip(average.parts)
-        .zip(own.parts())
-        .zip(base.parts())
-    {
-        if base_weight > 0.0 && usual >= MEANINGFUL {
-            total += part_weight * (value / usual).min(CAP);
-            weight += base_weight;
-        }
-    }
-    total += own.survival * ((average.deaths + 1.0) / (player.deaths as f64 + 1.0)).min(CAP);
-    weight += base.survival;
-    if average.healing >= MEANINGFUL {
-        let bonus = if player.role == Some(Role::Support) {
-            HEALING
-        } else {
-            HEALING_OTHERS
-        };
-        let over = (player.healing as f64 / average.healing).min(CAP) - 1.0;
-        total += bonus * over.max(0.0);
-    }
-    10.0 / (1.0 + (-STEEPNESS * (total / weight - CENTRE)).exp())
-}
-
-/// What the average player of a kind of game does a minute: kills, assists, damage to champions,
-/// damage taken, gold, minions and monsters, vision score and crowd control seconds, then deaths.
-/// Measured on real players' games from the shard's server (`fixtures/sgp/`, November 2026): 14,510
-/// Rift lines and 27,470 of the two ARAMs. Arena and the rotating modes have none. No healing: the
-/// sample kept none, and the client's own rows, the only ones read this way, carry none.
-fn per_minute(family: ModeFamily) -> Option<Average> {
-    match family {
-        ModeFamily::Rift => Some(Average {
-            parts: [0.229, 0.302, 745.7, 919.6, 420.7, 5.80, 1.093, 0.897],
-            deaths: 0.230,
-            healing: 0.0,
-        }),
-        ModeFamily::Aram => Some(Average {
-            parts: [0.674, 1.564, 2162.8, 2368.9, 952.8, 2.23, 0.0046, 1.747],
-            deaths: 0.676,
-            healing: 0.0,
-        }),
-        ModeFamily::Arena | ModeFamily::Other => None,
-    }
+        .map(round1)
+        .collect()
 }
 
 /// One line's score where only the player's own row is known, as in the client's own list: set
-/// against the average player of its kind of game over the same `seconds` ([`per_minute`]) instead
-/// of the game's other players, with the same weights. It cannot tell a bloody game from a quiet
-/// one, so it agrees less with WeGame than [`game_scores`] does. `None` for a kind of game with no
-/// average, or a game with no length.
-pub fn lite_score(player: &Contribution, game_mode: &str, seconds: i64) -> Option<f64> {
-    let per_minute = per_minute(ModeFamily::of(game_mode))?;
+/// against the average line of its mode over the same `seconds` ([`per_minute`]) instead of the
+/// game's other lines, with the same typical ratios, weights, gain and shift, and without crowd
+/// control and healing, which that row does not carry. It cannot tell a bloody game from a quiet
+/// one, so it agrees less with the scoreboard's. As scored; `None` for a mode without an average
+/// line, or a game without a length.
+pub fn lite_score(line: &Line, game_mode: &str, seconds: i64) -> Option<f64> {
+    let average = per_minute(game_mode)?;
     if seconds <= 0 {
         return None;
     }
     let minutes = seconds as f64 / 60.0;
-    let average = Average {
-        parts: per_minute.parts.map(|value| value * minutes),
-        deaths: per_minute.deaths * minutes,
-        healing: per_minute.healing * minutes,
-    };
-    Some(round1(line_score(player, &average, Scoring::of(game_mode))))
+    let rift = !is_aram(game_mode);
+    let (table, positions) = typical_of(game_mode);
+    let (mut total, mut weight) = (0.0, 0.0);
+    for (part, &w) in weights(game_mode, line.role).iter().enumerate() {
+        if w <= 0.0 || part == CROWD_CONTROL || part == HEALING || (part == VISION && !rift) {
+            continue;
+        }
+        let r = if part == SURVIVAL {
+            (average[6] * minutes + 1.0) / (line.deaths as f64 + 1.0)
+        } else {
+            let index = match part {
+                KILLS => 0,
+                ASSISTS => 1,
+                DAMAGE => 2,
+                TANKED => 3,
+                GOLD => 4,
+                _ => 5,
+            };
+            let usual = average[index] * minutes;
+            if usual < MEANINGFUL {
+                continue;
+            }
+            line.shared(part).unwrap_or(0) as f64 / usual
+        };
+        total += w * normalised(table, line, positions, part, r);
+        weight += w;
+    }
+    Some(score_of(total / weight, game_mode, line.role))
 }
 
 /// The best score of the winning side is the MVP and the best of the losing side the SVP. Needs
-/// exactly one winning and one losing side; a draw of scores goes to the earlier line.
+/// exactly one winning and one losing side; a draw of scores goes to the earlier line. Give it the
+/// scores as scored ([`exact_scores`]): rounded, two lines shown at the same tenth would draw.
 pub fn awards(scores: &[f64], won: &[bool]) -> Vec<Option<Award>> {
     let best = |side: bool| {
         (0..scores.len())
@@ -455,8 +618,8 @@ pub enum FormTitle {
     Playmaker,
     /// Two games in three won, over eight games or more: 常胜将军.
     Winner,
-    /// The games' scores scatter at most 0.8 times as far as an ordinary player's, over eight scored
-    /// games, above the middle: 定海神针.
+    /// The games' scores scatter at most 0.87 times as far as an ordinary player's
+    /// ([`STEADY_SPREAD`]), over eight scored games, above the middle: 定海神针.
     RockSolid,
     /// Above the middle with nothing else standing out: 靠谱队友.
     Reliable,
@@ -465,8 +628,8 @@ pub enum FormTitle {
     Trader,
     /// Assists at least 1.2 times the average, kills at most 0.85: 峡谷慈善家.
     Helper,
-    /// The games' scores scatter at least 1.15 times as far as an ordinary player's, over eight
-    /// scored games, at or below the middle: 峡谷老虎机.
+    /// The games' scores scatter at least 1.11 times as far as an ordinary player's
+    /// ([`WILD_SPREAD`]), over eight scored games, at or below the middle: 峡谷老虎机.
     SlotMachine,
     /// At the middle with nothing standing out: 正常发挥.
     Steady,
@@ -562,10 +725,10 @@ pub fn form_title(form: &RecentForm, lean: Lean) -> Option<FormTitle> {
 }
 
 /// A spread ([`Strength::spread`]) at or below this is steady enough for 定海神针, at or above
-/// [`WILD_SPREAD`] wild enough for 峡谷老虎机: about the steadiest and the wildest sixth of the
-/// sampled players.
-pub const STEADY_SPREAD: f64 = 0.9;
-pub const WILD_SPREAD: f64 = 1.1;
+/// [`WILD_SPREAD`] wild enough for 峡谷老虎机: the steadiest and the wildest sixth of the sampled
+/// players, the Rift's and ARAM's together.
+pub const STEADY_SPREAD: f64 = 0.87;
+pub const WILD_SPREAD: f64 = 1.11;
 
 // ---- Recent strength: the games' scores, weighed and read against the players winer measured ----
 
@@ -580,8 +743,8 @@ pub const AWAY_WEIGHT: f64 = 0.4;
 pub const WIN_SHARE: f64 = 0.05;
 const WIN_PRIOR: (f64, f64) = (5.0, 10.0);
 /// A game read against the mode's average instead of its own players says less: its prior weighs
-/// this many times as many games (measured 1.15 on the Rift, 1.18 in ARAM).
-const LITE_PRIOR: f64 = 1.16;
+/// this many times as many games (measured 1.05 on the Rift, 1.39 in ARAM).
+const LITE_PRIOR: f64 = 1.22;
 /// The newest five games against the next fifteen nudge the strength by a tenth of the difference,
 /// never more than 0.2 either way, once ten games have scores. The trend is a recent swing, so it
 /// keeps to the newest twenty however long the window.
@@ -594,17 +757,18 @@ const TREND_CAP: f64 = 0.2;
 const SPREAD_GAMES: usize = 8;
 
 /// What the recent strength knows of a kind of game, measured on real players' newest games from
-/// the shard's server, each read as a record reads them and kept to its fifty-game window
-/// (`fixtures/sgp/`, November 2026): 30 players met on the Rift, 40 in Hextech ARAM.
+/// the shard's server, each scored as the scoreboard scores it and kept to its fifty-game window
+/// (`fixtures/sgp/histories-2026-12.json`, December 2026): 151 sampled players' games of one queue
+/// on the Rift, 79 in the two ARAMs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Model {
-    /// The average line's score once set against its position or role ([`par`]): where few games
-    /// leave a player, and where a strength of 5.0 stands.
+    /// The average line's score: where few games leave a player, and where a strength of 5.0
+    /// stands. Every position's and every role's average line scores within 0.05 of it.
     baseline: f64,
     /// How many games the average weighs as before a player's own pull them away from it: a game's
-    /// score scatters around the player's own level (1.79 on the Rift, 1.16 in ARAM) far more than
-    /// the players' levels do around each other (0.43, 0.43), so fifty Rift games say less than
-    /// fifty ARAM games.
+    /// score scatters around the player's own level (by 1.66 on the Rift, 1.12 in ARAM) far more
+    /// than the players' levels do around each other (0.49, 0.30), and the prior is the ratio of
+    /// their squares.
     prior: f64,
     /// The standard deviation of the sampled players' raw strengths, their games scored against
     /// each game's players and against the mode's average.
@@ -614,23 +778,23 @@ struct Model {
 }
 
 const RIFT_MODEL: Model = Model {
-    baseline: 6.01,
-    prior: 17.0,
-    spread_of_players: [0.353, 0.331],
-    spread: [1.732, 1.783],
+    baseline: 5.98,
+    prior: 12.0,
+    spread_of_players: [0.390, 0.379],
+    spread: [1.656, 1.726],
 };
 const ARAM_MODEL: Model = Model {
-    baseline: 5.84,
-    prior: 7.0,
-    spread_of_players: [0.398, 0.379],
-    spread: [1.146, 1.232],
+    baseline: 5.99,
+    prior: 14.0,
+    spread_of_players: [0.250, 0.230],
+    spread: [1.084, 1.175],
 };
 /// Arena and the rotating modes were not measured: between the two.
 const OTHER_MODEL: Model = Model {
-    baseline: 5.93,
-    prior: 12.0,
-    spread_of_players: [0.376, 0.355],
-    spread: [1.439, 1.507],
+    baseline: 5.99,
+    prior: 13.0,
+    spread_of_players: [0.320, 0.305],
+    spread: [1.370, 1.451],
 };
 
 impl Model {
@@ -643,42 +807,12 @@ impl Model {
     }
 }
 
-/// What a game's score is set against for the strength: the average line of the player's position
-/// on the Rift, of the champion's role in ARAM. A support's line on the Rift scores 4.88 on
-/// average, a jungler's 6.60, though neither is the better player for it; in ARAM, where the
-/// champion is drawn, a support's scores 6.40 and an assassin's 5.74. The offset brings each to the
-/// mode's average line (measured on the sampled games); nothing where the position or role is
-/// unknown.
-pub fn par(family: ModeFamily, position: Option<Position>, role: Option<Role>) -> f64 {
-    match family {
-        ModeFamily::Rift => match position {
-            Some(Position::Top) => 0.20,
-            Some(Position::Jungle) => -0.59,
-            Some(Position::Middle) => -0.14,
-            Some(Position::Bottom) => -0.61,
-            Some(Position::Utility) => 1.13,
-            None => 0.0,
-        },
-        ModeFamily::Aram => match role {
-            Some(Role::Assassin) => 0.10,
-            Some(Role::Fighter) => 0.11,
-            Some(Role::Mage) => -0.11,
-            Some(Role::Marksman) => 0.06,
-            Some(Role::Support) => -0.56,
-            Some(Role::Tank) => 0.08,
-            None => 0.0,
-        },
-        ModeFamily::Arena | ModeFamily::Other => 0.0,
-    }
-}
-
 /// One counted game as [`strength`] reads it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Played {
-    /// The game's score set against its position or role ([`par`]): the score against its other
-    /// players ([`game_scores`]) without the healing bonus, which the offsets and models were
-    /// measured without, or against the mode's average player where only this player's row is
-    /// known (`lite`, [`lite_score`]); `None` where neither can be had.
+    /// The game's score as shown: against its other lines ([`game_scores`]), as the scoreboard
+    /// shows it, or against the mode's average line where only this player's row is known (`lite`,
+    /// [`lite_score`]); `None` where neither can be had.
     pub score: Option<f64>,
     pub lite: bool,
     pub win: bool,
@@ -701,11 +835,12 @@ pub struct Strength {
 /// The recent strength of `games`, newest first; `None` without a game. The kind of game most of
 /// them are decides what they are read against ([`Model`]).
 ///
-/// - **Performance**: the games' scores, set against the player's position or role ([`par`]), each
-///   weighed `0.97^i` for the `i`-th newest and by [`AWAY_WEIGHT`] where someone else left, then
-///   averaged; then pulled toward the average line by `c = n / (n + prior)`, where `n` is how many
-///   games the weights add up to (`(Σw)² / Σw²`, about 42 for fifty games) and the prior is 17 games
-///   on the Rift and 7 in ARAM (1.16 times that for games read against the mode's average).
+/// - **Performance**: the games' scores as shown, each weighed `0.97^i` for the `i`-th newest and
+///   by [`AWAY_WEIGHT`] where someone else left, then averaged; then pulled toward the average line
+///   by `c = n / (n + prior)`, where `n` is how many games the weights add up to (`(Σw)² / Σw²`,
+///   about 42 for fifty games) and the prior is 12 games on the Rift and 14 in ARAM (1.22 times
+///   that for games read against the mode's average). The score already sets each line against
+///   its role, so no position or role is set apart here.
 /// - **Win score**: `10 × (wins + 5) / (games + 10)` over every counted game.
 /// - **Raw strength**: `0.95 × performance + 0.05 × win score`, read on a normal curve around a
 ///   player with an average line in every game and half of them won, as wide as the sampled
@@ -1120,54 +1255,100 @@ mod tests {
         );
     }
 
-    fn player(kills: i64, deaths: i64, assists: i64, damage: i64) -> Contribution {
-        Contribution {
+    /// An ordinary line, without a role, a position or a champion.
+    fn line(kills: i64, deaths: i64, assists: i64, damage: i64) -> Line {
+        Line {
             kills,
             deaths,
             assists,
             damage,
-            tanked: 20_000,
+            tanked: 30_000,
             gold: 10_000,
-            minions: 0,
-            vision: 0,
-            crowd_control: 20,
-            healing: 0,
-            role: None,
+            crowd_control: Some(2),
+            healing: Some(1_000),
+            vision: 20,
+            ..Line::default()
         }
     }
 
     #[test]
-    fn an_average_line_scores_six_and_a_stronger_one_more() {
-        let same = vec![player(5, 5, 5, 20_000); 10];
-        assert!(
-            game_scores(&same, &Scoring::RIFT)
-                .iter()
-                .all(|&score| score == 6.0)
-        );
-
+    fn a_line_typical_in_every_part_scores_its_modes_centre_and_a_better_one_more() {
+        // x = 1, whatever the role: 10 / (1 + e^(4·shift) / 1.5).
+        for (mode, centre) in [
+            ("CLASSIC", 6.27),
+            ("SWIFTPLAY", 6.22),
+            ("ARAM", 6.09),
+            ("KIWI", 6.09),
+            ("URF", 6.27),
+        ] {
+            for role in [
+                None,
+                Some(Role::Tank),
+                Some(Role::Support),
+                Some(Role::Marksman),
+            ] {
+                let score = super::score_of(1.0, mode, role);
+                assert!((score - centre).abs() < 0.005, "{mode} {role:?}: {score}");
+            }
+        }
+        let same = vec![line(5, 5, 5, 20_000); 10];
+        let scores = game_scores(&same, "CLASSIC");
+        assert!(scores.iter().all(|&score| score == scores[0]), "{scores:?}");
         let mut game = same.clone();
-        game[0] = player(15, 2, 10, 45_000);
-        game[1] = player(0, 12, 2, 5_000);
-        let scores = game_scores(&game, &Scoring::RIFT);
+        game[0] = line(15, 2, 10, 45_000);
+        game[1] = line(0, 12, 2, 5_000);
+        let scores = game_scores(&game, "CLASSIC");
         assert!(scores[0] > 8.0 && scores[0] <= 10.0, "{scores:?}");
         assert!(scores[1] < 4.0, "{scores:?}");
         assert!(scores.iter().all(|score| (0.0..=10.0).contains(score)));
+        assert_eq!(game_scores(&[], "CLASSIC"), Vec::<f64>::new());
     }
 
     #[test]
-    fn a_part_nobody_scored_in_is_left_out() {
-        // Vision is zero for everyone (ARAM): it neither helps nor drags anyone.
-        let game = vec![player(5, 5, 5, 20_000); 2];
-        assert_eq!(game_scores(&game, &Scoring::RIFT), vec![6.0, 6.0]);
-        assert_eq!(game_scores(&[], &Scoring::RIFT), Vec::<f64>::new());
+    fn a_part_nobody_scored_in_or_some_line_lacks_counts_for_no_one() {
+        let mut game = vec![
+            Line {
+                role: Some(Role::Tank),
+                crowd_control: None,
+                ..line(5, 5, 5, 20_000)
+            };
+            10
+        ];
+        let unknown = game_scores(&game, "CLASSIC");
+        for line in &mut game {
+            line.crowd_control = Some(0);
+        }
+        assert_eq!(
+            game_scores(&game, "CLASSIC"),
+            unknown,
+            "nobody set up a kill"
+        );
+        game[0].crowd_control = Some(9);
+        game[1].crowd_control = Some(3);
+        game[9].crowd_control = None;
+        assert_eq!(
+            game_scores(&game, "CLASSIC"),
+            unknown,
+            "one line without the challenges: no line is read on them"
+        );
+        game[9].crowd_control = Some(0);
+        let read = game_scores(&game, "CLASSIC");
+        assert!(
+            read[0] > unknown[0] && read[2] < unknown[2],
+            "{read:?} {unknown:?}"
+        );
+        // Vision says nothing in ARAM, however much there was.
+        let before = game_scores(&game, "KIWI");
+        game[0].vision = 80;
+        assert_eq!(game_scores(&game, "KIWI"), before);
     }
 
     #[test]
-    fn one_number_stops_counting_at_three_averages() {
+    fn one_number_stops_counting_at_three_typical_lines() {
         let outlier = |damage: i64| {
-            let mut game = vec![player(1, 5, 1, 10_000); 5];
+            let mut game = vec![line(1, 5, 1, 10_000); 5];
             game[0].damage = damage;
-            game_scores(&game, &Scoring::RIFT)[0]
+            game_scores(&game, "CLASSIC")[0]
         };
         assert_eq!(
             outlier(10_000_000),
@@ -1177,37 +1358,39 @@ mod tests {
         assert!(outlier(10_000_000) < 10.0);
     }
 
-    /// How often winer's MVP and SVP are WeGame's, over the games in `fixtures/wegame/`.
-    fn agreement_with_wegame(games: &[Vec<[i64; 12]>], scoring: &Scoring) -> (f64, f64) {
+    /// How many of WeGame's MVPs and SVPs are winer's over `games` of `fixtures/wegame/`, read as
+    /// winer reads a row without items: its champion's first role (dropped where `roles` is
+    /// false), no crowd control (no challenges), damage taken without mitigation, no healing, no
+    /// position, no champion.
+    fn agreement_with_wegame(games: &[Vec<[i64; 12]>], game_mode: &str, roles: bool) -> (i32, i32) {
+        let codes = [
+            None,
+            Some(Role::Tank),
+            Some(Role::Support),
+            Some(Role::Mage),
+            Some(Role::Assassin),
+            Some(Role::Marksman),
+            Some(Role::Fighter),
+        ];
         let (mut mvp, mut svp) = (0, 0);
         for game in games {
-            let players: Vec<Contribution> = game
+            let lines: Vec<Line> = game
                 .iter()
-                .map(|row| Contribution {
+                .map(|row| Line {
                     kills: row[1],
                     deaths: row[2],
                     assists: row[3],
                     damage: row[4],
                     tanked: row[5],
                     gold: row[6],
-                    crowd_control: row[7],
-                    minions: row[8],
                     vision: row[9],
-                    // These games were kept without healing figures.
-                    healing: 0,
-                    role: [
-                        None,
-                        Some(Role::Tank),
-                        Some(Role::Support),
-                        Some(Role::Mage),
-                        Some(Role::Assassin),
-                        Some(Role::Marksman),
-                        Some(Role::Fighter),
-                    ][row[11] as usize],
+                    role: if roles { codes[row[11] as usize] } else { None },
+                    ..Line::default()
                 })
                 .collect();
             let won: Vec<bool> = game.iter().map(|row| row[0] == 1).collect();
-            let scores = game_scores(&players, scoring);
+            // As the scoreboard awards them: on the scores as scored.
+            let scores = exact_scores(&lines, game_mode);
             for (row, award) in game.iter().zip(awards(&scores, &won)) {
                 match award {
                     Some(Award::Mvp) => mvp += i32::from(row[10] == 1),
@@ -1216,12 +1399,11 @@ mod tests {
                 }
             }
         }
-        let games = games.len() as f64;
-        (f64::from(mvp) / games, f64::from(svp) / games)
+        (mvp, svp)
     }
 
     #[test]
-    fn mvp_and_svp_mostly_land_where_wegame_puts_them() {
+    fn mvp_and_svp_land_where_wegame_puts_them_as_often_as_measured() {
         #[derive(serde::Deserialize)]
         struct Calibration {
             rift: Vec<Vec<[i64; 12]>>,
@@ -1229,104 +1411,78 @@ mod tests {
         }
         let games: Calibration = crate::test_support::fixture("wegame/calibration.json");
         assert_eq!((games.rift.len(), games.aram.len()), (126, 139));
-        let rift = agreement_with_wegame(&games.rift, Scoring::of("CLASSIC"));
-        let aram = agreement_with_wegame(&games.aram, Scoring::of("KIWI"));
-        assert!(
-            rift.0 >= 0.84 && rift.1 >= 0.83,
-            "Summoner's Rift: {rift:?}"
+        // Measured for docs/site/rating.md. Setting each role against its own typical line agrees
+        // with WeGame less often than the weights fitted on these games did (108 and 105 of 126,
+        // 110 and 103 of 139), and a little more often without the roles.
+        assert_eq!(
+            [
+                agreement_with_wegame(&games.rift, "CLASSIC", true),
+                agreement_with_wegame(&games.rift, "CLASSIC", false),
+                agreement_with_wegame(&games.aram, "KIWI", true),
+                agreement_with_wegame(&games.aram, "KIWI", false),
+            ],
+            [(97, 96), (104, 104), (107, 93), (109, 95)]
         );
-        assert!(aram.0 >= 0.79 && aram.1 >= 0.72, "Hextech ARAM: {aram:?}");
-        // One set of weights for both would give up most of it on one side or the other.
-        let swapped = agreement_with_wegame(&games.aram, &Scoring::RIFT);
-        assert!(swapped.1 < aram.1, "{swapped:?}");
-        // Without the champions' roles ARAM falls back to its base weights, and to fewer matches.
-        let unknown: Vec<Vec<[i64; 12]>> = games
-            .aram
-            .iter()
-            .map(|game| {
-                game.iter()
-                    .map(|row| {
-                        let mut row = *row;
-                        row[11] = 0;
-                        row
-                    })
-                    .collect()
-            })
-            .collect();
-        let roleless = agreement_with_wegame(&unknown, Scoring::of("KIWI"));
-        assert!(roleless.0 < aram.0, "{roleless:?} against {aram:?}");
     }
 
     #[test]
-    fn in_aram_a_line_is_weighed_against_its_role() {
-        let mut game = vec![player(5, 5, 10, 20_000); 10];
+    fn a_line_is_read_against_its_role_its_champion_and_its_position() {
+        let mut game = vec![line(5, 5, 10, 20_000); 10];
         game[0].role = Some(Role::Tank);
         game[1].role = Some(Role::Marksman);
-        for line in &mut game[..2] {
-            line.kills = 12;
+        for mode in ["CLASSIC", "KIWI"] {
+            let scores = exact_scores(&game, mode);
+            assert_ne!(scores[0], scores[1], "{mode}: the Rift weighs roles too");
         }
-        let scores = game_scores(&game, Scoring::of("KIWI"));
-        assert!(
-            scores[0] > scores[1],
-            "twelve kills say more of a tank: {scores:?}"
-        );
-        let rift = game_scores(&game, Scoring::of("CLASSIC"));
-        assert_eq!(rift[0], rift[1], "the Rift weighs no role: {rift:?}");
-        assert_eq!(Role::parse("Marksman"), Some(Role::Marksman));
-        assert_eq!(Role::parse("unknown"), None);
+        // The same line of Galio, built as a mage and as a tank: each against its own.
+        let galio = |role: Role, position: Option<Position>| Line {
+            champion: 3,
+            role: Some(role),
+            position,
+            ..line(5, 5, 10, 20_000)
+        };
+        game[0] = galio(Role::Mage, None);
+        let mage = exact_scores(&game, "CLASSIC")[0];
+        game[0] = galio(Role::Tank, None);
+        let tank = exact_scores(&game, "CLASSIC")[0];
+        assert_ne!(mage, tank);
+        // On the Rift a line is read at its position where the table has one.
+        game[0] = galio(Role::Tank, Some(Position::Top));
+        assert_ne!(exact_scores(&game, "CLASSIC")[0], tank);
+        // ARAM has no positions to read.
+        game[0] = galio(Role::Tank, None);
+        let aram = exact_scores(&game, "KIWI")[0];
+        game[0] = galio(Role::Tank, Some(Position::Top));
+        assert_eq!(exact_scores(&game, "KIWI")[0], aram);
     }
 
     #[test]
-    fn a_support_who_heals_and_shields_more_scores_higher() {
+    fn a_supports_healing_is_one_of_its_parts_and_nobody_elses() {
         // Ten ordinary lines; two supports alike but for what they healed and shielded.
-        let mut game = vec![player(5, 5, 10, 20_000); 10];
+        let mut game = vec![line(5, 5, 10, 20_000); 10];
         game[0].role = Some(Role::Support);
         game[1].role = Some(Role::Support);
-        let both = |game: &[Contribution]| {
-            [&Scoring::RIFT, &Scoring::ARAM].map(|scoring| game_scores(game, scoring))
-        };
-        let before = both(&game);
-        game[0].healing = 30_000;
-        game[1].healing = 3_000;
-        let after = both(&game);
-        // Thirty thousand is over three times the game's average (3,300): the most it adds.
-        assert_eq!((before[0][0], after[0][0]), (6.0, 6.8), "the Rift");
-        assert_eq!((before[1][0], after[1][0]), (6.7, 7.4), "ARAM");
-        // Three thousand is under the average: nothing more, and nothing less.
-        assert_eq!((after[0][1], after[1][1]), (before[0][1], before[1][1]));
-        // Nobody else healed anyone, and nobody is the worse for it.
-        assert_eq!(after[0][2..], before[0][2..]);
-        assert_eq!(after[1][2..], before[1][2..]);
-    }
-
-    #[test]
-    fn a_carry_that_heals_no_one_scores_as_before_and_one_that_does_barely_moves() {
-        let mut game = vec![player(5, 5, 10, 20_000); 10];
-        game[0].role = Some(Role::Support);
         game[2].role = Some(Role::Marksman);
-        let before = game_scores(&game, &Scoring::RIFT);
-        game[0].healing = 30_000;
-        assert_eq!(
-            game_scores(&game, &Scoring::RIFT)[2],
-            before[2],
-            "the support's healing costs the marksman nothing"
-        );
-        // A marksman who heals as much (a summoner spell, an item) gains a quarter of it.
-        game[2].healing = 30_000;
-        let after = game_scores(&game, &Scoring::RIFT);
-        assert_eq!((before[2], after[2], after[0]), (6.0, 6.2, 6.8));
-        // A line alone has no game's average to set its healing against.
-        assert_eq!(
-            lite_score(&game[2], "CLASSIC", 1800),
-            lite_score(
-                &Contribution {
-                    healing: 0,
-                    ..game[2]
-                },
-                "CLASSIC",
-                1800
-            )
-        );
+        game[0].healing = Some(30_000);
+        game[1].healing = Some(500);
+        for mode in ["CLASSIC", "KIWI"] {
+            let scores = game_scores(&game, mode);
+            assert!(scores[0] > scores[1], "{mode}: {scores:?}");
+            // Healing well under a support's usual costs it: the part counts either way.
+            let mut unknown = game.clone();
+            unknown[1].healing = None;
+            let without = game_scores(&unknown, mode);
+            assert!(scores[1] < without[1], "{mode}: {scores:?} {without:?}");
+            // What one support healed moves no one else's score: healing is set against the game's
+            // average damage, not its average healing.
+            let mut more = game.clone();
+            more[0].healing = Some(60_000);
+            let after = game_scores(&more, mode);
+            assert_eq!(after[1..], scores[1..], "{mode}");
+            // A marksman's healing counts for nothing.
+            more[2].healing = Some(60_000);
+            assert_eq!(game_scores(&more, mode)[2], after[2], "{mode}");
+        }
     }
 
     #[test]
@@ -1499,68 +1655,52 @@ mod tests {
     }
 
     #[test]
-    fn a_position_or_a_role_sets_what_a_line_is_held_to() {
-        assert_eq!(
-            par(
-                ModeFamily::Rift,
-                Some(Position::Utility),
-                Some(Role::Support)
-            ),
-            1.13
-        );
-        assert_eq!(
-            par(ModeFamily::Rift, None, Some(Role::Support)),
-            0.0,
-            "the Rift reads positions"
-        );
-        assert_eq!(
-            par(
-                ModeFamily::Aram,
-                Some(Position::Utility),
-                Some(Role::Support)
-            ),
-            -0.56
-        );
-        assert_eq!(
-            par(ModeFamily::Arena, Some(Position::Top), Some(Role::Tank)),
-            0.0
-        );
-    }
-
-    #[test]
-    fn a_line_alone_is_read_against_its_modes_average_player() {
+    fn a_line_alone_is_read_against_its_modes_average_line() {
+        // The average line of Hextech ARAM over `minutes`.
         let average = |minutes: f64| {
-            let per = per_minute(ModeFamily::Aram).unwrap();
-            let part = |index: usize| (per.parts[index] * minutes).round() as i64;
-            Contribution {
+            let per = per_minute("KIWI").unwrap();
+            let part = |index: usize| (per[index] * minutes).round() as i64;
+            Line {
                 kills: part(0),
                 assists: part(1),
                 damage: part(2),
                 tanked: part(3),
                 gold: part(4),
-                minions: part(5),
-                vision: part(6),
-                crowd_control: part(7),
-                deaths: (per.deaths * minutes).round() as i64,
-                healing: 0,
-                role: None,
+                vision: part(5),
+                deaths: part(6),
+                ..Line::default()
             }
         };
         let ordinary = lite_score(&average(20.0), "KIWI", 1200).unwrap();
         assert!((ordinary - 6.0).abs() <= 0.3, "{ordinary}");
         let mut better = average(20.0);
         better.gold *= 2;
-        assert!(lite_score(&better, "ARAM", 1200).unwrap() > ordinary);
+        assert!(lite_score(&better, "KIWI", 1200).unwrap() > ordinary);
         let longer = lite_score(&average(40.0), "KIWI", 2400).unwrap();
         assert!(
             (longer - ordinary).abs() <= 0.2
                 && lite_score(&average(20.0), "KIWI", 2400).unwrap() < 5.0,
             "a longer game expects more: {longer}"
         );
+        // The client's own row carries no crowd control and no healing on teammates: a line alone
+        // is read without them, whatever it says.
+        let support = Line {
+            role: Some(Role::Support),
+            ..average(20.0)
+        };
+        let told = Line {
+            crowd_control: Some(40),
+            healing: Some(90_000),
+            ..support
+        };
+        assert_eq!(
+            lite_score(&told, "KIWI", 1200),
+            lite_score(&support, "KIWI", 1200)
+        );
         assert_eq!(
             lite_score(&better, "CHERRY", 1200),
             None,
-            "Arena has no average"
+            "Arena has no average line"
         );
         assert_eq!(lite_score(&better, "KIWI", 0), None);
     }
@@ -1662,8 +1802,8 @@ mod tests {
         cov / (var(&a, ma) * var(&b, mb)).sqrt()
     }
 
-    /// Each champion's first role, from the client's list (16.19).
-    fn live_roles() -> Roles {
+    /// Each champion's first role in the client's list (16.19): what a row without items plays.
+    fn first_roles() -> HashMap<i64, Role> {
         let champions: Vec<crate::model::ChampionSummary> =
             crate::test_support::fixture("live/static/champion-summary.json");
         champions
@@ -1685,207 +1825,137 @@ mod tests {
         players: Vec<[f64; 17]>,
     }
 
-    fn wegame_line(row: &[f64; 17], roles: &Roles) -> Contribution {
-        Contribution {
+    /// A row of WeGame's as winer reads a row without items or challenges: its champion's first
+    /// role, damage taken without mitigation, and its healing on teammates where `healing`.
+    fn wegame_line(row: &[f64; 17], roles: &HashMap<i64, Role>, healing: bool) -> Line {
+        Line {
             kills: row[3] as i64,
             deaths: row[4] as i64,
             assists: row[5] as i64,
             damage: row[6] as i64,
             tanked: row[7] as i64,
             gold: row[8] as i64,
-            minions: row[9] as i64,
-            vision: row[10] as i64,
-            crowd_control: row[11] as i64,
+            crowd_control: None,
             // WeGame's healing on teammates; it reports no shields.
-            healing: row[12] as i64,
+            healing: healing.then_some(row[12] as i64),
+            vision: row[10] as i64,
             role: roles.get(&(row[1] as i64)).copied(),
+            position: None,
+            champion: row[1] as i64,
         }
     }
 
     #[test]
-    fn game_scores_rank_each_aram_game_much_as_wegame_does() {
+    fn game_scores_rank_each_aram_game_against_wegame_as_measured() {
         let fixture: WegameAram = crate::test_support::fixture("wegame/aram-scores.json");
         assert_eq!(fixture.games.len(), 155);
-        let roles = live_roles();
-        let (mut within, mut mvp, mut svp) = (0.0, 0, 0);
-        let (mut ours, mut lite, mut theirs) = (Vec::new(), Vec::new(), Vec::new());
-        for game in &fixture.games {
-            let lines: Vec<Contribution> = game
-                .players
-                .iter()
-                .map(|row| wegame_line(row, &roles))
-                .collect();
-            let scores = game_scores(&lines, Scoring::of("KIWI"));
-            let wegame: Vec<f64> = game.players.iter().map(|row| row[2]).collect();
-            within += spearman(&scores, &wegame);
-            let won: Vec<bool> = game.players.iter().map(|row| row[0] == 1.0).collect();
-            for (row, award) in game.players.iter().zip(awards(&scores, &won)) {
-                mvp += i32::from(award == Some(Award::Mvp) && row[15] == 1.0);
-                svp += i32::from(award == Some(Award::Svp) && row[15] == 2.0);
-            }
-            ours.extend(&scores);
-            theirs.extend(&wegame);
-            lite.extend(
-                lines
-                    .iter()
-                    .map(|line| lite_score(line, "KIWI", game.secs).unwrap()),
-            );
-        }
-        let games = fixture.games.len() as f64;
-        let within = within / games;
-        let (mvp, svp) = (f64::from(mvp) / games, f64::from(svp) / games);
-        assert!(within >= 0.84, "within a game: {within}");
-        assert!(mvp >= 0.76 && svp >= 0.70, "MVP {mvp}, SVP {svp}");
-        // Across games too, and a line alone against the mode's average agrees less.
-        let (across, alone) = (spearman(&ours, &theirs), spearman(&lite, &theirs));
-        assert!(
-            across >= 0.81 && alone >= 0.65 && alone < across,
-            "{across} {alone}"
-        );
-    }
-
-    #[test]
-    fn counting_healing_gives_up_few_of_wegames_mvps_and_svps() {
-        let fixture: WegameAram = crate::test_support::fixture("wegame/aram-scores.json");
-        let roles = live_roles();
-        // How many games' MVP and SVP are WeGame's, with healing and without it.
-        let matches = |healing: bool| {
-            let (mut mvp, mut svp) = (0, 0);
+        let roles = first_roles();
+        // How often the MVP and SVP are WeGame's, and how well the scores rank as WeGame's do: within
+        // each game, across all of them, and a line alone against the mode's average line.
+        let measure = |healing: bool| {
+            let (mut within, mut mvp, mut svp) = (0.0, 0, 0);
+            let (mut ours, mut alone, mut theirs) = (Vec::new(), Vec::new(), Vec::new());
             for game in &fixture.games {
-                let lines: Vec<Contribution> = game
+                let lines: Vec<Line> = game
                     .players
                     .iter()
-                    .map(|row| wegame_line(row, &roles))
-                    .map(|line| Contribution {
-                        healing: if healing { line.healing } else { 0 },
-                        ..line
-                    })
+                    .map(|row| wegame_line(row, &roles, healing))
                     .collect();
+                // Ranked as shown, to a tenth; awarded as the scoreboard awards them, as scored.
+                let exact = exact_scores(&lines, "KIWI");
+                let scores: Vec<f64> = exact.iter().map(|&score| shown(score)).collect();
+                let wegame: Vec<f64> = game.players.iter().map(|row| row[2]).collect();
+                within += spearman(&scores, &wegame);
                 let won: Vec<bool> = game.players.iter().map(|row| row[0] == 1.0).collect();
-                let scores = game_scores(&lines, Scoring::of("KIWI"));
-                for (row, award) in game.players.iter().zip(awards(&scores, &won)) {
+                for (row, award) in game.players.iter().zip(awards(&exact, &won)) {
                     mvp += i32::from(award == Some(Award::Mvp) && row[15] == 1.0);
                     svp += i32::from(award == Some(Award::Svp) && row[15] == 2.0);
                 }
+                ours.extend(&scores);
+                theirs.extend(&wegame);
+                alone.extend(
+                    lines
+                        .iter()
+                        .map(|line| shown(lite_score(line, "KIWI", game.secs).unwrap())),
+                );
             }
-            (mvp, svp)
+            let within = within / fixture.games.len() as f64;
+            (
+                (mvp, svp),
+                [within, spearman(&ours, &theirs), spearman(&alone, &theirs)],
+            )
         };
-        // WeGame weighs healing less than winer does (the owner's request, 2026-11-26): of 155
-        // games, two MVPs and one SVP stop matching.
-        assert_eq!((matches(false), matches(true)), ((121, 111), (119, 110)));
+        let close = |ours: [f64; 3], measured: [f64; 3]| {
+            ours.iter()
+                .zip(measured)
+                .all(|(ours, measured)| (ours - measured).abs() < 1e-6)
+        };
+        // Measured for docs/site/rating.md (the weights fitted on these games had 119 and 110, and
+        // 0.853 within a game).
+        let (awards, ranks) = measure(true);
+        assert_eq!(awards, (105, 100));
+        assert!(close(ranks, [0.793_933, 0.786_473, 0.666_924]), "{ranks:?}");
+        // WeGame appears to weigh healing less: without it three more MVPs and two more SVPs are
+        // its own.
+        let (awards, ranks) = measure(false);
+        assert_eq!(awards, (108, 102));
+        assert!(close(ranks, [0.801_289, 0.788_288, 0.666_924]), "{ranks:?}");
     }
 
+    /// `fixtures/sgp/histories-2026-12.json`: what the recent strength was refitted on.
     #[derive(serde::Deserialize)]
     struct Sampled {
-        aram: Vec<Vec<SampledGame>>,
-        rift: Vec<Vec<SampledGame>>,
+        rift: SampledFamily,
+        aram: SampledFamily,
     }
 
+    /// One family's counted games, each fifty numbers, ten a column: the shown scores in tenths,
+    /// the shown scores of the lines alone in tenths, won, away, and the group (the Rift's
+    /// teamPosition 1–5, ARAM's role 1–6, 0 for none); and the sampled players' histories, newest
+    /// first, as (game, slot).
     #[derive(serde::Deserialize)]
-    struct SampledGame {
-        mode: String,
-        kind: String,
-        secs: i64,
-        me: usize,
-        lines: Vec<SampledLine>,
+    struct SampledFamily {
+        games: Vec<Vec<u8>>,
+        histories: Vec<Vec<(usize, usize)>>,
     }
 
-    /// team, win, championId, kills, deaths, assists, damage, taken, gold, minions, vision, cc,
-    /// afk, earlySurrender, position.
-    type SampledLine = (
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-        String,
-    );
-
-    fn sampled_line(line: &SampledLine, roles: &Roles) -> Contribution {
-        Contribution {
-            kills: line.3,
-            deaths: line.4,
-            assists: line.5,
-            damage: line.6,
-            tanked: line.7,
-            gold: line.8,
-            minions: line.9,
-            vision: line.10,
-            crowd_control: line.11,
-            // The sample kept no healing figures, and the strength reads games without them.
-            healing: 0,
-            role: roles.get(&line.2).copied(),
-        }
-    }
-
-    impl SampledGame {
-        fn counted(&self, family: ModeFamily) -> bool {
-            self.kind == "matched"
-                && ModeFamily::of(&self.mode) == family
-                && self.lines[self.me].13 == 0
-                && self.secs >= 240
+    impl SampledFamily {
+        fn score(&self, game: usize, slot: usize, lite: bool) -> f64 {
+            f64::from(self.games[game][slot + if lite { 10 } else { 0 }]) / 10.0
         }
 
-        /// Every line's score against the game's players and alone against the mode, each set
-        /// against its position or role.
-        fn scores(&self, roles: &Roles) -> Vec<(f64, f64)> {
-            let lines: Vec<Contribution> = self
-                .lines
+        /// One game of a history as a record reads it.
+        fn played(&self, (game, slot): (usize, usize), lite: bool, family: ModeFamily) -> Played {
+            let row = &self.games[game];
+            Played {
+                score: Some(self.score(game, slot, lite)),
+                lite,
+                win: row[20 + slot] == 1,
+                away: (0..10).any(|other| other != slot && row[30 + other] == 1),
+                family: Some(family),
+            }
+        }
+
+        fn readings(&self, family: ModeFamily, lite: bool) -> Vec<Reading> {
+            self.histories
                 .iter()
-                .map(|line| sampled_line(line, roles))
-                .collect();
-            let family = ModeFamily::of(&self.mode);
-            game_scores(&lines, Scoring::of(&self.mode))
-                .into_iter()
-                .zip(&lines)
-                .zip(&self.lines)
-                .map(|((full, contribution), line)| {
-                    let par = par(family, Position::parse(&line.14), contribution.role);
-                    let lite = lite_score(contribution, &self.mode, self.secs).unwrap();
-                    ((full + par).clamp(0.0, 10.0), (lite + par).clamp(0.0, 10.0))
+                .map(|history| {
+                    let played: Vec<Played> = history
+                        .iter()
+                        .map(|&at| self.played(at, lite, family))
+                        .collect();
+                    reading(&played).unwrap()
                 })
                 .collect()
         }
-
-        fn played(&self, roles: &Roles, lite: bool) -> Played {
-            let (full, alone) = self.scores(roles)[self.me];
-            Played {
-                score: Some(if lite { alone } else { full }),
-                lite,
-                win: self.lines[self.me].1 == 1,
-                away: self
-                    .lines
-                    .iter()
-                    .enumerate()
-                    .any(|(index, line)| index != self.me && line.12 == 1),
-                family: Some(ModeFamily::of(&self.mode)),
-            }
-        }
     }
 
-    /// Each sampled player's newest counted games of `family`, as many as the form's window
-    /// holds, for those with ten.
-    fn histories(players: &[Vec<SampledGame>], family: ModeFamily) -> Vec<Vec<&SampledGame>> {
-        players
-            .iter()
-            .map(|games| {
-                games
-                    .iter()
-                    .filter(|game| game.counted(family))
-                    .take(crate::analysis::RECENT_GAMES)
-                    .collect::<Vec<_>>()
-            })
-            .filter(|games| games.len() >= 10)
-            .collect()
+    fn sampled() -> Vec<(ModeFamily, SampledFamily, &'static Model)> {
+        let sampled: Sampled = crate::test_support::fixture("sgp/histories-2026-12.json");
+        vec![
+            (ModeFamily::Rift, sampled.rift, &RIFT_MODEL),
+            (ModeFamily::Aram, sampled.aram, &ARAM_MODEL),
+        ]
     }
 
     fn mean(values: &[f64]) -> f64 {
@@ -1895,6 +1965,12 @@ mod tests {
     fn sd(values: &[f64]) -> f64 {
         let m = mean(values);
         (values.iter().map(|value| (value - m).powi(2)).sum::<f64>() / values.len() as f64).sqrt()
+    }
+
+    /// The sample variance, over `n − 1`.
+    fn variance(values: &[f64]) -> f64 {
+        let m = mean(values);
+        values.iter().map(|value| (value - m).powi(2)).sum::<f64>() / (values.len() - 1) as f64
     }
 
     fn median(values: &[f64]) -> f64 {
@@ -1909,38 +1985,93 @@ mod tests {
     }
 
     #[test]
-    fn the_models_are_what_the_sampled_players_measure() {
-        let sampled: Sampled = crate::test_support::fixture("sgp/players.json");
-        assert_eq!((sampled.aram.len(), sampled.rift.len()), (40, 30));
-        let roles = live_roles();
-        for (family, players, model) in [
-            (ModeFamily::Aram, &sampled.aram, &ARAM_MODEL),
-            (ModeFamily::Rift, &sampled.rift, &RIFT_MODEL),
-        ] {
-            let histories = histories(players, family);
-            for lite in [false, true] {
-                let readings: Vec<Reading> = histories
+    fn the_sample_holds_every_counted_game_and_the_sampled_players_histories() {
+        let sampled = sampled();
+        let counts: Vec<(usize, usize)> = sampled
+            .iter()
+            .map(|(_, family, _)| (family.games.len(), family.histories.len()))
+            .collect();
+        assert_eq!(counts, [(6358, 151), (3705, 79)]);
+        for (_, family, _) in &sampled {
+            assert!(family.games.iter().all(|game| game.len() == 50));
+            assert!(
+                family
+                    .histories
                     .iter()
-                    .map(|games| {
-                        let played: Vec<Played> =
-                            games.iter().map(|game| game.played(&roles, lite)).collect();
-                        reading(&played).unwrap()
+                    .all(|history| (10..=50).contains(&history.len()))
+            );
+        }
+    }
+
+    #[test]
+    fn the_average_line_is_the_models_at_every_position_and_role() {
+        for (family, sampled, model) in sampled() {
+            let lines = |lite: bool| -> Vec<f64> {
+                (0..sampled.games.len())
+                    .flat_map(|game| (0..10).map(move |slot| (game, slot)))
+                    .map(|(game, slot)| sampled.score(game, slot, lite))
+                    .collect()
+            };
+            let (full, lite) = (lines(false), lines(true));
+            assert!(
+                (mean(&full) - model.baseline).abs() < 0.005,
+                "{family:?}: {}",
+                mean(&full)
+            );
+            assert!(
+                (mean(&lite) - model.baseline).abs() < 0.05,
+                "{family:?} alone: {}",
+                mean(&lite)
+            );
+            // No position on the Rift and no role in ARAM is held to another line (no par): each
+            // one's average line is within 0.05 of the whole family's, ARAM's supports the
+            // furthest at 0.048 under it.
+            let groups = if family == ModeFamily::Rift {
+                1..=5
+            } else {
+                1..=6
+            };
+            for group in groups {
+                let at: Vec<f64> = sampled
+                    .games
+                    .iter()
+                    .flat_map(|game| {
+                        (0..10)
+                            .filter(move |&slot| game[40 + slot] == group)
+                            .map(move |slot| f64::from(game[slot]) / 10.0)
                     })
                     .collect();
+                assert!(
+                    (mean(&at) - mean(&full)).abs() < 0.05,
+                    "{family:?} group {group}: {} against {}",
+                    mean(&at),
+                    mean(&full)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_models_are_what_the_sampled_players_measure() {
+        for (family, sampled, model) in sampled() {
+            for lite in [false, true] {
+                let readings = sampled.readings(family, lite);
                 let raw: Vec<f64> = readings.iter().map(|reading| reading.raw).collect();
                 let expected = model.spread_of_players[usize::from(lite)];
                 assert!(
-                    (sd(&raw) / expected - 1.0).abs() < 0.1,
+                    (sd(&raw) - expected).abs() <= 0.0005,
                     "{family:?} lite={lite}: raw strengths spread {} against {expected}",
                     sd(&raw)
                 );
+                // A reading's spread is read against the model's: the median comes back at 1.
+                let spread = model.spread[usize::from(lite)];
                 let spreads: Vec<f64> = readings
                     .iter()
-                    .filter_map(|reading| reading.spread)
+                    .map(|reading| reading.spread.unwrap() * spread)
                     .collect();
                 assert!(
-                    (median(&spreads) - 1.0).abs() < 0.05,
-                    "{family:?} lite={lite}: median spread {}",
+                    (median(&spreads) - spread).abs() <= 0.0005,
+                    "{family:?} lite={lite}: median spread {} against {spread}",
                     median(&spreads)
                 );
             }
@@ -1948,113 +2079,87 @@ mod tests {
     }
 
     #[test]
-    fn set_against_position_or_role_the_average_line_is_the_models() {
-        let sampled: Sampled = crate::test_support::fixture("sgp/players.json");
-        let roles = live_roles();
-        for (family, players, model) in [
-            (ModeFamily::Aram, &sampled.aram, &ARAM_MODEL),
-            (ModeFamily::Rift, &sampled.rift, &RIFT_MODEL),
-        ] {
-            // Each game once, though several sampled players played it.
-            let mut seen = std::collections::HashSet::new();
-            let mut lines: Vec<(f64, f64, String)> = Vec::new();
-            for game in players.iter().flatten().filter(|game| game.counted(family)) {
-                let key: Vec<i64> = game.lines.iter().map(|line| line.6).collect();
-                if !seen.insert((game.secs, key)) {
-                    continue;
-                }
-                for ((full, lite), line) in game.scores(&roles).into_iter().zip(&game.lines) {
-                    lines.push((full, lite, line.14.clone()));
-                }
-            }
-            let full: Vec<f64> = lines.iter().map(|line| line.0).collect();
-            let lite: Vec<f64> = lines.iter().map(|line| line.1).collect();
-            assert!(
-                (mean(&full) - model.baseline).abs() < 0.03,
-                "{family:?}: {}",
-                mean(&full)
-            );
-            assert!(
-                (mean(&lite) - model.baseline).abs() < 0.05,
-                "{family:?}: {}",
-                mean(&lite)
-            );
-            if family == ModeFamily::Rift {
-                for position in ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] {
-                    let at: Vec<f64> = lines
+    fn the_prior_is_how_far_a_players_games_scatter_against_how_far_players_do() {
+        // k = σ² / τ²: σ² the variance of a player's game scores around their own mean, τ² the
+        // variance of the players' true levels (that of their means, less what noise puts in it).
+        let k = |sampled: &SampledFamily, family: ModeFamily, lite: bool| {
+            let scores: Vec<Vec<f64>> = sampled
+                .histories
+                .iter()
+                .map(|history| {
+                    history
                         .iter()
-                        .filter(|line| line.2 == position)
-                        .map(|line| line.0)
-                        .collect();
-                    assert!(
-                        (mean(&at) - model.baseline).abs() < 0.1,
-                        "{position}: {}",
-                        mean(&at)
-                    );
-                }
-            }
+                        .map(|&at| sampled.played(at, lite, family).score.unwrap())
+                        .collect()
+                })
+                .collect();
+            let within = mean(
+                &scores
+                    .iter()
+                    .map(|games| variance(games))
+                    .collect::<Vec<_>>(),
+            );
+            let means: Vec<f64> = scores.iter().map(|games| mean(games)).collect();
+            let noise = mean(
+                &scores
+                    .iter()
+                    .map(|games| within / games.len() as f64)
+                    .collect::<Vec<_>>(),
+            );
+            within / (variance(&means) - noise)
+        };
+        let mut ratios = Vec::new();
+        for (family, sampled, model) in sampled() {
+            let (full, lite) = (k(&sampled, family, false), k(&sampled, family, true));
+            assert_eq!(full.round(), model.prior, "{family:?}: k {full}");
+            ratios.push(lite / full);
         }
+        // Lines alone say less: their k is 1.05 times as large on the Rift, 1.39 in ARAM.
+        assert!((mean(&ratios) - LITE_PRIOR).abs() <= 0.005, "{ratios:?}");
+    }
+
+    #[test]
+    fn steady_and_wild_are_the_sampled_players_steadiest_and_wildest_sixths() {
+        let mut spreads: Vec<f64> = sampled()
+            .iter()
+            .flat_map(|(family, sampled, _)| sampled.readings(*family, false))
+            .map(|reading| reading.spread.unwrap())
+            .collect();
+        spreads.sort_by(f64::total_cmp);
+        let rank =
+            |share: f64| spreads[((share * spreads.len() as f64) as usize).min(spreads.len() - 1)];
+        assert!(
+            (rank(1.0 / 6.0) - STEADY_SPREAD).abs() <= 0.005,
+            "{}",
+            rank(1.0 / 6.0)
+        );
+        assert!(
+            (rank(5.0 / 6.0) - WILD_SPREAD).abs() <= 0.005,
+            "{}",
+            rank(5.0 / 6.0)
+        );
     }
 
     #[test]
     fn a_line_alone_ranks_the_sampled_players_much_as_their_whole_games_do() {
-        let sampled: Sampled = crate::test_support::fixture("sgp/players.json");
-        let roles = live_roles();
-        for (family, players) in [
-            (ModeFamily::Aram, &sampled.aram),
-            (ModeFamily::Rift, &sampled.rift),
-        ] {
-            let both: Vec<(f64, f64)> = histories(players, family)
-                .iter()
-                .map(|games| {
-                    let read = |lite| {
-                        let played: Vec<Played> =
-                            games.iter().map(|game| game.played(&roles, lite)).collect();
-                        reading(&played).unwrap().raw
-                    };
-                    (read(false), read(true))
-                })
-                .collect();
-            let full: Vec<f64> = both.iter().map(|pair| pair.0).collect();
-            let lite: Vec<f64> = both.iter().map(|pair| pair.1).collect();
-            let agreement = spearman(&full, &lite);
+        for (family, sampled, _) in sampled() {
+            let raw = |lite| -> Vec<f64> {
+                sampled
+                    .readings(family, lite)
+                    .iter()
+                    .map(|reading| reading.raw)
+                    .collect()
+            };
+            let agreement = spearman(&raw(false), &raw(true));
             assert!(agreement >= 0.8, "{family:?}: {agreement}");
         }
     }
 
     #[test]
-    fn the_per_minute_averages_are_the_sampled_lines() {
-        let sampled: Sampled = crate::test_support::fixture("sgp/players.json");
-        for (family, players) in [
-            (ModeFamily::Aram, sampled.aram.iter().chain(&sampled.rift)),
-            (ModeFamily::Rift, sampled.aram.iter().chain(&sampled.rift)),
-        ] {
-            let (mut sums, mut lines) = ([0.0; 9], 0.0);
-            for game in players.flatten() {
-                if game.kind != "matched" || ModeFamily::of(&game.mode) != family || game.secs < 240
-                {
-                    continue;
-                }
-                let minutes = game.secs as f64 / 60.0;
-                for line in &game.lines {
-                    let values = [
-                        line.3, line.5, line.6, line.7, line.8, line.9, line.10, line.11, line.4,
-                    ];
-                    for (sum, value) in sums.iter_mut().zip(values) {
-                        *sum += value as f64 / minutes;
-                    }
-                    lines += 1.0;
-                }
-            }
-            let expected = per_minute(family).unwrap();
-            let measured = sums.map(|sum| sum / lines);
-            for (index, want) in expected.parts.iter().chain([&expected.deaths]).enumerate() {
-                assert!(
-                    (measured[index] / want - 1.0).abs() < 0.05,
-                    "{family:?} part {index}: {} against {want}",
-                    measured[index]
-                );
-            }
-        }
+    fn fifty_rift_games_at_seven_make_nine_point_seven_and_at_five_nought_point_three() {
+        let window = crate::analysis::RECENT_GAMES;
+        let rift =
+            |score: f64| score_of(&played(&vec![score; window], window / 2, ModeFamily::Rift));
+        assert_eq!((rift(7.0), rift(5.0)), (9.7, 0.3));
     }
 }

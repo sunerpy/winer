@@ -17,7 +17,7 @@ use tracing::{info, warn};
 use super::{CHAMP_SELECT, Client, CoreError, Service, champ_select_chat, lock, say};
 use crate::{
     callout,
-    comeback::{self, ComebackPress, Library, Memory, PhrasePress, TradeEvent},
+    comeback::{self, ComebackPress, Library, Memory, PhrasePress, PostGamePress, TradeEvent},
     model::ChampSelectSession,
     settings::{Audience, CalloutDelivery, write_atomic},
     view::{
@@ -70,8 +70,8 @@ struct TradeMessage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spaced {
     Sent,
-    /// Within `comeback::SPACING` of the last line that went out: nothing was posted, and this
-    /// much of the spacing is left.
+    /// Within the spacing (`comeback::spacing`) of the last line that went out: nothing was
+    /// posted, and this much of the spacing is left.
     TooSoon(Duration),
 }
 
@@ -253,7 +253,7 @@ impl Service {
     }
 
     /// `line` reached the chat, whole or in part, just now: the next press does not repeat it, nor
-    /// follow within `comeback::SPACING`.
+    /// follow within the spacing ([`Self::comeback_spacing`]).
     pub fn comeback_went_out(&self, line: &str) {
         let mut memory = lock(&self.inner.comeback.memory);
         memory.last = Some(line.to_owned());
@@ -307,7 +307,7 @@ impl Service {
     }
 
     /// A quick message reached the game's chat, whole or in part, just now: nothing follows within
-    /// `comeback::SPACING`. It is no random line, so the one not to repeat stays as it was.
+    /// the spacing. It is no random line, so the one not to repeat stays as it was.
     pub fn message_went_out(&self) {
         lock(&self.inner.comeback.memory).sent_at = Some(Instant::now());
     }
@@ -336,6 +336,13 @@ impl Service {
         Ok(spaced)
     }
 
+    /// What a press of the post-game shortcut (赛后喊话) does now (`comeback::post_game_press`),
+    /// from the phase and the settings as saved: the sentences the shell types into the game's
+    /// chat for everyone, or why nothing is typed. It reads no spacing and starts none.
+    pub fn post_game_press(&self) -> PostGamePress {
+        comeback::post_game_press(self.phase(), &self.settings().comeback)
+    }
+
     /// What a press of the quick phrase's shortcut does now (`comeback::phrase_press`), from the
     /// phase and champ select's session as the client last sent it, its trades among it. The shell
     /// sends the phrase through [`Self::send_phrase_by_shortcut`].
@@ -346,7 +353,20 @@ impl Service {
             .ok()
             .and_then(|client| lock(&client.live).champ_select.clone());
         let memory = lock(&self.inner.comeback.memory).clone();
-        comeback::phrase_press(phase, session.as_ref(), &memory, Instant::now())
+        comeback::phrase_press(
+            phase,
+            session.as_ref(),
+            &memory,
+            Instant::now(),
+            self.comeback_spacing(),
+        )
+    }
+
+    /// The least time between two lines of the Quick chat page's shortcuts and a trade's messages
+    /// now (`comeback::spacing`): 3 s, or the custom spacing's interval while it is on. A too-soon
+    /// skip names it.
+    pub fn comeback_spacing(&self) -> Duration {
+        comeback::spacing(&self.settings().comeback)
     }
 
     /// Posts the first quick phrase for the teammate in cell `cell_id` of champ select `game_id`,
@@ -414,10 +434,12 @@ impl Service {
         Ok(Spaced::Sent)
     }
 
-    /// How much of `comeback::SPACING` is left at `now` since the last line that went out.
+    /// How much of the spacing ([`Self::comeback_spacing`]) is left at `now` since the last line
+    /// that went out.
     fn spacing_left(&self, now: Instant) -> Option<Duration> {
+        let spacing = self.comeback_spacing();
         let sent_at = lock(&self.inner.comeback.memory).sent_at?;
-        comeback::SPACING
+        spacing
             .checked_sub(now.saturating_duration_since(sent_at))
             .filter(|left| !left.is_zero())
     }
@@ -738,6 +760,7 @@ mod tests {
 
     use super::*;
     use crate::{
+        service::Patch,
         service::{Client, Live},
         settings::TradeRule,
         view::{
@@ -765,6 +788,9 @@ mod tests {
             stats: PlayerStats::Loading,
             rating: None,
             cell_id: Some(cell_id),
+            pick: None,
+            ranked_record: None,
+            career: None,
         }
     }
 
@@ -818,6 +844,7 @@ mod tests {
             side: None,
             recommendations: Vec::new(),
             loadout: None,
+            marked: Vec::new(),
         });
     }
 
@@ -927,6 +954,44 @@ mod tests {
         assert_eq!(
             service.phrase_press(),
             PhrasePress::Skip(PhraseSkip::NotChampSelect)
+        );
+    }
+
+    #[tokio::test]
+    async fn the_post_game_shortcut_types_only_in_a_running_game_with_typing_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        let lines: Vec<String> = ["gg", "大家辛苦了"].map(str::to_owned).to_vec();
+        let mut settings = service.settings();
+        settings.comeback.post_game.lines = lines.clone();
+        settings.comeback.post_game.interval_ms = 400;
+        service.set_settings(settings.clone()).unwrap();
+        for phase in [Phase::Lobby, Phase::ChampSelect, Phase::EndOfGame] {
+            service.patch(Patch::Phase(phase));
+            assert_eq!(
+                service.post_game_press(),
+                PostGamePress::Skip(crate::view::CalloutSkip::NotNow),
+                "{phase:?}"
+            );
+        }
+        service.patch(Patch::Phase(Phase::InProgress));
+        assert_eq!(
+            service.post_game_press(),
+            PostGamePress::Skip(crate::view::CalloutSkip::InGameOff),
+            "in-game sending is off by default"
+        );
+        settings.comeback.in_game = true;
+        service.set_settings(settings).unwrap();
+        service.patch(Patch::Phase(Phase::InProgress));
+        // A line of the Quick chat page just went out: the post-game sentences do not wait for
+        // its spacing.
+        service.comeback_went_out("a line");
+        assert_eq!(
+            service.post_game_press(),
+            PostGamePress::Game {
+                lines,
+                gap: Duration::from_millis(400)
+            }
         );
     }
 
@@ -1188,6 +1253,40 @@ mod tests {
         );
         assert_eq!(lock(&service.inner.comeback.memory).sent_at, before);
         assert_eq!(chat.bodies(), ["first", "menu"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_custom_spacing_spaces_champ_selects_posts_at_its_interval() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = in_champ_select(&dir, 7);
+        assert_eq!(service.comeback_spacing(), comeback::SPACING, "off");
+        let mut settings = service.settings();
+        settings.comeback.spacing = crate::settings::CustomSpacing {
+            on: true,
+            interval_ms: 500,
+        };
+        service.set_settings(settings).unwrap();
+        seat_champ_select(&service, 7);
+        let half = Duration::from_millis(500);
+        assert_eq!(service.comeback_spacing(), half);
+        let chat = HeldChat::new(7);
+        chat.gate.add_permits(3);
+        let post = |text: &'static str| service.post_spaced(&*chat, 7, text, Spacing::Kept(None));
+        assert_eq!(post("first").await.unwrap(), Spaced::Sent);
+        tokio::time::advance(Duration::from_millis(200)).await;
+        assert!(
+            matches!(post("early").await.unwrap(), Spaced::TooSoon(left) if left <= half - Duration::from_millis(200) && !left.is_zero()),
+            "within half a second of the last one"
+        );
+        tokio::time::advance(Duration::from_millis(300)).await;
+        assert_eq!(
+            post("second").await.unwrap(),
+            Spaced::Sent,
+            "half a second after the first went out"
+        );
+        assert_eq!(chat.bodies(), ["first", "second"]);
+        let posts = lock(&chat.posts).clone();
+        assert_eq!(posts[1].1 - posts[0].1, half);
     }
 
     #[tokio::test(start_paused = true)]

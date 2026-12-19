@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::notes::PlayerNote;
+use crate::notes::{NoteTag, PlayerNote};
 
 use crate::settings::Settings;
 
@@ -24,6 +24,9 @@ pub struct Snapshot {
     pub friends: Option<FriendsView>,
     /// The party, while the client shows the lobby (in it, in queue, match found).
     pub lobby: Option<LobbyView>,
+    /// The experimental WeGame source (`wegame`): its login as winer knows it; `None` while the
+    /// feature is off.
+    pub wegame: Option<WegameStatus>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -45,9 +48,13 @@ pub enum Patch {
     // Social.
     Friends(Option<FriendsView>),
     Lobby(Option<LobbyView>),
+    Wegame(Option<WegameStatus>),
 }
 
 /// Everything the core pushes, to the window and to the plugin alike.
+// Updates, the largest, are most of what goes through the channel: boxing them would only add an
+// allocation to each.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(tag = "type", content = "data", rename_all = "camelCase")]
 pub enum Event {
@@ -60,6 +67,13 @@ pub enum Event {
     /// up and the window opens that player's history.
     OpenHistory {
         puuid: String,
+    },
+    /// 赛后战报: the report of the game just ended is ready (`Service::post_game` holds it); the
+    /// shell shows it in a window of its own. Only the id goes out, to the plugin as well, which
+    /// ignores it: not the scoreboard's dozen kilobytes.
+    #[serde(rename_all = "camelCase")]
+    PostGame {
+        game_id: i64,
     },
 }
 
@@ -216,6 +230,18 @@ impl Position {
             _ => return None,
         })
     }
+
+    /// The word the shard's server writes in `teamPosition`, which the game score's tables key
+    /// their numbers by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Top => "TOP",
+            Self::Jungle => "JUNGLE",
+            Self::Middle => "MIDDLE",
+            Self::Bottom => "BOTTOM",
+            Self::Utility => "UTILITY",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -245,6 +271,10 @@ pub struct ChampSelectView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub loadout: Option<Box<crate::loadout::LoadoutView>>,
+    /// The marked teammates the alert names (`settings::MarkSettings`), those whose identity the
+    /// client hides among them; empty while the alert is off. Never an enemy: the alert waits for
+    /// the game to load for those, and the plugin draws this list in the client.
+    pub marked: Vec<MarkedPlayer>,
 }
 
 /// A champion worth considering, and why (`recommend::suggest`).
@@ -311,6 +341,30 @@ pub struct GameView {
     /// The team's own lines, every rated teammate by champion (`callout::ally_lines`); empty
     /// likewise.
     pub ally_callout: Vec<String>,
+    /// The marked players the alert names while the game is loaded and running
+    /// (`settings::MarkSettings`): the user's team, and the enemies when that switch is on; empty
+    /// while the alert is off, and after the game. Drawn in winer's window and the match details
+    /// panel only, never in the client.
+    pub marked: Vec<MarkedPlayer>,
+}
+
+/// A player the user marked (`notes`) in the match now, whom the alert names: the window's banner,
+/// the match details panel and, for champ select's teammates, the plugin's panel in the client
+/// list these. Its notice ([`NoticeKind::MarkedPlayers`]) only counts them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkedPlayer {
+    pub puuid: String,
+    /// The seat's Riot ID, else the one their record has, else the one the mark was saved under.
+    pub name: Option<RiotId>,
+    pub tag: NoteTag,
+    /// The note's text; may be empty.
+    pub text: String,
+    /// On the user's team.
+    pub ally: bool,
+    /// The seat's place in its team as drawn, counted from 1: champ select's floor (楼层).
+    pub place: u8,
+    pub champion_id: i64,
 }
 
 /// One player slot in champ select or in a running game.
@@ -343,6 +397,129 @@ pub struct Seat {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub cell_id: Option<i64>,
+    /// How the player has done with the champion on the seat (`analysis::pick_stats`); absent until
+    /// stats arrive, and while the seat has no champion.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pick: Option<PickStats>,
+    /// The ranked queue the game is ranked by and the player's rank and record in it
+    /// (`analysis::ranked_record`), shown in place of their best rank; absent where the game is not
+    /// one of the Rift's against players, and, in a game outside ranked, where the player has no
+    /// ranked games.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ranked_record: Option<RankedRecord>,
+    /// WeGame's record of the player with the champion on the seat (`wegame`), or why there is
+    /// none; absent while the experimental source is off, logged out, expired or paused, and while
+    /// the seat has no champion. In champ select only the user's own team has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub career: Option<CareerLookup>,
+}
+
+/// A seat's champion as WeGame records its player's games with it (`wegame`), or why it does not.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum CareerLookup {
+    /// Queued, or being asked.
+    Loading,
+    /// WeGame's figures, which count no ARAM (`docs/platform-notes.md`): the window calls them
+    /// WeGame's career and says so. The season's are always absent: WeGame answered zero for every
+    /// champion seen (2026-12-08).
+    Found {
+        total: u32,
+        wins: u32,
+        season_total: Option<u32>,
+        season_wins: Option<u32>,
+    },
+    /// The player keeps their record from others.
+    Hidden,
+    /// WeGame has no account by the player's Riot ID in their region.
+    NotFound,
+    /// More than one account fits the Riot ID: none is guessed.
+    Ambiguous,
+    /// The game's requests ran out before the player's turn.
+    OverBudget,
+    Failed,
+    /// The source is on, but not logged in: every seat says so, so that the figures' absence is
+    /// not taken for the feature missing (the owner's PC, 2026-12-11, a login expired the day after).
+    LoggedOut,
+    /// WeGame said the login is no longer valid: logged in again on the Live page (对局 › WeGame 生涯数据).
+    Expired,
+    /// WeGame asked for a human check: nothing is asked until the pause ends.
+    Paused,
+    /// WeGame refused the requests' form: off for this run.
+    Incompatible,
+}
+
+/// The experimental WeGame source's login, for 对局 › WeGame 生涯数据.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "state",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum WegameStatus {
+    LoggedOut,
+    LoggedIn,
+    /// WeGame said the session is no longer valid: the user scans the code again.
+    Expired,
+    /// WeGame asked for a human check: nothing is asked until `until` (epoch milliseconds).
+    Paused {
+        until: i64,
+    },
+    /// WeGame refused the requests' form: winer asks nothing more until it restarts.
+    Incompatible,
+}
+
+/// The champion on a seat as its player has played it: their games with it within the recent form's
+/// window, and their mastery of it.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PickStats {
+    pub champion_id: i64,
+    /// Counted games with the champion within the window, remakes left out.
+    pub games: u32,
+    pub wins: u32,
+    /// The window's counted games (`RecentForm::games`): zero where the player has none of the kind
+    /// of game being played.
+    pub window: u32,
+    /// Absent while the player's mastery is not read, or could not be.
+    pub mastery: Option<Mastery>,
+}
+
+/// A player's mastery of one champion, as the client keeps it
+/// (`/lol-champion-mastery/v1/{puuid}/champion-mastery`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Mastery {
+    /// Zero, with no points, where the player has never earned any with the champion: the client
+    /// lists only champions with points.
+    pub level: i64,
+    pub points: i64,
+    /// Epoch milliseconds of the champion's last game; zero where there is none.
+    pub last_played: i64,
+}
+
+/// The ranked queue whose record is shown with a seat's rank.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum RankedQueue {
+    Solo,
+    Flex,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RankedRecord {
+    pub queue: RankedQueue,
+    /// The player's rank in that queue with its wins and losses, from the client's ranked data;
+    /// absent where they are unranked in it.
+    pub rank: Option<Rank>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -385,6 +562,10 @@ pub struct PlayerSummary {
     pub private: bool,
     pub ranked: Ranked,
     pub recent: RecentForm,
+    /// Worked out from what this machine kept (`history_store`) without the server confirming the
+    /// newest games now (no client, or the server too busy): when they were last confirmed, epoch
+    /// milliseconds. `None` while it is up to date.
+    pub as_of: Option<i64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
@@ -436,8 +617,8 @@ pub struct RecentMatch {
     pub assists: i64,
     /// Epoch milliseconds.
     pub started_at: i64,
-    /// 0–10, the game's score as the strength reads it: against the game's other players, without
-    /// the healing bonus, or against the mode's average where only this player's row is known
+    /// 0–10, the game's score as the strength reads it: the scoreboard's, against the game's other
+    /// players, or against the mode's average line where only this player's row is known
     /// (`RecentForm::source`). Absent for a remake and a mode with no average.
     pub score: Option<f64>,
     /// Someone else in the game left or idled (the shard's server says so).
@@ -502,6 +683,16 @@ pub struct MatchPage {
     /// The page came back as full as it was asked of its source, so there may be more.
     pub has_more: bool,
     pub source: HistorySource,
+    /// Some of the page came from the history kept on this machine (`history_store`): when the
+    /// player's newest games were last confirmed with the server, epoch milliseconds. `None` for a
+    /// page read just now, all of it, from the server or the client.
+    pub checked_at: Option<i64>,
+    /// The newest games could not be confirmed now (no client, or the server too busy for them):
+    /// newer games than those kept may exist.
+    pub unconfirmed: bool,
+    /// The places kept on this machine end here before the history does, and there is no client
+    /// to read on from: `next` is how many there are.
+    pub partial: bool,
 }
 
 /// Where a page of history came from.
@@ -541,6 +732,21 @@ pub struct MatchDetail {
     pub teams: Vec<TeamDetail>,
 }
 
+/// 赛后战报: the game just ended as its report shows it (`Service::post_game`).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PostGameView {
+    /// The local player's line, with the game's kind, which the share card's queue name reads.
+    pub game: MatchSummary,
+    /// Both teams, as History's scoreboard holds them: the report shows the user's own team alone,
+    /// while the share card the user picks may show both.
+    pub detail: MatchDetail,
+    /// The scoreboard is the client's own copy, read because the shard's server had none in time:
+    /// it says nothing of healing and shielding on teammates, so a support's and a tank's scores,
+    /// and the award, may differ from what History shows of the game later.
+    pub from_client: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamDetail {
@@ -565,6 +771,9 @@ pub struct PlayerLine {
     pub champion_id: i64,
     pub champion_level: i64,
     pub position: Option<Position>,
+    /// What the line played in this game (`role::game_role`), shown as a chip; absent where the
+    /// client's catalog does not name the champion's role.
+    pub role: Option<crate::rating::Role>,
     pub spells: [i64; 2],
     pub items: [i64; 7],
     /// Arena and Hextech ARAM augments, in the order picked.
@@ -580,9 +789,13 @@ pub struct PlayerLine {
     pub damage_taken: i64,
     /// Healing done, the champion's own included, as the client's scoreboard shows it.
     pub healing: i64,
-    /// Healing and shielding on teammates, which the score's healing bonus reads; absent where the
-    /// game came from the client's own documents, which do not carry it.
+    /// Healing and shielding on teammates, which a support's score counts (`rating`); absent where
+    /// the game came from the client's own documents, which do not carry it. With the shields it
+    /// can pass `healing`, which counts none: the two parts below say so.
     pub healing_on_teammates: Option<i64>,
+    /// Its two parts: the healing on teammates and the damage shielded on them.
+    pub heals_on_teammates: Option<i64>,
+    pub shields_on_teammates: Option<i64>,
     pub vision: i64,
     pub largest_multi_kill: i64,
     pub win: bool,
@@ -648,15 +861,25 @@ pub struct GameData {
     /// Arena and Hextech ARAM augments.
     pub augments: Vec<AugmentInfo>,
     pub queues: Vec<QueueInfo>,
-    /// Each champion's first role, for the game score (`rating::Scoring`); the window has no use
-    /// for it.
+    /// The summoner spells each kind of game offers (`catalog::mode_spells`), for the 我的方案 dialog.
+    pub mode_spells: Vec<ModeSpells>,
+    /// Each champion's roles and each item's worth, which decide a line's role (`role::decide`);
+    /// the window has no use for them.
     #[serde(skip)]
     #[ts(skip)]
-    pub roles: crate::rating::Roles,
+    pub roles: crate::role::Roles,
     /// History: each queue's kind of game (`catalog::queue_kind`), for what form leaves out.
     #[serde(skip)]
     #[ts(skip)]
     pub kinds: crate::analysis::QueueKinds,
+}
+
+/// The summoner spells a kind of game offers, by id.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeSpells {
+    pub mode: crate::settings::Mode,
+    pub spells: Vec<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -790,6 +1013,9 @@ pub enum NoticeKind {
         action: String,
         message: String,
     },
+    /// Shown over a game in full screen, the match details panel made the game leave the front (it
+    /// left full screen, or minimized): it shows over full screen no more in this run. Once a game.
+    DetailsFullScreen,
     // Runes, spells and item sets (`loadout`).
     /// Set up the runes and summoner spells for the champion just taken: each half from the user's
     /// own setup, winer's numbers or the client's pages (`None`: that half was not set up).
@@ -799,12 +1025,15 @@ pub enum NoticeKind {
         spells: Option<crate::loadout::LoadoutOrigin>,
         /// Runes were to go up, but no page could take them.
         no_page: bool,
-        /// Halves the player changed while winer looked up the recommendation: left as they are.
+        /// Halves the player changed themselves for the champion, or put up from a panel, and
+        /// still had: left as they are.
         kept: Vec<crate::loadout::LoadoutPart>,
     },
-    /// Wrote winer's item set for the champion just taken.
+    /// Wrote winer's item set for the champion just taken: the items of the user's own setup
+    /// (`Mine`), or the recommended build (`Recommended`).
     ItemSetWritten {
         champion_id: i64,
+        origin: crate::loadout::LoadoutOrigin,
     },
     /// The client refused winer's item set: the player's own item sets fill its list.
     ItemSetsFull,
@@ -851,11 +1080,14 @@ pub enum NoticeKind {
         reason: CalloutSkip,
         message: Option<u8>,
     },
-    /// A shortcut of the page sent nothing, for `reason`.
+    /// A shortcut of the page sent nothing, for `reason`. A too-soon skip names the spacing it fell
+    /// within (`spacing_ms`: 3 s, or the custom spacing's interval while it is on); any other has
+    /// none.
     ComebackSkipped {
         place: ComebackPlace,
         reason: CalloutSkip,
         message: Option<u8>,
+        spacing_ms: Option<u32>,
     },
     // A quick phrase sent without the board's menu: by its shortcut (`comeback::phrase_press`), or
     // by a trade the user asked for (`comeback::trade_events`).
@@ -864,10 +1096,37 @@ pub enum NoticeKind {
     PhraseSent {
         trigger: PhraseTrigger,
     },
-    /// A quick phrase or a thank-you sent nothing, for `reason`.
+    /// A quick phrase or a thank-you sent nothing, for `reason`; a too-soon skip names the spacing,
+    /// as for the Quick chat page's.
     PhraseSkipped {
         reason: PhraseSkip,
         trigger: PhraseTrigger,
+        spacing_ms: Option<u32>,
+    },
+    // 赛后喊话: the post-game shortcut (`comeback::post_game_press`), which types the user's
+    // sentences into the game's chat for everyone.
+    /// Every sentence went out: `lines` of them typed into the game's chat for everyone.
+    PostGameSent {
+        lines: u32,
+    },
+    /// Typing the sentences stopped part of the way, for `reason` (the game's window left the
+    /// foreground, or the system refused a key press): `sent` of `total` had gone out whole.
+    PostGameStopped {
+        sent: u32,
+        total: u32,
+        reason: CalloutSkip,
+    },
+    /// Nothing was typed, for `reason`: `NotNow` outside a running game.
+    PostGameSkipped {
+        reason: CalloutSkip,
+    },
+    // 玩家标记 (`notes`, `settings::MarkSettings`).
+    /// Players the user marked came into the match: `allies` on the user's team, `enemies` on the
+    /// other once the game loaded. Once a match for each player; who they are is in the view
+    /// (`ChampSelectView::marked`, `GameView::marked`), never in the notice, which the log records.
+    MarkedPlayers {
+        allies: u32,
+        enemies: u32,
     },
 }
 
@@ -892,8 +1151,10 @@ pub enum PhraseSkip {
     /// No teammate has been asked to trade (交换) yet, or they have answered: the phrase names the
     /// one asked.
     NoTrade,
-    /// Less than `comeback::SPACING` after the last comeback or quick phrase that went out.
+    /// Within the spacing (`comeback::spacing`) of the last comeback or quick phrase that went out.
     TooSoon,
+    /// The last line was still going out, as for [`CalloutSkip::Busy`].
+    Busy,
 }
 
 /// Where a comeback goes: champ select's chat, or the game's team or all chat.
@@ -909,7 +1170,7 @@ pub enum ComebackPlace {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum CalloutSkip {
-    /// Neither champ select nor a running game.
+    /// Neither champ select nor a running game; for the post-game sentences, no running game.
     NotNow,
     /// Nobody to talk about: no rated teammate in champ select; in game, nobody in the lines chosen
     /// to be typed there (no enemy who stands out, no rated teammate).
@@ -918,9 +1179,6 @@ pub enum CalloutSkip {
     InGameOff,
     /// The game's window was not the foreground window; winer never brings it there itself.
     NotInFront,
-    /// A key, the shortcut's own most likely, was still held after the wait: typing would have
-    /// pressed it along.
-    KeysHeld,
     /// The system refused the key presses; a game that runs with more rights than winer is one
     /// reason it does.
     Blocked,
@@ -930,10 +1188,16 @@ pub enum CalloutSkip {
     /// so does its game), so the system would drop every key winer pressed: nothing was typed.
     NeedsAdmin,
     /// The Quick chat page has no line to send: no random line of the user's and no library in use,
-    /// or no quick message for that shortcut.
+    /// no quick message for that shortcut, or no post-game sentence.
     NoLines,
-    /// Less than `comeback::SPACING` after the last comeback that went out.
+    /// Within the spacing (`comeback::spacing`) of the last comeback that went out.
     TooSoon,
+    /// The last line was still going out: a press of the callout's, a Quick chat line's, the quick
+    /// phrase's or the post-game shortcut came while the one before it was still being posted to
+    /// champ select's chat or typed into the game, its wait for the last chat box to close
+    /// included. The shell carries out one press at a time, so this one sent nothing, and nothing
+    /// waits to go.
+    Busy,
 }
 
 /// The downloaded library (在线语录) as the Comebacks page shows it (`comeback::Library`).
@@ -1008,6 +1272,57 @@ pub struct AppInfo {
     pub notices: String,
 }
 
+/// When a usage statistics report goes out (使用统计, the shell's `telemetry.rs`): 30 s after
+/// start, every 10 minutes while winer runs, and at exit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TelemetryEvent {
+    Start,
+    Beat,
+    Stop,
+}
+
+/// How a report went. A failed one is dropped, never sent again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum TelemetryOutcome {
+    /// The server took it (204).
+    Delivered,
+    /// No answer: offline, the server down or refusing connections, its name not found, or no
+    /// answer in time.
+    Unreachable,
+    /// The server answered with another status.
+    Refused { status: u16 },
+}
+
+/// The last report sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySend {
+    /// Epoch milliseconds.
+    pub at: i64,
+    pub event: TelemetryEvent,
+    pub outcome: TelemetryOutcome,
+}
+
+/// 设置 › 关于 › 使用统计, read-only: where the reports go, the install id, the last one sent and
+/// the next one exactly as it will be sent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryStatus {
+    /// The statistics server, `https://host`; `None` in a build that has none and never sends.
+    pub endpoint: Option<String>,
+    /// The install id (a random UUID made on the first run); `None` while nothing is sent.
+    pub id: Option<String>,
+    pub last: Option<TelemetrySend>,
+    /// The next report's body as it will be sent, byte for byte; `None` while nothing is sent.
+    pub next: Option<String>,
+}
+
 /// The updater's progress, owned by the shell and broadcast to the window.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[serde(
@@ -1069,6 +1384,8 @@ pub enum ErrorCode {
     Full,
     /// The request named a view that has changed since: nothing was done.
     Stale,
+    /// The client's region has nothing to serve the request from: asking again will not help.
+    Unsupported,
     Internal,
 }
 
@@ -1109,6 +1426,105 @@ pub struct StorageLimits {
     pub image_bytes: u64,
 }
 
+/// Whose games a player's list on this machine is kept as (`history_store`), which decides what
+/// goes first past the cap: those met in a game, then those looked at, one's own last.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum StoredKind {
+    /// The signed-in account's own.
+    Me,
+    /// Opened on the History page.
+    #[default]
+    Viewed,
+    /// Read for champ select, the game or the lobby, and not opened.
+    Met,
+}
+
+/// One kind's part of the history cache.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredShare {
+    /// Its part of the file, the games it alone keeps and its share of the rest.
+    pub bytes: u64,
+    pub players: u32,
+    /// Places kept in its players' lists.
+    pub games: u32,
+    /// Every list of the kind goes back to the start of its player's history.
+    pub complete: bool,
+}
+
+/// Why the history cache says something in 设置 › 关于 › 存储空间.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum HistoryStoreProblem {
+    /// Found damaged after a run that did not end cleanly: renamed `history.db.corrupt` (removed at
+    /// the next start) and made again, empty.
+    Rebuilt,
+    /// Made by a newer winer: set aside as `history.db.newer` and made again, empty.
+    Newer,
+    /// Found damaged while in use: nothing more is written or read this run.
+    Damaged,
+    /// The disk is full: nothing more is written this run.
+    Full,
+    /// The file could not be read or written: nothing more is kept this run.
+    Failed,
+}
+
+/// The history cache, for 设置 › 关于 › 存储空间.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryStoreReport {
+    /// 在本机保存战绩.
+    pub enabled: bool,
+    /// The pages of the file in use, as SQLite counts them.
+    pub bytes: u64,
+    /// The cap the user chose.
+    pub cap_bytes: u64,
+    pub me: StoredShare,
+    pub viewed: StoredShare,
+    pub met: StoredShare,
+    pub problem: Option<HistoryStoreProblem>,
+}
+
+/// What keeping the history cache within its cap removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryTrim {
+    pub players: u32,
+    pub games: u32,
+    pub bytes: u64,
+    /// Some of the user's own oldest games went too.
+    pub own: bool,
+}
+
+/// A player kept on this machine, as the search lists them while no client is connected.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredPlayer {
+    pub puuid: String,
+    /// The region the player was kept for, where it is not the account's own.
+    pub platform_id: Option<String>,
+    pub name: Option<RiotId>,
+    pub icon_id: i64,
+    pub kind: StoredKind,
+    /// Places kept.
+    pub games: u32,
+    /// The list goes back to the start of the player's history.
+    pub complete: bool,
+    /// When the player was last shown, epoch milliseconds.
+    pub used_at: i64,
+}
+
+/// What can be shown with no client: the account last connected, its region, and the players
+/// kept most recently shown (the search's 本机保存的玩家).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OfflineHistory {
+    pub viewer: String,
+    pub platform_id: String,
+    pub players: Vec<StoredPlayer>,
+}
+
 /// What winer keeps, for 设置 › 关于.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1127,6 +1543,10 @@ pub struct StorageReport {
     pub settings: DiskUse,
     /// Update installers left in the system's temporary folder.
     pub updates: DiskUse,
+    /// The WeGame login window's own WebView folder (`wegame`), which a cleanup leaves alone.
+    pub wegame: DiskUse,
+    /// The history cache (`history_store`), which a cleanup leaves alone.
+    pub history: HistoryStoreReport,
     pub memory: MemoryUse,
     pub limits: StorageLimits,
 }
@@ -1297,6 +1717,8 @@ pub struct HotkeyStatus {
     /// Each quick message's (`comeback.messages[i].hotkey`), in their order: always
     /// `ComebackSettings::QUICK_LIMIT` of them, a slot without a message holding none.
     pub messages: Vec<CalloutHotkeyStatus>,
+    /// The post-game sentences' (`comeback.post_game.hotkey`, 赛后喊话).
+    pub post_game: CalloutHotkeyStatus,
 }
 
 /// The shortcut that sends the callout (`automation.callout.hotkey`), as the shell holds it.
@@ -1511,6 +1933,14 @@ mod tests {
         assert_eq!(
             serde_json::to_value(status).unwrap(),
             serde_json::json!({"state": "inGame", "mode": "极地大乱斗", "queueId": 450, "startedAt": 5, "observable": true})
+        );
+    }
+
+    #[test]
+    fn a_post_game_report_names_its_game_alone() {
+        assert_eq!(
+            serde_json::to_value(Event::PostGame { game_id: 42 }).unwrap(),
+            serde_json::json!({"type": "postGame", "data": {"gameId": 42}})
         );
     }
 

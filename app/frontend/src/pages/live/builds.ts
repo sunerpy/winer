@@ -6,9 +6,12 @@ import type {
   Build,
   BuildSettings,
   BuildSource,
+  ItemBuild,
+  LoadoutDone,
   Mode,
   Position,
   Rarity,
+  Setup,
 } from "@winer/shared";
 
 import type { MessageKey } from "../../lib/i18n";
@@ -30,6 +33,60 @@ export const LOOKUP_MODES: readonly Mode[] = ["ranked", "aram", "hextech", "aren
 /** Summoner's Rift, where lanes and matchups mean something. */
 export function isRift(mode: Mode): boolean {
   return mode === "ranked" || mode === "normal";
+}
+
+/** The items of an item set, every block's in turn. */
+export function setupItems(items: ItemBuild | null): number[] {
+  return items?.blocks.flatMap((block) => block.items.map((item) => item.id)) ?? [];
+}
+
+/** What a setup of the user's own holds, in the order the window names it. */
+export function setupHolds(setup: Setup): ("runes" | "spells" | "items")[] {
+  const parts: ("runes" | "spells" | "items")[] = [];
+  if (setup.runes) parts.push("runes");
+  if (setup.spells) parts.push("spells");
+  if (setupItems(setup.items).length > 0) parts.push("items");
+  return parts;
+}
+
+/** What the build panel says once back to recommended is done: what of the recommendation went up
+ *  (`done` says: no runes in Hextech ARAM, nothing of an empty recommendation), and why the item
+ *  sets stayed as they were where they did. A full list of item sets is said apart
+ *  (`loadout.itemSetsFull`). */
+export function restoredText(
+  done: LoadoutDone,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+): string {
+  const parts: ("runes" | "spells" | "items")[] = [];
+  if (done.runes === "written") parts.push("runes");
+  if (done.spells) parts.push("spells");
+  if (done.itemSet) parts.push("items");
+  const what = listParts(parts, t);
+  if (done.itemsLeft) {
+    const why = t(`loadout.itemsLeft.${done.itemsLeft}`);
+    return what
+      ? t("loadout.restoredItemsLeft", { what, why })
+      : t("loadout.restoredOnlyItemsLeft", { why });
+  }
+  return what ? t("loadout.restoredParts", { what }) : t("loadout.restored");
+}
+
+/** The hints of 我的方案's buttons, what a save keeps and what back to recommended puts up: no
+ *  runes where the game takes none (Hextech ARAM). */
+export function mineHints(takesRunes: boolean): { save: MessageKey; restore: MessageKey } {
+  return takesRunes
+    ? { save: "loadout.saveMineHint", restore: "loadout.restoreHint" }
+    : { save: "loadout.saveMineHintSpells", restore: "loadout.restoreHintSpells" };
+}
+
+/** `符文、召唤师技能和出装`: `parts` named and listed in the locale's way. */
+export function listParts(
+  parts: readonly ("runes" | "spells" | "items")[],
+  t: (key: MessageKey) => string,
+): string {
+  const names = parts.map((part) => t(`loadout.what.${part}`));
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(t("loadout.what.sep"))}${t("loadout.notice.and")}${names.at(-1)}`;
 }
 
 /** Whether any source has numbers for the mode (`builds::sources` in the core). */

@@ -53,8 +53,12 @@ import {
   hasNumbers,
   sourceOff,
   isRift,
+  listParts,
+  mineHints,
   rate,
   rateTone,
+  restoredText,
+  setupHolds,
   tabsOf,
 } from "./builds";
 
@@ -895,8 +899,13 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
         revision: loadout.revision,
       };
       const done = await store.backend.call("loadout_action", { target, action });
+      // Back to recommended says what came of the item sets too.
+      const line = action.kind === "restoreRecommended" ? restoredText(done, t) : t(said);
+      // A full list of item sets keeps back only the items: what else went up is said.
+      const others = done.runes === "written" || done.spells;
       if (done.runes === "noPage") toast(t("loadout.runesNoPage"), "danger");
-      else toast(t(said), "ok");
+      else if (!done.itemSetsFull || others) toast(line, "ok");
+      if (done.itemSetsFull) toast(t("loadout.itemSetsFull"), "danger");
     } catch (error) {
       toast(errorCode(error) === "stale" ? t("loadout.stale") : errorMessage(error), "danger");
     } finally {
@@ -904,9 +913,8 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
     }
   };
   const mine = loadout.mine;
-  const what = mine
-    ? t(`loadout.what.${mine.runes && mine.spells ? "both" : mine.runes ? "runes" : "spells"}`)
-    : "";
+  const hints = mineHints(loadout.takesRunes);
+  const what = mine ? listParts(setupHolds(mine), t) : "";
   // Only what the rule will do: with it off, or not for this mode, nothing goes up by itself.
   const line = mine
     ? t(
@@ -935,7 +943,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
       <Button
         size="sm"
         icon={Save}
-        title={t("loadout.saveMineHint")}
+        title={t(hints.save)}
         loading={busy === "saveMine"}
         disabled={busy !== null}
         onClick={() =>
@@ -945,7 +953,8 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
           )
         }
       >
-        {t("loadout.saveMine")}
+        {/* The same request: with a setup saved, it updates that one. */}
+        {t(mine ? "loadout.updateMine" : "loadout.saveMine")}
       </Button>
       {mine && (
         <Button
@@ -964,7 +973,7 @@ export function MineBar({ loadout }: { loadout: LoadoutView }) {
           size="sm"
           variant="ghost"
           icon={RotateCcw}
-          title={t("loadout.restoreHint")}
+          title={t(hints.restore)}
           loading={busy === "restoreRecommended"}
           disabled={busy !== null}
           onClick={() => void run({ kind: "restoreRecommended" }, "loadout.restored")}

@@ -11,6 +11,8 @@ import {
   LINE_LENGTH,
   PHRASE_LIMIT,
   fillPhrase,
+  secondsText,
+  spacingOf,
   thanksOf,
 } from "../lib/comeback";
 import { useT } from "../lib/i18n";
@@ -49,6 +51,7 @@ function PhrasesPanel() {
     <Panel
       eyebrow={t("phrase.list")}
       className="col-span-12"
+      data-setting="comeback.phrases"
       right={
         <>
           <Count n={own.length} max={PHRASE_LIMIT} />
@@ -121,26 +124,36 @@ function TradePanel() {
   const language = settings.general.language;
   const trade = settings.comeback.trade;
   const sample = SAMPLE[language];
+  // The custom spacing's interval while it is on, three seconds otherwise.
+  const spacing = secondsText(spacingOf(settings.comeback));
   const saveTrade = (change: Partial<typeof trade>) =>
     save((rule) => ({ ...rule, trade: { ...rule.trade, ...change } }));
   return (
     <Panel eyebrow={t("phrase.trade")} className="col-span-12">
       <PhraseHotkeyRow />
-      <Row label={t("phrase.tradeAsk")} help={t("phrase.tradeAskHint")}>
+      <Row
+        setting="comeback.trade.onAsk"
+        label={t("phrase.tradeAsk")}
+        help={t("phrase.tradeAskHint", { s: spacing })}
+      >
         <Toggle
           checked={trade.onAsk}
           onChange={(onAsk) => saveTrade({ onAsk })}
           label={t("phrase.tradeAsk")}
         />
       </Row>
-      <Row label={t("phrase.tradeDone")} help={t("phrase.tradeDoneHint")}>
+      <Row
+        setting="comeback.trade.onDone"
+        label={t("phrase.tradeDone")}
+        help={t("phrase.tradeDoneHint")}
+      >
         <Toggle
           checked={trade.onDone}
           onChange={(onDone) => saveTrade({ onDone })}
           label={t("phrase.tradeDone")}
         />
       </Row>
-      <div className="flex flex-col gap-2 py-3">
+      <div data-setting="comeback.trade.thanks" className="flex flex-col gap-2 py-3">
         <label htmlFor="phrase-thanks" className="text-[14px] font-medium text-fg">
           {t("phrase.thanks")}
         </label>
@@ -174,7 +187,9 @@ function TradePanel() {
           })}
         </p>
       </div>
-      <p className="pt-1 text-[11.5px] leading-4 text-fg-subtle">{t("phrase.spacing")}</p>
+      <p className="pt-1 text-[11.5px] leading-4 text-fg-subtle">
+        {t("phrase.spacing", { s: spacing })}
+      </p>
     </Panel>
   );
 }

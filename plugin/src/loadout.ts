@@ -1,30 +1,39 @@
 // The runes panel in champ select (符文面板), at the bottom right of the client: the runes and
-// summoner spells the local player has now, winer's recommendation and their own setup (我的方案),
+// summoner spells the local player has now, their own setup (我的方案) and winer's recommendation,
 // with buttons that ask winer to set them up. winer works the runes and spells out from its own
 // view; a request names the view it was drawn from, so one made after champ select changed does
 // nothing and the panel says so.
-import type {
-  AssetInfo,
-  AugmentPick,
-  ItemOption,
-  Language,
-  LoadoutAction,
-  LoadoutTarget,
-  LoadoutView,
-  Rates,
-  RecommendedBy,
-  RunePage,
+import {
+  positionLabel,
+  type AssetInfo,
+  type AugmentPick,
+  type ItemOption,
+  type ItemsLeft,
+  type Language,
+  type LoadoutAction,
+  type LoadoutDone,
+  type LoadoutTarget,
+  type LoadoutView,
+  type Rates,
+  type RecommendedBy,
+  type RunePage,
 } from "@winer/shared";
 
 import type { LoadoutResult } from "./bridge";
 import { h } from "./dom";
-import { text } from "./i18n";
+import { text, textWith } from "./i18n";
 import { removePanels } from "./lobby";
 
 /** The panel's kind among the plugin's panels (`data-winer-panel`). */
 export const LOADOUT_PANEL = "loadout";
-/** Pengu's DataStore key the fold is kept under, so the panel stays folded across reloads. */
+/** Pengu's DataStore keys a fold is kept under, so it lasts while the page reloads or its other
+ *  context draws it: the game id of the champ select the panel was folded in, and of the one it
+ *  was unfolded in. A click keeps its own and clears the other. Every other champ select starts as
+ *  每次选人自动展开 (`loadoutPanelOpen`) says: unfolded while it is on, folded while it is off.
+ *  `false` where nothing is kept; older versions kept `true` under the first, which folds nothing
+ *  now. */
 export const COLLAPSED_KEY = "winer-loadout-collapsed";
+export const UNFOLDED_KEY = "winer-loadout-unfolded";
 /** Longer than any request takes, a lookup of the numbers included (Back to recommended may need
  *  one first, each of its requests 10 s at most): only an answer that got lost runs into it. */
 export const LOADOUT_TIMEOUT_MS = 60_000;
@@ -93,7 +102,14 @@ export function currentIs(view: LoadoutView): "mine" | "recommended" | "changed"
   const spells = (want: readonly number[] | null | undefined) => sameSpells(current.spells, want);
   const firstRunes = recommended?.runes[0]?.page;
   const firstSpells = recommended?.spells[0]?.spells;
-  if (mine && runes(mine.runes ?? firstRunes) && spells(mine.spells ?? firstSpells)) return "mine";
+  // A setup with items only has no say in the runes and spells.
+  if (
+    mine &&
+    (mine.runes || mine.spells) &&
+    runes(mine.runes ?? firstRunes) &&
+    spells(mine.spells ?? firstSpells)
+  )
+    return "mine";
   if (recommended && runes(firstRunes) && spells(firstSpells)) return "recommended";
   return "changed";
 }
@@ -237,8 +253,34 @@ function itemRow(
   );
 }
 
-/** The panel's body for `view`: now, the recommendation, the user's own setup and what was said.
- *  `act` carries a button's request out; every button is off while one is under way. */
+/** What the user's own setup is for: its mode, and its lane where it was saved for one
+ *  (`排位 · 打野`); the mode alone for the one every lane falls back to. */
+function setupFor(view: LoadoutView, language: Language): string {
+  const mode = text(language, `mode_${view.mode}`);
+  return view.mineLane ? `${mode} · ${positionLabel(view.mineLane, language)}` : mode;
+}
+
+/** The client holds other runes or spells than the user's own setup: only what the setup holds
+ *  counts, the runes where the kind of game takes a page, and not before they are read. Before
+ *  the champion is the player's, the setup goes up by itself once it is (unless 自动应用我的方案 is
+ *  off): until then the client holding something else is the setup's turn not yet come, and saving
+ *  over it then would keep the last champion's page. */
+function differsFromMine(view: LoadoutView): boolean {
+  const { current, mine } = view;
+  if (!mine) return false;
+  if (!view.held && view.auto !== "off") return false;
+  const runes =
+    view.takesRunes && !!mine.runes && !!current.runes && !samePage(current.runes, mine.runes);
+  const spells =
+    !!mine.spells &&
+    current.spells.every((id) => id > 0) &&
+    !sameSpells(current.spells, mine.spells);
+  return runes || spells;
+}
+
+/** The panel's body for `view`: now, the user's own setup, the recommendation, the buttons for the
+ *  setup and what was said. `act` carries a button's request out; every button is off while one
+ *  is under way. */
 export function loadoutBody(
   view: LoadoutView,
   language: Language,
@@ -288,6 +330,52 @@ export function loadoutBody(
                 ? "loadoutIsRecommended"
                 : "loadoutChanged",
           ),
+        )
+      : null,
+  );
+
+  // The user's own setup: what it is for, and what it holds in one row with the button that puts
+  // it up. Its runes only where the kind of game takes a page.
+  const mine = view.mine;
+  const itemCount =
+    mine?.items?.blocks.reduce((count, block) => count + block.items.length, 0) ?? 0;
+  const own = h(
+    "div",
+    { class: "winer-loadout-section" },
+    h(
+      "div",
+      { class: "winer-loadout-title" },
+      `${text(language, "loadoutMine")} · `,
+      h(
+        "span",
+        { class: "winer-loadout-muted" },
+        mine
+          ? setupFor(view, language)
+          : text(
+              language,
+              // Only what the rule will do: with it off, or not for this mode, nothing goes up.
+              view.auto === "mineOrRecommended"
+                ? "loadoutMineNone"
+                : view.auto === "mine"
+                  ? "loadoutMineNoneKeep"
+                  : "loadoutMineNoneOff",
+            ),
+      ),
+    ),
+    mine
+      ? h(
+          "div",
+          { class: "winer-loadout-option" },
+          view.takesRunes && mine.runes ? pageIcons(assets, mine.runes) : null,
+          mine.spells ? spellIcons(assets, mine.spells) : null,
+          itemCount > 0
+            ? h(
+                "span",
+                { class: "winer-loadout-rates" },
+                textWith(language, "loadoutMineItemCount", { n: itemCount }),
+              )
+            : null,
+          button(text(language, "loadoutApply"), { kind: "applyMine" }),
         )
       : null,
   );
@@ -387,46 +475,19 @@ export function loadoutBody(
     );
   }
 
-  // The user's own setup.
-  const mine = view.mine;
-  const kept = mine
-    ? text(
-        language,
-        mine.runes && mine.spells
-          ? "loadoutMineBoth"
-          : mine.runes
-            ? "loadoutMineRunes"
-            : "loadoutMineSpells",
-      )
-    : text(
-        language,
-        // Only what the rule will do: with it off, or not for this mode, nothing goes up.
-        view.auto === "mineOrRecommended"
-          ? "loadoutMineNone"
-          : view.auto === "mine"
-            ? "loadoutMineNoneKeep"
-            : "loadoutMineNoneOff",
-      );
-  const own = h(
+  // The setup's buttons, under both: saved anew from what the client holds, lit while that is
+  // something else than the setup; and back to the recommendation, which deletes the setup.
+  const actions = h(
     "div",
-    { class: "winer-loadout-section" },
-    h(
-      "div",
-      { class: "winer-loadout-title" },
-      `${text(language, "loadoutMine")} · `,
-      h("span", { class: "winer-loadout-muted" }, kept),
+    { class: "winer-loadout-actions" },
+    button(
+      text(language, mine ? "loadoutUpdate" : "loadoutSave"),
+      { kind: "saveMine" },
+      differsFromMine(view)
+        ? "winer-loadout-button winer-loadout-button--primary winer-loadout-button--hot"
+        : "winer-loadout-button winer-loadout-button--primary",
     ),
-    h(
-      "div",
-      { class: "winer-loadout-actions" },
-      button(
-        text(language, "loadoutSave"),
-        { kind: "saveMine" },
-        "winer-loadout-button winer-loadout-button--primary",
-      ),
-      mine ? button(text(language, "loadoutApplyMine"), { kind: "applyMine" }) : null,
-      mine ? button(text(language, "loadoutRestore"), { kind: "restoreRecommended" }) : null,
-    ),
+    mine ? button(text(language, "loadoutRestore"), { kind: "restoreRecommended" }) : null,
   );
 
   const status = h(
@@ -441,14 +502,16 @@ export function loadoutBody(
     },
     said?.state === "done" ? said.text : "",
   );
-  return h("div", { class: "winer-loadout" }, now, options, advice, own, status);
+  return h("div", { class: "winer-loadout" }, now, own, options, advice, actions, status);
 }
 
-/** What the panel says of winer's answer to `action`. */
+/** What the panel says of winer's answer to `action`; `hasMine`, the champion has a setup of the
+ *  user's own, names the button that keeps a recommended page or spells just put up. */
 export function answerText(
   result: LoadoutResult,
   action: ActionKind,
   language: Language,
+  hasMine = false,
 ): { text: string; ok: boolean; stale?: true } {
   const { done, error } = result;
   if (error?.code === "stale")
@@ -469,28 +532,104 @@ export function answerText(
       ok: false,
     };
   }
-  if (done?.runes === "noPage") return { text: text(language, "loadoutNoRoom"), ok: false };
+  if (done?.runes === "noPage")
+    return {
+      text: text(language, done.itemSetsFull ? "loadoutNoRoomItemSetsFull" : "loadoutNoRoom"),
+      ok: false,
+    };
+  // A full list of item sets kept back only the setup's items.
+  if (done?.itemSetsFull) {
+    const applied = done.runes === "written" || done.spells;
+    return {
+      text: text(language, applied ? "loadoutAppliedItemSetsFull" : "loadoutItemSetsFull"),
+      ok: false,
+    };
+  }
+  // Back to recommended: what of the recommendation went up (no runes in Hextech ARAM, nothing of
+  // an empty one), and why the item sets stayed where they did.
+  if (action === "restoreRecommended")
+    return {
+      text: done ? restoredText(done, language) : text(language, "loadoutRestored"),
+      ok: true,
+    };
+  // A recommended page or pair of spells went up: the button that keeps it as the user's own.
+  const keep =
+    action === "applyRunes" && done?.runes === "written"
+      ? "loadoutKeepRunes"
+      : action === "applySpells" && done?.spells
+        ? "loadoutKeepSpells"
+        : null;
+  if (keep)
+    return {
+      text: textWith(language, keep, {
+        button: text(language, hasMine ? "loadoutUpdate" : "loadoutSave"),
+      }),
+      ok: true,
+    };
   const key =
     action === "saveMine"
       ? "loadoutSaved"
-      : action === "restoreRecommended"
-        ? "loadoutRestored"
-        : action === "writeItemSet"
-          ? "loadoutItemSetWritten"
-          : "loadoutApplied";
+      : action === "writeItemSet"
+        ? "loadoutItemSetWritten"
+        : "loadoutApplied";
   return { text: text(language, key), ok: true };
 }
 
-function readCollapsed(store: Store | undefined): boolean {
+/** What back to recommended put up, as `done` says, named in the language's way. */
+function restoredText(done: LoadoutDone, language: Language): string {
+  const names: string[] = [];
+  if (done.runes === "written") names.push(text(language, "loadoutWhatRunes"));
+  if (done.spells) names.push(text(language, "loadoutWhatSpells"));
+  if (done.itemSet) names.push(text(language, "loadoutWhatItems"));
+  const what =
+    names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(text(language, "loadoutWhatSep"))}${text(language, "loadoutWhatAnd")}${names.at(-1)}`;
+  if (done.itemsLeft) {
+    const why = text(language, ITEMS_LEFT[done.itemsLeft]);
+    return what
+      ? textWith(language, "loadoutRestoredItemsLeft", { what, why })
+      : textWith(language, "loadoutRestoredOnlyItemsLeft", { why });
+  }
+  return what
+    ? textWith(language, "loadoutRestoredParts", { what })
+    : text(language, "loadoutRestored");
+}
+
+/** Why back to recommended left the item sets as they were. */
+const ITEMS_LEFT = {
+  buildsOff: "loadoutItemsLeftBuildsOff",
+  noItemSets: "loadoutItemsLeftNoItemSets",
+  noBuild: "loadoutItemsLeftNoBuild",
+} as const satisfies Record<ItemsLeft, string>;
+
+/** The champ select kept under `key`, by its game id; `null` where none is. */
+function keptIn(store: Store | undefined, key: string): number | null {
   try {
-    return store?.get(COLLAPSED_KEY, false) === true;
+    const kept = store?.get(key, false);
+    return typeof kept === "number" ? kept : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
+function keep(store: Store | undefined, key: string, gameId: number | null): void {
+  try {
+    store?.set(key, gameId ?? false);
+  } catch {
+    // Kept for this page only.
+  }
+}
+
+/** The panel is folded in the champ select `gameId`: as the user left it there, else as
+ *  每次选人自动展开 (`open`) says. */
+function startsFolded(store: Store | undefined, gameId: number, open: boolean): boolean {
+  return open ? keptIn(store, COLLAPSED_KEY) === gameId : keptIn(store, UNFOLDED_KEY) !== gameId;
+}
+
 /** The panel on the page: drawn by the context that draws, rebuilt only when what it shows
- *  changed, folded as the user left it. */
+ *  changed; in every champ select unfolded or folded as 每次选人自动展开 says, and as the user left
+ *  it within one. */
 export class LoadoutPanel {
   #host: HTMLElement | null = null;
   #body: HTMLElement | null = null;
@@ -511,6 +650,8 @@ export class LoadoutPanel {
    *  takes it away. */
   #carried = false;
   #collapsed: boolean;
+  /** 每次选人自动展开 as the panel was drawn last. */
+  #open = true;
   /** The augment hover card, and the pointer listener that places it. */
   #tip: HTMLElement | null = null;
   #stopTip: (() => void) | null = null;
@@ -523,18 +664,39 @@ export class LoadoutPanel {
     private readonly changed: () => void,
     private readonly store: Store | undefined = (globalThis as { DataStore?: Store }).DataStore,
   ) {
-    this.#collapsed = readCollapsed(store);
+    this.#collapsed = false;
   }
 
   get isShown(): boolean {
     return this.#host?.isConnected === true;
   }
 
-  show(view: LoadoutView, language: Language): void {
+  /** Champ select is over: the next one starts as 每次选人自动展开 says, whatever its game id.
+   *  Writes the store only where a fold or an unfold is kept in it. */
+  endFold(): void {
+    this.#collapsed = false;
+    for (const key of [COLLAPSED_KEY, UNFOLDED_KEY])
+      if (keptIn(this.store, key) !== null) keep(this.store, key, null);
+  }
+
+  /** Draws the panel for `view`; `open` is 每次选人自动展开, on where the settings predate it. */
+  show(view: LoadoutView, language: Language, open = true): void {
     removePanels(this.doc, LOADOUT_PANEL, this.context);
+    // Read as the panel is built, as champ select changes under it and as the switch does: the
+    // page's other context may have folded or unfolded it in this champ select, and none does so
+    // for another one.
+    const champSelect = this.#view?.gameId;
+    if (!this.#host?.isConnected || champSelect !== view.gameId || open !== this.#open) {
+      this.#open = open;
+      this.#collapsed = startsFolded(this.store, view.gameId, open);
+      if (this.#host?.isConnected) {
+        this.#host.dataset.collapsed = String(this.#collapsed);
+        this.#host
+          .querySelector(".winer-head")
+          ?.setAttribute("aria-expanded", String(!this.#collapsed));
+      }
+    }
     if (!this.#host?.isConnected) {
-      // Read now, not only when the context began: the page's other context may have folded it.
-      this.#collapsed = readCollapsed(this.store);
       const head = h(
         "button",
         { type: "button", class: "winer-head", "aria-expanded": String(!this.#collapsed) },
@@ -558,11 +720,10 @@ export class LoadoutPanel {
         this.#collapsed = !this.#collapsed;
         host.dataset.collapsed = String(this.#collapsed);
         head.setAttribute("aria-expanded", String(!this.#collapsed));
-        try {
-          this.store?.set(COLLAPSED_KEY, this.#collapsed);
-        } catch {
-          // Kept for this page only.
-        }
+        // For this champ select only, whichever way the switch is then.
+        const gameId = this.#view?.gameId ?? null;
+        keep(this.store, COLLAPSED_KEY, this.#collapsed ? gameId : null);
+        keep(this.store, UNFOLDED_KEY, this.#collapsed ? null : gameId);
       });
       this.doc.body.append(host);
       this.#host = host;
@@ -672,12 +833,19 @@ export class LoadoutPanel {
     if (!pending || pending.id !== result.requestId) return false;
     clearTimeout(pending.timer);
     this.#pending = null;
+    const hasMine = this.#view?.mine != null;
     if (!pending.orphan) {
-      this.#said = { state: "done", ...answerText(result, pending.action, this.#language) };
+      this.#said = {
+        state: "done",
+        ...answerText(result, pending.action, this.#language, hasMine),
+      };
       this.#carried = false;
     } else if (result.error?.code === "stale") {
       // It arrives on the champion after the one it was asked for.
-      this.#said = { state: "done", ...answerText(result, pending.action, this.#language) };
+      this.#said = {
+        state: "done",
+        ...answerText(result, pending.action, this.#language, hasMine),
+      };
       this.#carried = true;
     } else return true;
     this.changed();

@@ -1,19 +1,23 @@
 // The global shortcuts as settings rows: Settings › 通用's, which brings winer up from anywhere,
 // 自动化 › 战力喊话's, which sends the callout, the Quick chat page's (its two random-line shortcuts
-// and one for each quick message) and the Phrases page's one.
+// and one for each quick message) and the Phrases page's one; and the Live page's match details
+// shortcut, heard in the game alone.
 // The recorder takes the window's next keydown before anything else does (capture phase: the
 // shell's own shortcuts and the dialog's Escape never see it), and the shell lets every shortcut go
 // while it listens, or pressing one would act instead of being recorded. No shortcut takes another's
 // combination.
-import type { Settings } from "@winer/shared";
+import type { DetailsMode, Settings } from "@winer/shared";
 import { Keyboard, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
-import { keycaps, record } from "../../lib/hotkey";
+import { DETAILS_HOTKEY, keycaps, record } from "../../lib/hotkey";
 import { type Translate, useT } from "../../lib/i18n";
+import type { SettingId } from "../../lib/settingsIndex";
 import { useHotkeyStatus, useSettings, useStore } from "../../lib/store";
-import { Button, IconButton, Kbd, Lamp, Row, toast } from "../../ui";
+import { Button, IconButton, Kbd, Lamp, Row, Segmented, toast } from "../../ui";
+import { GameRightsNote } from "../common";
+import { AttentionLine } from "../related";
 
 export function Keycaps({ combo }: { combo: string }) {
   return (
@@ -56,7 +60,10 @@ function ShortcutRow({
   combo,
   held,
   taken,
+  suggested,
   onSave,
+  spot,
+  setting,
 }: {
   label: string;
   hint: ReactNode;
@@ -65,7 +72,13 @@ function ShortcutRow({
   held: Held | null;
   /** The other shortcuts' combinations, which this one cannot take. */
   taken: Taken[];
+  /** A combination offered in one click while none is set, unless another shortcut holds it. */
+  suggested?: string;
   onSave: (combo: string | null) => Promise<void>;
+  /** Where 新功能介绍's 去看看 lights the row up. */
+  spot?: string;
+  /** The setting it records (`lib/settingsIndex.ts`). */
+  setting: SettingId;
 }) {
   const t = useT();
   const store = useStore();
@@ -144,8 +157,14 @@ function ShortcutRow({
     setListening(true);
   };
 
+  const offer =
+    !combo && suggested && !taken.some((other) => other.combo === suggested) ? suggested : null;
+
   return (
     <Row
+      group
+      spot={spot}
+      setting={setting}
       label={label}
       help={
         <>
@@ -194,6 +213,11 @@ function ShortcutRow({
         </Button>
       ) : (
         <>
+          {offer && (
+            <Button size="sm" onClick={() => save(offer)}>
+              {t("details.useSuggested", { combo: keycaps(offer).join("+") })}
+            </Button>
+          )}
           <Button size="sm" icon={Keyboard} onClick={start}>
             {combo ? t("social.hotkeyChange") : t("social.hotkeyRecord")}
           </Button>
@@ -217,6 +241,7 @@ export function HotkeyRow() {
   const settled = status && !status.suspended && status.shortcut === hotkey ? status : null;
   return (
     <ShortcutRow
+      setting="general.hotkey"
       label={t("social.hotkey")}
       hint={t("social.hotkeyHint")}
       combo={hotkey}
@@ -224,6 +249,7 @@ export function HotkeyRow() {
       taken={[
         { combo: settings.automation.callout.hotkey, message: t("callout.hotkeyTakenByCallout") },
         ...chatTaken(settings, t),
+        detailsTaken(settings, t),
       ]}
       onSave={(combo) =>
         store.updateSettings((value) => ({
@@ -248,13 +274,20 @@ export function CalloutHotkeyRow() {
     status && !status.suspended && status.callout.shortcut === combo ? status.callout : null;
   return (
     <ShortcutRow
+      setting="automation.callout.hotkey"
       label={t("callout.hotkey")}
-      hint={t("callout.hotkeyHint")}
+      hint={
+        <>
+          {t("callout.hotkeyHint")}
+          <AttentionLine id="automation.callout.hotkey" />
+        </>
+      }
       combo={combo}
       held={settled}
       taken={[
         { combo: settings.general.hotkey, message: t("callout.hotkeyTakenByWindow") },
         ...chatTaken(settings, t),
+        detailsTaken(settings, t),
       ]}
       onSave={(hotkey) =>
         store.updateSettings((value) => ({
@@ -273,7 +306,7 @@ export function CalloutHotkeyRow() {
 
 /** Which of the Quick chat and Phrases pages' shortcuts a row records: a random line's, the quick
  *  phrase's or quick message `message`'s (counted from 0). */
-type ChatShortcut = "team" | "all" | "phrase" | { message: number };
+type ChatShortcut = "team" | "all" | "phrase" | "postGame" | { message: number };
 
 /** The Quick chat and Phrases pages' combinations, which no other shortcut takes: the random
  *  lines' two, the quick phrase's and each quick message's, the row's own (`own`) left out. */
@@ -290,15 +323,24 @@ function chatTaken(settings: Settings, t: Translate, own?: ChatShortcut): Taken[
       message: t("comeback.hotkeyTakenByMessage", { n: index + 1 }),
     });
   });
+  if (own !== "postGame")
+    taken.push({ combo: rule.postGame.hotkey, message: t("postGame.hotkeyTaken") });
   return taken;
 }
 
-/** The window's and the callout's combinations, which no chat shortcut takes. */
+/** The window's and the callout's combinations, and match details', which no chat shortcut
+ *  takes. */
 function windowAndCallout(settings: Settings, t: Translate): Taken[] {
   return [
     { combo: settings.general.hotkey, message: t("callout.hotkeyTakenByWindow") },
     { combo: settings.automation.callout.hotkey, message: t("callout.hotkeyTakenByCallout") },
+    detailsTaken(settings, t),
   ];
+}
+
+/** Match details' combination, which no other shortcut takes. */
+function detailsTaken(settings: Settings, t: Translate): Taken {
+  return { combo: settings.general.detailsHotkey, message: t("details.hotkeyTaken") };
 }
 
 /** The Quick chat page: the shortcut that sends a random line to the team, or with `all` to
@@ -313,6 +355,7 @@ export function ComebackHotkeyRow({ all }: { all: boolean }) {
   const settled = status && !status.suspended && slot?.shortcut === combo ? slot : null;
   return (
     <ShortcutRow
+      setting={all ? "comeback.allHotkey" : "comeback.hotkey"}
       label={t(all ? "comeback.allHotkey" : "comeback.hotkey")}
       hint={t(all ? "comeback.allHotkeyHint" : "comeback.hotkeyHint")}
       combo={combo}
@@ -342,6 +385,7 @@ export function PhraseHotkeyRow() {
     status && !status.suspended && status.phrase.shortcut === combo ? status.phrase : null;
   return (
     <ShortcutRow
+      setting="comeback.phraseHotkey"
       label={t("phrase.hotkey")}
       hint={t("phrase.hotkeyHint")}
       combo={combo}
@@ -369,6 +413,7 @@ export function QuickMessageHotkeyRow({ index }: { index: number }) {
   const settled = status && !status.suspended && slot && slot.shortcut === combo ? slot : null;
   return (
     <ShortcutRow
+      setting="comeback.messages.hotkey"
       label={t("comeback.quickHotkey")}
       hint={t("comeback.quickHotkeyHint")}
       combo={combo}
@@ -386,5 +431,97 @@ export function QuickMessageHotkeyRow({ index }: { index: number }) {
         }))
       }
     />
+  );
+}
+
+/** The Quick chat page's 赛后喊话: the shortcut that types every post-game sentence into the game's
+ *  chat for everyone while the game runs; off until a combination is set. Under its hint, what
+ *  keeps it from working (no sentence yet, 在游戏里输入 off). */
+export function PostGameHotkeyRow() {
+  const t = useT();
+  const store = useStore();
+  const settings = useSettings();
+  const combo = settings.comeback.postGame.hotkey;
+  const status = useHotkeyStatus();
+  const settled =
+    status && !status.suspended && status.postGame.shortcut === combo ? status.postGame : null;
+  return (
+    <ShortcutRow
+      setting="comeback.postGame.hotkey"
+      label={t("postGame.hotkey")}
+      hint={
+        <>
+          {t("postGame.hotkeyHint")}
+          <AttentionLine id="comeback.postGame.hotkey" />
+        </>
+      }
+      combo={combo}
+      held={settled}
+      taken={[...windowAndCallout(settings, t), ...chatTaken(settings, t, "postGame")]}
+      onSave={(next) =>
+        store.updateSettings((value) => ({
+          ...value,
+          comeback: { ...value.comeback, postGame: { ...value.comeback.postGame, hotkey: next } },
+        }))
+      }
+    />
+  );
+}
+
+// Match details: both teams above the game while its shortcut is held.
+
+/** 对局 › 对局详情: match details' shortcut, off until a combination is set, and how it shows the
+ *  panel once one is. The game's keyboard hook alone hears it, so the system has nothing to say
+ *  about it. */
+export function DetailsHotkeyRows() {
+  const t = useT();
+  const store = useStore();
+  const settings = useSettings();
+  const { detailsHotkey, detailsMode } = settings.general;
+  const setMode = (mode: DetailsMode) =>
+    void store
+      .updateSettings((value) => ({
+        ...value,
+        general: { ...value.general, detailsMode: mode },
+      }))
+      .catch((error: unknown) => toast(errorMessage(error), "danger"));
+  return (
+    <>
+      <ShortcutRow
+        spot="general.detailsHotkey"
+        setting="general.detailsHotkey"
+        label={t("details.hotkey")}
+        hint={t("details.hotkeyHint")}
+        combo={detailsHotkey}
+        held={null}
+        taken={[...windowAndCallout(settings, t).slice(0, 2), ...chatTaken(settings, t)]}
+        suggested={DETAILS_HOTKEY}
+        onSave={(combo) =>
+          store.updateSettings((value) => ({
+            ...value,
+            general: { ...value.general, detailsHotkey: combo },
+          }))
+        }
+      />
+      {detailsHotkey && (
+        <>
+          <Row setting="general.detailsMode" label={t("details.mode")}>
+            <Segmented
+              size="sm"
+              label={t("details.mode")}
+              value={detailsMode}
+              onChange={setMode}
+              options={[
+                { value: "hold", label: t("details.modeHold") },
+                { value: "toggle", label: t("details.modeToggle") },
+              ]}
+            />
+          </Row>
+          {/* A game started from WeGame runs as administrator: its keys reach winer only if winer
+              does too. */}
+          <GameRightsNote message="details.rightsNote" />
+        </>
+      )}
+    </>
   );
 }

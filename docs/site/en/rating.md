@@ -41,32 +41,16 @@ Recent form reads how each game was played, not only wins and KDA: the score of 
 
 ### Each game's score
 
-- With all ten players known, it is the scoreboard's score: the line against the game's other
-  players, without its healing bonus (see the game score, below). The offsets and constants below
-  were measured on games without healing figures; with the bonus, every game a support plays would
-  score above what they expect. Counting it here needs them measured again on games that have it.
-- With the player's own row only, the line is set against the average player of the same mode over
-  the same minutes, with the same weights. That average was measured on real games (4,590 Rift
-  lines, 8,370 of the two ARAMs, October 2026). It cannot tell a bloody game from a quiet one, so it
-  agrees less with WeGame's score: on 155 Hextech ARAM games the rank correlation is 0.83 against
-  the game's players and 0.69 alone. Read that way, games are also pulled toward the average harder.
-  In Arena and other modes without an average, such a game counts its result only.
-- Each score is then set against its position or champion role. On the Rift a support's line scores
-  5.24 on average and a jungler's 6.49, which says nothing about who plays better; in ARAM, where the
-  champion is drawn, a support champion's line scores 6.44 and an assassin's 5.69. So each game first
-  gets an offset that brings every position and role to the same average:
-
-  | Rift position | Top   | Jungle | Middle | Bottom | Support |
-  | ------------- | ----- | ------ | ------ | ------ | ------- |
-  | Offset        | +0.16 | −0.46  | −0.07  | −0.41  | +0.79   |
-
-  | ARAM role | Tank  | Support | Mage  | Assassin | Marksman | Fighter |
-  | --------- | ----- | ------- | ----- | -------- | -------- | ------- |
-  | Offset    | +0.08 | −0.61   | −0.15 | +0.14    | +0.13    | +0.05   |
-
-  The position is the one the match-history server records; with the client's list only, it is read
-  from the lane that list records, and with none found there is no offset. The role is the
-  champion's first in the client's champion list.
+- With all ten players known, it is the score the scoreboard shows (healing and shields on
+  teammates included), with no offset by position or role: the game score already sets each line
+  against what its role usually does, and every position's and every role's average line was
+  measured within 0.05 of the whole family's.
+- With the player's own row only, the line is set against the average line of the same mode over
+  the same minutes, with the same typical ratios and weights, without crowd control and healing
+  (the client's records carry neither). That average was measured on the full games of the sample
+  below, each game mode apart. It cannot tell a bloody game from a quiet one, so games read that way
+  are pulled toward the average harder. In Arena and other modes without an average, such a game
+  counts its result only.
 
 ### Putting it together
 
@@ -75,36 +59,34 @@ Recent form reads how each game was played, not only wins and KDA: the score of 
    player's own leaving does not count) weighs 0.4 times as much again.
 2. **Pulled toward the average**: `performance = c × weighted average + (1 − c) × average line`,
    with `c = n / (n + k)`. `n` is how many whole games the weights add up to, `(Σw)² / Σw²`, about 42
-   for fifty games; `k` is 17 on the Rift and 7 in ARAM, 1.16 times that with the player's own rows
-   only. It is larger on the Rift because Rift scores swing more: one player's games scatter about
-   1.79 around their own level (1.16 in ARAM), while players' levels differ by only 0.43 (0.43 in
-   ARAM too), so as many Rift games say less than ARAM ones. The average line is the score of a
-   game's average player once set against position or role: 6.01 on the Rift, 5.84 in ARAM.
+   for fifty games; `k` is 12 on the Rift and 14 in ARAM, 1.22 times that with the player's own rows
+   only. `k` is the square of how far one player's games scatter against how far players' levels
+   differ: one player's game scores scatter by about 1.66 (ARAM 1.12) and players' levels by about
+   0.49 (ARAM 0.30). The average line is the score of a game's average line: 5.98 on the Rift, 5.99
+   in ARAM.
 3. **The win rate counts a twentieth**: `raw form = 0.95 × performance + 0.05 × 10 × (wins + 5) /
 (games + 10)`. A game's score already holds what wins games (gold, kills, staying alive), so the
    result itself only corrects it, and only after five wins and five losses are added: two wins of
    two count as 58%.
 4. **Read as a place among players**: the raw form is set on a normal curve centred on a player with
    an average line in every game and half of them won, as wide as the measured players' raw forms
-   spread: 0.353 on the Rift and 0.398 in ARAM, 0.331 and 0.379 with the player's own rows only. The
+   spread: 0.390 on the Rift and 0.250 in ARAM, 0.379 and 0.230 with the player's own rows only. The
    share of players below, times ten, is the form: 5.0 the average player, 7.0 better than seven in
    ten, 9.5 better than 95%.
 5. **Recent trend**: with ten or more scored games, a tenth of how far the newest five average above
    or below the fifteen before them is added, at most ±0.2.
 
-For reference: on the Rift, fifty games of 6.01 each with half of them won is 5.0; 7.0 in every game
+For reference: on the Rift, fifty games of 5.98 each with half of them won is 5.0; 7.0 in every game
 is 9.7, and 5.0 in every game is 0.3.
 
-Every number above was measured. In November 2026, 70 real players on one Tencent shard were sampled,
-each read as winer reads a record (100 games at most) and kept up to their fiftieth counted game,
-ten at least: 40 met in Hextech ARAM and 30 met on Summoner's Rift (the first version, in October
-2026, took each player's newest 20 games). Only each
-game's numbers were kept, no names, ids or times (`fixtures/sgp/players.json`), and the tests check
-every constant above against them. This calibration left the game score as it was: on 155 Hextech
-ARAM games WeGame scored, it orders each game's ten players with a rank correlation of 0.85 to
-WeGame's, and its MVP is WeGame's in 77% of them and its SVP in 71%. Adding experience, healing on
-teammates and the like brought it no closer to WeGame; the healing bonus (see the game score, below)
-was added apart from that, and without it these are 78% and 72%.
+Every number above was measured. On 5 December 2026, 10,494 games were sampled from the
+match-history server of one Tencent shard (Alliance 4, GZ100): Solo/Duo, Flex, Normal, Swiftplay,
+ARAM and Hextech ARAM. Each sampled player's newest counted games of one queue, fifty at most and
+ten at least, make one history: 151 on Summoner's Rift and 79 in the ARAMs. Only each game's shown
+scores, results and AFK marks were kept, no names, ids, champions or times
+(`fixtures/sgp/histories-2026-12.json`), and the tests check every constant above against them. The
+first version, in November 2026, was fitted on 70 players (30 on the Rift, 40 in Hextech ARAM) and
+the score of that time.
 
 ## Schemes
 
@@ -245,8 +227,7 @@ middle is the one the in-game callout uses, above.
 
 Kills, deaths and assists a game are set against the same mode's average player: an ARAM game holds
 about twice the Rift's kills and deaths and over three times its assists, so ten deaths are a lot on
-the Rift and ordinary in ARAM. The averages come from the games WeGame scored that the game score was
-fitted on: 5.1 / 5.2 / 7.5 a player a game on Summoner's Rift, 11.1 / 11.1 / 25.6 in both ARAMs.
+the Rift and ordinary in ARAM. The averages come from the games WeGame scored: 5.1 / 5.2 / 7.5 a player a game on Summoner's Rift, 11.1 / 11.1 / 25.6 in both ARAMs.
 "×1.3" below means 1.3 times that average. Modes without an average (Arena and others) take no part
 in these, and they are read only from five such games or more.
 
@@ -271,8 +252,8 @@ games.
 | below the middle | a third of the games won or fewer, over 8 or more | Rift Tourist                                               |
 | any tier         | kills and deaths both ×1.2 or more                | One-for-one Trader                                         |
 | any tier         | assists ×1.2 or more, kills ×0.85 or fewer        | Rift Philanthropist                                        |
-| above the middle | swing 0.8 times an ordinary player's or less      | Rock Solid                                                 |
-| at or below it   | swing 1.15 times an ordinary player's or more     | Slot Machine                                               |
+| above the middle | swing 0.87 times an ordinary player's or less     | Rock Solid                                                 |
+| at or below it   | swing 1.11 times an ordinary player's or more     | Slot Machine                                               |
 | none of those    | above / at / below the middle                     | Reliable Teammate / Business as Usual / Along for the Ride |
 
 ### Game titles (scoreboard)
@@ -303,76 +284,117 @@ Remakes and teams of one earn no title.
 
 ## Game score (0–10) and grade
 
-Each part is compared with the game's average player and counts for at most three of them; a part
-whose game average is below 1 is left out (vision in ARAM, for example).
+The game score first reads what role each player played in this game, then sets each part of their
+line against the game's average, and that against what the role, and the champion played as it,
+usually reach. The same numbers mean one thing from a tank and another from a marksman, and the
+same champion built another way is read as another role.
 
-WeGame does not publish how it scores. winer's weights were fitted on games WeGame scored, so that
-winer's MVP and SVP are WeGame's as often as possible: in 126 Summoner's Rift games (ranked and
-normal) the MVP matches in 85% and the SVP in 83%; in 139 Hextech ARAM games, 80% and 73%. With the
-earlier single set of weights for every mode these were 68% / 58% and 68% / 56%. WeGame is said to
-compare a player with others on the same champion, which one game cannot show; most of the rest is
-there.
+### The role of a line
 
-The two kinds of game weigh differently: a map with lanes counts farming and vision; in ARAM nobody
-farms, and gold says more.
+The roles are the client's six: tank, support, mage, assassin, marksman, fighter. The roles the
+client lists for the champion are the prior; this game's items and damage are the evidence:
 
-| Part                                             | Summoner's Rift | ARAM and Hextech ARAM |
-| ------------------------------------------------ | --------------- | --------------------- |
-| gold                                             | 0.36            | 0.34                  |
-| survival (`(average deaths + 1) / (deaths + 1)`) | 0.19            | 0.22                  |
-| kills                                            | 0.12            | 0.09                  |
-| assists                                          | 0.09            | 0.09                  |
-| damage to champions                              | 0.09            | 0.10                  |
-| damage taken                                     | 0.05            | 0.09                  |
-| minions and monsters                             | 0.06            | —                     |
-| vision                                           | 0.04            | —                     |
-| crowd control                                    | —               | 0.01                  |
+1. **On Summoner's Rift the position comes first**: the one the match-history server records; else
+   the role-bound slot (each lane's quest and its reward; boots there are the bottom lane's); else a
+   support item makes it the support position. A support's position is a support whatever the
+   champion and the build.
+2. **Too little bought**: every item is priced by its stats, in seven groups (ability power, attack
+   damage, critical strike, attack speed, lethality, defence, support stats); under 3,000 gold in all
+   (less than one finished item), the line plays its champion's first role.
+3. **A build entirely of one kind**: 5,000 gold or more all of one kind (all defence, all ability
+   power, all critical strike…) that none of the champion's listed roles plays makes the line that
+   kind, so a champion built all defence is a tank. A champion whose first role is support is not
+   read this way.
+4. **The second role**: where the champion lists a second role and the build clearly leans to it,
+   the line plays it: Galio built for ability power is a mage, built to soak a tank. Otherwise the
+   first role.
 
-In ARAM the champion is random, and the same numbers mean different things for different roles: many
-kills and much damage are rarer for a tank than for a marksman, while taking damage is its job. So
-ARAM weighs each line with its champion's first role in the client, and divides by the ARAM column's
-total above, which keeps an ordinary player of any role around 6.0:
+The stats are read in the zh_CN client's words; a client in another language shows none, which
+leaves the position rules and the first role. The rules were checked line by line on the sampled
+games by the person who wrote them: 98.1% of 359 lines of the 18 champions they were tuned on, and
+178 of 180 lines set aside beforehand (179 for the final rules). Of all 104,940 lines, 19.1% play
+another role than the champion's first (9,528 at the support position, 9,748 their second role, 738
+a build of one kind). The role tags of the history list, the scoreboard and the ability card are
+read this way.
 
-| Role     | Kills | Assists | Damage | Taken | Gold | Crowd control | Survival |
-| -------- | ----- | ------- | ------ | ----- | ---- | ------------- | -------- |
-| Tank     | 0.12  | 0.09    | 0.11   | 0.06  | 0.35 | —             | 0.21     |
-| Support  | 0.14  | 0.09    | 0.13   | 0.10  | 0.35 | —             | 0.20     |
-| Mage     | 0.10  | 0.09    | 0.09   | 0.10  | 0.34 | —             | 0.21     |
-| Assassin | 0.07  | 0.08    | 0.09   | 0.09  | 0.34 | 0.02          | 0.22     |
-| Marksman | 0.07  | 0.08    | 0.09   | 0.11  | 0.33 | 0.02          | 0.22     |
-| Fighter  | 0.08  | 0.08    | 0.10   | 0.08  | 0.34 | 0.01          | 0.22     |
+### Nine parts
 
-A champion the client gives no role uses the ARAM column above. The same on Summoner's Rift brought
-no gain that would show, so the Rift weighs no role. Arena, URF and the other modes use the
-Summoner's Rift column.
+| Part           | A line's value                                                                                                            | Set against                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| kills, assists | kills, assists                                                                                                            | the game's average                                                  |
+| damage         | damage to champions                                                                                                       | the game's average                                                  |
+| taken          | damage taken plus damage mitigated                                                                                        | the game's average                                                  |
+| gold           | gold earned                                                                                                               | the game's average                                                  |
+| crowd control  | kills teammates joined after the player immobilized the champion (the match-history server's `immobilizeAndKillWithAlly`) | the game's average; a game in which any line lacks it leaves it out |
+| survival       | `(the game's average deaths + 1) / (deaths + 1)`                                                                          | —                                                                   |
+| healing        | healing and shields on teammates (`totalHealsOnTeammates` plus `totalDamageShieldedOnTeammates`)                          | the game's average damage to champions                              |
+| vision         | vision score, on Summoner's Rift only                                                                                     | the game's average                                                  |
 
-**Healing bonus**: healing and shields given to teammates (`totalHealsOnTeammates` plus
-`totalDamageShieldedOnTeammates` as the match-history server records them, the small figure under
-the scoreboard's Healing column) earn a bonus for what goes beyond the game's average, added to the weighted parts
-above: `bonus = weight × (min(healing / game average, 3) − 1)`, nothing under the average.
+Crowd control here counts the kills that followed, not how long; the ability card's CC axis is
+another figure (see the ability card, below). A part whose game average is under 1 (vision in ARAM,
+crowd control in a game where nobody set up a kill) is left out, its weight too.
 
-| The champion's first role | Weight | At the most (3 averages or more), mid-scale about |
-| ------------------------- | ------ | ------------------------------------------------- |
-| Support                   | 0.04   | 0.8 points more                                   |
-| Any other                 | 0.01   | 0.2 points more                                   |
+Each part's ratio r (the line over the game's average) is set against the ratio t the role usually
+reaches: `n = min((r + f) / (t + f), 3)`. t is the champion's as that role (on the Rift at its
+position); a champion with few such lines leans on the role's, and a role on its mode's. The tables
+are kept per game mode: Summoner's Rift's ranked and normal games, Swiftplay, ARAM, Hextech ARAM. f
+is half the role's t for crowd control and healing, which many champions barely do, so that a
+little less of them does not pull a line down far; it is 0 elsewhere. On the Rift's middle lane,
+Galio built as a mage usually reaches 1.07, 1.10 and 1.11 in kills, damage and damage taken, built
+as a tank 0.60, 0.87 and 1.40. The typical ratios come from the full games of the sample below
+(10,494 games, AFK lines left out).
 
-Most champions heal no teammate at all, so falling short of the average costs nothing, and the bonus
-adds nothing to the weights a line is divided by: a player who healed and shielded no one scores
-exactly as without it. A support's weight is four times the others' because keeping teammates alive
-is its job, while other champions' healing mostly comes from a summoner spell or an item. The bonus
-was not fitted, and WeGame appears to weigh healing less: the 126 and 139 games above
-carry no healing figures, so those numbers are without it; on another 155 Hextech ARAM games that do
-carry them, counting healing makes winer's MVP differ from WeGame's in 2 more games and its SVP in 1
-more. The client's own records carry neither figure, and a game read from them gets no bonus. Recent
-form does not count it yet (see each game's score, above).
+### Weights
 
-x, the weighted parts plus the healing bonus over the sum of the weights (how many average players
-the line was worth), goes into
-`10 / (1 + e^(−4 × (x − c)))` with `c = 1 − ln(1.5) / 4`, which puts exactly one average player at
-6.0: 1.25 averages score 8.0, 1.5 score 9.2, 0.75 score 3.6, half of one 1.7; the most is 10.
+The start is the weights fitted earlier on WeGame's MVPs and SVPs (minions folded into gold); each
+role then gives part of them to its own job: a tank 0.10 to crowd control and 0.06 more to damage
+taken, a support 0.10 to crowd control, 0.08 to healing and on the Rift 0.06 more to vision, a
+fighter 0.0333 to crowd control; a tank and a support count kills less and assists more. These were
+set, not fitted. Mages, assassins, marksmen and a line without a role keep the start.
+
+| Summoner's Rift | Mage, assassin, marksman | Fighter | Tank   | Support |
+| --------------- | ------------------------ | ------- | ------ | ------- |
+| kills           | 0.12                     | 0.116   | 0.042  | 0.038   |
+| assists         | 0.09                     | 0.087   | 0.1344 | 0.1216  |
+| damage          | 0.09                     | 0.087   | 0.0756 | 0.0684  |
+| taken           | 0.05                     | 0.0483  | 0.102  | 0.038   |
+| gold            | 0.42                     | 0.406   | 0.3528 | 0.3192  |
+| crowd control   | —                        | 0.0333  | 0.10   | 0.10    |
+| survival        | 0.19                     | 0.1837  | 0.1596 | 0.1444  |
+| healing         | —                        | —       | —      | 0.08    |
+| vision          | 0.04                     | 0.0387  | 0.0336 | 0.0904  |
+
+| ARAM and Hextech ARAM | Mage, assassin, marksman | Fighter | Tank   | Support |
+| --------------------- | ------------------------ | ------- | ------ | ------- |
+| kills                 | 0.0968                   | 0.0935  | 0.0361 | 0.0353  |
+| assists               | 0.0968                   | 0.0935  | 0.1265 | 0.1234  |
+| damage                | 0.1075                   | 0.1039  | 0.0903 | 0.0882  |
+| taken                 | 0.0968                   | 0.0935  | 0.1413 | 0.0794  |
+| gold                  | 0.3656                   | 0.3534  | 0.3071 | 0.2998  |
+| crowd control         | —                        | 0.0333  | 0.10   | 0.10    |
+| survival              | 0.2366                   | 0.2287  | 0.1987 | 0.194   |
+| healing               | —                        | —       | —      | 0.08    |
+
+Healing counts for supports only: a support who heals and shields teammates more than usual scores
+higher, one who heals less scores lower; nobody else's healing moves their score, nor anyone else's
+(healing is set against the game's average damage). The client's own records of a whole game carry
+neither crowd control nor healing; there both are left out with their weights, which leaves a tank
+and a support two parts fewer. Arena, URF and the other modes without tables read Summoner's Rift's
+position-free tables with the Rift's weights, unmeasured.
+
+### The score
+
+`x = Σ w·n / Σ w` is how many typical lines of its own the line was worth. Each role's x is spread
+as wide as its family's by `x' = 1 + gain × (x − 1)` (the Rift: tank 1.047, support 1.177, mage
+0.998, assassin 0.961, marksman 0.955, fighter 0.937; ARAM: 0.997, 0.966, 1.034, 1.028, 0.987,
+0.961) and goes into `10 / (1 + e^(−4 × (x' − c)))` with `c = 1 − ln(1.5) / 4 + the mode's shift`
+(the Rift's ranked and normal −0.028, Swiftplay −0.0231, ARAM −0.0091, Hextech ARAM −0.0098). A line
+typical in every part (x = 1) scores 6.27 on the Rift, 6.22 in Swiftplay and 6.09 in ARAM; most
+lines fall a little short of typical somewhere, so each mode's lines average 6.0. The most is 10.
 
 - **MVP**: the best score on the winning side; **SVP**: the best on the losing side. It needs one
-  winning and one losing side; a tie goes to the earlier line. The MVP is marked in the gold of
+  winning and one losing side. It is decided on the scores as scored, so of two players shown at the
+  same tenth the one who scored higher gets it; an exact tie goes to the earlier line. The MVP is marked in the gold of
   winer's logo and the SVP in grey: after the result in the history list, on top of the grade crest
   in **This game**, and after the name on the scoreboard.
 - **Game grade**:
@@ -384,6 +406,103 @@ the line was worth), goes into
   The game's average player is a B.
 
 - A remake gets no scores and no MVP or SVP.
+
+### Against the previous score
+
+On 10,494 games sampled on one Tencent shard in December 2026, each line's role read from that
+game's items. A role's MVP share is its part of all MVPs; close to its share of the lines means the
+award favours no role:
+
+| Summoner's Rift | Lines | Mean, before → now | MVP share, before → now | SVP share, before → now |
+| --------------- | ----- | ------------------ | ----------------------- | ----------------------- |
+| Mage            | 16.8% | 6.12 → 5.98        | 15% → 17%               | 17% → 18%               |
+| Fighter         | 27.2% | 6.10 → 5.99        | 30% → 31%               | 29% → 31%               |
+| Tank            | 5.3%  | 5.91 → 5.98        | 4% → 5%                 | 4% → 6%                 |
+| Marksman        | 20.7% | 6.48 → 5.99        | 32% → 22%               | 29% → 19%               |
+| Assassin        | 9.9%  | 6.50 → 5.99        | 13% → 10%               | 12% → 9%                |
+| Support         | 20.1% | 5.47 → 5.96        | 6% → 15%                | 8% → 17%                |
+
+| ARAM (both kinds) | Lines | Mean, before → now | MVP share, before → now | SVP share, before → now |
+| ----------------- | ----- | ------------------ | ----------------------- | ----------------------- |
+| Mage              | 30.5% | 6.01 → 5.99        | 31% → 27%               | 32% → 28%               |
+| Fighter           | 22.3% | 5.68 → 6.00        | 20% → 26%               | 19% → 25%               |
+| Tank              | 12.0% | 5.77 → 5.99        | 12% → 12%               | 12% → 13%               |
+| Marksman          | 22.2% | 5.99 → 6.00        | 25% → 23%               | 24% → 21%               |
+| Assassin          | 10.8% | 5.75 → 5.99        | 9% → 10%                | 10% → 13%               |
+| Support           | 2.3%  | 6.49 → 5.96        | 3% → 1%                 | 2% → 1%                 |
+
+- Each role's mean in each queue: 5.15–6.62 before, 5.86–6.12 now.
+- How far the MVPs stray from who plays (total variation distance): the Rift 0.170 → 0.053 (SVP
+  0.128 → 0.053), ARAM 0.039 → 0.051 (SVP 0.038 → 0.048). ARAM supports are 2.3% of the lines, and
+  much of what they do shows in their teammates' numbers.
+- Telling winners from losers (the chance a winner's line outscores a loser's): the Rift 0.815 →
+  0.830, within a game 0.793 → 0.807; ARAM 0.728 → 0.740, within a game 0.706 → 0.719.
+- Agreement with WeGame:
+
+  | Games WeGame scored                            | Before: same MVP / SVP | Now: same MVP / SVP   |
+  | ---------------------------------------------- | ---------------------- | --------------------- |
+  | Summoner's Rift, 126 games                     | 108 (86%) / 105 (83%)  | 97 (77%) / 96 (76%)   |
+  | Hextech ARAM, 139 games                        | 110 (79%) / 103 (74%)  | 107 (77%) / 93 (67%)  |
+  | Hextech ARAM, 155 games with teammate healing  | 119 (77%) / 110 (71%)  | 105 (68%) / 100 (65%) |
+  | Rank correlation of each game's ten, 155 games | 0.853                  | 0.794                 |
+
+  Those games carry no items, mitigation or challenges: they are read with each champion's first
+  role and without crowd control. The new score sets each role against its own typical line, so it
+  agrees with WeGame less often than before.
+
+## The ability card
+
+The ability card, on the **Overview** page and in the **Abilities** view of the **History** page,
+draws a player's newest games of one mode as a radar of seven axes, against winer's own sample of
+the same mode and role.
+
+- **Tabs**: Normal (blind pick, queue 430), Swiftplay (480), Solo/Duo (420), Flex (440), ARAM (450)
+  and Hextech ARAM (2400), each reading that queue's newest 50 games from the match-history server;
+  the client's own list keeps no queue apart, so only Tencent shards have the card, and elsewhere it says the region has no match-history server. It opens on the
+  tab of the newest game.
+- **Which games**: remakes, games the player was away in and games without a length are left out,
+  and no older game takes their place.
+- **Role chips**: each game's role is read as in "the role of a line" above, and each chip shows the
+  tab's games of its role. The card opens on the role played most there, the chips' order deciding
+  between equals. A role is drawn from five games.
+- **Seven axes**:
+
+  | Axis                 | What it reads                                                  | Over several games         |
+  | -------------------- | -------------------------------------------------------------- | -------------------------- |
+  | kills, assists, gold | kills, assists, gold earned                                    | total over total minutes   |
+  | survival             | deaths, the fewer the higher                                   | total over total minutes   |
+  | damage               | damage to champions                                            | total over total minutes   |
+  | defence              | damage taken plus mitigated, as a share of the player's team's | the games' shares averaged |
+  | CC                   | seconds of crowd control on enemies (`timeCCingOthers`)        | total over total minutes   |
+
+  Crowd control here is how long one held enemies, another figure than the game score's (kills that
+  followed an immobilization). In the sample, kills, survival, assists, damage and gold go with
+  winning by 0.12 to 0.47, defence and CC by about nothing: those two say how one plays, not how
+  well, and the table marks neither better or worse. The bar under it is the damage mix: physical,
+  magic and true.
+
+- **The scale**: a point is a percentile among the tab's reference players: fifty-game averages put
+  together from the sample's games of each role, with the measured spread of players' levels, the
+  six roles a sixth each; 0 and 100 are the 0.1st and 99.9th percentiles. Under 50 games the games
+  played count as they are, and the games not played as the role's sample average leaning a little
+  toward the player; the fewer the games, the nearer the average, at a pace each axis' figures were
+  measured to need (1.4 to 60.5 games).
+- **Sample average**: the dashed line is the role's average in the sample; hovering an axis' name
+  shows the figures, as "Damage 812/min · sample average 784", defence as "share of the team's damage
+  taken 31%". The sample is the 10,494 games sampled on 5 December 2026 on Alliance 4 (GZ100), 40
+  sampled players a tab: winer's own figures, not the whole server's.
+
+  | Tab          | Games | Lines  |
+  | ------------ | ----- | ------ |
+  | Normal       | 1,546 | 15,247 |
+  | Swiftplay    | 1,307 | 12,890 |
+  | Solo/Duo     | 1,829 | 18,211 |
+  | Flex         | 1,676 | 16,688 |
+  | ARAM         | 1,815 | 18,025 |
+  | Hextech ARAM | 1,890 | 18,813 |
+
+  A minute of Swiftplay holds 1.7 to 2.2 times blind pick's gold, so it has a tab and a scale of its
+  own. Champion changes age the sample, which is to be taken again from time to time.
 
 ## Feats
 
@@ -400,5 +519,5 @@ The history list and the scoreboard also mark each player's feats in a game:
 A remake keeps AFK only. The AFK mark comes from the match-history server and the client's own 20
 games do not carry it. The game's leads need all ten players, so they are marked only where the
 whole game was read; Most healing counts healing done (`totalHeal`, the figure the client shows,
-the champion's own healing included), not the healing and shields on teammates the score's bonus
-reads.
+the champion's own healing included), not the healing and shields on teammates a support's score
+counts.

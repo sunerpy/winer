@@ -8,11 +8,20 @@ export interface ToggleProps {
   /** The accessible name when no visible label is next to it. */
   label?: string;
   id?: string;
+  /** The id of the line that says what it does, read with its name. */
+  describedBy?: string;
   disabled?: boolean;
 }
 
 /** A 32×19 switch: the accent when on, a faint track when off, one thumb in both. */
-export function Toggle({ checked, onChange, label, id, disabled = false }: ToggleProps) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  id,
+  describedBy,
+  disabled = false,
+}: ToggleProps) {
   const fallback = useId();
   return (
     <button
@@ -21,6 +30,7 @@ export function Toggle({ checked, onChange, label, id, disabled = false }: Toggl
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(

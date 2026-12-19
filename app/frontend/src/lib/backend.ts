@@ -1,8 +1,10 @@
-// The one seam between the window and the core: every command, typed end to end, and the four
-// event channels. The Tauri implementation is the product; `demo.ts` is the browser preview.
+// The one seam between the window and the core: every command, typed end to end, and the event
+// channels. The Tauri implementation is the product; `demo.ts` is the browser preview.
 import { invoke } from "@tauri-apps/api/core";
 import { type UnlistenFn, listen } from "@tauri-apps/api/event";
 import type {
+  AbilityMode,
+  AbilityView,
   AppInfo,
   Audience,
   AugmentDetail,
@@ -21,11 +23,17 @@ import type {
   DiagnosticsReport,
   ExportFormat,
   NoteEntry,
+  NoteExport,
+  NoteImport,
+  NotesStatus,
   NoteTag,
+  OnboardingView,
   Event,
   GameData,
   General,
   GrantChoice,
+  HistoryStoreReport,
+  HistoryTrim,
   HotkeyStatus,
   IconChange,
   IpcError,
@@ -33,9 +41,11 @@ import type {
   LoadoutDone,
   LoadoutSummary,
   LoadoutTarget,
+  ManifestEntry,
   MatchDetail,
   MatchPage,
   Mode,
+  OfflineHistory,
   PageOutcome,
   PlayerProfile,
   PlayerStanding,
@@ -43,14 +53,22 @@ import type {
   PlayerNote,
   PluginStatus,
   Position,
+  PostGameView,
   Presence,
+  PresetKey,
   RewardsView,
   RiotId,
+  Role,
   RunePage,
+  SavedSetup,
   Settings,
+  SetupUpdate,
   SkinChoice,
   Snapshot,
+  StarMoment,
   StorageReport,
+  StoredPlayer,
+  TelemetryStatus,
   UpdateStatus,
 } from "@winer/shared";
 
@@ -67,10 +85,14 @@ export interface Commands {
   get_settings: Command<undefined, Settings>;
   set_settings: Command<{ settings: Settings }, Settings>;
   get_game_data: Command<undefined, GameData | null>;
+  /** With no client, what the history cache keeps is the history. */
   get_match_history: Command<
     { puuid: string; begin: number; count: number; platformId?: string },
     MatchPage
   >;
+  /** The newest page of a player the history cache keeps, from it alone and at once (`checkedAt`
+   *  null where it does not keep them): the History page's first sight, read again after. */
+  get_stored_history: Command<{ puuid: string; platformId?: string }, MatchPage>;
   get_match_detail: Command<{ gameId: number; platformId?: string }, MatchDetail>;
   get_augment_details: Command<undefined, AugmentDetail[]>;
   find_player: Command<{ riotId: string; platformId?: string }, PlayerProfile>;
@@ -101,6 +123,16 @@ export interface Commands {
   /** Removes old logs, spent update installers and the caches in memory now, and the WebView's
    *  caches at the next start. */
   clear_caches: Command<undefined, CleanupReport>;
+  // The history cache (战绩缓存).
+  /** Within the cap the settings hold now (a lower one just chosen); answers what went. */
+  trim_history_store: Command<undefined, HistoryTrim>;
+  /** 清除战绩缓存: everything it holds, one's own games too; answers its figures after. */
+  clear_history_store: Command<undefined, HistoryStoreReport>;
+  /** With no client: the account last connected and the players kept most recently shown;
+   *  `null` while a client is connected or nothing is kept. */
+  get_offline_history: Command<undefined, OfflineHistory | null>;
+  /** With no client: the player kept under a Riot ID, as last read. */
+  find_stored_player: Command<{ riotId: string }, StoredPlayer>;
   get_autostart: Command<undefined, boolean>;
   set_autostart: Command<{ enabled: boolean }, boolean>;
   get_update_status: Command<undefined, UpdateStatus>;
@@ -109,7 +141,31 @@ export interface Commands {
   open_releases: Command<undefined, null>;
   /** Opens winer's QQ group (交流群); the shell holds the address, the window never passes one. */
   open_community: Command<undefined, null>;
-  open_docs: Command<{ page: "home" | "rating" }, null>;
+  open_docs: Command<{ page: "home" | "rating" | "quickStart" | "privacy" }, null>;
+  // The new-features introduction, the 开始使用 card, the Star invitation and the WeChat card
+  // (crates/core/src/onboarding.rs); nothing of it goes on the network.
+  /** The record for the running version, the window bundling `manifests`. */
+  get_onboarding: Command<{ manifests: ManifestEntry[] }, OnboardingView>;
+  /** The automatic introduction of the running version opened: it is seen. */
+  mark_whats_new_seen: Command<undefined, null>;
+  dismiss_welcome: Command<undefined, null>;
+  /** A Star prompt is about to show: whether the caps allow it, recorded as shown when they do. */
+  record_star_prompt: Command<{ moment: StarMoment }, boolean>;
+  /** Opens winer's repository in the browser (the shell holds the address) and, opened, counts the
+   *  Star as clicked: no prompt comes again. */
+  open_repo: Command<undefined, null>;
+  /** The WeChat card is about to show: whether its caps allow it for the running version, recorded
+   *  as shown when they do. 设置 › 关于's QR code never calls it. */
+  record_wechat_prompt: Command<undefined, boolean>;
+  /** 已关注, as the user says it (winer cannot check): the WeChat card never comes again. */
+  wechat_followed: Command<undefined, null>;
+  // 使用统计 (app/src-tauri/src/telemetry.rs): on by default with no switch; the window tells once
+  // and shows what is sent, read-only.
+  /** The one-time notice showed: it is seen, however it was closed. */
+  mark_telemetry_notice_seen: Command<undefined, null>;
+  /** Where the reports go, the install id, the last one sent and the next one byte for byte; all
+   *  `null` in a build without a statistics server, which sends nothing. */
+  telemetry_status: Command<undefined, TelemetryStatus>;
   // The profile tools on the Tools page.
   get_skins: Command<undefined, SkinChoice[]>;
   get_profile_background: Command<undefined, number | null>;
@@ -151,12 +207,27 @@ export interface Commands {
   clear_loadouts: Command<undefined, LoadoutSummary>;
   clear_loadout_presets: Command<undefined, LoadoutSummary>;
   loadout_action: Command<{ target: LoadoutTarget; action: LoadoutAction }, LoadoutDone>;
+  // 我的方案 (自动化 › 符文与召唤师技能 › 管理): the user's setups one by one; each change answers with the whole list.
+  list_loadout_presets: Command<undefined, SavedSetup[]>;
+  delete_loadout_preset: Command<{ key: PresetKey }, SavedSetup[]>;
+  copy_loadout_preset: Command<{ from: PresetKey; to: PresetKey }, SavedSetup[]>;
+  set_loadout_preset_spells: Command<{ key: PresetKey; spells: [number, number] }, SavedSetup[]>;
+  /** The client's current runes, spells and items into the setup, in champ select with its
+   *  champion in hand: the list, with what went in. */
+  update_loadout_preset: Command<{ key: PresetKey }, SetupUpdate>;
   // The callout typed into the game's chat.
   /** What the callout's shortcut would type in the game, with the user's own form. */
   preview_game_callout: Command<{ rule: CalloutRule; general: General }, string[]>;
   // History.
   /** What a player's form counts, and the tier, title and quip it earns on its own. */
   get_player_standing: Command<{ puuid: string; platformId?: string }, PlayerStanding>;
+  /** The ability card (能力评价): the player's newest games of `mode` (the tab of their newest game
+   *  where it is null), as `role` played them (the role played most there where it is null), in the region the
+   *  history is shown from. Read from the shard's server, a queue at a time. */
+  get_ability: Command<
+    { puuid: string; mode: AbilityMode | null; role: Role | null; platformId?: string },
+    AbilityView
+  >;
   // The user's notes on other players.
   get_player_note: Command<{ puuid: string }, PlayerNote | null>;
   /** Neither a tag nor text removes the note, and answers null. */
@@ -166,6 +237,15 @@ export interface Commands {
   >;
   list_player_notes: Command<undefined, NoteEntry[]>;
   delete_player_note: Command<{ puuid: string }, boolean>;
+  /** The notes kept, the limits, and whether the file was moved aside or unreadable at start. */
+  get_player_notes_status: Command<undefined, NotesStatus>;
+  /** Removes every note; answers how many there were. */
+  clear_player_notes: Command<undefined, number>;
+  /** Every note as JSON into Downloads under `stem` (a new name when taken), shown in Explorer. */
+  export_player_notes: Command<{ stem: string }, NoteExport>;
+  /** A picked file's text, an export or a `notes.json`: merged in, each player's newer note
+   *  winning, none removed. */
+  import_player_notes: Command<{ text: string }, NoteImport>;
   /** Into Downloads under a new name when the one asked for is taken; answers the file's name. */
   save_export: Command<{ stem: string; format: ExportFormat; contents: string }, string>;
   /** Asks again for a player whose record failed to load; nothing for one that loaded. */
@@ -177,6 +257,28 @@ export interface Commands {
   get_chat_apps: Command<undefined, ChatApp[]>;
   /** Brings a running chat app's window to the front; never starts a program. */
   focus_chat_app: Command<{ app: ChatApp }, ChatFocus>;
+  // 赛后战报 (the post-game report, app/src-tauri/src/postgame.rs): its own window's page, and its
+  // ways into the main window.
+  /** The report of the game just ended; `null` before one is read, and from the next match found,
+   *  champ select or game on. */
+  get_post_game: Command<undefined, PostGameView | null>;
+  /** The page drew game `gameId`'s report, `height` CSS pixels tall: the window goes to its place
+   *  and shows, without taking the keyboard. Nothing for another game than the window's. */
+  post_game_drawn: Command<{ gameId: number; height: number }, null>;
+  /** Its timer, ✕, Esc or a share: the window goes. */
+  close_post_game: Command<{ gameId: number }, null>;
+  /** 更多: the main window comes up and opens game `gameId`'s share dialog (`onOpenShare`); the
+   *  report goes. */
+  open_post_game_share: Command<{ gameId: number }, null>;
+  /** The report sent its card out: the main window counts it for the Star invitation
+   *  (`onShared`). */
+  note_shared: Command<undefined, null>;
+  // The experimental WeGame source (对局 › WeGame 生涯数据).
+  /** Brings up WeGame's own page in winer's login window; it hides once the login is confirmed. */
+  wegame_login: Command<undefined, null>;
+  /** Stops the source's requests and deletes the window's login data. Answers whether it is gone:
+   *  still in use, it goes at winer's next start, and is never used again. */
+  wegame_logout: Command<undefined, boolean>;
   // The Comebacks page (反击).
   /** Posts quick phrase `index` (the user's, or the language's default) to champ select's chat for
    *  the teammate in `cellId` of champ select `gameId`; answers the message sent. Refused outside
@@ -210,6 +312,12 @@ export interface Backend {
   onUpdate(handler: (status: UpdateStatus) => void): () => void;
   /** The global shortcut, as the shell holds it after each change. */
   onHotkey(handler: (status: HotkeyStatus) => void): () => void;
+  /** The plugin's state once the shell has set it up for a client that connected. */
+  onPlugin(handler: (status: PluginStatus) => void): () => void;
+  /** The main window's: the post-game report sent a card out (`note_shared`). */
+  onShared(handler: () => void): () => void;
+  /** The main window's: the post-game report's 更多 asks for game `gameId`'s share dialog. */
+  onOpenShare(handler: (request: { gameId: number }) => void): () => void;
 }
 
 /** `UnlistenFn` is typed `() => void` but implemented async; a failure can arrive either way, and
@@ -243,6 +351,9 @@ export const tauriBackend: Backend = {
   onResync: (handler) => subscribe<null>("winer://resync", () => handler()),
   onUpdate: (handler) => subscribe<UpdateStatus>("winer://update", handler),
   onHotkey: (handler) => subscribe<HotkeyStatus>("winer://hotkey", handler),
+  onPlugin: (handler) => subscribe<PluginStatus>("winer://plugin", handler),
+  onShared: (handler) => subscribe<null>("winer://shared", () => handler()),
+  onOpenShare: (handler) => subscribe<{ gameId: number }>("winer://open-share", handler),
 };
 
 function isIpcError(error: unknown): error is IpcError {

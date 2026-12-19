@@ -60,11 +60,59 @@ pub fn user_agent(game_version: &str) -> String {
     format!("LeagueOfLegendsClient/{version} (rcp-be-lol-match-history)")
 }
 
+/// The version of [`trim`]'s rules, kept beside every game the history cache stores
+/// (`history_store`): a game kept under an older one lacks what a newer rule keeps.
+pub const TRIM_VERSION: i64 = 1;
+
 /// One page as the server sent it, turned into the LCU's shape: an entry per place in the history,
 /// `None` where the server listed a game it never recorded. A short page is the last.
 #[derive(Debug, Default, PartialEq)]
 pub struct Page {
     pub entries: Vec<Option<Game>>,
+    /// Beside each entry, the game's JSON as the server sent it less what winer never reads
+    /// ([`trim`]), for the history cache to keep; empty unless the page was read to be kept
+    /// ([`history`] with `keep`).
+    pub kept: Vec<Option<Vec<u8>>>,
+}
+
+impl Page {
+    /// The entries, each with what is kept of its game, if anything.
+    pub fn into_places(self) -> impl Iterator<Item = (Option<Game>, Option<Vec<u8>>)> {
+        let mut kept = self.kept.into_iter();
+        self.entries
+            .into_iter()
+            .map(move |entry| (entry, kept.next().flatten()))
+    }
+}
+
+/// What the history cache keeps of a game the server sent (its `json`): everything but what winer
+/// never reads, each participant's `missions`, every `*Pings` count and `PlayerScore0`–`11`, and
+/// every challenge but `immobilizeAndKillWithAlly`. A game of Hextech ARAM drops from 131 KB to
+/// 35 KB (5 KB deflated); read back through [`kept_game`], it is the same game.
+pub fn trim(game: &mut serde_json::Value) {
+    let participants = game
+        .get_mut("participants")
+        .and_then(serde_json::Value::as_array_mut);
+    for participant in participants.into_iter().flatten() {
+        let Some(participant) = participant.as_object_mut() else {
+            continue;
+        };
+        participant.retain(|key, _| {
+            key != "missions" && !key.ends_with("Pings") && !key.starts_with("PlayerScore")
+        });
+        if let Some(challenges) = participant
+            .get_mut("challenges")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            challenges.retain(|key, _| key == "immobilizeAndKillWithAlly");
+        }
+    }
+}
+
+/// A game the history cache kept ([`trim`]'s JSON), in the LCU's shape, as a page read from the
+/// server turns it; `None` for anything else.
+pub fn kept_game(json: &[u8]) -> Option<Game> {
+    serde_json::from_slice::<SgpGame>(json).ok()?.into_game()
 }
 
 /// Why a page did not come.
@@ -78,38 +126,91 @@ pub enum Failure {
     Other(String),
 }
 
-/// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token.
+impl Failure {
+    /// What went wrong, in the server's or the connection's words.
+    pub fn into_message(self) -> String {
+        match self {
+            Self::Busy(message) | Self::Other(message) => message,
+        }
+    }
+}
+
+/// A request that failed: too busy where the server answered 502, 503 or 504, otherwise as it came.
+fn failure(error: reqwest::Error) -> Failure {
+    let busy = error
+        .status()
+        .is_some_and(|status| matches!(status.as_u16(), 502..=504));
+    let message = error.without_url().to_string();
+    if busy {
+        Failure::Busy(message)
+    } else {
+        Failure::Other(message)
+    }
+}
+
+/// `count` games of `puuid`'s from the `begin`-th newest, with the client's own access token: of
+/// every queue, or of `queue` alone, which the server keeps apart with `tag=q_<queue>` (one tag a
+/// request; two return nothing, `docs/platform-notes.md`). With `keep`, each game also comes as
+/// the history cache keeps it ([`Page::kept`]), and is read from that, as a kept one is.
+#[allow(clippy::too_many_arguments)]
 pub async fn history(
     base: &str,
     token: &str,
     user_agent: &str,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Result<Page, Failure> {
-    let response = request(base, token, user_agent, puuid, begin, count)
+    let response = request(base, token, user_agent, puuid, queue, begin, count)
         .map_err(Failure::Other)?
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| {
-            let busy = error
-                .status()
-                .is_some_and(|status| matches!(status.as_u16(), 502..=504));
-            let message = error.without_url().to_string();
-            if busy {
-                Failure::Busy(message)
-            } else {
-                Failure::Other(message)
-            }
-        })?;
+        .map_err(failure)?;
     let body = response
         .bytes()
         .await
         .map_err(|error| Failure::Other(error.to_string()))?;
+    if keep {
+        return kept_page(&body).map_err(|error| Failure::Other(error.to_string()));
+    }
     let history: History =
         serde_json::from_slice(&body).map_err(|error| Failure::Other(error.to_string()))?;
     Ok(history.into_page())
+}
+
+/// A page's games trimmed for the history cache ([`trim`]), and each read from what is kept of it,
+/// so a game read now and one read back from the cache are the same game.
+pub(crate) fn kept_page(body: &[u8]) -> serde_json::Result<Page> {
+    #[derive(Deserialize)]
+    struct Raw {
+        #[serde(default)]
+        games: Vec<RawEntry>,
+    }
+    #[derive(Deserialize)]
+    struct RawEntry {
+        #[serde(default)]
+        json: serde_json::Value,
+    }
+    let raw: Raw = serde_json::from_slice(body)?;
+    let mut page = Page::default();
+    for mut entry in raw.games {
+        trim(&mut entry.json);
+        let json = serde_json::to_vec(&entry.json)?;
+        match kept_game(&json) {
+            Some(game) => {
+                page.entries.push(Some(game));
+                page.kept.push(Some(json));
+            }
+            None => {
+                page.entries.push(None);
+                page.kept.push(None);
+            }
+        }
+    }
+    Ok(page)
 }
 
 /// A summoner on the explicitly selected shard, using its league-session bearer.
@@ -122,7 +223,10 @@ pub(crate) async fn summoner_by_puuid(
 ) -> Result<Option<crate::model::Summoner>, String> {
     let path = format!("/summoner-ledge/v1/regions/{platform}/summoners/puuids");
     let body = serde_json::to_vec(&[puuid]).map_err(|e| e.to_string())?;
-    let Some(value) = identity_request(base, token, user_agent, &path, Some(body)).await? else {
+    let Some(value) = identity_request(base, token, user_agent, &path, Some(body))
+        .await
+        .map_err(Failure::into_message)?
+    else {
         return Ok(None);
     };
     let values = value
@@ -142,8 +246,8 @@ async fn identity_request(
     user_agent: &str,
     path: &str,
     body: Option<Vec<u8>>,
-) -> Result<Option<serde_json::Value>, String> {
-    let http = net::client()?;
+) -> Result<Option<serde_json::Value>, Failure> {
+    let http = net::client().map_err(Failure::Other)?;
     let url = format!("{base}{path}");
     let request = match body {
         Some(body) => http
@@ -159,20 +263,19 @@ async fn identity_request(
         .timeout(TIMEOUT)
         .send()
         .await
-        .map_err(|e| e.without_url().to_string())?;
+        .map_err(failure)?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    let response = response
-        .error_for_status()
-        .map_err(|e| e.without_url().to_string())?;
     let bytes = response
+        .error_for_status()
+        .map_err(failure)?
         .bytes()
         .await
-        .map_err(|e| e.without_url().to_string())?;
+        .map_err(failure)?;
     serde_json::from_slice(&bytes)
         .map(Some)
-        .map_err(|e| e.to_string())
+        .map_err(|e| Failure::Other(e.to_string()))
 }
 
 fn decode_summoner(value: serde_json::Value) -> Result<crate::model::Summoner, String> {
@@ -200,24 +303,26 @@ fn decode_summoner(value: serde_json::Value) -> Result<crate::model::Summoner, S
 }
 
 /// A scoreboard not retained by a history page, fetched from its own shard rather than the LCU.
+/// Refused as too busy, as a page is (502, 503 or 504), it says so ([`Failure::Busy`]).
 pub(crate) async fn game(
     base: &str,
     token: &str,
     user_agent: &str,
     platform: &str,
     game_id: i64,
-) -> Result<Game, String> {
+) -> Result<Game, Failure> {
+    let other = |message: &str| Failure::Other(message.to_owned());
     let path = format!("/match-history-query/v1/products/lol/{platform}_{game_id}/SUMMARY");
     let value = identity_request(base, token, user_agent, &path, None)
         .await?
-        .ok_or_else(|| "this game's scoreboard was not found on the selected server".to_owned())?;
-    let entry: Entry = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        .ok_or_else(|| other("this game's scoreboard was not found on the selected server"))?;
+    let entry: Entry = serde_json::from_value(value).map_err(|e| Failure::Other(e.to_string()))?;
     let game = entry
         .json
         .into_game()
-        .ok_or_else(|| "the game has not been recorded".to_owned())?;
+        .ok_or_else(|| other("the game has not been recorded"))?;
     if game.game_id != game_id {
-        return Err("the scoreboard belongs to a different game".into());
+        return Err(other("the scoreboard belongs to a different game"));
     }
     Ok(game)
 }
@@ -230,7 +335,7 @@ pub async fn probe(
     user_agent: &str,
     puuid: &str,
 ) -> Result<(), CheckFailure> {
-    let response = request(base, token, user_agent, puuid, 0, 1)
+    let response = request(base, token, user_agent, puuid, None, 0, 1)
         .map_err(|_| CheckFailure::Other)?
         .send()
         .await
@@ -246,11 +351,15 @@ fn request(
     token: &str,
     user_agent: &str,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
 ) -> Result<reqwest::RequestBuilder, String> {
+    let tag = queue
+        .map(|queue| format!("&tag=q_{queue}"))
+        .unwrap_or_default();
     let url = format!(
-        "{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY?startIndex={begin}&count={count}"
+        "{base}/match-history-query/v1/products/lol/player/{puuid}/SUMMARY?startIndex={begin}&count={count}{tag}"
     );
     Ok(net::client()?
         .get(url)
@@ -274,6 +383,7 @@ impl History {
                 .into_iter()
                 .map(|entry| entry.json.into_game())
                 .collect(),
+            kept: Vec::new(),
         }
     }
 }
@@ -324,6 +434,9 @@ struct SgpParticipant {
     neutral_minions_killed: i64,
     gold_earned: i64,
     total_damage_dealt_to_champions: i64,
+    physical_damage_dealt_to_champions: i64,
+    magic_damage_dealt_to_champions: i64,
+    true_damage_dealt_to_champions: i64,
     total_damage_taken: i64,
     damage_self_mitigated: i64,
     damage_dealt_to_objectives: i64,
@@ -333,6 +446,9 @@ struct SgpParticipant {
     total_heal: i64,
     total_heals_on_teammates: Option<i64>,
     total_damage_shielded_on_teammates: Option<i64>,
+    /// About a hundred and thirty figures, of which the score reads one (`Challenges`).
+    challenges: Option<Challenges>,
+    role_bound_item: i64,
     item0: i64,
     item1: i64,
     item2: i64,
@@ -358,6 +474,17 @@ struct SgpParticipant {
     player_augment4: i64,
     player_augment5: i64,
     player_augment6: i64,
+}
+
+/// What winer reads of a line's `challenges`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Challenges {
+    #[serde(
+        rename = "immobilizeAndKillWithAlly",
+        deserialize_with = "crate::model::count"
+    )]
+    immobilize_and_kill_with_ally: Option<i64>,
 }
 
 /// Runes nested by tree, where the LCU flattens them.
@@ -496,6 +623,9 @@ impl SgpParticipant {
                 neutral_minions_killed: self.neutral_minions_killed,
                 gold_earned: self.gold_earned,
                 total_damage_dealt_to_champions: self.total_damage_dealt_to_champions,
+                physical_damage_dealt_to_champions: self.physical_damage_dealt_to_champions,
+                magic_damage_dealt_to_champions: self.magic_damage_dealt_to_champions,
+                true_damage_dealt_to_champions: self.true_damage_dealt_to_champions,
                 total_damage_taken: self.total_damage_taken,
                 damage_self_mitigated: self.damage_self_mitigated,
                 damage_dealt_to_objectives: self.damage_dealt_to_objectives,
@@ -504,6 +634,10 @@ impl SgpParticipant {
                 total_heal: self.total_heal,
                 total_heals_on_teammates: self.total_heals_on_teammates,
                 total_damage_shielded_on_teammates: self.total_damage_shielded_on_teammates,
+                immobilize_and_kill_with_ally: self
+                    .challenges
+                    .and_then(|challenges| challenges.immobilize_and_kill_with_ally),
+                role_bound_item: self.role_bound_item,
                 item0: self.item0,
                 item1: self.item1,
                 item2: self.item2,
@@ -601,7 +735,7 @@ mod tests {
             stream.write_all(body.as_bytes()).unwrap();
         });
         let base = format!("http://127.0.0.1:{port}");
-        let answer = history(&base, "token", "agent", "PUUID", 0, 50).await;
+        let answer = history(&base, "token", "agent", "PUUID", None, 0, 50, false).await;
         server.join().unwrap();
         answer
     }
@@ -632,21 +766,29 @@ mod tests {
         // The same game as the client's own `/lol-match-history/v1/games/{id}` sends it.
         let from_client: Game = fixture("live/responses/match-history-game-sgp-twin.json");
         assert_eq!(from_server.game_id, from_client.game_id);
-        // Only the server's copy says what each player healed and shielded on teammates; set that
-        // aside and the two describe the game alike.
+        // Only the server's copy says what each player healed and shielded on teammates, and how
+        // many kills each joined after immobilizing the champion (its `challenges`, which it
+        // writes as decimals); set those aside and the two describe the game alike.
+        assert_eq!(
+            from_server
+                .participants
+                .iter()
+                .map(|row| row.stats.immobilize_and_kill_with_ally)
+                .collect::<Vec<_>>(),
+            [15, 6, 22, 17, 9, 0, 23, 26, 25, 0].map(Some)
+        );
         let mut set_aside = from_server.clone();
         for row in &mut set_aside.participants {
             assert!(row.stats.healing_on_teammates().is_some());
             row.stats.total_heals_on_teammates = None;
             row.stats.total_damage_shielded_on_teammates = None;
+            row.stats.immobilize_and_kill_with_ally = None;
         }
-        assert!(
-            from_client
-                .participants
-                .iter()
-                .all(|row| row.stats.healing_on_teammates().is_none())
-        );
-        let roles = crate::rating::Roles::new();
+        assert!(from_client.participants.iter().all(|row| {
+            row.stats.healing_on_teammates().is_none()
+                && row.stats.immobilize_and_kill_with_ally.is_none()
+        }));
+        let roles = crate::role::Roles::new();
         assert_eq!(
             analysis::match_detail(&set_aside, &roles),
             analysis::match_detail(&from_client, &roles)
@@ -664,7 +806,7 @@ mod tests {
         );
         assert_eq!(line.augments.len(), 4);
         // The whole game is there, so the summary carries what only the whole game knows.
-        let detail = analysis::match_detail(from_server, &crate::rating::Roles::new());
+        let detail = analysis::match_detail(from_server, &crate::role::Roles::new());
         let scored = detail
             .teams
             .iter()
@@ -731,6 +873,83 @@ mod tests {
             (game.teams[0].win.as_str(), game.teams[0].tower_kills),
             ("Win", 3)
         );
+    }
+
+    /// The history cache keeps each game trimmed (`history_store`): read back, it is the game the
+    /// whole answer describes, every field winer reads included, at a quarter of the size or less.
+    #[test]
+    fn a_trimmed_game_reads_back_as_the_whole_answer_does() {
+        for path in [
+            "live/responses/sgp-match-history-summary.json",
+            "live/responses/sgp-match-history-healing.json",
+        ] {
+            let body = std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../fixtures")
+                    .join(path),
+            )
+            .unwrap();
+            let whole = serde_json::from_slice::<History>(&body)
+                .unwrap()
+                .into_page();
+            let kept = kept_page(&body).unwrap();
+            assert_eq!(kept.entries, whole.entries, "{path}");
+            assert_eq!(kept.kept.len(), kept.entries.len());
+            let json = kept.kept[0].as_deref().unwrap();
+            assert_eq!(kept_game(json).as_ref(), whole.entries[0].as_ref());
+            let raw: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let sent = serde_json::to_vec(&raw["games"][0]["json"]).unwrap();
+            // The summary's game carries its missions and every challenge: a quarter is left.
+            let most = if path.ends_with("summary.json") {
+                sent.len() / 3
+            } else {
+                sent.len()
+            };
+            assert!(
+                json.len() < most,
+                "{path}: {} of {}",
+                json.len(),
+                sent.len()
+            );
+            let trimmed: serde_json::Value = serde_json::from_slice(json).unwrap();
+            let row = trimmed["participants"][0].as_object().unwrap();
+            assert!(!row.contains_key("missions") && !row.contains_key("PlayerScore0"));
+            assert!(!row.keys().any(|key| key.ends_with("Pings")));
+            assert!(row.contains_key("totalHealsOnTeammates") && row.contains_key("perks"));
+            if let Some(challenges) = row.get("challenges").and_then(|value| value.as_object()) {
+                assert_eq!(
+                    challenges.keys().collect::<Vec<_>>(),
+                    ["immobilizeAndKillWithAlly"]
+                );
+            } else {
+                assert!(
+                    path.ends_with("healing.json"),
+                    "{path}: the summary has challenges"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_kept_page_keeps_a_place_without_a_game_as_an_empty_one() {
+        let body = serde_json::to_vec(&serde_json::json!({
+            "games": [
+                {"json": {"gameId": 0, "participants": []}},
+                {"json": {"gameId": 9, "participants": [{"puuid": "a", "allInPings": 3}]}}
+            ]
+        }))
+        .unwrap();
+        let page = kept_page(&body).unwrap();
+        assert!(page.entries[0].is_none() && page.kept[0].is_none());
+        assert_eq!(page.entries[1].as_ref().map(|game| game.game_id), Some(9));
+        let places: Vec<_> = page.into_places().collect();
+        assert!(
+            places[1]
+                .1
+                .as_deref()
+                .is_some_and(|json| !json.windows(5).any(|w| w == b"Pings"))
+        );
+        assert_eq!(kept_game(b"not json"), None);
     }
 
     fn reply_once(status: &str, body: &str) -> (String, std::thread::JoinHandle<String>) {
@@ -847,12 +1066,79 @@ mod tests {
                 .contains("authorization: bearer test-entitlement")
         );
         let (base, server) = reply_once("200 OK", r#"{"json":{"gameId":99}}"#);
+        let other = game(&base, "t", "u", "HN1", 77).await;
         assert!(
-            game(&base, "t", "u", "HN1", 77)
-                .await
-                .unwrap_err()
-                .contains("different game")
+            matches!(&other, Err(Failure::Other(message)) if message.contains("different game")),
+            "{other:?}"
         );
         server.join().unwrap();
+    }
+
+    /// One game is refused as too busy as a page is (502, 503 or 504), apart from other failures.
+    #[tokio::test]
+    async fn a_game_the_server_is_too_busy_for_says_so_apart_from_other_failures() {
+        for status in [
+            "502 Bad Gateway",
+            "503 Service Unavailable",
+            "504 Gateway Timeout",
+        ] {
+            let (base, server) = reply_once(status, r#"{"status":{"status_code":503}}"#);
+            let refused = game(&base, "t", "u", "GZ100", 77).await;
+            assert!(
+                matches!(&refused, Err(Failure::Busy(_))),
+                "{status}: {refused:?}"
+            );
+            server.join().unwrap();
+        }
+        let (base, server) = reply_once("500 Internal Server Error", "{}");
+        let failed = game(&base, "t", "u", "GZ100", 77).await;
+        assert!(matches!(&failed, Err(Failure::Other(_))), "{failed:?}");
+        server.join().unwrap();
+    }
+
+    /// The ability radar reads one queue at a time: the server keeps a queue apart by its tag
+    /// (254 pages on 2026-12-05 held only the queue asked for), and the whole history without one.
+    #[tokio::test]
+    async fn a_queues_page_asks_the_server_for_that_queue_by_its_tag() {
+        let (base, server) = reply_once(
+            "200 OK",
+            r#"{"games":[{"json":{"gameId":5,"queueId":2400,"participants":[
+                {"participantId":1,"puuid":"p","physicalDamageDealtToChampions":40608,
+                 "magicDamageDealtToChampions":80084,"trueDamageDealtToChampions":1958}]}}]}"#,
+        );
+        let page = history(&base, "t", "u", "p", Some(2400), 50, 50, false)
+            .await
+            .unwrap();
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with(
+                "GET /match-history-query/v1/products/lol/player/p/SUMMARY?startIndex=50&count=50&tag=q_2400 HTTP/1.1"
+            ),
+            "{request}"
+        );
+        let [Some(game)] = page.entries.as_slice() else {
+            panic!("one game: {:?}", page.entries);
+        };
+        let stats = &game.participants[0].stats;
+        assert_eq!(
+            (
+                stats.physical_damage_dealt_to_champions,
+                stats.magic_damage_dealt_to_champions,
+                stats.true_damage_dealt_to_champions
+            ),
+            (40608, 80084, 1958)
+        );
+
+        let (base, server) = reply_once("200 OK", r#"{"games":[]}"#);
+        history(&base, "t", "u", "p", None, 0, 20, false)
+            .await
+            .unwrap();
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with(
+                "GET /match-history-query/v1/products/lol/player/p/SUMMARY?startIndex=0&count=20 HTTP/1.1"
+            ),
+            "{request}"
+        );
     }
 }

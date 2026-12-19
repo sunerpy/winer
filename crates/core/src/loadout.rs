@@ -8,7 +8,10 @@ use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use serde::{Deserialize, Serialize};
@@ -38,17 +41,25 @@ pub struct PerkPage {
     pub primary_style_id: i64,
     pub sub_style_id: i64,
     pub selected_perk_ids: Vec<i64>,
+    /// The champion whose recommended runes the client put on the page: the champion in hand, on
+    /// its temporary page (51, Caitlyn, on the captured one); 0 on a page of the player's.
+    pub recommendation_champion_id: i64,
 }
 
 impl PerkPage {
     /// Its choices, when it is a full page the client accepts.
     pub fn runes(&self) -> Option<RunePage> {
-        let page = RunePage {
+        let page = self.choices();
+        (self.is_valid && page.is_complete()).then_some(page)
+    }
+
+    /// Its choices as they are, a page still being made included.
+    pub fn choices(&self) -> RunePage {
+        RunePage {
             primary_style: self.primary_style_id,
             sub_style: self.sub_style_id,
             perks: self.selected_perk_ids.clone(),
-        };
-        (self.is_valid && page.is_complete()).then_some(page)
+        }
     }
 }
 
@@ -79,17 +90,107 @@ pub struct RecommendedPerk {
 
 // The user's own setups (我的方案).
 
-/// A champion's runes and spells for one kind of game: the user's own (我的方案), or what winer set
-/// up. Either half may be missing.
+/// A champion's runes, spells and items for one kind of game: the user's own (我的方案), or what
+/// winer set up. Any half may be missing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
     /// `None` where there was no full page to keep.
     pub runes: Option<RunePage>,
     pub spells: Option<[i64; 2]>,
+    /// The item set kept with it, written as winer's item set for the champion once it is locked
+    /// in. `None` where there was none to keep, and in setups saved before items were (up to
+    /// 0.0.27), whose file has no such field.
+    #[serde(default)]
+    pub items: Option<ItemBuild>,
     /// Epoch milliseconds the user saved it at.
     #[serde(default)]
     pub saved_at: i64,
+}
+
+/// An item set as the client's item-set editor shows it: blocks, each a name and its items.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemBuild {
+    pub blocks: Vec<ItemBlock>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemBlock {
+    /// What the client shows over the block (its `type`): `核心装备 · 腾讯 101 16.19`.
+    pub name: String,
+    pub items: Vec<ItemCount>,
+}
+
+/// An item and how many of it a block holds (two potions).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemCount {
+    pub id: i64,
+    pub count: u16,
+}
+
+impl ItemBuild {
+    /// Without a single item.
+    pub fn is_empty(&self) -> bool {
+        self.blocks.iter().all(|block| block.items.is_empty())
+    }
+
+    /// The blocks of an item set as the client keeps it (`/lol-item-sets/…/sets`), each item an id
+    /// in a string or a number; items without one, and blocks left without items, are dropped.
+    /// `None` for a set that does not read, or holds no item.
+    pub fn from_set(set: &RawValue) -> Option<Self> {
+        #[derive(Deserialize)]
+        struct Set {
+            #[serde(default)]
+            blocks: Vec<Block>,
+        }
+        #[derive(Deserialize)]
+        struct Block {
+            #[serde(default, rename = "type")]
+            name: String,
+            #[serde(default)]
+            items: Vec<Item>,
+        }
+        #[derive(Deserialize)]
+        struct Item {
+            #[serde(default)]
+            id: Value,
+            #[serde(default)]
+            count: Option<u64>,
+        }
+        let set: Set = serde_json::from_str(set.get()).ok()?;
+        let blocks: Vec<ItemBlock> = set
+            .blocks
+            .into_iter()
+            .filter_map(|block| {
+                let items: Vec<ItemCount> = block
+                    .items
+                    .into_iter()
+                    .filter_map(|item| {
+                        let id = match &item.id {
+                            Value::String(id) => id.trim().parse().ok(),
+                            Value::Number(id) => id.as_i64(),
+                            _ => None,
+                        }
+                        .filter(|&id| id > 0)?;
+                        let count = item.count.unwrap_or(1).clamp(1, u64::from(u16::MAX));
+                        Some(ItemCount {
+                            id,
+                            count: count as u16,
+                        })
+                    })
+                    .collect();
+                (!items.is_empty()).then_some(ItemBlock {
+                    name: block.name,
+                    items,
+                })
+            })
+            .collect();
+        let build = Self { blocks };
+        (!build.is_empty()).then_some(build)
+    }
 }
 
 /// The user's own setups and the file an older winer remembered games in, for the automation page.
@@ -144,6 +245,94 @@ pub fn preset_keys(champion_id: i64, mode: Mode, lane: Option<Position>) -> Vec<
     }
 }
 
+/// One of the user's setups by what it is for: a champion, a kind of game and, on the Rift, a
+/// lane; `None` there for the one every lane falls back to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetKey {
+    pub champion_id: i64,
+    pub mode: Mode,
+    pub lane: Option<Position>,
+}
+
+impl PresetKey {
+    /// The key for a champion in a kind of game, with a lane only on the Rift (`preset_key`).
+    pub fn new(champion_id: i64, mode: Mode, lane: Option<Position>) -> Self {
+        Self {
+            champion_id,
+            mode,
+            lane: lane.filter(|_| matches!(mode, Mode::Ranked | Mode::Normal)),
+        }
+    }
+
+    /// Where its setup lives in the file: `"202:ranked:bottom"`.
+    pub fn key(&self) -> String {
+        preset_key(self.champion_id, self.mode, self.lane)
+    }
+
+    /// The key a file keeps a setup under; `None` for one that does not read.
+    pub fn parse(key: &str) -> Option<Self> {
+        let mut parts = key.split(':');
+        let champion_id = parts.next()?.parse().ok().filter(|&id: &i64| id > 0)?;
+        let mode = serde_json::from_value(Value::String(parts.next()?.to_owned())).ok()?;
+        let lane = match parts.next() {
+            Some(lane) => Some(Position::parse(lane)?),
+            None => None,
+        };
+        let parsed = Self::new(champion_id, mode, lane);
+        (parts.next().is_none() && parsed.key() == key).then_some(parsed)
+    }
+
+    /// Whether a setup can be kept for it: a champion, and a kind of game the rule sets up (not
+    /// Arena, which hands out its spells and has no rune page).
+    pub fn is_valid(&self) -> bool {
+        self.champion_id > 0
+            && crate::settings::Scoped::Loadout
+                .applicable()
+                .contains(&self.mode)
+    }
+}
+
+/// One of the user's setups and what it is for, as the 我的方案 dialog lists them.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSetup {
+    pub key: PresetKey,
+    pub setup: Setup,
+}
+
+/// What the 我的方案 dialog's update took from the client into a setup, with every setup after it.
+/// The items come as a save takes them, in a kind of game that keeps items ([`has_item_sets`]).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupUpdate {
+    pub setups: Vec<SavedSetup>,
+    /// The current rune page went in. Not where the kind of game takes none (Hextech ARAM), nor
+    /// while the page is not a full one: the runes saved stay then.
+    pub runes: bool,
+    /// The two spells held went in.
+    pub spells: bool,
+}
+
+/// `setup` as a setup for a game of `mode`: without runes where it takes none ([`takes_runes`]),
+/// without spells `allowed` (the spells the mode offers, where known) does not hold, and without
+/// items where its shop has no map for an item set ([`has_item_sets`]). `None` when nothing is
+/// left.
+pub fn for_mode(mut setup: Setup, mode: Mode, allowed: Option<&[i64]>) -> Option<Setup> {
+    if !takes_runes(mode) {
+        setup.runes = None;
+    }
+    if !has_item_sets(mode) {
+        setup.items = None;
+    }
+    if let (Some(pair), Some(allowed)) = (setup.spells, allowed)
+        && !pair.iter().all(|spell| allowed.contains(spell))
+    {
+        setup.spells = None;
+    }
+    (setup.runes.is_some() || setup.spells.is_some() || setup.items.is_some()).then_some(setup)
+}
+
 /// A file of setups by key, beside the settings (`loadout-presets.json`). Writes are atomic, as the
 /// settings' are.
 pub struct LoadoutStore {
@@ -186,6 +375,38 @@ impl LoadoutStore {
         let setups = self.lock();
         keys.iter()
             .find_map(|key| setups.get(key).map(|setup| (key.clone(), setup.clone())))
+    }
+
+    /// Every setup under a key that reads ([`PresetKey::parse`]), in the file's order.
+    pub fn all(&self) -> Vec<SavedSetup> {
+        self.lock()
+            .iter()
+            .filter_map(|(key, setup)| {
+                Some(SavedSetup {
+                    key: PresetKey::parse(key)?,
+                    setup: setup.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Changes the setup under `key` with `change` and writes the file; `false`, and nothing
+    /// written, where there is none or `change` leaves it as it was.
+    pub fn update(&self, key: &str, change: impl FnOnce(&mut Setup)) -> io::Result<bool> {
+        let mut setups = self.lock();
+        let Some(setup) = setups.get(key) else {
+            return Ok(false);
+        };
+        let mut changed = setup.clone();
+        change(&mut changed);
+        if changed == *setup {
+            return Ok(false);
+        }
+        let mut next = setups.clone();
+        next.insert(key.to_owned(), changed);
+        self.write(&next)?;
+        *setups = next;
+        Ok(true)
     }
 
     pub fn put(&self, key: String, setup: Setup) -> io::Result<()> {
@@ -273,6 +494,9 @@ pub enum LoadoutOrigin {
     Recommended,
     /// The client's own recommended pages.
     Client,
+    /// What the player made for the champion themselves in this champ select, put back as it
+    /// came back into hand (an ARAM swap away and back, say).
+    Yours,
 }
 
 /// Where a recommendation's options come from.
@@ -577,6 +801,9 @@ pub struct LoadoutView {
     pub current: LoadoutCurrent,
     /// The user's own setup for the champion, kind of game and lane (我的方案).
     pub mine: Option<Setup>,
+    /// The lane `mine` was saved for; `None` for the one every lane falls back to (saved with no
+    /// lane assigned) and off the Rift.
+    pub mine_lane: Option<Position>,
     pub recommendation: RecommendationState,
     /// What winer set up for this champion in this champ select, by itself or when asked.
     pub applied: Option<AppliedLoadout>,
@@ -585,7 +812,7 @@ pub struct LoadoutView {
     pub assets: Vec<crate::view::AssetInfo>,
 }
 
-/// What 自动配置符文和召唤师技能 does for the champion in hand once it is the player's.
+/// What 自动应用我的方案 does for the champion in hand once it is the player's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum LoadoutAuto {
@@ -672,7 +899,7 @@ pub struct AppliedLoadout {
 }
 
 /// One half of a setup.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum LoadoutPart {
     Runes,
@@ -701,11 +928,15 @@ pub enum LoadoutAction {
     ApplyRunes { index: u8 },
     /// The recommendation's spell pair `index`.
     ApplySpells { index: u8 },
-    /// The user's own setup, each half it has.
+    /// The user's own setup, each half it has, its items going up as winer's item set.
     ApplyMine,
-    /// What the player has now becomes their own setup for the champion, kind of game and lane.
+    /// What the player has now becomes their own setup for the champion, kind of game and lane:
+    /// the rune page and spells, with the items of winer's set for the champion as the client holds
+    /// it, else of the build winer would write now.
     SaveMine,
-    /// The user's own setup goes, and the recommendation goes up.
+    /// The user's own setup goes, and the recommendation goes up, with winer's recommended item set
+    /// where the build panel is on and the mode has a map an item set shows on
+    /// (`LoadoutDone::items_left` says why not).
     RestoreRecommended,
     /// winer's item set for the champion, from the build the recommendation's items come from.
     WriteItemSet,
@@ -719,6 +950,24 @@ pub struct LoadoutDone {
     pub spells: bool,
     /// winer's item set was written.
     pub item_set: bool,
+    /// The items did not go up, the client's list of item sets being full; the runes and spells
+    /// did.
+    pub item_sets_full: bool,
+    /// Back to recommended left the client's item sets as they were, and why; `None` where it
+    /// wrote winer's recommended set or tried to, and for the other requests.
+    pub items_left: Option<ItemsLeft>,
+}
+
+/// Why back to recommended wrote no item set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ItemsLeft {
+    /// The kind of game has no map an item set shows on ([`has_item_sets`]).
+    NoItemSets,
+    /// The build panel (配装推荐) is off: there is no recommended build.
+    BuildsOff,
+    /// The build panel's numbers did not answer.
+    NoBuild,
 }
 
 /// The champion the local player has in `session`: the one held, or the one hovered before.
@@ -758,14 +1007,35 @@ pub fn held_champion(session: &ChampSelectSession) -> Option<i64> {
     (handed_out || picks.any(|action| action.completed)).then_some(me.champion_id)
 }
 
+/// A champion marked as set up (`Watch`), numbered as it is marked: the same champion marked
+/// again later, as after a swap away and back, is another mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub champion: i64,
+    pub seq: u64,
+}
+
+/// Numbers every mark of this run, so no two are alike, whichever champ select they are in.
+static MARKS: AtomicU64 = AtomicU64::new(0);
+
+impl Mark {
+    fn new(champion: i64) -> Self {
+        Self {
+            champion,
+            seq: MARKS.fetch_add(1, Ordering::Relaxed) + 1,
+        }
+    }
+}
+
 /// What has been set up in the champ select under way, so nothing is set up twice for one
 /// champion: a change the user makes afterwards stands. A champion swapped away and back is set
-/// up again, since what is on the page then belongs to the other one.
+/// up again, since what is on the page then belongs to the other one: what the player made for it
+/// goes back up, the plan only where they made nothing (`service::loadout`'s `settle_made`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Watch {
     game_id: i64,
-    loadout: Option<i64>,
-    item_set: Option<i64>,
+    loadout: Option<Mark>,
+    item_set: Option<Mark>,
 }
 
 impl Watch {
@@ -778,25 +1048,56 @@ impl Watch {
         }
     }
 
-    /// The champion whose runes and spells to set up now, marked as done.
-    pub fn loadout_due(&mut self, session: &ChampSelectSession) -> Option<i64> {
+    /// The champion whose runes and spells to set up now, marked as done: the mark.
+    pub fn loadout_due(&mut self, session: &ChampSelectSession) -> Option<Mark> {
         let champion = held_champion(session)?;
         self.follow(session.game_id);
-        (self.loadout != Some(champion)).then(|| {
-            self.loadout = Some(champion);
-            champion
-        })
+        due(&mut self.loadout, champion)
     }
 
-    /// The champion whose item set to write now, marked as done.
-    pub fn item_set_due(&mut self, session: &ChampSelectSession) -> Option<i64> {
+    /// The champion whose item set to write now, marked as done: the mark.
+    pub fn item_set_due(&mut self, session: &ChampSelectSession) -> Option<Mark> {
         let champion = held_champion(session)?;
         self.follow(session.game_id);
-        (self.item_set != Some(champion)).then(|| {
-            self.item_set = Some(champion);
-            champion
-        })
+        due(&mut self.item_set, champion)
     }
+
+    /// The runes and spells marked by `mark` in champ select `game_id` were not set up after
+    /// all: the connection that was to do it ended before its turn. Due again, while `mark` is
+    /// still the one held; a mark made since, for the same champion too, stays.
+    pub fn release_loadout(&mut self, game_id: i64, mark: Mark) {
+        if self.game_id == game_id && self.loadout == Some(mark) {
+            self.loadout = None;
+        }
+    }
+
+    /// The same for the item set marked by `mark`.
+    pub fn release_item_set(&mut self, game_id: i64, mark: Mark) {
+        if self.game_id == game_id && self.item_set == Some(mark) {
+            self.item_set = None;
+        }
+    }
+
+    /// A champ select first seen under way, `session` its first state: the champion already the
+    /// player's counts as set up, its runes, spells and item set alike. Nothing tells whether what
+    /// the client holds for it is the player's own, so none of it is written over.
+    pub fn joined(&mut self, session: &ChampSelectSession) {
+        self.follow(session.game_id);
+        if let Some(champion) = held_champion(session) {
+            self.loadout = Some(Mark::new(champion));
+            self.item_set = Some(Mark::new(champion));
+        }
+    }
+}
+
+/// A new mark for `champion` in `slot`, unless it holds one for that champion already.
+fn due(slot: &mut Option<Mark>, champion: i64) -> Option<Mark> {
+    if slot.is_some_and(|mark| mark.champion == champion) {
+        return None;
+    }
+    let mark = Mark::new(champion);
+    *slot = Some(mark);
+    Some(mark)
 }
 
 /// The map the client recommends pages for: the Rift's or the Howling Abyss's. Arena has no rune
@@ -825,11 +1126,12 @@ pub fn recommendation_position(session: &ChampSelectSession) -> &'static str {
 }
 
 /// What the player has now, to keep as their own setup: the current page where it is a full one,
-/// and the two spells. `None` when neither is set.
+/// and the two spells; the items are the service's to add. `None` when neither is set.
 pub fn current_setup(page: Option<&PerkPage>, spells_now: [i64; 2], now: i64) -> Option<Setup> {
     let setup = Setup {
         runes: page.and_then(PerkPage::runes),
         spells: spells(spells_now),
+        items: None,
         saved_at: now,
     };
     (setup.runes.is_some() || setup.spells.is_some()).then_some(setup)
@@ -1047,6 +1349,21 @@ impl ItemSets {
         }
     }
 
+    /// The items of winer's set for `champion_id` in a game of `mode` as the client holds it now,
+    /// edits made in the client's item-set editor included: the set under that mode's own uid
+    /// only, never another mode's on the same map. The set is told by its uid alone, which the
+    /// editor is not known to change (not measured), and the uid does not name a lane: the
+    /// service reads one back only where it wrote it in the champ select under way, for the
+    /// lane the setup is for.
+    pub fn ours_for(&self, champion_id: i64, mode: Mode) -> Option<ItemBuild> {
+        let own = item_set_uid(champion_id, mode);
+        self.item_sets
+            .iter()
+            .rev()
+            .find(|set| uid(set).is_some_and(|uid| uid == own))
+            .and_then(|set| ItemBuild::from_set(set))
+    }
+
     /// Without any of winer's sets; how many went.
     pub fn without_ours(mut self, now: u64) -> (Self, u32) {
         let before = self.item_sets.len();
@@ -1058,6 +1375,12 @@ impl ItemSets {
         }
         (self, removed)
     }
+}
+
+/// Whether a kind of game has a map whose shop shows an item set: not the other modes, whose maps
+/// the queue does not say. No item set is saved, copied or written for one.
+pub fn has_item_sets(mode: Mode) -> bool {
+    !item_set_maps(mode).is_empty()
 }
 
 /// The maps a kind of game is played on, for a set to show on.
@@ -1103,9 +1426,9 @@ fn block_items(options: &[ItemOption], take: usize) -> Vec<(i64, u16)> {
     items
 }
 
-/// winer's item set for a build: starting items, boots, core and late options, each block named
-/// with where its numbers come from.
-pub fn item_set(build: &Build, champion: &str, language: Language) -> Box<RawValue> {
+/// winer's items for a build: starting items, boots, core and late options, each block named with
+/// where its numbers come from.
+pub fn item_build(build: &Build, language: Language) -> ItemBuild {
     let [starting, boots, core, late] = match language {
         Language::ZhCn => ["起始装备", "鞋子", "核心装备", "后期可选"],
         Language::En => ["Starting items", "Boots", "Core items", "Late options"],
@@ -1116,7 +1439,7 @@ pub fn item_set(build: &Build, champion: &str, language: Language) -> Box<RawVal
     } else {
         format!("{source} {}", build.patch)
     };
-    let blocks: Vec<Value> = [
+    let blocks = [
         (starting, block_items(&build.starting, 2)),
         (boots, block_items(&build.boots, 3)),
         (core, block_items(&build.core, 3)),
@@ -1124,28 +1447,62 @@ pub fn item_set(build: &Build, champion: &str, language: Language) -> Box<RawVal
     ]
     .into_iter()
     .filter(|(_, items)| !items.is_empty())
-    .map(|(name, items)| {
-        json!({
-            "type": format!("{name} · {origin}"),
-            "hideIfSummonerSpell": "",
-            "showIfSummonerSpell": "",
-            "items": items
-                .iter()
-                .map(|(id, count)| json!({ "id": id.to_string(), "count": count }))
-                .collect::<Vec<_>>(),
-        })
+    .map(|(name, items)| ItemBlock {
+        name: format!("{name} · {origin}"),
+        items: items
+            .into_iter()
+            .map(|(id, count)| ItemCount { id, count })
+            .collect(),
     })
     .collect();
+    ItemBuild { blocks }
+}
+
+/// winer's item set for a build (`item_build`).
+pub fn item_set(build: &Build, champion: &str, language: Language) -> Box<RawValue> {
+    item_set_of(
+        build.champion_id,
+        build.mode,
+        champion,
+        &item_build(build, language),
+    )
+}
+
+/// winer's item set holding `items` for `champion_id` in a game of `mode`, named after `champion`
+/// (`winer · 烬`) and shown in the shop on the mode's map. Blocks without items are left out.
+pub fn item_set_of(
+    champion_id: i64,
+    mode: Mode,
+    champion: &str,
+    items: &ItemBuild,
+) -> Box<RawValue> {
+    let blocks: Vec<Value> = items
+        .blocks
+        .iter()
+        .filter(|block| !block.items.is_empty())
+        .map(|block| {
+            json!({
+                "type": block.name,
+                "hideIfSummonerSpell": "",
+                "showIfSummonerSpell": "",
+                "items": block
+                    .items
+                    .iter()
+                    .map(|item| json!({ "id": item.id.to_string(), "count": item.count }))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
     let set = json!({
-        "uid": item_set_uid(build.champion_id, build.mode),
+        "uid": item_set_uid(champion_id, mode),
         "title": page_name(champion),
         "mode": "any",
         "map": "any",
         "type": "custom",
         "sortrank": 0,
         "startedFrom": "blank",
-        "associatedChampions": [build.champion_id],
-        "associatedMaps": item_set_maps(build.mode),
+        "associatedChampions": [champion_id],
+        "associatedMaps": item_set_maps(mode),
         "blocks": blocks,
         "preferredItemSlots": [],
     });
@@ -1220,6 +1577,7 @@ mod tests {
         let setup = Setup {
             runes: Some(precision()),
             spells: Some([4, 32]),
+            items: None,
             saved_at: 1,
         };
         let plan = plan(Some(&setup), None);
@@ -1233,10 +1591,13 @@ mod tests {
         let mut rule = Automation::default();
         assert_eq!(
             LoadoutAuto::of(&rule, Mode::Ranked),
-            LoadoutAuto::Off,
-            "off by default"
+            LoadoutAuto::Mine,
+            "my setups by default, no recommendation"
         );
-        rule.loadout.enabled = true;
+        rule.loadout.apply_mine = false;
+        assert_eq!(LoadoutAuto::of(&rule, Mode::Ranked), LoadoutAuto::Off);
+        rule.loadout.apply_mine = true;
+        rule.loadout.recommended = true;
         rule.scopes.loadout = vec![Mode::Ranked, Mode::Other];
         assert_eq!(
             LoadoutAuto::of(&rule, Mode::Ranked),
@@ -1299,37 +1660,111 @@ mod tests {
         assert_eq!(held_champion(&aram(0)), None);
     }
 
+    /// The champion a mark is for.
+    fn marked(mark: Option<Mark>) -> Option<i64> {
+        mark.map(|mark| mark.champion)
+    }
+
     #[test]
     fn each_champion_is_set_up_once_and_again_after_a_swap() {
         let mut watch = Watch::default();
         assert_eq!(watch.loadout_due(&session("ban-pick")), None);
         let locked = session("finalization");
-        assert_eq!(watch.loadout_due(&locked), Some(236));
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(236));
         assert_eq!(
             watch.loadout_due(&locked),
             None,
             "once, so a change by hand stands"
         );
         assert_eq!(
-            watch.item_set_due(&locked),
+            marked(watch.item_set_due(&locked)),
             Some(236),
             "the item set keeps its own count"
         );
         assert_eq!(watch.item_set_due(&locked), None);
 
-        // ARAM: a swap from the bench is a new champion, and so is swapping back.
+        // ARAM: a swap from the bench is a new champion, and so is swapping back, under a new mark.
         let mut watch = Watch::default();
-        assert_eq!(watch.loadout_due(&aram(22)), Some(22));
+        let first = watch.loadout_due(&aram(22));
+        assert_eq!(marked(first), Some(22));
         assert_eq!(watch.loadout_due(&aram(22)), None);
-        assert_eq!(watch.loadout_due(&aram(99)), Some(99));
-        assert_eq!(watch.loadout_due(&aram(22)), Some(22));
+        assert_eq!(marked(watch.loadout_due(&aram(99))), Some(99));
+        let back = watch.loadout_due(&aram(22));
+        assert_eq!(marked(back), Some(22));
+        assert_ne!(back, first);
 
         // A new game starts over.
         let mut next = aram(22);
         next.game_id = 78;
         let mut watch = Watch::default();
         watch.loadout_due(&aram(22));
-        assert_eq!(watch.loadout_due(&next), Some(22));
+        assert_eq!(marked(watch.loadout_due(&next)), Some(22));
+    }
+
+    #[test]
+    fn a_set_up_that_did_not_happen_is_due_again() {
+        let locked = session("finalization");
+        let mut watch = Watch::default();
+        let runes = watch.loadout_due(&locked).unwrap();
+        let items = watch.item_set_due(&locked).unwrap();
+        assert_eq!((runes.champion, items.champion), (236, 236));
+        // Released under another mark, or in another champ select: nothing changes.
+        watch.release_loadout(
+            locked.game_id,
+            Mark {
+                champion: 22,
+                ..runes
+            },
+        );
+        watch.release_item_set(locked.game_id, runes);
+        watch.release_item_set(locked.game_id + 1, items);
+        assert_eq!(watch.loadout_due(&locked), None);
+        assert_eq!(watch.item_set_due(&locked), None);
+        // Released under its own mark, one half at a time.
+        watch.release_loadout(locked.game_id, runes);
+        assert_eq!(watch.item_set_due(&locked), None);
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(236));
+        watch.release_item_set(locked.game_id, items);
+        assert_eq!(marked(watch.item_set_due(&locked)), Some(236));
+
+        // ARAM: the champion swapped away and back is marked anew, which the first mark's release
+        // leaves.
+        let mut watch = Watch::default();
+        let first = watch.loadout_due(&aram(22)).unwrap();
+        watch.loadout_due(&aram(99));
+        let back = watch.loadout_due(&aram(22)).unwrap();
+        watch.release_loadout(aram(22).game_id, first);
+        assert_eq!(watch.loadout_due(&aram(22)), None, "still marked");
+        watch.release_loadout(aram(22).game_id, back);
+        assert_eq!(marked(watch.loadout_due(&aram(22))), Some(22));
+    }
+
+    #[test]
+    fn a_champion_already_the_players_when_champ_select_is_joined_is_never_set_up() {
+        // Joined with the pick locked: neither the runes and spells nor the item set go up.
+        let mut watch = Watch::default();
+        watch.joined(&session("finalization"));
+        assert_eq!(watch.loadout_due(&session("finalization")), None);
+        assert_eq!(watch.item_set_due(&session("finalization")), None);
+        // Joined in ARAM: the champion handed out is left, the next one from the bench is not.
+        let mut watch = Watch::default();
+        watch.joined(&aram(22));
+        assert_eq!(watch.loadout_due(&aram(22)), None);
+        assert_eq!(marked(watch.loadout_due(&aram(99))), Some(99));
+        // Joined while the pick was only hovered: the champion locked afterwards is set up as ever.
+        let hovering: ChampSelectSession = serde_json::from_value(serde_json::json!({
+            "gameId": 5,
+            "localPlayerCellId": 0,
+            "myTeam": [{"cellId": 0, "championId": 157}],
+            "actions": [[{"id": 1, "actorCellId": 0, "type": "pick", "isInProgress": true, "championId": 157}]]
+        }))
+        .unwrap();
+        let mut locked = hovering.clone();
+        locked.actions[0][0].completed = true;
+        let mut watch = Watch::default();
+        watch.joined(&hovering);
+        assert_eq!(marked(watch.loadout_due(&locked)), Some(157));
+        assert_eq!(marked(watch.item_set_due(&locked)), Some(157));
     }
 
     #[test]
@@ -1462,6 +1897,7 @@ mod tests {
         let ghost = Setup {
             runes: None,
             spells: Some([6, 4]),
+            items: None,
             saved_at: 1,
         };
         let half = plan(Some(&ghost), Some(&recommended));
@@ -1638,6 +2074,7 @@ mod tests {
         let setup = Setup {
             runes: None,
             spells: Some([4, 7]),
+            items: None,
             saved_at: 9,
         };
         store
@@ -2035,5 +2472,295 @@ mod tests {
         assert_eq!(arena["associatedMaps"], json!([30]));
         assert_eq!(arena["blocks"][1]["type"], "Boots · OP.GG");
         assert_eq!(item_set_uid(1, Mode::Hextech), "winer-1-hextech");
+    }
+
+    fn items(blocks: &[(&str, &[(i64, u16)])]) -> ItemBuild {
+        ItemBuild {
+            blocks: blocks
+                .iter()
+                .map(|(name, items)| ItemBlock {
+                    name: (*name).into(),
+                    items: items
+                        .iter()
+                        .map(|&(id, count)| ItemCount { id, count })
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_setup_saved_before_items_were_still_reads_and_one_with_items_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("loadout-presets.json");
+        // As 0.0.27 wrote it: no items.
+        fs::write(
+            &path,
+            br#"{"202:ranked:bottom":{"runes":null,"spells":[4,7],"savedAt":5}}"#,
+        )
+        .unwrap();
+        let store = LoadoutStore::open(&path);
+        assert_eq!(
+            store.find(&preset_keys(202, Mode::Ranked, Some(Position::Bottom))),
+            Some((
+                "202:ranked:bottom".into(),
+                Setup {
+                    runes: None,
+                    spells: Some([4, 7]),
+                    items: None,
+                    saved_at: 5,
+                }
+            ))
+        );
+        assert!(
+            !path.with_extension("json.invalid").exists(),
+            "not taken for a broken file"
+        );
+        let build = items(&[("核心装备", &[(6697, 1), (2003, 2)])]);
+        let setup = Setup {
+            runes: Some(precision()),
+            spells: Some([4, 14]),
+            items: Some(build.clone()),
+            saved_at: 6,
+        };
+        store.put("202:aram".into(), setup.clone()).unwrap();
+        let again = LoadoutStore::open(&path);
+        assert_eq!(
+            again.find(&["202:aram".into()]),
+            Some(("202:aram".into(), setup))
+        );
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains(r#""id": 6697"#) && text.contains(r#""count": 2"#),
+            "{text}"
+        );
+        assert_eq!(again.len(), 2, "the old one kept beside it");
+    }
+
+    #[test]
+    fn the_items_of_winers_set_are_read_back_with_the_players_edits() {
+        // winer's own set, written and read back, is the build it was written from.
+        let build = item_build(&jhin(), Language::ZhCn);
+        assert_eq!(build.blocks.len(), 4);
+        assert_eq!(build.blocks[0].name, "起始装备 · 腾讯 101 16.19");
+        assert_eq!(
+            build.blocks[0].items,
+            [
+                ItemCount { id: 1055, count: 1 },
+                ItemCount { id: 2003, count: 2 },
+                ItemCount { id: 1086, count: 1 }
+            ]
+        );
+        let written = item_set(&jhin(), "烬", Language::ZhCn);
+        assert_eq!(ItemBuild::from_set(&written), Some(build.clone()));
+        assert_eq!(
+            item_set_of(202, Mode::Ranked, "烬", &build).get(),
+            written.get(),
+            "the same set whichever way it is made"
+        );
+
+        // Edited in the client: a block renamed, an item added as a number, an empty block, and an
+        // entry with no id.
+        let edited = RawValue::from_string(
+            r#"{"uid":"winer-202-normal","title":"我的烬","blocks":[{"type":"出门","items":[{"id":"1055","count":1},{"id":2003,"count":3},{"id":"x"}]},{"type":"空","items":[]},{"type":"神话","items":[{"id":"6671"}]}]}"#
+                .into(),
+        )
+        .unwrap();
+        let read = ItemBuild::from_set(&edited).unwrap();
+        assert_eq!(
+            read,
+            items(&[("出门", &[(1055, 1), (2003, 3)]), ("神话", &[(6671, 1)])])
+        );
+        let empty = RawValue::from_string(r#"{"uid":"winer-1-aram","blocks":[]}"#.into()).unwrap();
+        assert_eq!(ItemBuild::from_set(&empty), None);
+        assert_eq!(
+            ItemBuild::from_set(&RawValue::from_string("[1]".into()).unwrap()),
+            None
+        );
+
+        // Found in the client's list by the mode's own uid, and only by it.
+        let list = sets(&format!(
+            r#"{{"accountId":1,"itemSets":[{FOREIGN},{},{{"uid":"winer-202-aram","blocks":[{{"type":"A","items":[{{"id":"3020","count":1}}]}}]}}],"timestamp":1}}"#,
+            edited.get()
+        ));
+        assert_eq!(list.ours_for(202, Mode::Normal), Some(read));
+        assert_eq!(
+            list.ours_for(202, Mode::Aram),
+            Some(items(&[("A", &[(3020, 1)])]))
+        );
+        // The client holds only another mode's set on the same map: none is taken.
+        assert_eq!(
+            list.ours_for(202, Mode::Ranked),
+            None,
+            "a normal game's set is not a ranked game's, both on the Rift"
+        );
+        assert_eq!(
+            list.ours_for(202, Mode::Hextech),
+            None,
+            "nor ARAM's Hextech ARAM's, both on the Howling Abyss"
+        );
+        assert_eq!(list.ours_for(202, Mode::Arena), None);
+        assert_eq!(
+            list.ours_for(22, Mode::Ranked),
+            None,
+            "the player's own set for another champion is not winer's"
+        );
+        assert!(!build.is_empty() && ItemBuild::default().is_empty());
+    }
+
+    #[test]
+    fn saved_items_go_up_as_winers_set_for_the_champion_and_the_map() {
+        let saved = items(&[("出门", &[(1055, 1), (2003, 2)]), ("空", &[])]);
+        let set: Value =
+            serde_json::from_str(item_set_of(22, Mode::Aram, "艾希", &saved).get()).unwrap();
+        assert_eq!(set["uid"], "winer-22-aram");
+        assert_eq!(set["title"], "winer · 艾希");
+        assert_eq!(set["associatedChampions"], json!([22]));
+        assert_eq!(set["associatedMaps"], json!([12]));
+        assert_eq!(
+            set["blocks"],
+            json!([{
+                "type": "出门",
+                "hideIfSummonerSpell": "",
+                "showIfSummonerSpell": "",
+                "items": [{"id": "1055", "count": 1}, {"id": "2003", "count": 2}]
+            }]),
+            "a block without items is left out"
+        );
+    }
+
+    #[test]
+    fn a_setups_key_reads_back_and_names_only_what_a_setup_can_be_kept_for() {
+        let key = PresetKey::parse("202:ranked:bottom").unwrap();
+        assert_eq!(
+            key,
+            PresetKey {
+                champion_id: 202,
+                mode: Mode::Ranked,
+                lane: Some(Position::Bottom)
+            }
+        );
+        assert_eq!(key.key(), "202:ranked:bottom");
+        assert_eq!(
+            PresetKey::parse("202:hextech"),
+            Some(PresetKey::new(202, Mode::Hextech, None))
+        );
+        assert_eq!(
+            PresetKey::new(202, Mode::Aram, Some(Position::Top)).lane,
+            None,
+            "a lane only on the Rift"
+        );
+        for broken in [
+            "202:aram:top",
+            "202:ranked:mid",
+            "202:ranked:bottom:x",
+            "x:ranked",
+            "0:ranked",
+            "202:nothing",
+            "202",
+        ] {
+            assert_eq!(PresetKey::parse(broken), None, "{broken}");
+        }
+        assert!(key.is_valid() && PresetKey::new(202, Mode::Other, None).is_valid());
+        assert!(!PresetKey::new(202, Mode::Arena, None).is_valid());
+        assert!(!PresetKey::new(0, Mode::Ranked, None).is_valid());
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = LoadoutStore::open(dir.path().join("loadout-presets.json"));
+        let setup = Setup {
+            runes: None,
+            spells: Some([4, 7]),
+            items: None,
+            saved_at: 1,
+        };
+        store
+            .put("202:ranked:bottom".into(), setup.clone())
+            .unwrap();
+        store.put("not a key".into(), setup.clone()).unwrap();
+        assert_eq!(
+            store.all(),
+            [SavedSetup {
+                key,
+                setup: setup.clone()
+            }],
+            "one whose key does not read is left in the file, unlisted"
+        );
+        assert!(
+            store
+                .update("202:ranked:bottom", |setup| setup.spells = Some([4, 21]))
+                .unwrap()
+        );
+        assert!(
+            !store
+                .update("202:aram", |setup| setup.saved_at = 9)
+                .unwrap()
+        );
+        assert!(
+            !store
+                .update("202:ranked:bottom", |setup| setup.spells = Some([4, 21]))
+                .unwrap(),
+            "nothing changed"
+        );
+        assert_eq!(store.all()[0].setup.spells, Some([4, 21]));
+    }
+
+    #[test]
+    fn a_setup_copied_to_another_kind_of_game_keeps_only_what_that_game_takes() {
+        let rift = Setup {
+            runes: Some(precision()),
+            spells: Some([11, 4]),
+            items: Some(items(&[("核心", &[(6697, 1)])])),
+            saved_at: 1,
+        };
+        let aram: &[i64] = &[1, 3, 4, 6, 7, 13, 14, 21, 32];
+        let copied = for_mode(rift.clone(), Mode::Aram, Some(aram)).unwrap();
+        assert_eq!(copied.runes, rift.runes);
+        assert_eq!(copied.spells, None, "Smite is not offered in ARAM");
+        assert_eq!(copied.items, rift.items);
+        let hextech = for_mode(rift.clone(), Mode::Hextech, Some(aram)).unwrap();
+        assert_eq!(hextech.runes, None, "no rune page in Hextech ARAM");
+        assert_eq!(
+            for_mode(rift.clone(), Mode::Normal, None).unwrap().spells,
+            rift.spells,
+            "the spells stay where the catalog is not known"
+        );
+        // The other modes have no map an item set shows on: the items stay behind.
+        let other = for_mode(rift.clone(), Mode::Other, None).unwrap();
+        assert_eq!(other.items, None);
+        assert_eq!(
+            (other.runes, other.spells),
+            (rift.runes.clone(), rift.spells)
+        );
+        assert!(!has_item_sets(Mode::Other));
+        assert!(
+            [
+                Mode::Ranked,
+                Mode::Normal,
+                Mode::Aram,
+                Mode::Hextech,
+                Mode::Arena
+            ]
+            .into_iter()
+            .all(has_item_sets)
+        );
+        let only_items = Setup {
+            runes: None,
+            spells: None,
+            ..rift.clone()
+        };
+        assert_eq!(
+            for_mode(only_items, Mode::Other, None),
+            None,
+            "nothing left"
+        );
+        let bare = Setup {
+            items: None,
+            ..rift
+        };
+        assert_eq!(
+            for_mode(bare, Mode::Hextech, Some(aram)),
+            None,
+            "nothing left"
+        );
     }
 }

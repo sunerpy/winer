@@ -1,9 +1,9 @@
 //! The Quick chat page (快捷喊话, once 反击): which line a press of its two random-line shortcuts
-//! sends and where, what each quick message's own shortcut sends (快捷消息), and the library a user
-//! may download (在线语录); and the Phrases page (快捷语): the quick phrases a teammate is sent from
-//! champ select's board, by their own shortcut or by a trade the user asks for (交换). Pure: the
-//! service keeps what went out last and the downloaded file (`service/comeback.rs`); the shell
-//! types into the game.
+//! sends and where, what each quick message's own shortcut sends (快捷消息), what the post-game
+//! shortcut types into the game (赛后喊话), and the library a user may download (在线语录); and the
+//! Phrases page (快捷语): the quick phrases a teammate is sent from champ select's board, by their
+//! own shortcut or by a trade the user asks for (交换). Pure: the service keeps what went out last
+//! and the downloaded file (`service/comeback.rs`); the shell types into the game.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -16,14 +16,30 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     callout,
     model::{ChampSelectSession, TRADE_SENT},
-    settings::{ComebackSettings, Language, LibraryLevel, QuickMessage},
+    settings::{ComebackSettings, CustomSpacing, Language, LibraryLevel, QuickMessage},
     sqlite::{self, Value},
     view::{CalloutSkip, ComebackLibrary, ComebackLibraryLines, ComebackPlace, Phase, PhraseSkip},
 };
 
 /// The least time between two comebacks that go out: presses one after another flood the chat,
-/// and a flood is what gets an account reported.
+/// and a flood is what gets an account reported. The experimental custom spacing sets its own
+/// ([`spacing`]).
 pub const SPACING: Duration = Duration::from_secs(3);
+
+/// The least time between two lines that go out under `rule`, from the last one's end: the custom
+/// spacing's interval while it is on (`settings::CustomSpacing`, kept within its bounds here too),
+/// or [`SPACING`]. Every line the Quick chat page's shortcuts and a trade send counts against it.
+pub fn spacing(rule: &ComebackSettings) -> Duration {
+    let custom = rule.spacing;
+    if custom.on {
+        let interval = custom
+            .interval_ms
+            .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
+        Duration::from_millis(u64::from(interval))
+    } else {
+        SPACING
+    }
+}
 
 /// What a press of a comeback's shortcut does.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,13 +57,21 @@ pub enum ComebackPress {
 }
 
 /// What went out last, and when it finished going out: the next press neither repeats it nor
-/// follows it within [`SPACING`]. Only a line that reached the chat, whole or in part, counts; a
-/// press that sent nothing leaves it as it was. A quick phrase sent by its shortcut starts the
-/// spacing too, and is no line to avoid.
+/// follows it within the spacing ([`spacing`]). Only a line that reached the chat, whole or in
+/// part, counts; a press that sent nothing leaves it as it was. A quick phrase sent by its shortcut
+/// starts the spacing too, and is no line to avoid.
 #[derive(Clone, Debug, Default)]
 pub struct Memory {
     pub last: Option<String>,
     pub sent_at: Option<Instant>,
+}
+
+impl Memory {
+    /// Whether a line at `now` would follow the last one within `spacing`.
+    fn too_soon(&self, now: Instant, spacing: Duration) -> bool {
+        self.sent_at
+            .is_some_and(|at| now.saturating_duration_since(at) < spacing)
+    }
 }
 
 /// Where a press of the team's shortcut (`all` false) or the all-chat one goes in `phase`.
@@ -62,7 +86,8 @@ pub fn place(phase: Phase, all: bool) -> ComebackPlace {
 /// What a press does in `phase` under `rule`: in champ select (`champ_select`, its game id, once
 /// its view is in) a line of `pool` goes to its chat; while the game runs (`InProgress`: not its
 /// loading screen) the shell types one, if in-game sending is on. The line is [`pick`]ed with
-/// `random`; nothing goes out within [`SPACING`] of the last line that did (`memory`, at `now`).
+/// `random`; nothing goes out within the rule's [`spacing`] of the last line that did (`memory`,
+/// at `now`).
 #[allow(clippy::too_many_arguments)]
 pub fn press(
     phase: Phase,
@@ -87,10 +112,7 @@ pub fn press(
     let Some(index) = pick(pool, memory.last.as_deref(), random) else {
         return skip(CalloutSkip::NoLines);
     };
-    if memory
-        .sent_at
-        .is_some_and(|at| now.saturating_duration_since(at) < SPACING)
-    {
+    if memory.too_soon(now, spacing(rule)) {
         return skip(CalloutSkip::TooSoon);
     }
     let line = pool[index].to_owned();
@@ -103,8 +125,8 @@ pub fn press(
 /// What a press of quick message `index`'s shortcut does in `phase` under `rule`, as [`press`]
 /// decides for a comeback: in champ select (`champ_select`, its game id) the message goes to its
 /// chat, whatever its target; while the game runs it is typed into the team's chat or, for a
-/// message to everyone, the all chat, if in-game sending is on. Nothing goes out within [`SPACING`]
-/// of the last line that did (`memory`, at `now`).
+/// message to everyone, the all chat, if in-game sending is on. Nothing goes out within the rule's
+/// [`spacing`] of the last line that did (`memory`, at `now`).
 pub fn message_press(
     phase: Phase,
     champ_select: Option<i64>,
@@ -129,16 +151,49 @@ pub fn message_press(
     let Some(QuickMessage { text, .. }) = message.filter(|message| !message.text.is_empty()) else {
         return skip(CalloutSkip::NoLines);
     };
-    if memory
-        .sent_at
-        .is_some_and(|at| now.saturating_duration_since(at) < SPACING)
-    {
+    if memory.too_soon(now, spacing(rule)) {
         return skip(CalloutSkip::TooSoon);
     }
     let line = text.clone();
     match champ_select.filter(|_| phase == Phase::ChampSelect) {
         Some(game_id) => ComebackPress::ChampSelect { line, game_id },
         None => ComebackPress::Game { line, all },
+    }
+}
+
+/// What a press of the post-game shortcut (赛后喊话) does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PostGamePress {
+    /// The game runs and in-game sending is on: the shell types `lines` into the game's chat for
+    /// everyone, in order, each its own message (a long one in pieces), and waits `gap` between
+    /// every two messages on top of the typing's own wait for the last chat box to close.
+    Game { lines: Vec<String>, gap: Duration },
+    /// Nothing is typed, for this reason.
+    Skip(CalloutSkip),
+}
+
+/// What a press of the post-game shortcut does in `phase` under `rule`: while the game runs
+/// (`InProgress`: not its loading screen, not the end-of-game screen) the shell types the rule's
+/// sentences into the game's chat for everyone, if in-game sending is on; nothing anywhere else
+/// (`NotNow`). It stays outside the [`spacing`]: one press is one burst the user wrote, and it
+/// neither waits for the last line that went out nor starts the spacing for the next.
+pub fn post_game_press(phase: Phase, rule: &ComebackSettings) -> PostGamePress {
+    if phase != Phase::InProgress {
+        return PostGamePress::Skip(CalloutSkip::NotNow);
+    }
+    if !rule.in_game {
+        return PostGamePress::Skip(CalloutSkip::InGameOff);
+    }
+    let post_game = &rule.post_game;
+    if post_game.lines.is_empty() {
+        return PostGamePress::Skip(CalloutSkip::NoLines);
+    }
+    let interval = post_game
+        .interval_ms
+        .clamp(CustomSpacing::MIN_MS, CustomSpacing::MAX_MS);
+    PostGamePress::Game {
+        lines: post_game.lines.clone(),
+        gap: Duration::from_millis(u64::from(interval)),
     }
 }
 
@@ -218,13 +273,14 @@ pub enum PhrasePress {
 
 /// What a press does in `phase`, with champ select's session as the client last sent it: the first
 /// quick phrase is for the teammate the user has asked to trade champions with (交换), the one
-/// they would pick from the board; nothing goes out within [`SPACING`] of the last line or phrase
-/// that did (`memory`, at `now`).
+/// they would pick from the board; nothing goes out within `spacing` (the rule's [`spacing`]) of
+/// the last line or phrase that did (`memory`, at `now`).
 pub fn phrase_press(
     phase: Phase,
     session: Option<&ChampSelectSession>,
     memory: &Memory,
     now: Instant,
+    spacing: Duration,
 ) -> PhrasePress {
     let Some(session) = session.filter(|_| phase == Phase::ChampSelect) else {
         return PhrasePress::Skip(PhraseSkip::NotChampSelect);
@@ -232,10 +288,7 @@ pub fn phrase_press(
     let Some(cell_id) = session.trade_asked() else {
         return PhrasePress::Skip(PhraseSkip::NoTrade);
     };
-    if memory
-        .sent_at
-        .is_some_and(|at| now.saturating_duration_since(at) < SPACING)
-    {
+    if memory.too_soon(now, spacing) {
         return PhrasePress::Skip(PhraseSkip::TooSoon);
     }
     PhrasePress::Send {
@@ -963,7 +1016,7 @@ mod tests {
             (8, "AVAILABLE"),
         ]);
         assert_eq!(
-            phrase_press(Phase::ChampSelect, Some(&asked), &memory, now),
+            phrase_press(Phase::ChampSelect, Some(&asked), &memory, now, SPACING),
             PhrasePress::Send {
                 game_id: 601024537150,
                 cell_id: 5
@@ -971,17 +1024,17 @@ mod tests {
         );
         let none = session(&[(6, "AVAILABLE"), (9, "INVALID")]);
         assert_eq!(
-            phrase_press(Phase::ChampSelect, Some(&none), &memory, now),
+            phrase_press(Phase::ChampSelect, Some(&none), &memory, now, SPACING),
             PhrasePress::Skip(PhraseSkip::NoTrade),
             "no ask out, or answered"
         );
         assert_eq!(
-            phrase_press(Phase::ChampSelect, None, &memory, now),
+            phrase_press(Phase::ChampSelect, None, &memory, now, SPACING),
             PhrasePress::Skip(PhraseSkip::NotChampSelect),
             "its session is not in yet"
         );
         assert_eq!(
-            phrase_press(Phase::InProgress, Some(&asked), &memory, now),
+            phrase_press(Phase::InProgress, Some(&asked), &memory, now, SPACING),
             PhrasePress::Skip(PhraseSkip::NotChampSelect)
         );
         let recent = Memory {
@@ -989,11 +1042,39 @@ mod tests {
             sent_at: Some(now),
         };
         assert_eq!(
-            phrase_press(Phase::ChampSelect, Some(&asked), &recent, now + SPACING / 2),
+            phrase_press(
+                Phase::ChampSelect,
+                Some(&asked),
+                &recent,
+                now + SPACING / 2,
+                SPACING
+            ),
             PhrasePress::Skip(PhraseSkip::TooSoon)
         );
         assert!(matches!(
-            phrase_press(Phase::ChampSelect, Some(&asked), &recent, now + SPACING),
+            phrase_press(
+                Phase::ChampSelect,
+                Some(&asked),
+                &recent,
+                now + SPACING,
+                SPACING
+            ),
+            PhrasePress::Send { .. }
+        ));
+        // A custom spacing of half a second: the phrase goes again once that much has passed.
+        let half = Duration::from_millis(500);
+        assert_eq!(
+            phrase_press(
+                Phase::ChampSelect,
+                Some(&asked),
+                &recent,
+                now + half / 2,
+                half
+            ),
+            PhrasePress::Skip(PhraseSkip::TooSoon)
+        );
+        assert!(matches!(
+            phrase_press(Phase::ChampSelect, Some(&asked), &recent, now + half, half),
             PhrasePress::Send { .. }
         ));
     }
@@ -1200,6 +1281,147 @@ mod tests {
             message_press(Phase::ChampSelect, Some(7), &on, 0, &recent, now + SPACING),
             ComebackPress::ChampSelect {
                 line: "集合打龙".into(),
+                game_id: 7
+            }
+        );
+    }
+
+    #[test]
+    fn the_post_game_sentences_are_typed_for_everyone_only_while_the_game_runs() {
+        let mut on = rule(&[], true);
+        on.post_game.lines = ["gg", "大家辛苦了", "下把继续"].map(str::to_owned).to_vec();
+        on.post_game.interval_ms = 300;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &on),
+            PostGamePress::Game {
+                lines: on.post_game.lines.clone(),
+                gap: Duration::from_millis(300)
+            },
+            "every sentence in its order, the rule's interval between two"
+        );
+        // The lobby, champ select, the loading screen and the end-of-game screen (its honour vote
+        // included): only the game's own chat takes them.
+        for phase in [
+            Phase::None,
+            Phase::Lobby,
+            Phase::ChampSelect,
+            Phase::GameStart,
+            Phase::Reconnect,
+            Phase::WaitingForStats,
+            Phase::PreEndOfGame,
+            Phase::EndOfGame,
+        ] {
+            assert_eq!(
+                post_game_press(phase, &on),
+                PostGamePress::Skip(CalloutSkip::NotNow),
+                "{phase:?}"
+            );
+        }
+        let mut off = on.clone();
+        off.in_game = false;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &off),
+            PostGamePress::Skip(CalloutSkip::InGameOff),
+            "typing into the game is the user's to switch on"
+        );
+        let mut empty = on.clone();
+        empty.post_game.lines.clear();
+        assert_eq!(
+            post_game_press(Phase::InProgress, &empty),
+            PostGamePress::Skip(CalloutSkip::NoLines)
+        );
+        let mut far = on.clone();
+        far.post_game.interval_ms = 60_000;
+        assert_eq!(
+            post_game_press(Phase::InProgress, &far),
+            PostGamePress::Game {
+                lines: on.post_game.lines.clone(),
+                gap: Duration::from_millis(u64::from(CustomSpacing::MAX_MS))
+            },
+            "kept within the interval's bounds"
+        );
+    }
+
+    #[test]
+    fn a_custom_spacing_spaces_every_line_at_its_interval_instead_of_three_seconds() {
+        let mut on = rule(&["a", "b"], true);
+        assert_eq!(spacing(&on), SPACING, "off: three seconds");
+        on.spacing = CustomSpacing {
+            on: true,
+            interval_ms: 500,
+        };
+        assert_eq!(spacing(&on), Duration::from_millis(500));
+        let mut off = on.clone();
+        off.spacing.on = false;
+        assert_eq!(
+            spacing(&off),
+            SPACING,
+            "its interval kept, unused while off"
+        );
+        let mut unchecked = on.clone();
+        unchecked.spacing.interval_ms = 1;
+        assert_eq!(
+            spacing(&unchecked),
+            Duration::from_millis(100),
+            "never below a tenth of a second, whatever the rule holds"
+        );
+
+        let now = Instant::now();
+        let recent = Memory {
+            last: Some("a".into()),
+            sent_at: Some(now),
+        };
+        let pool = pool(&on, None);
+        let random = |at| press(Phase::InProgress, None, &on, false, &pool, &recent, at, 0);
+        assert_eq!(
+            random(now + Duration::from_millis(400)),
+            ComebackPress::Skip {
+                place: ComebackPlace::Team,
+                reason: CalloutSkip::TooSoon
+            }
+        );
+        assert_eq!(
+            random(now + Duration::from_millis(500)),
+            ComebackPress::Game {
+                line: "b".into(),
+                all: false
+            },
+            "half a second after the last one finished, the next line"
+        );
+        assert!(matches!(
+            press(
+                Phase::InProgress,
+                None,
+                &off,
+                false,
+                &pool,
+                &recent,
+                now + Duration::from_millis(500),
+                0
+            ),
+            ComebackPress::Skip {
+                reason: CalloutSkip::TooSoon,
+                ..
+            }
+        ));
+
+        on.messages = vec![QuickMessage {
+            text: "集合".into(),
+            hotkey: Some("Alt+1".into()),
+            all: true,
+        }];
+        let message = |at| message_press(Phase::ChampSelect, Some(7), &on, 0, &recent, at);
+        assert!(matches!(
+            message(now + Duration::from_millis(499)),
+            ComebackPress::Skip {
+                reason: CalloutSkip::TooSoon,
+                ..
+            }
+        ));
+        assert_eq!(
+            message(now + Duration::from_millis(500)),
+            ComebackPress::ChampSelect {
+                line: "集合".into(),
                 game_id: 7
             }
         );

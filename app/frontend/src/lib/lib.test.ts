@@ -36,6 +36,9 @@ const SETTINGS = {
     titles: true,
     hotkey: "Alt+Backquote",
     autoUpdate: true,
+    detailsHotkey: null,
+    detailsMode: "hold",
+    postGame: { enabled: true, hideAfter: 15 },
   },
   automation: {
     accept: { enabled: false, delayMs: 1500 },
@@ -72,7 +75,7 @@ const SETTINGS = {
     },
     bench: { enabled: false, champions: [] },
     scopes: defaultScopes(),
-    loadout: { enabled: false, recommended: true },
+    loadout: { applyMine: true, recommended: false },
     itemSets: false,
     claimRewards: false,
   },
@@ -88,6 +91,7 @@ const SETTINGS = {
     // The history panel in the client.
     historyInClient: true,
     loadoutPanel: true,
+    loadoutPanelOpen: true,
   },
   profile: {
     rankDisguise: { enabled: false, queue: "solo", tier: "DIAMOND", division: "I" },
@@ -104,6 +108,7 @@ const SETTINGS = {
   history: {
     hideCustomGames: true,
     share: { ownName: true, otherNames: false, card: "personal" },
+    store: { enabled: true, capMb: 256 },
   },
   comeback: {
     lines: [],
@@ -115,7 +120,16 @@ const SETTINGS = {
     library: { enabled: false, level: "mild" },
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
+    spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   },
+  marks: {
+    alert: true,
+    alertTags: { ace: true, reliable: true, weak: true, toxic: true, troll: true },
+    enemies: false,
+    highlight: true,
+  },
+  experimental: { wegame: false },
 } satisfies Settings;
 
 /** A backend whose events the test fires by hand, with each command's answer settable. */
@@ -136,6 +150,9 @@ function fakeBackend(answers: Partial<Record<string, unknown>> = {}) {
     onResync: () => () => undefined,
     onUpdate: () => () => undefined,
     onHotkey: () => () => undefined,
+    onPlugin: () => () => undefined,
+    onShared: () => () => undefined,
+    onOpenShare: () => () => undefined,
   };
   return { backend, calls, emit: (event: Event) => emit(event) };
 }
@@ -145,6 +162,13 @@ describe("store", () => {
     const next = applyPatch(EMPTY_SNAPSHOT, { key: "phase", value: "ChampSelect" });
     expect(next).toEqual({ ...EMPTY_SNAPSHOT, phase: "ChampSelect" });
     expect(next.connection).toBe(EMPTY_SNAPSHOT.connection);
+  });
+
+  it("starts without the WeGame source and follows its status", () => {
+    expect(EMPTY_SNAPSHOT.wegame).toBeNull();
+    const on = applyPatch(EMPTY_SNAPSHOT, { key: "wegame", value: { state: "loggedIn" } });
+    expect(on).toEqual({ ...EMPTY_SNAPSHOT, wegame: { state: "loggedIn" } });
+    expect(applyPatch(on, { key: "wegame", value: null }).wegame).toBeNull();
   });
 
   it("holds updates that arrive before the snapshot and applies only the newer ones", async () => {
@@ -313,6 +337,7 @@ describe("store", () => {
       items: [],
       spells: [],
       perks: [],
+      modeSpells: [],
       queues: [],
       augments: [],
     });
@@ -336,6 +361,7 @@ describe("tiers", () => {
     championId: 1,
     championLevel: 18,
     position: null,
+    role: null,
     spells: [4, 14],
     items: [0, 0, 0, 0, 0, 0, 0],
     augments: [],
@@ -350,6 +376,8 @@ describe("tiers", () => {
     damageTaken: 20_000,
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 10,
     largestMultiKill: 1,
     win: true,

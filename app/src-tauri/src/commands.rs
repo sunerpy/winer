@@ -7,30 +7,38 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_opener::{Opener, OpenerExt as _};
 use winer_core::{
     CoreError, Service, Settings,
+    ability::{AbilityMode, AbilityView},
     backup::{BackupChannel, BackupInfo},
     bridge::Bridge,
     builds::{Build, RunePage},
     export::{self, ExportFormat},
-    loadout::{LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome},
-    notes::{NoteEntry, NoteTag, PlayerNote},
+    loadout::{
+        LoadoutAction, LoadoutDone, LoadoutSummary, LoadoutTarget, PageOutcome, PresetKey,
+        SavedSetup, SetupUpdate,
+    },
+    notes::{NoteEntry, NoteExport, NoteImport, NoteTag, NotesStatus, PlayerNote},
+    onboarding::{ManifestEntry, OnboardingView, StarMoment},
     plugin::PluginStatus,
     profile::{ChallengeProfile, Crest, CrestChange, IconChange, SkinChoice},
+    rating::Role,
     rewards::{ClaimReport, GrantChoice, RewardsView},
     settings::{Audience, CalloutRule, General, Language, Mode},
     view::{
         AppInfo, AugmentDetail, CleanupReport, ComebackLibrary, ComebackLibraryLines,
-        ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HotkeyStatus, IpcError,
-        MatchDetail, MatchPage, PlayerProfile, PlayerStanding, PlayerSummary, Position, Presence,
-        RiotId, Snapshot, StorageReport, UpdateStatus,
+        ComebackLibrarySaved, DiagnosticsReport, ErrorCode, GameData, HistorySource,
+        HistoryStoreReport, HistoryTrim, HotkeyStatus, IpcError, MatchDetail, MatchPage,
+        OfflineHistory, PlayerProfile, PlayerStanding, PlayerSummary, Position, PostGameView,
+        Presence, RiotId, Snapshot, StorageReport, StoredPlayer, TelemetryStatus, UpdateStatus,
     },
 };
 
 use crate::{
-    COMMUNITY_URL, Paths, RELEASES_URL, VERSION,
+    COMMUNITY_URL, Paths, RELEASES_URL, REPO_URL, VERSION,
     chat_apps::{self, ChatApp, ChatFocus},
-    diagnostics, elevation, hotkey, plugin_host,
+    diagnostics, elevation, hotkey, plugin_host, postgame,
     storage::Storage,
-    updater,
+    telemetry::{Facts, Telemetry},
+    updater, wegame,
 };
 
 type Result<T> = std::result::Result<T, IpcError>;
@@ -42,6 +50,7 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         set_settings,
         get_game_data,
         get_match_history,
+        get_stored_history,
         get_match_detail,
         get_augment_details,
         find_player,
@@ -66,6 +75,11 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         // Storage: what winer keeps, and the cleanup.
         get_storage,
         clear_caches,
+        // The history cache (战绩缓存): within a lower cap, cleared, and what it shows offline.
+        trim_history_store,
+        clear_history_store,
+        get_offline_history,
+        find_stored_player,
         get_autostart,
         set_autostart,
         get_update_status,
@@ -75,6 +89,18 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         open_docs,
         // The QQ group, from Settings › About.
         open_community,
+        // The new-features introduction, the 开始使用 card, the Star invitation and the WeChat
+        // card.
+        get_onboarding,
+        mark_whats_new_seen,
+        dismiss_welcome,
+        record_star_prompt,
+        open_repo,
+        record_wechat_prompt,
+        wechat_followed,
+        // 使用统计: its one-time notice and 设置 › 关于's read-only rows.
+        mark_telemetry_notice_seen,
+        telemetry_status,
         // The profile tools on the Tools page.
         get_skins,
         get_profile_background,
@@ -107,6 +133,12 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         clear_loadouts,
         clear_loadout_presets,
         loadout_action,
+        // The 我的方案 dialog (自动化 › 符文与召唤师技能 › 管理).
+        list_loadout_presets,
+        delete_loadout_preset,
+        copy_loadout_preset,
+        set_loadout_preset_spells,
+        update_loadout_preset,
         // The callout typed into the game's chat.
         preview_game_callout,
         // The Phrases page's quick phrases (快捷语) and the Comebacks page's downloaded library.
@@ -118,11 +150,18 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         remove_comeback_library,
         // History.
         get_player_standing,
-        // The user's notes on other players.
+        // The ability card (能力评价) on the Overview and History pages.
+        get_ability,
+        // The user's notes on other players; the 玩家标记 page lists, clears, exports and imports
+        // them.
         get_player_note,
         set_player_note,
         list_player_notes,
         delete_player_note,
+        get_player_notes_status,
+        clear_player_notes,
+        export_player_notes,
+        import_player_notes,
         // History: the games as a file.
         save_export,
         // A player's record that failed to load, asked for again.
@@ -132,6 +171,19 @@ pub(crate) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         // A share card pasted into WeChat or QQ: the apps running, and one brought to the front.
         get_chat_apps,
         focus_chat_app,
+        // 赛后战报: the report of the game just ended, its window's showing and close, its 更多,
+        // and its shares counted in the main window.
+        get_post_game,
+        post_game_drawn,
+        close_post_game,
+        open_post_game_share,
+        note_shared,
+        // A QA build's report of any game, without playing one.
+        #[cfg(feature = "qa")]
+        qa_post_game,
+        // The experimental WeGame source's login window.
+        wegame_login,
+        wegame_logout,
     ]
 }
 
@@ -195,6 +247,32 @@ async fn get_match_history<R: Runtime>(
     })
 }
 
+/// The newest page of a player the history cache keeps, from it alone and at once: the History
+/// page's first sight of them, read again after as any list drawn from a cache is. `checkedAt` is
+/// null for a player not kept, and for another region's, which is read as it always is.
+#[tauri::command]
+async fn get_stored_history<R: Runtime>(
+    app: AppHandle<R>,
+    puuid: String,
+    platform_id: Option<String>,
+) -> Result<MatchPage> {
+    let service = service(&app);
+    Ok(match service.other_region(platform_id.as_deref()).await {
+        Some(_) => MatchPage {
+            puuid,
+            begin: 0,
+            next: 0,
+            games: Vec::new(),
+            has_more: true,
+            source: HistorySource::Server,
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
+        },
+        None => service.match_history_as(&puuid, 0, 50, true).await?,
+    })
+}
+
 #[tauri::command]
 async fn get_match_detail<R: Runtime>(
     app: AppHandle<R>,
@@ -247,6 +325,24 @@ async fn get_player_summary<R: Runtime>(
     Ok(match service.other_region(platform_id.as_deref()).await {
         Some(platform) => service.player_summary_in(&puuid, &platform).await?,
         None => service.player_summary(&puuid).await?,
+    })
+}
+
+/// The ability card (能力评价) of a player: their newest games of `mode` (the tab of their newest
+/// game where none is named), as `role` played them (the role they played most there for none), in
+/// the region the history is shown from.
+#[tauri::command]
+async fn get_ability<R: Runtime>(
+    app: AppHandle<R>,
+    puuid: String,
+    mode: Option<AbilityMode>,
+    role: Option<Role>,
+    platform_id: Option<String>,
+) -> Result<AbilityView> {
+    let service = service(&app);
+    Ok(match service.other_region(platform_id.as_deref()).await {
+        Some(platform) => service.ability_in(&puuid, mode, role, &platform).await?,
+        None => service.ability(&puuid, mode, role).await?,
     })
 }
 
@@ -400,6 +496,58 @@ async fn clear_caches<R: Runtime>(app: AppHandle<R>) -> Result<CleanupReport> {
     blocking(move || Ok(storage.clean(&service)?)).await
 }
 
+/// Brings the history cache within the cap the settings hold now, a lower one just chosen. Returns
+/// what went.
+#[tauri::command]
+async fn trim_history_store<R: Runtime>(app: AppHandle<R>) -> Result<HistoryTrim> {
+    let service = service(&app);
+    blocking(move || Ok(service.trim_history_store())).await
+}
+
+/// 清除战绩缓存: everything the history cache holds, one's own games too.
+#[tauri::command]
+async fn clear_history_store<R: Runtime>(app: AppHandle<R>) -> Result<HistoryStoreReport> {
+    let service = service(&app);
+    blocking(move || {
+        service.clear_history_store();
+        Ok(service.history_store_report())
+    })
+    .await
+}
+
+/// With no client: the account last connected and the players the history cache kept most
+/// recently shown; `null` while a client is connected or nothing is kept.
+#[tauri::command]
+async fn get_offline_history<R: Runtime>(app: AppHandle<R>) -> Result<Option<OfflineHistory>> {
+    Ok(service(&app).offline_overview().await)
+}
+
+/// With no client: the player kept under `riotId`, as last read.
+#[tauri::command]
+async fn find_stored_player<R: Runtime>(
+    app: AppHandle<R>,
+    riot_id: String,
+) -> Result<StoredPlayer> {
+    Ok(service(&app).find_stored_player(&riot_id).await?)
+}
+
+/// 登录 WeGame: WeGame's 战绩 page in winer's own window, for the user to log in with QQ's or
+/// WeChat's code; the window hides once the login is confirmed.
+#[tauri::command]
+async fn wegame_login<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    wegame::log_in(&app).await.map_err(internal)
+}
+
+/// 退出登录: the requests stop and the window's login data goes. Answers whether it is gone; still
+/// held by WebView2 after ten seconds, it goes at a later start and is never opened again.
+#[tauri::command]
+async fn wegame_logout<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let removed = wegame::log_out(&app).await;
+    // With the feature still on, logged out; turned off, the status stays away.
+    service(&app).set_wegame_status(winer_core::view::WegameStatus::LoggedOut);
+    Ok(removed)
+}
+
 #[tauri::command]
 async fn get_autostart<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
     app.autolaunch().is_enabled().map_err(internal)
@@ -454,12 +602,109 @@ async fn open_community<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     open_fixed(&app, COMMUNITY_URL)
 }
 
+/// The onboarding record as the window shows it, for this version and the manifests the window
+/// bundles (`winer_core::onboarding`). A new install's version, and a version of fixes alone, are
+/// recorded as seen here.
+#[tauri::command]
+async fn get_onboarding<R: Runtime>(
+    app: AppHandle<R>,
+    manifests: Vec<ManifestEntry>,
+) -> Result<OnboardingView> {
+    let service = service(&app);
+    blocking(move || Ok(service.onboarding(VERSION, &manifests))).await
+}
+
+/// The automatic introduction of this version opened: it is seen.
+#[tauri::command]
+async fn mark_whats_new_seen<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.mark_whats_new_seen(VERSION);
+        Ok(())
+    })
+    .await
+}
+
+/// The overview's 开始使用 card closed with its ✕.
+#[tauri::command]
+async fn dismiss_welcome<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.dismiss_welcome();
+        Ok(())
+    })
+    .await
+}
+
+/// A Star prompt for `moment` is about to show: whether its caps allow it now (it is then recorded
+/// as shown, whatever the answer).
+#[tauri::command]
+async fn record_star_prompt<R: Runtime>(app: AppHandle<R>, moment: StarMoment) -> Result<bool> {
+    let service = service(&app);
+    blocking(move || Ok(service.ask_star(VERSION, moment))).await
+}
+
+/// The WeChat card (关注 winer 的公众号) is about to show: whether its caps allow it now for this
+/// version (it is then recorded as shown, whatever the answer). 设置 › 关于's QR code never asks.
+#[tauri::command]
+async fn record_wechat_prompt<R: Runtime>(app: AppHandle<R>) -> Result<bool> {
+    let service = service(&app);
+    blocking(move || Ok(service.ask_wechat(VERSION))).await
+}
+
+/// 已关注, as the user says it: the WeChat card never comes again. winer cannot check it.
+#[tauri::command]
+async fn wechat_followed<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.wechat_followed();
+        Ok(())
+    })
+    .await
+}
+
+/// The usage statistics' one-time notice showed: it is seen, however it was closed.
+#[tauri::command]
+async fn mark_telemetry_notice_seen<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    let service = service(&app);
+    blocking(move || {
+        service.mark_telemetry_notice_seen();
+        Ok(())
+    })
+    .await
+}
+
+/// 设置 › 关于 › 使用统计, read-only: where the reports go, the install id, the last one sent and
+/// the next one byte for byte. A build without a server answers with nothing but that.
+#[tauri::command]
+async fn telemetry_status<R: Runtime>(app: AppHandle<R>) -> Result<TelemetryStatus> {
+    let facts = Facts::of(&service(&app));
+    Ok(app.state::<Telemetry>().status(facts))
+}
+
+/// Opens winer's repository for a Star, as the release page opens: the URL is fixed here. Opened,
+/// it counts as clicked and no prompt comes again; a browser that did not open counts nothing.
+#[tauri::command]
+async fn open_repo<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    open_fixed(&app, REPO_URL)?;
+    let service = service(&app);
+    blocking(move || {
+        service.star_opened();
+        Ok(())
+    })
+    .await
+}
+
 /// A page of the documentation the window may open; it names a page, never a URL.
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum DocsPage {
     Home,
     Rating,
+    /// The overview's 开始使用 card: the quick start.
+    QuickStart,
+    /// 数据与隐私, from the usage statistics' notice and 设置 › 关于 › 使用统计.
+    Privacy,
 }
 
 impl DocsPage {
@@ -473,6 +718,8 @@ impl DocsPage {
         match self {
             Self::Home => root,
             Self::Rating => format!("{root}rating"),
+            Self::QuickStart => format!("{root}guide/quick-start"),
+            Self::Privacy => format!("{root}privacy"),
         }
     }
 }
@@ -705,6 +952,56 @@ async fn loadout_action<R: Runtime>(
     Ok(service(&app).loadout_action(target, action).await?)
 }
 
+// The 我的方案 dialog: the user's setups one by one. Each change answers with the whole list.
+
+/// Every setup of the user's own, with what each is for.
+#[tauri::command]
+async fn list_loadout_presets<R: Runtime>(app: AppHandle<R>) -> Result<Vec<SavedSetup>> {
+    Ok(service(&app).loadout_presets())
+}
+
+/// Deletes the setup `key` names.
+#[tauri::command]
+async fn delete_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.delete_loadout_preset(key)).await
+}
+
+/// Copies the setup `from` names to another kind of game or lane, `to`, in place of any there.
+#[tauri::command]
+async fn copy_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    from: PresetKey,
+    to: PresetKey,
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.copy_loadout_preset(from, to)).await
+}
+
+/// Puts two other summoner spells in the setup `key` names.
+#[tauri::command]
+async fn set_loadout_preset_spells<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+    spells: [i64; 2],
+) -> Result<Vec<SavedSetup>> {
+    let service = service(&app);
+    blocking(move || service.set_loadout_preset_spells(key, spells)).await
+}
+
+/// Takes the client's current runes, spells and items into the setup `key` names, in champ select
+/// with its champion in hand; says what went in.
+#[tauri::command]
+async fn update_loadout_preset<R: Runtime>(
+    app: AppHandle<R>,
+    key: PresetKey,
+) -> Result<SetupUpdate> {
+    Ok(service(&app).update_loadout_preset(key).await?)
+}
+
 // The callout typed into the game's chat.
 
 /// What the callout's shortcut would type in the game under `rule` and `general`, shown with the
@@ -822,6 +1119,117 @@ mod tests {
             DocsPage::Home.url(Language::En),
             "https://firlab.app/winer/en/"
         );
+        assert_eq!(
+            DocsPage::QuickStart.url(Language::ZhCn),
+            "https://firlab.app/winer/guide/quick-start"
+        );
+        assert_eq!(
+            DocsPage::Privacy.url(Language::En),
+            "https://firlab.app/winer/en/privacy"
+        );
+    }
+
+    #[test]
+    fn a_build_without_a_statistics_server_shows_no_notice_and_sends_nothing() {
+        let (app, dir) = app();
+        app.manage(Telemetry::new(
+            None,
+            &dir.path().join(crate::telemetry::FILE),
+        ));
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let status = telemetry_status(handle.clone()).await.unwrap();
+            assert_eq!(
+                (status.endpoint, status.id, status.next),
+                (None, None, None)
+            );
+            let view = get_onboarding(handle.clone(), Vec::new()).await.unwrap();
+            assert!(!view.telemetry_notice);
+            // A sending build sets its notice; seen once, it is not due again.
+            handle
+                .state::<Service>()
+                .set_telemetry_notice(crate::telemetry::NOTICE);
+            assert!(
+                get_onboarding(handle.clone(), Vec::new())
+                    .await
+                    .unwrap()
+                    .telemetry_notice
+            );
+            mark_telemetry_notice_seen(handle.clone()).await.unwrap();
+            assert!(
+                !get_onboarding(handle, Vec::new())
+                    .await
+                    .unwrap()
+                    .telemetry_notice
+            );
+        });
+        assert!(!dir.path().join(crate::telemetry::FILE).exists());
+    }
+
+    // ---- Onboarding ----
+
+    #[test]
+    fn the_star_page_counts_as_opened_only_once_the_browser_opened_it() {
+        let (app, _dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let manifests = vec![ManifestEntry {
+                version: VERSION.into(),
+                highlights: true,
+            }];
+            let view = get_onboarding(handle.clone(), manifests.clone())
+                .await
+                .unwrap();
+            assert!(view.welcome, "a new install's directory");
+            assert!(view.whats_new.versions.is_empty());
+            assert!(
+                !record_star_prompt(handle.clone(), StarMoment::Shared)
+                    .await
+                    .unwrap(),
+                "never connected: never asked"
+            );
+            // The mock app has no opener: the page did not open, so nothing is recorded.
+            assert!(open_repo(handle.clone()).await.is_err());
+            assert!(
+                !get_onboarding(handle.clone(), manifests.clone())
+                    .await
+                    .unwrap()
+                    .star_opened
+            );
+            dismiss_welcome(handle.clone()).await.unwrap();
+            mark_whats_new_seen(handle.clone()).await.unwrap();
+            let view = get_onboarding(handle, manifests).await.unwrap();
+            assert!(!view.star_stopped && !view.star_opened && !view.welcome);
+        });
+    }
+
+    #[test]
+    fn the_wechat_card_asks_through_its_commands_and_stops_when_followed() {
+        let (app, dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            assert!(
+                !get_onboarding(handle.clone(), Vec::new())
+                    .await
+                    .unwrap()
+                    .wechat
+            );
+            assert!(
+                !record_wechat_prompt(handle.clone()).await.unwrap(),
+                "never connected: never asked"
+            );
+            wechat_followed(handle.clone()).await.unwrap();
+            assert!(!record_wechat_prompt(handle.clone()).await.unwrap());
+            assert!(!get_onboarding(handle, Vec::new()).await.unwrap().wechat);
+        });
+        let record = std::fs::read_to_string(dir.path().join("onboarding.json")).unwrap();
+        assert!(record.contains("\"followed\": true"), "{record}");
+    }
+
+    #[test]
+    fn the_repository_is_winers_own() {
+        assert_eq!(REPO_URL, "https://github.com/sunerpy/winer");
+        assert!(RELEASES_URL.starts_with(REPO_URL));
     }
 
     // ---- Storage ----
@@ -836,16 +1244,36 @@ mod tests {
             dir.path().join("config"),
             dir.path().join("temp"),
         ));
+        app.state::<Service>()
+            .set_history_store(dir.path().join("local").join(crate::storage::HISTORY));
         let handle = app.handle().clone();
+        let history = dir.path().join("local/history/history.db");
         tauri::async_runtime::block_on(async move {
             let report = get_storage(handle.clone()).await.unwrap();
             assert_eq!((report.limits.log_days, report.limits.backups), (7, 10));
             assert!(!report.webview_clear_pending);
+            // The history cache, on by default, under the local data, 256 MB at most.
+            assert!(report.history.enabled && report.history.bytes > 0);
+            assert_eq!(report.history.cap_bytes, 256 * 1024 * 1024);
+            assert!(history.exists());
             assert_eq!(
-                clear_caches(handle).await.unwrap(),
+                clear_caches(handle.clone()).await.unwrap(),
                 CleanupReport::default(),
                 "nothing kept, nothing removed"
             );
+            assert!(
+                history.exists(),
+                "the cleanup leaves the history cache alone"
+            );
+            assert_eq!(
+                trim_history_store(handle.clone()).await.unwrap(),
+                HistoryTrim::default()
+            );
+            let cleared = clear_history_store(handle.clone()).await.unwrap();
+            assert!(cleared.enabled && cleared.me.games == 0);
+            // No client, nothing kept: nothing to show, nobody to find.
+            assert_eq!(get_offline_history(handle.clone()).await.unwrap(), None);
+            assert!(find_stored_player(handle, "名字#1".into()).await.is_err());
         });
     }
 
@@ -981,6 +1409,45 @@ mod tests {
                 get_loadout_summary(handle.clone()).await.unwrap().presets,
                 0
             );
+            // The 我的方案 dialog: a file of setups needs no client, taking one from it does.
+            let jhin = PresetKey {
+                champion_id: 202,
+                mode: Mode::Ranked,
+                lane: None,
+            };
+            assert!(
+                list_loadout_presets(handle.clone())
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+            for error in [
+                delete_loadout_preset(handle.clone(), jhin)
+                    .await
+                    .unwrap_err(),
+                copy_loadout_preset(
+                    handle.clone(),
+                    jhin,
+                    PresetKey {
+                        mode: Mode::Aram,
+                        ..jhin
+                    },
+                )
+                .await
+                .unwrap_err(),
+                set_loadout_preset_spells(handle.clone(), jhin, [4, 7])
+                    .await
+                    .unwrap_err(),
+            ] {
+                assert_eq!(error.code, ErrorCode::Stale, "{}", error.message);
+            }
+            assert_eq!(
+                update_loadout_preset(handle.clone(), jhin)
+                    .await
+                    .unwrap_err()
+                    .code,
+                ErrorCode::NotConnected
+            );
             let target = LoadoutTarget {
                 game_id: 1,
                 champion_id: 202,
@@ -993,6 +1460,62 @@ mod tests {
                     .code,
                 ErrorCode::NotConnected
             );
+        });
+    }
+
+    #[test]
+    fn the_player_marks_page_works_without_a_client() {
+        let (app, dir) = app();
+        let handle = app.handle().clone();
+        tauri::async_runtime::block_on(async move {
+            let name = RiotId::new("Ann", "1");
+            set_player_note(
+                handle.clone(),
+                "p1".into(),
+                Some(NoteTag::Ace),
+                "大神".into(),
+                name,
+            )
+            .await
+            .unwrap();
+            set_player_note(handle.clone(), "p2".into(), None, "备注".into(), None)
+                .await
+                .unwrap();
+            let status = get_player_notes_status(handle.clone()).await.unwrap();
+            assert_eq!(
+                (status.count, status.limit, status.moved_aside),
+                (2, 5000, false)
+            );
+
+            // Exported into a folder of the user's (Downloads, in the app), under a new name the
+            // second time.
+            let downloads = dir.path().join("Downloads");
+            std::fs::create_dir(&downloads).unwrap();
+            let service = handle.state::<Service>().inner().clone();
+            let (first, exported) =
+                write_notes_export(&service, &downloads, "winer-player-marks").unwrap();
+            assert_eq!(
+                exported,
+                NoteExport {
+                    file: "winer-player-marks.json".into(),
+                    count: 2
+                }
+            );
+            let (second, _) =
+                write_notes_export(&service, &downloads, "winer-player-marks").unwrap();
+            assert_ne!(first, second, "an export never overwrites");
+            let text = std::fs::read_to_string(&first).unwrap();
+
+            assert_eq!(clear_player_notes(handle.clone()).await.unwrap(), 2);
+            assert!(list_player_notes(handle.clone()).await.unwrap().is_empty());
+            let imported = import_player_notes(handle.clone(), text).await.unwrap();
+            assert_eq!((imported.added, imported.skipped), (2, 0));
+            assert_eq!(list_player_notes(handle.clone()).await.unwrap().len(), 2);
+            let error = import_player_notes(handle.clone(), "{\"general\": {}}".into())
+                .await
+                .unwrap_err();
+            assert_eq!(error.code, ErrorCode::Invalid, "{}", error.message);
+            assert!(delete_player_note(handle, "p1".into()).await.unwrap());
         });
     }
 
@@ -1088,6 +1611,56 @@ async fn delete_player_note<R: Runtime>(app: AppHandle<R>, puuid: String) -> Res
     blocking(move || service.delete_player_note(&puuid)).await
 }
 
+/// The notes kept, the limits, and whether the file was moved aside or could not be read at start.
+#[tauri::command]
+async fn get_player_notes_status<R: Runtime>(app: AppHandle<R>) -> Result<NotesStatus> {
+    Ok(service(&app).player_notes_status())
+}
+
+/// Removes every note; answers how many there were. The window asks first, offering an export.
+/// Writes a file.
+#[tauri::command]
+async fn clear_player_notes<R: Runtime>(app: AppHandle<R>) -> Result<u32> {
+    let service = service(&app);
+    blocking(move || service.clear_player_notes()).await
+}
+
+/// Writes every note as a JSON file into the user's Downloads, under `stem` or a new name when that
+/// is taken, and shows it in Explorer, as the History page's exports go (`save_export`). The file
+/// names players and their account ids: it is the user's own, and never sent anywhere.
+#[tauri::command]
+async fn export_player_notes<R: Runtime>(app: AppHandle<R>, stem: String) -> Result<NoteExport> {
+    let dir = app.path().download_dir().map_err(internal)?;
+    let service = service(&app);
+    let (path, exported) = blocking(move || write_notes_export(&service, &dir, &stem)).await?;
+    if let Err(error) = app.opener().reveal_item_in_dir(&path) {
+        tracing::warn!(%error, "the export was not shown in Explorer");
+    }
+    Ok(exported)
+}
+
+fn write_notes_export(
+    service: &Service,
+    dir: &std::path::Path,
+    stem: &str,
+) -> std::result::Result<(std::path::PathBuf, NoteExport), CoreError> {
+    let (count, contents) = service.export_player_notes();
+    let path = export::write_export(dir, stem, ExportFormat::Json, &contents)?;
+    let file = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok((path, NoteExport { file, count }))
+}
+
+/// A file the user picked in the window, as text: an export, or another PC's `notes.json`, merged
+/// into the notes, each player's newer note winning. Writes a file.
+#[tauri::command]
+async fn import_player_notes<R: Runtime>(app: AppHandle<R>, text: String) -> Result<NoteImport> {
+    let service = service(&app);
+    blocking(move || service.import_player_notes(&text)).await
+}
+
 /// Writes an export into the user's Downloads, under a new name when the one asked for is taken,
 /// and shows it in Explorer. Returns the file's name, not its path.
 #[tauri::command]
@@ -1144,4 +1717,50 @@ async fn focus_chat_app(app: ChatApp) -> Result<ChatFocus> {
     tauri::async_runtime::spawn_blocking(move || chat_apps::focus(app))
         .await
         .map_err(internal)
+}
+
+/// 赛后战报: the report of the game just ended, which its window draws; `None` before one is read,
+/// and from the next match found, champ select or game on.
+#[tauri::command]
+async fn get_post_game<R: Runtime>(app: AppHandle<R>) -> Result<Option<PostGameView>> {
+    Ok(service(&app).post_game())
+}
+
+/// The report's page drew game `game_id`'s report, `height` logical pixels tall: its window goes
+/// to its place and shows, without taking the keyboard.
+#[tauri::command]
+async fn post_game_drawn<R: Runtime>(app: AppHandle<R>, game_id: i64, height: f64) -> Result<()> {
+    postgame::drawn(&app, game_id, height);
+    Ok(())
+}
+
+/// The report's page closed game `game_id`'s report (its timer, ✕, Esc, a share): the window goes.
+#[tauri::command]
+async fn close_post_game<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    postgame::close(&app, Some(game_id));
+    Ok(())
+}
+
+/// The report's 更多: the main window comes up and opens game `game_id`'s share dialog
+/// (`winer://open-share`), and the report goes.
+#[tauri::command]
+async fn open_post_game_share<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    postgame::open_share(&app, game_id);
+    Ok(())
+}
+
+/// The report sent its share card out (copied, or brought to WeChat or QQ): the main window counts
+/// it for the Star invitation (`winer://shared`).
+#[tauri::command]
+async fn note_shared<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    postgame::note_shared(&app);
+    Ok(())
+}
+
+/// QA builds only: the report of game `game_id`, read as History's scoreboard reads it and
+/// announced as if the game had just ended, so its window can be looked at without playing one.
+#[cfg(feature = "qa")]
+#[tauri::command]
+async fn qa_post_game<R: Runtime>(app: AppHandle<R>, game_id: i64) -> Result<()> {
+    Ok(service(&app).replay_post_game(game_id).await?)
 }

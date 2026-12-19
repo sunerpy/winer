@@ -1,12 +1,18 @@
 //! The connection to the client and everything that follows from it: one loop that finds the
 //! client, mirrors its state into a [`Snapshot`] and acts on it for the user.
 
+mod ability;
 mod caches;
 mod comeback;
 mod cross_region;
 mod loadout;
+mod marks;
+mod onboarding;
+mod postgame;
 mod rewards;
+mod stored;
 mod ux;
+mod wegame;
 
 pub use comeback::Spaced;
 pub use ux::{Readiness, UiRestart};
@@ -36,32 +42,33 @@ use crate::{
     analysis, augments,
     automation::{self, Availability, ChampAction, Step},
     backup::{self, BackupChannel, BackupFile, BackupInfo},
-    builds,
+    bench, builds,
     cache::Lru,
     callout, catalog, diagnose,
     friends::{self, FRIENDS, Friend},
     history::{HistoryCache, NEWEST_TTL, Page as HistoryPage, rate_alone},
     live,
     model::{
-        ChampSelectSession, ChatMe, Conversation, Entitlements, Game, GameQueue, GameflowSession,
-        Lobby, MatchList, RankedStats, ReadyCheck, Summoner,
+        ChampSelectSession, ChampionMastery, ChatMe, Conversation, Entitlements, Game, GameQueue,
+        GameflowSession, Lobby, MatchList, RankedStats, ReadyCheck, Summoner,
     },
-    notes::{NoteEntry, NoteError, NoteStore, NoteTag, PlayerNote},
+    notes::{NoteStore, NoteTag, PlayerNote},
     profile::{
         self, Admit, ChallengeProfile, ChallengeSummary, ClientBanner, ClientChallenge,
         ClientTitle, Crest, CrestChange, Fix, IconChange, Regalia, SkinChoice, SummonerProfile,
     },
     recommend,
     settings::{
-        self, Audience, CalloutDelivery, CalloutRule, General, Language, Mode, ModeSource,
-        PresenceRule, ProfileSettings, RiftSource, Scoped, Settings, SettingsStore,
+        self, Audience, CalloutDelivery, CalloutRule, General, HistoryStoreSettings, Language,
+        Mode, ModeSource, PresenceRule, ProfileSettings, RiftSource, Scoped, Settings,
+        SettingsStore,
     },
     sgp,
     view::{
         AugmentDetail, Check, CheckFailure, CheckId, CheckReason, Connection, ErrorCode, Event,
-        GameData, HistorySource, IpcError, MatchDetail, MatchPage, Me, Notice, NoticeKind, Patch,
-        Phase, PlayerProfile, PlayerStanding, PlayerStats, PlayerSummary, Position, Presence,
-        QueueInfo, Recommendation, RiotId, Seat, Snapshot, Update,
+        GameData, GameKind, HistorySource, IpcError, Mastery, MatchDetail, MatchPage, Me, Notice,
+        NoticeKind, Patch, Phase, PlayerProfile, PlayerStanding, PlayerStats, PlayerSummary,
+        Position, Presence, QueueInfo, Recommendation, RiotId, Seat, Snapshot, StoredKind, Update,
     },
 };
 
@@ -102,8 +109,22 @@ const FRIENDS_RETRY: Duration = Duration::from_secs(5);
 /// Between team-visible callout lines sent one a message (`CalloutDelivery::Lines`): the gap keeps
 /// the six messages below the chat's burst limit.
 const MESSAGE_GAP: Duration = Duration::from_millis(350);
+/// How long winer gives the post-game screen before going back to the lobby (and, in
+/// `rewards`, before claiming).
+const AFTER_GAME_WAIT: Duration = Duration::from_secs(3);
+/// How long a failed automatic request waits to see whether the client is closing, which takes its
+/// services away first: on the owner's PC (2026-12-07 to 12-12, four times, the client closed from
+/// the post-game screen) both requests failed, and the connection ended 1.1–2.4 s later.
+const CLOSING_WAIT: Duration = Duration::from_secs(5);
+const CLOSING_POLL: Duration = Duration::from_millis(250);
 /// Champ select's chat room opens a moment after champ select itself.
 const CHAT_WAIT_ATTEMPTS: u32 = 10;
+/// While a bench swap waits for its next request, the cached session is looked at this often:
+/// the event stream says when the champion lands or goes (`bench`).
+const BENCH_POLL: Duration = Duration::from_millis(50);
+/// After a request answered OK, the session is read back at most this often, in case the event
+/// stream is slow to say the champion landed.
+const BENCH_READBACK: Duration = Duration::from_secs(1);
 
 /// How long a player's stats are reused before they are fetched again.
 const PLAYER_TTL: Duration = Duration::from_secs(600);
@@ -128,6 +149,10 @@ const SINGLE_PAGE: u32 = 10;
 /// How many times a place refused as too busy is asked for.
 const SINGLE_TRIES: u32 = 3;
 const FAILED_PLAYER_TTL: Duration = Duration::from_secs(30);
+/// A player's champion mastery answered in 9–79 ms, 46–79 KB for 102–173 champions (the owner's PC,
+/// 2026-12-01, `docs/platform-notes.md`); one that takes longer than this is given up on and asked
+/// for again [`FAILED_PLAYER_TTL`] later.
+const MASTERY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
@@ -158,6 +183,10 @@ pub enum CoreError {
     /// spells): nothing was done, and the newer view may be asked again.
     #[error("{0}")]
     Stale(String),
+    /// Not here: the client's region has nothing winer could serve it from (no match-history
+    /// server for the ability card), so asking again will not help.
+    #[error("{0}")]
+    Unsupported(String),
 }
 
 impl From<CoreError> for IpcError {
@@ -173,6 +202,7 @@ impl From<CoreError> for IpcError {
             CoreError::Unavailable(_) => ErrorCode::Unavailable,
             CoreError::Full(_) => ErrorCode::Full,
             CoreError::Stale(_) => ErrorCode::Stale,
+            CoreError::Unsupported(_) => ErrorCode::Unsupported,
             CoreError::Io(_) => ErrorCode::Internal,
         };
         Self {
@@ -205,6 +235,8 @@ struct Inner {
     player_slots: Semaphore,
     /// Numbers the requests for players' records, so that only the one awaited writes its answer.
     player_requests: AtomicU64,
+    /// Players' champion mastery, read from the client beside their records (`ensure_mastery`).
+    masteries: Mutex<HashMap<String, MasteryEntry>>,
     /// Pictures the window has drawn, within `caches::ASSETS`.
     assets: Mutex<Lru<String, Arc<Asset>>>,
     /// Augment descriptions, per language, with when they were fetched (`caches`).
@@ -215,9 +247,15 @@ struct Inner {
     loadout: loadout::LoadoutState,
     /// History: pages, whole games and Riot ID lookups, for the signed-in account (`history`).
     history: Mutex<HistoryCache>,
+    /// The ability card's pages of one queue each (`service/ability.rs`), kept apart from the
+    /// History page's so that neither pushes the other's out.
+    ability: Mutex<HistoryCache>,
     regional_history: Mutex<cross_region::RegionalHistory>,
     /// The shard's match-history server as requests to it have found it (`HistoryServer`).
     history_server: HistoryServer,
+    /// History pages being read, here and on other shards, the ability card's included: the
+    /// overview's 近期对局 and its card ask for the same newest page at once.
+    reads: Flights,
     /// Counts the plugins' hellos on the bridge: a restarted interface is back once it changes
     /// (`ux`).
     plugin_hellos: watch::Sender<u64>,
@@ -225,10 +263,29 @@ struct Inner {
     versions: diagnose::VersionStore,
     /// The user's notes on other players (`notes`).
     notes: NoteStore,
+    /// 玩家标记: the players the alert has covered this match, told of once (`service/marks.rs`).
+    marks_seen: Mutex<marks::SeenThisMatch>,
+    /// The new-features introduction, the 开始使用 card and the Star invitation, with the days and
+    /// games they count (`crate::onboarding`, `service/onboarding.rs`).
+    onboarding: crate::onboarding::OnboardingStore,
+    /// 赛后战报: the report of the game just ended, and the reads for it (`service/postgame.rs`).
+    post_game: Mutex<postgame::PostGameState>,
     /// Claims the rewards the client holds, one run at a time (`rewards`).
     rewards: rewards::RewardsClaimer,
     /// The Comebacks page: what went out last, and the downloaded library (`comeback`).
     comeback: comeback::ComebackState,
+    /// The experimental WeGame source: its login, what it knows of each player, its queue and its
+    /// budget (`crate::wegame`, `service/wegame.rs`).
+    wegame: crate::wegame::State,
+    /// The history kept on this machine (`history_store`, `service/stored.rs`); the shell names
+    /// its folder (`set_history_store`).
+    store: OnceLock<Arc<crate::history_store::HistoryStore>>,
+    /// The catalog kept with it, built once for a view with no client.
+    offline_data: Mutex<Option<Arc<GameData>>>,
+    /// The player the History page showed last, by shard, which the cache's cap leaves alone.
+    shown_history: Mutex<Option<(String, String)>>,
+    /// Confirmations of a kept list's top, one at a time a player (`service/stored.rs`).
+    checks: Arc<Flights>,
 }
 
 /// Augment descriptions per language, with when they were fetched.
@@ -240,6 +297,9 @@ type AugmentDetails = HashMap<Language, (Instant, Arc<Vec<AugmentDetail>>)>;
 /// that copes again is noticed.
 struct HistoryServer {
     slots: Semaphore,
+    /// One more, for a game read while the user waits (a scoreboard, `shard_game`): at the peak
+    /// the records champ select reads can queue hundreds of places on `slots`, 20–30 s of waiting.
+    interactive: Semaphore,
     busy_at: Mutex<Option<Instant>>,
 }
 
@@ -247,6 +307,7 @@ impl HistoryServer {
     fn new() -> Self {
         Self {
             slots: Semaphore::new(SERVER_SLOTS),
+            interactive: Semaphore::new(1),
             busy_at: Mutex::new(None),
         }
     }
@@ -264,6 +325,31 @@ impl HistoryServer {
     }
 }
 
+/// Reads of the same page one at a time: a second that finds nothing kept waits for the first, then
+/// looks again, and reads only what the first did not keep. By key, each a page of one history
+/// (`hold`); a reader looks before it waits, so a page kept is never waited for.
+#[derive(Default)]
+struct Flights(Mutex<HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>>);
+
+impl Flights {
+    /// Waits for the read of `key` out, if any, and holds it until the guard goes.
+    async fn hold(&self, key: String) -> tokio::sync::OwnedMutexGuard<()> {
+        let flight = {
+            let mut flights = lock(&self.0);
+            flights.retain(|_, flight| flight.strong_count() > 0);
+            match flights.get(&key).and_then(std::sync::Weak::upgrade) {
+                Some(flight) => flight,
+                None => {
+                    let flight = Arc::new(tokio::sync::Mutex::new(()));
+                    flights.insert(key, Arc::downgrade(&flight));
+                    flight
+                }
+            }
+        };
+        flight.lock_owned().await
+    }
+}
+
 /// One live connection to one client process.
 #[derive(Clone)]
 struct Client {
@@ -273,6 +359,25 @@ struct Client {
     platform_id: String,
     data: Arc<Mutex<Option<Arc<GameData>>>>,
     live: Arc<Mutex<Live>>,
+}
+
+/// A swap winer confirmed by reading the session back before the event stream showed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BenchLanded {
+    champion: i64,
+    /// The champion in hand as the event stream last showed it, before the swap.
+    held_before: i64,
+    at: tokio::time::Instant,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BenchPending {
+    game_id: i64,
+    champion: i64,
+    held_before: i64,
+    generation: u64,
+    /// The player's own click (the plugin's bench, winer's window), followed up until it lands.
+    player: bool,
 }
 
 /// What the loop knows about the client between events.
@@ -297,9 +402,26 @@ struct Live {
     /// When winer saw this champ select open; it stands for the champ select as well, since no two
     /// open at the same instant.
     champ_select_opened: Option<Instant>,
-    /// Bench swaps tried per champion, and one in flight.
-    swaps: HashMap<i64, u8>,
-    swapping: bool,
+    /// The bench as winer has watched it this champ select: when each champion came onto it, the
+    /// phase, the requests sent (`bench`).
+    bench: bench::BenchWatch,
+    /// The automatic swap in flight, bound to one champ select and generation.
+    bench_pending: Option<BenchPending>,
+    /// The champion the last confirmed automatic bench swap put in the player's hand.
+    automatic_bench: Option<i64>,
+    /// Once the held champion changes outside our pending swap, the player's choice wins for this
+    /// champ select and wishlist automation stays off.
+    bench_yielded: bool,
+    bench_game_id: Option<i64>,
+    /// The champion in hand as the last session showed it: a change outside a pending swap is the
+    /// player's (a reroll, a bench click, a trade), from the first change on.
+    bench_held: Option<i64>,
+    /// The last swap winer confirmed by reading the session back, until the event stream shows it
+    /// or the player's own hold has passed: a session sent before it landed may still come, the
+    /// champion given away in hand.
+    bench_landed: Option<BenchLanded>,
+    /// Invalidates an older asynchronous swap after a manual choice or champ-select reset.
+    bench_generation: u64,
     /// What winer keeps in the chat presence: the disguised rank and the remembered status.
     presence: profile::Keeper,
     // Social.
@@ -318,11 +440,29 @@ struct Live {
     recommend: Option<recommend::RecommendState>,
     /// What was set up for the champion in hand, and the champ select to remember (`loadout`).
     loadout: loadout::LoadoutLive,
+    /// The connection has not seen the client outside champ select yet: a champ select it finds
+    /// was under way before it, and what the client holds there may be the player's own, from
+    /// before winer was there to see (`loadout`). Set as a connection starts, so a first read of
+    /// the phase that fails counts as finding one.
+    joined_champ_select: bool,
     /// The trades the user asks for in this champ select (`crate::comeback::trade_events`).
     trade_watch: crate::comeback::TradeWatch,
+    /// The game of the champ select this connection saw, until its end is counted
+    /// (`service/onboarding.rs`): a dodge or a new queue lets it go.
+    watched_game: Option<i64>,
 }
 
 impl Live {
+    /// What a connection starts from, the signed-in player being `me`: a champ select it finds
+    /// counts as joined under way until it sees the client in another phase.
+    fn connected(me: String) -> Self {
+        Self {
+            me,
+            joined_champ_select: true,
+            ..Self::default()
+        }
+    }
+
     /// Forgets everything tied to one champ select.
     fn reset_champ_select(&mut self) {
         self.attempts.clear();
@@ -330,10 +470,113 @@ impl Live {
         self.idle_ban = None;
         self.callout_sent = false;
         self.champ_select_opened = None;
-        self.swaps.clear();
+        self.bench = bench::BenchWatch::default();
+        self.bench_pending = None;
+        self.automatic_bench = None;
+        self.bench_yielded = false;
+        self.bench_game_id = None;
+        self.bench_held = None;
+        self.bench_landed = None;
+        self.bench_generation = self.bench_generation.wrapping_add(1);
         self.recommend = None;
         self.trade_watch = crate::comeback::TradeWatch::default();
         self.loadout.reset_champ_select();
+    }
+
+    /// Follows the held champion across ARAM bench events. A champion winer asked for coming into
+    /// hand is winer's swap, even when a better wish took the place of its request meanwhile; any
+    /// other change of the champion in hand is the player's (or a trade's), and wishlist automation
+    /// leaves it alone for the rest of this champ select. Returns a champion winer's swap put in
+    /// hand that no swap task is there to tell.
+    fn observe_bench(&mut self, session: &ChampSelectSession) -> Option<i64> {
+        if self.bench_game_id != Some(session.game_id) {
+            self.bench_pending = None;
+            self.automatic_bench = None;
+            self.bench_yielded = false;
+            self.bench_game_id = Some(session.game_id);
+            self.bench_held = None;
+            self.bench_landed = None;
+            self.bench_generation = self.bench_generation.wrapping_add(1);
+        }
+        let now = tokio::time::Instant::now();
+        for seen in self.bench.observe(session, now) {
+            match seen {
+                bench::Seen::Phase { phase, t, left_ms } => info!(
+                    %phase,
+                    t,
+                    left_ms,
+                    cards = session.allow_subset_champion_picks,
+                    "bench: phase"
+                ),
+                bench::Seen::Appeared { champion, t } => info!(champion, t, "bench: on"),
+                bench::Seen::Left { champion, t, tries } => {
+                    info!(champion, t, tries, "bench: off");
+                }
+            }
+        }
+        if self.bench_yielded {
+            return None;
+        }
+        let held = session
+            .local_player()
+            .map_or(0, |player| player.champion_id);
+        if held <= 0 {
+            return None;
+        }
+        if let Some(landed) = self.bench_landed {
+            if now.saturating_duration_since(landed.at) > bench::COOLDOWN {
+                self.bench_landed = None;
+            } else if held == landed.held_before {
+                // Sent before the swap winer confirmed landed: nothing the player did.
+                return None;
+            } else if held == landed.champion {
+                self.bench_landed = None;
+            }
+        }
+        // Against the hand last shown, and the champion winer's last swap put there.
+        let changed = self.bench_held.is_some_and(|before| before != held)
+            || self
+                .automatic_bench
+                .is_some_and(|automatic| automatic != held);
+        self.bench_held = Some(held);
+        let pending = self.bench_pending.filter(|pending| !pending.player);
+        if self.automatic_bench == Some(held) {
+            return None;
+        }
+        if pending.is_some_and(|pending| pending.champion == held) {
+            // Its task tells it as it sees it.
+            self.automatic_bench = Some(held);
+            return None;
+        }
+        if self.bench.asked_lately(held, now) {
+            // A request a better wish replaced, landed all the same: winer's swap, and the
+            // player's own hold starts.
+            info!(
+                held,
+                pending = ?pending.map(|pending| pending.champion),
+                "bench: an earlier request landed"
+            );
+            self.automatic_bench = Some(held);
+            self.bench.landed(now);
+            return Some(held);
+        }
+        // With champion cards, a player's switch between their own cards while they are revealed
+        // is their deal, not a choice against the wishlist: a change counts from finalization on.
+        if !changed
+            || (session.allow_subset_champion_picks && session.timer.phase != "FINALIZATION")
+        {
+            return None;
+        }
+        info!(
+            held,
+            automatic = ?self.automatic_bench,
+            pending = ?self.bench_pending.map(|pending| pending.champion),
+            "the champion in hand changed by hand: no more wishlist swaps this champ select"
+        );
+        self.bench_yielded = true;
+        self.bench_pending = None;
+        self.bench_generation = self.bench_generation.wrapping_add(1);
+        None
     }
 
     /// Keeps champion lists that answer the request still awaited; an answer for an earlier
@@ -374,8 +617,61 @@ enum PlayerEntry {
         focus: Option<analysis::Focus>,
     },
     /// When it was fetched; `None` once the player has finished a game since.
-    Ready(Arc<PlayerRecord>, Option<Instant>),
+    Ready(Arc<PlayerRecord>, Option<Fetched>),
     Failed(String, Instant),
+}
+
+/// When a record was fetched, and how much older than that it is taken to be. A record is aged by
+/// adding to its age, never by moving its `Instant` back: on Windows an `Instant` counts from boot
+/// and cannot go back further than the PC has been up (`Instant::checked_sub` is `None`), so a
+/// record aged that way on a PC started minutes ago was taken as fresh.
+#[derive(Clone, Copy, Debug)]
+struct Fetched {
+    at: Instant,
+    older: Duration,
+}
+
+impl Fetched {
+    fn at(at: Instant) -> Self {
+        Self {
+            at,
+            older: Duration::ZERO,
+        }
+    }
+
+    fn age(self, now: Instant) -> Duration {
+        now.saturating_duration_since(self.at)
+            .saturating_add(self.older)
+    }
+
+    /// Taken as at least `age` old at `now`.
+    fn aged(self, age: Duration, now: Instant) -> Self {
+        let short = age.saturating_sub(now.saturating_duration_since(self.at));
+        Self {
+            older: self.older.max(short),
+            ..self
+        }
+    }
+}
+
+/// A player's champion mastery by champion, as the client listed it (`Service::ensure_mastery`).
+enum MasteryEntry {
+    Loading,
+    /// When it was read.
+    Ready(Arc<HashMap<i64, Mastery>>, Instant),
+    Failed(Instant),
+}
+
+impl MasteryEntry {
+    /// Whether it is to be read again: kept past [`PLAYER_TTL`], or failed past
+    /// [`FAILED_PLAYER_TTL`]; never while a read is out.
+    fn due(&self, now: Instant) -> bool {
+        match self {
+            Self::Loading => false,
+            Self::Ready(_, at) => now.saturating_duration_since(*at) >= PLAYER_TTL,
+            Self::Failed(at) => now.saturating_duration_since(*at) >= FAILED_PLAYER_TTL,
+        }
+    }
 }
 
 /// Whether `puuid`'s record is to be asked for within `focus`, and if so marks the request out as
@@ -443,6 +739,9 @@ struct PlayerRecord {
     focus: Option<analysis::Focus>,
     /// The games are all there are: the history ended, or the client's own list stood in.
     complete: bool,
+    /// The games came from the history cache without the server confirming the newest now: when
+    /// it last did (`PlayerSummary::as_of`).
+    as_of: Option<i64>,
 }
 
 impl PlayerRecord {
@@ -456,10 +755,25 @@ impl PlayerRecord {
 }
 
 impl PlayerEntry {
+    /// A record read at `now`. One the history cache could not confirm with the server
+    /// (`PlayerRecord::as_of`: busy, or no token) is aged so it is asked for again
+    /// [`FAILED_PLAYER_TTL`] later, as a failure is: champ select and the lobby do not say 截至, so
+    /// it is not shown as current for [`PLAYER_TTL`].
+    fn loaded(record: Arc<PlayerRecord>, now: Instant) -> Self {
+        let older = if record.as_of.is_some() {
+            PLAYER_TTL - FAILED_PLAYER_TTL
+        } else {
+            Duration::ZERO
+        };
+        Self::Ready(record, Some(Fetched::at(now).aged(older, now)))
+    }
+
     /// A record fetched within `max_age`, and no game of the player's has ended since.
     fn fresh(&self, max_age: Duration) -> Option<&Arc<PlayerRecord>> {
         match self {
-            Self::Ready(record, Some(at)) if at.elapsed() < max_age => Some(record),
+            Self::Ready(record, Some(fetched)) if fetched.age(Instant::now()) < max_age => {
+                Some(record)
+            }
             _ => None,
         }
     }
@@ -492,6 +806,15 @@ impl Service {
     pub fn new(settings_path: impl Into<PathBuf>, runtime: Handle) -> Self {
         let (events, _) = broadcast::channel(256);
         let settings_path = settings_path.into();
+        // A new install has neither the settings nor the client version seen: settings alone are
+        // not enough, an older user who never changed one has none. Looked at before anything here
+        // writes either.
+        let fresh =
+            !settings_path.exists() && !settings_path.with_file_name("diagnostics.json").exists();
+        let onboarding = crate::onboarding::OnboardingStore::open(
+            settings_path.with_file_name("onboarding.json"),
+            fresh,
+        );
         // The user's own setups live in a file of their own beside the settings, as does the client
         // version last seen; the setups winer up to 0.0.24 remembered by itself are only counted.
         let presets = settings_path.with_file_name("loadout-presets.json");
@@ -511,18 +834,29 @@ impl Service {
                 players: Mutex::new(HashMap::new()),
                 player_slots: Semaphore::new(4),
                 player_requests: AtomicU64::new(0),
+                masteries: Mutex::new(HashMap::new()),
                 assets: Mutex::new(Lru::new(caches::ASSETS)),
                 augment_details: tokio::sync::Mutex::new(HashMap::new()),
                 backups: OnceLock::new(),
                 loadout: loadout::LoadoutState::new(presets, loadouts),
                 history: Mutex::new(HistoryCache::default()),
+                ability: Mutex::new(HistoryCache::default()),
                 regional_history: Mutex::new(cross_region::RegionalHistory::default()),
                 history_server: HistoryServer::new(),
+                reads: Flights::default(),
                 plugin_hellos: watch::Sender::new(0),
                 versions,
                 notes,
+                marks_seen: Mutex::default(),
+                onboarding,
+                post_game: Mutex::default(),
                 rewards: rewards::RewardsClaimer::default(),
                 comeback,
+                wegame: crate::wegame::State::default(),
+                store: OnceLock::new(),
+                offline_data: Mutex::new(None),
+                shown_history: Mutex::new(None),
+                checks: Arc::default(),
             }),
         }
     }
@@ -547,8 +881,15 @@ impl Service {
     }
 
     pub fn set_settings(&self, settings: Settings) -> Result<Settings, CoreError> {
-        let before = self.settings().profile;
+        let previous = self.settings();
+        let before = previous.profile;
         let saved = self.inner.settings.set(settings)?;
+        // 在本机保存战绩: on opens the history cache, off removes it.
+        self.follow_history_store(previous.history.store, saved.history.store);
+        // 赛后战报 turned off: the reads under way stop, and the report shown goes.
+        if !saved.general.post_game.enabled {
+            self.stop_post_game();
+        }
         let _ = self
             .inner
             .events
@@ -561,8 +902,13 @@ impl Service {
         Ok(saved)
     }
 
+    /// The connected client's catalog; with no client, the one kept with the history cache, so
+    /// what it keeps is named and scored.
     pub fn game_data(&self) -> Option<Arc<GameData>> {
-        lock(&self.client().ok()?.data).clone()
+        match self.client() {
+            Ok(client) => lock(&client.data).clone(),
+            Err(_) => self.offline_data(),
+        }
     }
 
     /// The connected client's install directory (`…\LeagueClient`).
@@ -574,29 +920,111 @@ impl Service {
     /// match-history server, in fewer games a page while it is too busy for that many; the client's
     /// own history only stands in for the first page, because it answers every page with the same
     /// newest twenty (`sgp`). Pages are kept for a while (`history`), so going back to a player,
-    /// paging back and the overview's short list ask for nothing again.
+    /// paging back and the overview's short list ask for nothing again. A player the history cache
+    /// keeps is read from it, the newest games confirmed with the server first (`service/stored.rs`);
+    /// with no client, what it keeps is the history.
     pub async fn match_history(
         &self,
         puuid: &str,
         begin: u32,
         count: u32,
     ) -> Result<MatchPage, CoreError> {
+        self.match_history_as(puuid, begin, count, false).await
+    }
+
+    /// [`match_history`](Self::match_history), with `stored` from the history cache alone,
+    /// nothing confirmed or read from the server: the History page's first sight of a player, drawn
+    /// at once (`MatchPage::checked_at` is `None` for a player not kept).
+    pub async fn match_history_as(
+        &self,
+        puuid: &str,
+        begin: u32,
+        count: u32,
+        stored: bool,
+    ) -> Result<MatchPage, CoreError> {
         segment(puuid)?;
         let count = count.clamp(1, HISTORY_PAGE);
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_history(None, puuid, begin, count).await,
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        let kept = lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            puuid,
+            StoredKind::Viewed,
+            self.shown_kept(&client),
+        );
+        if keeping.is_some() {
+            self.note_history_shown(&client.platform_id, puuid);
+        }
+        let history_server = &self.inner.history_server;
+        // A player the cache keeps: read from it alone, one read of a page at a time.
+        if let Some(keeping) = &keeping {
+            let _read = self.inner.reads.hold(format!("s/{puuid}@{begin}")).await;
+            let cell = tokio::sync::OnceCell::new();
+            let mut fetch = stored::kept_fetch(history_server, &cell, &client, puuid);
+            let reach = if stored {
+                stored::Reach::Stored
+            } else {
+                stored::Reach::Server
+            };
+            if let Some(read) = stored::kept_page(keeping, begin, count, reach, &mut fetch).await {
+                let read = read?;
+                self.same_account(&client, &me)?;
+                let data = lock(&client.data).clone().unwrap_or_default();
+                return Ok(stored::match_page(puuid, begin, read, &data));
+            }
+        }
+        if stored {
+            return Ok(MatchPage {
+                checked_at: None,
+                unconfirmed: false,
+                partial: false,
+                puuid: puuid.to_owned(),
+                begin,
+                next: begin,
+                games: Vec::new(),
+                has_more: true,
+                source: HistorySource::Server,
+            });
+        }
+        let look = || lock(&self.inner.history).page(&me, puuid, begin, count, Instant::now());
+        // A page kept is taken at once; else one read of it at a time (`Flights`), the next one
+        // finding what that kept.
+        let mut _read = None;
+        let mut kept = look();
+        if kept.is_none() {
+            _read = Some(
+                self.inner
+                    .reads
+                    .hold(format!("h/{puuid}@{begin}+{count}"))
+                    .await,
+            );
+            kept = look();
+        }
         let page = match kept {
             Some(page) => page,
             None => {
-                let history_server = &self.inner.history_server;
+                let started = Instant::now();
                 let server = match shard(&client).await {
                     None => None,
                     Some(Err(error)) => Some(Err(error)),
                     Some(Ok(shard)) => Some(
                         history_page(
-                            |begin, count| shard_page(history_server, &shard, puuid, begin, count),
+                            |begin, count| {
+                                shard_page(
+                                    history_server,
+                                    &shard,
+                                    puuid,
+                                    None,
+                                    begin,
+                                    count,
+                                    keeping.is_some(),
+                                )
+                            },
                             history_server,
                             begin,
                             count,
@@ -604,13 +1032,25 @@ impl Service {
                         .await,
                     ),
                 };
+                // The newest page of a player not kept yet starts their list in the cache.
+                let server = match (server, &keeping) {
+                    (Some(Ok((mut page, more))), Some(keeping)) => {
+                        if begin == 0 {
+                            keeping.keep_read(0, &mut page, more).await;
+                        }
+                        page.kept = Vec::new();
+                        Some(Ok((page, more)))
+                    }
+                    (server, _) => server,
+                };
                 let (page, keep) = fetch_history(&client, server, puuid, &me, begin, count).await?;
                 if keep {
-                    lock(&self.inner.history).put_page(
+                    lock(&self.inner.history).put_read(
                         &me,
                         puuid,
                         begin,
                         page.clone(),
+                        started,
                         Instant::now(),
                     );
                 }
@@ -620,6 +1060,9 @@ impl Service {
         self.same_account(&client, &me)?;
         let data = lock(&client.data).clone().unwrap_or_default();
         Ok(MatchPage {
+            checked_at: None,
+            unconfirmed: false,
+            partial: false,
             puuid: puuid.to_owned(),
             begin,
             next: begin + page.entries.len() as u32,
@@ -634,33 +1077,70 @@ impl Service {
         })
     }
 
-    /// One game's scoreboard. A game that came with a page of the shard's server is drawn from that
-    /// page; any other is asked of the client once (`history`).
+    /// One game's scoreboard, scored from the copy of the game its history page was, so that it
+    /// names the score, grade and award the list did. A game a kept page of the shard's server
+    /// holds is drawn from that page (`history`), or from the history cache; any other is read from
+    /// that server where the shard has one, and from the client where it has none or the server
+    /// cannot answer (`fetch_game`). What is read is kept, but for the client's copy of a game on a
+    /// shard with a server: the next look asks the server again. With no client, the cache's copy.
     pub async fn match_detail(&self, game_id: i64) -> Result<MatchDetail, CoreError> {
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_detail(None, game_id).await,
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        let kept = lock(&self.inner.history).game(&me, game_id);
-        let game = match kept {
-            Some(game) => game,
-            None => {
-                let game: Arc<Game> = Arc::new(
-                    client
-                        .lcu
-                        .get(&format!("/lol-match-history/v1/games/{game_id}"))
-                        .await?,
-                );
-                lock(&self.inner.history).put_game(&me, game.clone(), Instant::now());
-                game
-            }
-        };
+        let (game, _) = self
+            .scoreboard(&client, &me, game_id, ClientCopy::Allowed, shard(&client))
+            .await?;
         self.same_account(&client, &me)?;
         let data = lock(&client.data).clone();
-        let no_roles = crate::rating::Roles::new();
+        let no_roles = crate::role::Roles::new();
         Ok(analysis::match_detail(
             &game,
             data.as_deref().map_or(&no_roles, |data| &data.roles),
         ))
+    }
+
+    /// Game `game_id` for `me`'s scoreboard, and where it came from: a kept page's copy or the
+    /// history cache's, else the shard's server's (`server` finds the shard, and is awaited only
+    /// then), the client's where the shard has no server, and the client's standing in for the
+    /// server's where the server cannot answer and `copy` allows it. What is read is kept, but for
+    /// that stand-in: the next look asks the server again.
+    async fn scoreboard(
+        &self,
+        client: &Client,
+        me: &str,
+        game_id: i64,
+        copy: ClientCopy,
+        server: impl Future<Output = Option<Result<Shard, CoreError>>>,
+    ) -> Result<(Arc<Game>, ScoreboardSource), CoreError> {
+        let mut kept = lock(&self.inner.history).game(me, game_id);
+        if kept.is_none() {
+            kept = self.kept_game(me, &client.platform_id, game_id).await;
+        }
+        if let Some(game) = kept {
+            return Ok((game, ScoreboardSource::Kept));
+        }
+        let server = match server.await {
+            None => None,
+            Some(Err(error)) => Some(Err(error)),
+            Some(Ok(shard)) => Some(shard_game(&self.inner.history_server, &shard, game_id).await),
+        };
+        let source = match &server {
+            Some(Ok(_)) => ScoreboardSource::Server,
+            None => ScoreboardSource::Client,
+            Some(Err(_)) => ScoreboardSource::StandIn,
+        };
+        let server = match server {
+            Some(Err(error)) if !copy.allows() => return Err(error),
+            server => server,
+        };
+        let game = Arc::new(fetch_game(client, server, game_id).await?);
+        if source != ScoreboardSource::StandIn {
+            lock(&self.inner.history).put_game(me, game.clone(), Instant::now());
+        }
+        Ok((game, source))
     }
 
     /// Looks a player up by Riot ID, `name#tag`; the same ID again within a few minutes is not
@@ -707,6 +1187,17 @@ impl Service {
 
     pub async fn player_summary(&self, puuid: &str) -> Result<PlayerSummary, CoreError> {
         let record = self.player_record(puuid).await?;
+        Ok(self.summarize(&record, None))
+    }
+
+    /// With no client, the record the history cache keeps on `platform` (the account's own where
+    /// `None`), as of its top's last confirmation.
+    pub async fn offline_summary(
+        &self,
+        platform: Option<&str>,
+        puuid: &str,
+    ) -> Result<PlayerSummary, CoreError> {
+        let record = self.offline_record(platform, puuid).await?;
         Ok(self.summarize(&record, None))
     }
 
@@ -850,30 +1341,62 @@ impl Service {
         Ok(callout::preview(&summary, rule, general, champion))
     }
 
-    /// Takes `champion_id` from the ARAM bench, without waiting out the client's swap cooldown.
+    /// Takes `champion_id` from the ARAM bench for the player (the plugin's bench click, winer's
+    /// window): the player's choice, so the wishlist's swaps stop for this champ select. The client
+    /// answers OK and moves nothing while the champion is held, which the plugin no longer shows,
+    /// so the request is followed up as the bench watch says until it lands (`bench`).
     pub async fn bench_swap(&self, champion_id: i64) -> Result<(), CoreError> {
         let client = self.client()?;
-        let on_bench = lock(&client.live)
-            .champ_select
-            .as_ref()
-            .is_some_and(|session| {
+        let pending = {
+            let mut live = lock(&client.live);
+            let Some(session) = live.champ_select.as_ref().filter(|session| {
                 session
                     .bench_champions
                     .iter()
                     .any(|bench| bench.champion_id == champion_id)
-            });
-        if !on_bench {
-            return Err(CoreError::Invalid(format!(
-                "champion {champion_id} is not on the bench"
-            )));
-        }
-        client
+            }) else {
+                return Err(CoreError::Invalid(format!(
+                    "champion {champion_id} is not on the bench"
+                )));
+            };
+            let pending = BenchPending {
+                game_id: session.game_id,
+                champion: champion_id,
+                held_before: session
+                    .local_player()
+                    .map_or(0, |player| player.champion_id),
+                generation: live.bench_generation.wrapping_add(1),
+                player: true,
+            };
+            if !live.bench_yielded {
+                info!(
+                    champion = champion_id,
+                    "the player took a bench champion: no more wishlist swaps this champ select"
+                );
+            }
+            live.bench_yielded = true;
+            live.bench_generation = pending.generation;
+            live.bench_pending = Some(pending);
+            live.bench
+                .tried(champion_id, tokio::time::Instant::now(), true);
+            pending
+        };
+        let first = client
             .lcu
             .post(
                 &format!("/lol-champ-select/v1/session/bench/swap/{champion_id}"),
                 &json!({}),
             )
-            .await?;
+            .await;
+        if let Err(error) = first {
+            let mut live = lock(&client.live);
+            if live.bench_pending == Some(pending) {
+                live.bench_pending = None;
+            }
+            return Err(error.into());
+        }
+        let (service, client) = (self.clone(), client.clone());
+        self.spawn(async move { service.swap_until_landed(client, pending).await });
         Ok(())
     }
 
@@ -943,6 +1466,31 @@ impl Service {
             .is_some_and(|current| current.eq_ignore_ascii_case(platform.trim()))
     }
 
+    /// Whether `client` is the connection still.
+    fn holds(&self, client: &Client) -> bool {
+        self.inner
+            .client
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .is_some_and(|now| Arc::ptr_eq(&now.live, &client.live))
+    }
+
+    /// After an automatic request to `client` failed: whether the client went within
+    /// [`CLOSING_WAIT`], as it does when the user closes it, rather than refused while it stays.
+    async fn closed_meanwhile(&self, client: &Client) -> bool {
+        let until = tokio::time::Instant::now() + CLOSING_WAIT;
+        loop {
+            if !self.holds(client) {
+                return true;
+            }
+            if tokio::time::Instant::now() >= until {
+                return false;
+            }
+            sleep(CLOSING_POLL).await;
+        }
+    }
+
     fn client(&self) -> Result<Client, CoreError> {
         self.inner
             .client
@@ -976,16 +1524,9 @@ impl Service {
             .inner
             .notes
             .set(puuid, tag, text, name, now_ms())
-            .map_err(|error| match error {
-                NoteError::Io(error) => CoreError::Io(error),
-                other => CoreError::Invalid(other.to_string()),
-            })?;
+            .map_err(marks::note_error)?;
         self.redraw();
         Ok(note)
-    }
-
-    pub fn player_notes(&self) -> Vec<NoteEntry> {
-        self.inner.notes.list()
     }
 
     /// Removes the user's note on `puuid`; returns whether there was one. Writes a file.
@@ -999,10 +1540,20 @@ impl Service {
     }
 
     /// Asks again for `puuid`'s record when the last try failed, within the kind of game the view
-    /// showing the player is of; a record that loaded, or is loading, is left as it is.
+    /// showing the player is of, and for their mastery when that failed; a record that loaded, or is
+    /// loading, is left as it is.
     pub fn retry_player(&self, puuid: &str) -> Result<(), CoreError> {
         segment(puuid)?;
         let client = self.client()?;
+        // Their mastery too, when that is what failed.
+        let mastery_failed = {
+            let mut masteries = lock(&self.inner.masteries);
+            matches!(masteries.get(puuid), Some(MasteryEntry::Failed(_)))
+                && masteries.remove(puuid).is_some()
+        };
+        if mastery_failed {
+            self.ensure_mastery(&client, puuid);
+        }
         {
             let mut players = lock(&self.inner.players);
             if !matches!(players.get(puuid), Some(PlayerEntry::Failed(..))) {
@@ -1118,6 +1669,7 @@ impl Service {
             Patch::Game(value) => replace(&mut state.game, value),
             Patch::Friends(value) => replace(&mut state.friends, value),
             Patch::Lobby(value) => replace(&mut state.lobby, value),
+            Patch::Wegame(value) => replace(&mut state.wegame, value),
         };
         if changed {
             state.rev += 1;
@@ -1209,12 +1761,9 @@ impl Service {
         let client = Client {
             lcu,
             credentials,
-            platform_id: platform_id.clone(),
+            platform_id,
             data: Arc::default(),
-            live: Arc::new(Mutex::new(Live {
-                me: summoner.puuid.clone(),
-                ..Live::default()
-            })),
+            live: Arc::new(Mutex::new(Live::connected(summoner.puuid.clone()))),
         };
         *self
             .inner
@@ -1222,21 +1771,7 @@ impl Service {
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
 
-        self.set_me(&client, summoner).await;
-        info!(%platform_id, "connected to the client");
-        self.patch(Patch::Connection(Connection::Connected {
-            port: client.credentials.port,
-            platform_id,
-        }));
-        self.load_game_data(&client);
-        let initial = match client.lcu.get::<String>(PHASE).await {
-            Ok(phase) => {
-                let phase = Phase::parse(&phase);
-                self.on_phase(&client, phase).await;
-                Some(phase)
-            }
-            Err(_) => None,
-        };
+        let initial = self.announce(&client, summoner).await;
         // A client starting up resets the status; winer's disguise is not there yet either.
         self.open_presence_window(&client);
         self.follow_friends(&client);
@@ -1281,6 +1816,30 @@ impl Service {
         Ok(())
     }
 
+    /// Tells the window of `client`: its player, then its phase, then the connection, so the phase
+    /// of a connected client is the client's own and never the `None` from before it was read (the
+    /// window's prompts wait for that, `prompts.ts`). Returns the phase read, if the client answered.
+    async fn announce(&self, client: &Client, summoner: Summoner) -> Option<Phase> {
+        self.set_me(client, summoner).await;
+        self.load_game_data(client);
+        let initial = match client.lcu.get::<String>(PHASE).await {
+            Ok(phase) => {
+                let phase = Phase::parse(&phase);
+                self.on_phase(client, phase).await;
+                Some(phase)
+            }
+            Err(_) => None,
+        };
+        info!(platform_id = %client.platform_id, "connected to the client");
+        self.patch(Patch::Connection(Connection::Connected {
+            port: client.credentials.port,
+            platform_id: client.platform_id.clone(),
+        }));
+        // A day winer was connected, for the Star invitation's 用了一段时间.
+        self.inner.onboarding.record_day(now_ms());
+        initial
+    }
+
     async fn set_me(&self, client: &Client, summoner: Summoner) {
         let ranked = client
             .lcu
@@ -1290,6 +1849,8 @@ impl Service {
             .flatten();
         lock(&client.live).me = summoner.puuid.clone();
         self.scope_account(&summoner.puuid);
+        self.remember_history_viewer(&summoner.puuid, &client.platform_id)
+            .await;
         self.patch(Patch::Me(Some(Me {
             name: analysis::riot_id(&summoner),
             puuid: summoner.puuid,
@@ -1300,13 +1861,22 @@ impl Service {
     }
 
     /// Fetches the catalog in the background; a client still starting up may answer with empty
-    /// lists, so those are retried a few times.
+    /// lists, so those are retried a few times. Items count too: without them every line plays its
+    /// champion's first role (`role::decide`).
     fn load_game_data(&self, client: &Client) {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             for attempt in 1..=5 {
-                let data = catalog::load(&client.lcu).await;
-                let complete = !data.champions.is_empty() && !data.queues.is_empty();
+                let (data, documents) = catalog::load_documents(&client.lcu).await;
+                let complete =
+                    !data.champions.is_empty() && !data.queues.is_empty() && !data.items.is_empty();
+                // Kept with the history cache, whole, for the games it keeps to be named and
+                // scored with no client.
+                if complete {
+                    service.keep_catalog(&client, documents).await;
+                }
+                // The 我的方案 dialog goes by the spells it lists after this client has gone.
+                service.keep_offered_spells(&data);
                 *lock(&client.data) = Some(Arc::new(data));
                 let _ = service.inner.events.send(Event::GameData);
                 // Friends' modes are named from the catalog's queues.
@@ -1329,16 +1899,27 @@ impl Service {
                 live.accept_generation = live.accept_generation.wrapping_add(1);
                 live.accepting = false;
             }
+            if phase != Phase::ChampSelect {
+                live.joined_champ_select = false;
+            }
             previous
         };
         if game_over(previous, phase) {
             self.forget_newest(client);
         }
+        // Counted before the window hears of the phase, so what it reads then counts the game.
+        self.follow_watched_game(client, phase);
+        self.forget_marked(phase);
         self.patch(Patch::Phase(phase));
+        // 赛后战报: the end screen starts the report of the game just ended, from the gameflow
+        // session the branches below may clear, and once the phase is out: the shell shows a
+        // report only on the end screen and after it. The next match, champ select or a game
+        // stops it.
+        self.follow_post_game(client, previous, phase);
         if profile::after_a_game(previous, phase) {
             self.open_presence_window(client);
         }
-        self.loadout_phase(client, phase);
+        self.loadout_phase(phase);
         if phase != Phase::ChampSelect {
             self.on_champ_select(client, None);
         }
@@ -1506,7 +2087,7 @@ impl Service {
             self.patch(Patch::ChampSelect(None));
             return;
         };
-        {
+        let swapped = {
             let mut live = lock(&client.live);
             let previous = live.champ_select.as_ref().map(|previous| previous.game_id);
             if previous.is_some_and(|game_id| game_id != session.game_id) {
@@ -1515,10 +2096,20 @@ impl Service {
             if previous != Some(session.game_id) {
                 live.champ_select_opened = Some(Instant::now());
             }
+            // Each session as it becomes the client's: a change of spells in it may be the
+            // player's own, which the rule then leaves (`loadout`).
+            self.loadout_session(&session, live.joined_champ_select);
+            let swapped = live.observe_bench(&session);
+            live.watched_game = Some(session.game_id);
             live.champ_select = Some(session.clone());
+            swapped
+        };
+        if let Some(champion_id) = swapped {
+            self.notice(NoticeKind::Swapped { champion_id });
         }
         let focus = queue_focus(lock(&client.data).as_deref(), session.queue_id, "");
         for puuid in live::champ_select_puuids(&session) {
+            self.ensure_mastery(client, &puuid);
             self.ensure_player(client, puuid, focus.clone());
         }
         self.render(client);
@@ -1554,6 +2145,7 @@ impl Service {
         });
         if playing {
             for puuid in session.iter().flat_map(live::game_puuids) {
+                self.ensure_mastery(client, &puuid);
                 self.ensure_player(client, puuid, focus.clone());
             }
         }
@@ -1563,7 +2155,7 @@ impl Service {
     /// Rebuilds the champ select and game views from the last sessions and the stats known now,
     /// and sends the automatic callout once its lines are final.
     fn render(&self, client: &Client) {
-        let (champ_select, gameflow, me, party, preferences) = {
+        let (champ_select, gameflow, me, party, preferences, playing) = {
             let live = lock(&client.live);
             (
                 live.champ_select.clone(),
@@ -1571,6 +2163,7 @@ impl Service {
                 live.me.clone(),
                 live.party.clone(),
                 live.preferences.clone(),
+                live.phase.in_game(),
             )
         };
         let settings = self.settings();
@@ -1592,6 +2185,25 @@ impl Service {
             live::mark_party(&mut view.my_team, &party);
             self.mark_inferred_parties(&mut view.my_team, &party);
             self.attach_notes(view.my_team.iter_mut().chain(view.their_team.iter_mut()));
+            let record = analysis::record_queue(
+                session.queue_id,
+                game_mode,
+                queue_kind(data.as_deref(), session.queue_id),
+                session.is_custom_game,
+            );
+            live::attach_picks(
+                view.my_team.iter_mut().chain(view.their_team.iter_mut()),
+                |puuid, champion| self.mastery_of(puuid, champion),
+                record,
+            );
+            // The experimental WeGame source: the user's own team alone, the user first.
+            self.careers(
+                client,
+                session.game_id,
+                settings.experimental.wegame,
+                true,
+                view.my_team.iter_mut().collect(),
+            );
             let filled = session.local_player().is_some_and(|me| {
                 automation::autofilled(
                     preferences.as_ref(),
@@ -1614,6 +2226,7 @@ impl Service {
                     .map(|champion| champion.short_name.clone())
             };
             view.callout = callout::lines(&view, rule, language, champion);
+            self.mark_champ_select(&mut view, &settings.marks);
             view
         });
         let auto = rule.auto && settings.automation.scopes.covers(Scoped::Callout, mode);
@@ -1639,6 +2252,41 @@ impl Service {
             if let Some(view) = view.as_mut() {
                 self.attach_notes(view.teams.iter_mut().flatten());
                 let data = lock(&client.data).clone();
+                let game_mode = queue_info(data.as_deref(), queue.id)
+                    .map_or(queue.game_mode.as_str(), |queue| queue.game_mode.as_str());
+                let record = analysis::record_queue(
+                    queue.id,
+                    game_mode,
+                    queue_kind(data.as_deref(), queue.id),
+                    session.game_data.is_custom_game,
+                );
+                live::attach_picks(
+                    view.teams.iter_mut().flatten(),
+                    |puuid, champion| self.mastery_of(puuid, champion),
+                    record,
+                );
+                // The experimental WeGame source: all ten, the user's team first and the user
+                // first; looked up while the game runs, as the records are.
+                let mine = view
+                    .teams
+                    .iter()
+                    .position(|team| team.iter().any(|seat| seat.is_self));
+                let mut seats: Vec<(bool, &mut Seat)> = view
+                    .teams
+                    .iter_mut()
+                    .enumerate()
+                    .flat_map(|(index, team)| {
+                        team.iter_mut().map(move |seat| (Some(index) != mine, seat))
+                    })
+                    .collect();
+                seats.sort_by_key(|(theirs, _)| *theirs);
+                self.careers(
+                    client,
+                    session.game_data.game_id,
+                    settings.experimental.wegame,
+                    playing,
+                    seats.into_iter().map(|(_, seat)| seat).collect(),
+                );
                 let champion = |id: i64| {
                     data.as_ref()?
                         .champions
@@ -1649,6 +2297,7 @@ impl Service {
                 view.callout = callout::game_lines(view, rule, language, champion);
                 // The team's own lines, by champion.
                 view.ally_callout = callout::ally_lines(view, rule, language, champion);
+                self.mark_game(view, &settings.marks, playing);
             }
             self.patch(Patch::Game(view));
         }
@@ -1844,13 +2493,83 @@ impl Service {
         });
     }
 
-    /// The user's notes on the seated players.
-    fn attach_notes<'a>(&self, seats: impl Iterator<Item = &'a mut Seat>) {
-        for seat in seats {
-            seat.note = seat
-                .puuid
-                .as_deref()
-                .and_then(|puuid| self.inner.notes.get(puuid));
+    /// Reads `puuid`'s champion mastery from the client, unless a copy kept serves, a read is out or
+    /// one failed moments ago. Its arrival draws the views again. The client alone answers it, so it
+    /// does not wait behind the records' slots.
+    fn ensure_mastery(&self, client: &Client, puuid: &str) {
+        let Ok(segment) = segment(puuid) else {
+            return;
+        };
+        let path = format!("/lol-champion-mastery/v1/{segment}/champion-mastery");
+        let now = Instant::now();
+        // Read before the cache's lock, as the records' are: no lock is held while the live one is
+        // taken.
+        let shown = caches::players_shown(client);
+        {
+            let mut masteries = lock(&self.inner.masteries);
+            if masteries.get(puuid).is_some_and(|entry| !entry.due(now)) {
+                return;
+            }
+            masteries.insert(puuid.to_owned(), MasteryEntry::Loading);
+            caches::trim_masteries(&mut masteries, &shown, now);
+        }
+        let me = lock(&client.live).me.clone();
+        let (service, client, puuid) = (self.clone(), client.clone(), puuid.to_owned());
+        self.spawn(async move {
+            let read = tokio::time::timeout(
+                MASTERY_TIMEOUT,
+                client.lcu.get::<Vec<ChampionMastery>>(&path),
+            )
+            .await;
+            let entry = match read {
+                Ok(Ok(rows)) => {
+                    MasteryEntry::Ready(Arc::new(analysis::masteries(rows)), Instant::now())
+                }
+                Ok(Err(error)) => {
+                    debug!(%error, "champion mastery unavailable");
+                    MasteryEntry::Failed(Instant::now())
+                }
+                Err(_) => {
+                    debug!("champion mastery took too long");
+                    MasteryEntry::Failed(Instant::now())
+                }
+            };
+            let failed = matches!(entry, MasteryEntry::Failed(_));
+            let current = service.same_account(&client, &me).is_ok();
+            {
+                let mut masteries = lock(&service.inner.masteries);
+                // Let go of since (another account, the caches cleared): nothing to keep.
+                if !matches!(masteries.get(&puuid), Some(MasteryEntry::Loading)) {
+                    return;
+                }
+                if !current {
+                    masteries.remove(&puuid);
+                    return;
+                }
+                masteries.insert(puuid.clone(), entry);
+            }
+            service.render(&client);
+            // A failure is asked for again while the player is still shown: in a game nothing
+            // else would, as its session no longer changes once it is under way.
+            if failed {
+                sleep(FAILED_PLAYER_TTL).await;
+                if service.same_account(&client, &me).is_ok()
+                    && caches::players_shown(&client).contains(&puuid)
+                {
+                    service.ensure_mastery(&client, &puuid);
+                }
+            }
+        });
+    }
+
+    /// `puuid`'s mastery of `champion_id` as known now: zero where the player has never earned a
+    /// point with it, `None` while their mastery is not read or could not be.
+    fn mastery_of(&self, puuid: &str, champion_id: i64) -> Option<Mastery> {
+        match lock(&self.inner.masteries).get(puuid) {
+            Some(MasteryEntry::Ready(champions, _)) => {
+                Some(champions.get(&champion_id).copied().unwrap_or_default())
+            }
+            _ => None,
         }
     }
 
@@ -1883,13 +2602,20 @@ impl Service {
             }
             caches::trim_players(&mut players, &shown, Instant::now());
         }
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            &puuid,
+            StoredKind::Met,
+            self.shown_kept(client),
+        );
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             let entry = {
                 let _slot = service.inner.player_slots.acquire().await;
                 let server = &service.inner.history_server;
-                match load_record(&client, server, &puuid, &me, focus).await {
-                    Ok(record) => PlayerEntry::Ready(Arc::new(record), Some(Instant::now())),
+                match load_record(&client, server, &puuid, &me, focus, keeping.as_ref()).await {
+                    Ok(record) => PlayerEntry::loaded(Arc::new(record), Instant::now()),
                     Err(error) => {
                         debug!(%error, "player stats unavailable");
                         PlayerEntry::Failed(error.to_string(), Instant::now())
@@ -2035,29 +2761,181 @@ impl Service {
         });
     }
 
-    /// Takes a better wishlist champion off the ARAM bench, twice at most per champion.
+    /// Takes a better wishlist champion off the ARAM bench: the best one there is now, a better one
+    /// taking the place of the one being asked for, as each session comes. One task asks for it,
+    /// as the bench watch says when (`bench`), until it lands, goes, or its requests are spent.
     fn grab_from_bench(&self, client: &Client, wishlist: &[i64]) {
-        let mut live = lock(&client.live);
-        let Some(champion) = live
-            .champ_select
-            .as_ref()
-            .and_then(|session| automation::bench_pick(session, wishlist))
-        else {
-            return;
+        let pending = {
+            let mut live = lock(&client.live);
+            if live.bench_yielded {
+                return;
+            }
+            let Some(session) = live.champ_select.as_ref() else {
+                return;
+            };
+            // Not before the player holds a champion: the deal comes first.
+            let held_before = session
+                .local_player()
+                .map_or(0, |player| player.champion_id);
+            if held_before <= 0 {
+                return;
+            }
+            let now = tokio::time::Instant::now();
+            // The session kept is older than a swap winer read back as landed: the hand it shows
+            // is gone already, and so is the reason to swap.
+            if live.bench_landed.is_some_and(|landed| {
+                landed.held_before == held_before
+                    && now.saturating_duration_since(landed.at) <= bench::COOLDOWN
+            }) {
+                return;
+            }
+            let Some(champion) = bench::pick(session, wishlist, &live.bench) else {
+                return;
+            };
+            if let Some(current) = live.bench_pending
+                && (current.player
+                    || current.champion == champion
+                    // In hand already: its task tells it, then the next wish goes.
+                    || current.champion == held_before)
+            {
+                return;
+            }
+            if !matches!(live.bench.due(champion, now, false), bench::Due::At(_)) {
+                return;
+            }
+            let pending = BenchPending {
+                game_id: session.game_id,
+                champion,
+                held_before,
+                generation: live.bench_generation.wrapping_add(1),
+                player: false,
+            };
+            live.bench_generation = pending.generation;
+            live.bench_pending = Some(pending);
+            pending
         };
-        if live.swapping {
-            return;
-        }
-        let tries = live.swaps.entry(champion).or_default();
-        if *tries >= 2 {
-            return;
-        }
-        *tries += 1;
-        live.swapping = true;
-        drop(live);
-
         let (service, client) = (self.clone(), client.clone());
-        self.spawn(async move {
+        self.spawn(async move { service.swap_until_landed(client, pending).await });
+    }
+
+    /// Asks for `pending`'s champion as the bench watch says, until the session shows it in hand,
+    /// it leaves the bench, its requests are spent, the phase ends, or another swap takes its
+    /// place. An automatic swap that ends, landed or not, lets the next wish go at once.
+    async fn swap_until_landed(&self, client: Client, pending: BenchPending) {
+        enum Step {
+            Wait(tokio::time::Instant),
+            Ask(u32),
+            Landed,
+            Gone,
+            Stop(&'static str),
+            Replaced,
+        }
+        let champion = pending.champion;
+        let mut last_read: Option<tokio::time::Instant> = None;
+        let mut last_sent: Option<tokio::time::Instant> = None;
+        let mut last_error: Option<String> = None;
+        loop {
+            let now = tokio::time::Instant::now();
+            let step = {
+                let mut live = lock(&client.live);
+                if live.bench_pending != Some(pending) || (live.bench_yielded && !pending.player) {
+                    Step::Replaced
+                } else {
+                    let status = live
+                        .champ_select
+                        .as_ref()
+                        .filter(|session| session.game_id == pending.game_id)
+                        .map(|session| {
+                            let held = session
+                                .local_player()
+                                .map_or(0, |player| player.champion_id);
+                            let offered = session
+                                .bench_champions
+                                .iter()
+                                .any(|bench| bench.champion_id == champion);
+                            (held, offered)
+                        });
+                    match status {
+                        Some((held, _)) if held == champion => Step::Landed,
+                        Some((_, true)) => match live.bench.due(champion, now, pending.player) {
+                            bench::Due::At(at) if at > now => Step::Wait(at),
+                            bench::Due::At(_) => {
+                                Step::Ask(live.bench.tried(champion, now, pending.player))
+                            }
+                            bench::Due::Spent => Step::Stop("spent"),
+                            bench::Due::Ended => Step::Stop("phase ending"),
+                            bench::Due::Resting => Step::Stop("resting"),
+                        },
+                        _ => Step::Gone,
+                    }
+                }
+            };
+            match step {
+                Step::Replaced => return,
+                Step::Wait(at) => {
+                    sleep(at.saturating_duration_since(now).min(BENCH_POLL)).await;
+                    continue;
+                }
+                Step::Landed => {
+                    self.bench_landed(&client, pending, now, false);
+                    return;
+                }
+                Step::Gone | Step::Stop(_) => {
+                    // The last request may have landed without a read since: read once before
+                    // telling it failed.
+                    if matches!(step, Step::Stop(_))
+                        && last_sent.is_some_and(|sent| last_read.is_none_or(|read| read < sent))
+                        && self.read_back_landed(&client, pending).await
+                    {
+                        self.bench_landed(&client, pending, tokio::time::Instant::now(), true);
+                        return;
+                    }
+                    let ended = {
+                        let mut live = lock(&client.live);
+                        let current = live.bench_pending == Some(pending);
+                        if current {
+                            live.bench_pending = None;
+                            if matches!(step, Step::Stop("spent")) {
+                                live.bench.give_up(champion);
+                            }
+                        }
+                        (current, live.bench.since_open(now))
+                    };
+                    let (current, t) = ended;
+                    if !current {
+                        return;
+                    }
+                    let how = match step {
+                        Step::Stop(why) => why,
+                        _ => "gone",
+                    };
+                    info!(
+                        champion,
+                        how,
+                        t,
+                        player = pending.player,
+                        "bench: swap ended"
+                    );
+                    if matches!(step, Step::Stop("spent")) && !pending.player {
+                        self.notice(NoticeKind::Failed {
+                            action: "swap".into(),
+                            message: last_error.clone().unwrap_or_else(|| {
+                                "the client accepted the request and left the bench unchanged"
+                                    .into()
+                            }),
+                        });
+                    }
+                    // The next wish goes at once, not with the next session.
+                    if !pending.player {
+                        self.automate(&client);
+                    }
+                    return;
+                }
+                Step::Ask(_) => {}
+            }
+            let Step::Ask(n) = step else { return };
+            let sent = tokio::time::Instant::now();
+            last_sent = Some(sent);
             let result = client
                 .lcu
                 .post(
@@ -2065,23 +2943,107 @@ impl Service {
                     &json!({}),
                 )
                 .await;
-            {
-                let mut live = lock(&client.live);
-                live.swapping = false;
-                if result.is_ok() {
-                    live.swaps.insert(champion, u8::MAX);
+            let rtt_ms = sent.elapsed().as_millis();
+            let (t, since_seen) = {
+                let live = lock(&client.live);
+                (
+                    live.bench.since_open(sent),
+                    live.bench.since_seen(champion, sent),
+                )
+            };
+            match &result {
+                Ok(()) => info!(
+                    champion,
+                    n,
+                    t,
+                    since_seen,
+                    rtt_ms,
+                    player = pending.player,
+                    "bench: try ok"
+                ),
+                Err(error) => {
+                    info!(champion, n, t, since_seen, rtt_ms, %error, "bench: try refused");
+                    last_error = Some(error.to_string());
                 }
             }
-            match result {
-                Ok(()) => service.notice(NoticeKind::Swapped {
-                    champion_id: champion,
-                }),
-                Err(error) => service.notice(NoticeKind::Failed {
-                    action: "swap".into(),
-                    message: error.to_string(),
-                }),
+            // The event stream says when it lands; a read now and then, in case it is slow.
+            if result.is_ok() && last_read.is_none_or(|read| read.elapsed() >= BENCH_READBACK) {
+                last_read = Some(tokio::time::Instant::now());
+                if self.read_back_landed(&client, pending).await {
+                    self.bench_landed(&client, pending, tokio::time::Instant::now(), true);
+                    return;
+                }
             }
-        });
+        }
+    }
+
+    /// Reads the session from the client: whether `pending`'s champion is in hand.
+    async fn read_back_landed(&self, client: &Client, pending: BenchPending) -> bool {
+        matches!(
+            client
+                .lcu
+                .get_optional::<ChampSelectSession>(CHAMP_SELECT)
+                .await,
+            Ok(Some(session)) if session.game_id == pending.game_id
+                && session
+                    .local_player()
+                    .is_some_and(|player| player.champion_id == pending.champion)
+        )
+    }
+
+    /// `pending`'s champion is in hand: the player's own hold starts. Found by reading the session
+    /// back (`read_back`) before the event stream showed it, a session sent before it landed may
+    /// still come and is not taken for the player's choice.
+    fn bench_landed(
+        &self,
+        client: &Client,
+        pending: BenchPending,
+        now: tokio::time::Instant,
+        read_back: bool,
+    ) {
+        let t = {
+            let mut live = lock(&client.live);
+            if live.bench_pending != Some(pending) {
+                return;
+            }
+            live.bench_pending = None;
+            live.bench.landed(now);
+            if !pending.player {
+                live.automatic_bench = Some(pending.champion);
+            }
+            let shown = live
+                .champ_select
+                .as_ref()
+                .and_then(ChampSelectSession::local_player)
+                .map(|player| player.champion_id);
+            if read_back && shown != Some(pending.champion) {
+                // The session kept still shows it on the bench: not asked for again from it (the
+                // watch lets it go as the bench shows it gone).
+                live.bench.give_up(pending.champion);
+                if !pending.player {
+                    live.bench_landed = Some(BenchLanded {
+                        champion: pending.champion,
+                        held_before: live.bench_held.unwrap_or(pending.held_before),
+                        at: now,
+                    });
+                }
+            }
+            live.bench.since_open(now)
+        };
+        info!(
+            champion = pending.champion,
+            t,
+            player = pending.player,
+            read_back,
+            "bench: swap landed"
+        );
+        if !pending.player {
+            self.notice(NoticeKind::Swapped {
+                champion_id: pending.champion,
+            });
+            // A better wish already on the bench goes now, as the player's hold allows.
+            self.automate(client);
+        }
     }
 
     fn fetch_availability(&self, client: &Client, asked: ListsFor) {
@@ -2121,7 +3083,7 @@ impl Service {
         let (service, client) = (self.clone(), client.clone());
         self.spawn(async move {
             // Give the post-game screen a moment; the user may be reading it.
-            sleep(Duration::from_secs(3)).await;
+            sleep(AFTER_GAME_WAIT).await;
             // Asked again: meanwhile the user may have left, or narrowed the rule.
             if !service.wants_play_again(&client) {
                 return;
@@ -2132,6 +3094,9 @@ impl Service {
                 .await
             {
                 Ok(()) => service.notice(NoticeKind::PlayedAgain),
+                Err(error) if service.closed_meanwhile(&client).await => {
+                    info!(%error, "not back to the lobby: the client closed");
+                }
                 Err(error) => service.notice(NoticeKind::Failed {
                     action: "playAgain".into(),
                     message: error.to_string(),
@@ -2482,6 +3447,15 @@ impl Service {
     /// The snapshots kept, the newest first. Reads files: call it off the async runtime.
     pub fn game_settings_backups(&self) -> Result<Vec<BackupInfo>, CoreError> {
         list_backups(self.backup_dir()?)
+    }
+
+    /// How the game draws itself, from its settings as the client keeps them; `None` when they do
+    /// not say, as before the client has loaded them. The shell's match details panel cannot show
+    /// above a game in full screen.
+    pub async fn game_window_mode(&self) -> Result<Option<backup::WindowMode>, CoreError> {
+        let lcu = self.client()?.lcu;
+        let settings = lcu.get::<serde_json::Value>(backup::GAME_SETTINGS).await?;
+        Ok(backup::WindowMode::of(&settings))
     }
 
     /// Reads both halves of the game's settings into a new snapshot; the oldest beyond
@@ -2877,9 +3851,7 @@ impl Service {
             let mut view = live::lobby_view(&lobby, &me, |puuid| {
                 self.player_stats(puuid, focus.as_ref())
             });
-            for member in &mut view.members {
-                member.note = self.inner.notes.get(&member.puuid);
-            }
+            self.attach_lobby_notes(&mut view.members);
             view
         });
         self.patch(Patch::Lobby(view));
@@ -2938,7 +3910,21 @@ impl Service {
     /// rating settings (`history::rate_alone`).
     pub async fn player_standing(&self, puuid: &str) -> Result<PlayerStanding, CoreError> {
         let record = self.player_record(puuid).await?;
-        let summary = self.summarize(&record, None);
+        self.standing_of(&record)
+    }
+
+    /// With no client, the standing of the record the history cache keeps on `platform`.
+    pub async fn offline_standing(
+        &self,
+        platform: Option<&str>,
+        puuid: &str,
+    ) -> Result<PlayerStanding, CoreError> {
+        let record = self.offline_record(platform, puuid).await?;
+        self.standing_of(&record)
+    }
+
+    fn standing_of(&self, record: &PlayerRecord) -> Result<PlayerStanding, CoreError> {
+        let summary = self.summarize(record, None);
         let data = self.game_data().unwrap_or_default();
         let settings = self.settings();
         let rated = rate_alone(
@@ -2961,7 +3947,10 @@ impl Service {
     /// so the form above a list never lags the list.
     async fn player_record(&self, puuid: &str) -> Result<Arc<PlayerRecord>, CoreError> {
         segment(puuid)?;
-        let client = self.client()?;
+        let client = match self.client() {
+            Ok(client) => client,
+            Err(_) => return self.offline_record(None, puuid).await.map(Arc::new),
+        };
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
         let kinds = catalog_kinds(&client);
@@ -2973,13 +3962,21 @@ impl Service {
             return Ok(record.clone());
         }
         let server = &self.inner.history_server;
-        let record = Arc::new(load_record(&client, server, puuid, &me, None).await?);
+        let keeping = self.keeping(
+            &me,
+            &client.platform_id,
+            puuid,
+            StoredKind::Viewed,
+            self.shown_kept(&client),
+        );
+        let record =
+            Arc::new(load_record(&client, server, puuid, &me, None, keeping.as_ref()).await?);
         self.same_account(&client, &me)?;
         let shown = caches::players_shown(&client);
         let mut players = lock(&self.inner.players);
         players.insert(
             puuid.to_owned(),
-            PlayerEntry::Ready(record.clone(), Some(Instant::now())),
+            PlayerEntry::loaded(record.clone(), Instant::now()),
         );
         caches::trim_players(&mut players, &shown, Instant::now());
         Ok(record)
@@ -2988,24 +3985,29 @@ impl Service {
     /// A record's summary under the catalog as it is now, the form read within `focus`.
     fn summarize(&self, record: &PlayerRecord, focus: Option<&analysis::Focus>) -> PlayerSummary {
         let data = self.game_data().unwrap_or_default();
-        analysis::summary(
-            &record.summoner,
-            record.ranked.as_ref(),
-            &record.games,
-            &analysis::Catalog {
-                kinds: &data.kinds,
-                roles: &data.roles,
-            },
-            focus,
-        )
+        PlayerSummary {
+            as_of: record.as_of,
+            ..analysis::summary(
+                &record.summoner,
+                record.ranked.as_ref(),
+                &record.games,
+                &analysis::Catalog {
+                    kinds: &data.kinds,
+                    roles: &data.roles,
+                },
+                focus,
+            )
+        }
     }
 
     /// Makes every cache the signed-in account's: another account's pages, games, lookups and
     /// players' records go, so nothing fetched for one is shown to the next.
     fn scope_account(&self, me: &str) {
         lock(&self.inner.regional_history).scope(me);
+        lock(&self.inner.ability).scope(me);
         if lock(&self.inner.history).scope(me) {
             lock(&self.inner.players).clear();
+            lock(&self.inner.masteries).clear();
         }
     }
 
@@ -3047,14 +4049,15 @@ impl Service {
         let client = self.client()?;
         let me = lock(&client.live).me.clone();
         self.scope_account(&me);
-        lock(&self.inner.history).expire_newest([puuid]);
+        lock(&self.inner.history).expire_newest([puuid], Instant::now());
+        self.expire_kept(&me, &client.platform_id, [puuid]);
+        self.expire_abilities(&[puuid]);
         // Aged just past the window's freshness, not cleared as after a game: champ select and the
         // lobby read the same record on their own, longer clock (`PLAYER_TTL`), and must keep
         // showing it rather than load it again, and perhaps fail, over the window's refresh.
-        if let Some(PlayerEntry::Ready(_, Some(at))) = lock(&self.inner.players).get_mut(puuid)
-            && let Some(aged) = Instant::now().checked_sub(NEWEST_TTL)
+        if let Some(PlayerEntry::Ready(_, Some(fetched))) = lock(&self.inner.players).get_mut(puuid)
         {
-            *at = (*at).min(aged);
+            *fetched = fetched.aged(NEWEST_TTL, Instant::now());
         }
         Ok(())
     }
@@ -3062,7 +4065,12 @@ impl Service {
     /// `puuids`' newest pages and records on the connected shard are asked for again by the next
     /// view or request that shows them; a view keeps the record it has until the new one arrives.
     fn expire_players(&self, puuids: &[impl AsRef<str>]) {
-        lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref));
+        lock(&self.inner.history).expire_newest(puuids.iter().map(AsRef::as_ref), Instant::now());
+        if let Ok(client) = self.client() {
+            let me = lock(&client.live).me.clone();
+            self.expire_kept(&me, &client.platform_id, puuids.iter().map(AsRef::as_ref));
+        }
+        self.expire_abilities(puuids);
         let mut players = lock(&self.inner.players);
         for puuid in puuids {
             if let Some(PlayerEntry::Ready(_, at)) = players.get_mut(puuid.as_ref()) {
@@ -3242,6 +4250,12 @@ fn queue_info(data: Option<&GameData>, queue_id: i64) -> Option<&QueueInfo> {
     data?.queues.iter().find(|queue| queue.id == queue_id)
 }
 
+/// The kind of game `queue_id` is in the catalog: against players until the catalog says otherwise.
+fn queue_kind(data: Option<&GameData>, queue_id: i64) -> GameKind {
+    data.and_then(|data| data.kinds.get(&queue_id).copied())
+        .unwrap_or_default()
+}
+
 /// The kind of game a queue is; `None` before the catalog arrives or for a queue it does not list.
 /// The shard the client is on: chat's word (`CHAT_ME`), else the one the entitlements issuer
 /// names, since chat may not have said when winer connected.
@@ -3333,6 +4347,31 @@ async fn fetch_history(
     Ok((page, !tencent))
 }
 
+/// Game `game_id` for a scoreboard no kept page holds: the shard's server's copy, as `server`
+/// answered (`None` where the shard has no server), the one its history pages carry; else the
+/// client's (`/lol-match-history/v1/games/{id}`). Only the server's says what each player healed
+/// and shielded on teammates, the kills they set up by immobilizing a champion (a tank's, a
+/// support's and a fighter's part, `rating`) and `teamPosition`, by which every line's typical
+/// ratios are looked up (`role::decide`): from the client's, any line may score otherwise than the
+/// list said, and the award can move.
+async fn fetch_game(
+    client: &Client,
+    server: Option<Result<Game, CoreError>>,
+    game_id: i64,
+) -> Result<Game, CoreError> {
+    match server {
+        Some(Ok(game)) => return Ok(game),
+        Some(Err(error)) => {
+            warn!(%error, "no scoreboard from the match-history server, asking the client");
+        }
+        None => {}
+    }
+    Ok(client
+        .lcu
+        .get(&format!("/lol-match-history/v1/games/{game_id}"))
+        .await?)
+}
+
 /// `count` games of a player's history from the `begin`-th, from the shard's server (`fetch`, given
 /// where to begin and how many), and whether more may follow: one page while the server copes,
 /// else the games one a request ([`read_places`]), [`SINGLE_PAGE`] places at most, as far as they
@@ -3363,29 +4402,42 @@ where
     }
     let places = begin..begin + count.min(SINGLE_PAGE);
     let (places, failure) = read_places(|place| fetch(place, 1), places, server).await;
-    let mut entries = Vec::new();
-    let mut ended = false;
-    for place in places {
-        match place {
-            Place::Entry(entry) => entries.push(entry),
-            Place::End => {
-                ended = true;
-                break;
-            }
-            Place::Lost => break,
-        }
-    }
+    let (page, ended) = places_page(places);
     match failure {
-        Some(failure) if entries.is_empty() && !ended => Err(failure),
-        _ => Ok((sgp::Page { entries }, !ended)),
+        Some(failure) if page.entries.is_empty() && !ended => Err(failure),
+        _ => Ok((page, !ended)),
     }
 }
 
+/// The places read one by one as a page, as far as they came in order, and whether the history
+/// ended there.
+fn places_page(places: Vec<Place>) -> (sgp::Page, bool) {
+    let mut page = sgp::Page::default();
+    for place in places {
+        match place {
+            Place::Entry(entry, kept) => {
+                page.entries.push(entry);
+                page.kept.push(kept);
+            }
+            Place::End => return (page, true),
+            Place::Lost => break,
+        }
+    }
+    // Nothing was kept of any game: the page was not read to be kept.
+    if page.kept.iter().all(Option::is_none) {
+        page.kept.clear();
+    }
+    (page, false)
+}
+
 /// What reading one place of a player's history on its own came to.
-#[derive(Debug, PartialEq)]
+// A place lives only while its page is put together, a few dozen at most.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Debug, PartialEq)]
 enum Place {
-    /// The server's entry there: a game, or `None` for one it listed but never recorded.
-    Entry(Option<Game>),
+    /// The server's entry there: a game, or `None` for one it listed but never recorded; and what
+    /// the history cache keeps of the game, where it was read to be kept.
+    Entry(Option<Game>, Option<Vec<u8>>),
     /// Past the end of the history.
     End,
     /// Never read: refused as too busy every time ([`SINGLE_TRIES`]), or failing otherwise.
@@ -3420,10 +4472,9 @@ where
             match answer {
                 Ok(page) => {
                     outcome[(place - first) as usize] = page
-                        .entries
-                        .into_iter()
+                        .into_places()
                         .next()
-                        .map_or(Place::End, Place::Entry);
+                        .map_or(Place::End, |(entry, kept)| Place::Entry(entry, kept));
                 }
                 Err(error @ CoreError::Unavailable(_)) => {
                     refused.push(place);
@@ -3445,21 +4496,25 @@ async fn server_history(
     puuid: &str,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Option<Result<sgp::Page, CoreError>> {
     let shard = match shard(client).await? {
         Ok(shard) => shard,
         Err(error) => return Some(Err(error)),
     };
-    Some(shard_page(server, &shard, puuid, begin, count).await)
+    Some(shard_page(server, &shard, puuid, None, begin, count, keep).await)
 }
 
-/// One page from `shard`'s server, once one of the server's slots is free.
+/// One page from `shard`'s server, of every queue or of `queue` alone, once one of the server's
+/// slots is free; with `keep`, each game also as the history cache keeps it (`sgp::history`).
 async fn shard_page(
     server: &HistoryServer,
     shard: &Shard,
     puuid: &str,
+    queue: Option<i64>,
     begin: u32,
     count: u32,
+    keep: bool,
 ) -> Result<sgp::Page, CoreError> {
     let _slot = server.slots.acquire().await;
     sgp::history(
@@ -3467,21 +4522,94 @@ async fn shard_page(
         &shard.token,
         &shard.user_agent,
         puuid,
+        queue,
         begin,
         count,
+        keep,
     )
     .await
-    .map_err(|failure| match failure {
+    .map_err(server_failure)
+}
+
+/// A request to the shard's server that failed: [`CoreError::Unavailable`] where it said it was
+/// too busy, which [`HistoryServer::note`] takes note of.
+fn server_failure(failure: sgp::Failure) -> CoreError {
+    match failure {
         sgp::Failure::Busy(message) => {
             CoreError::Unavailable(format!("the match-history server is busy: {message}"))
         }
         sgp::Failure::Other(message) => CoreError::Remote(message),
-    })
+    }
+}
+
+/// Game `game_id` from `shard`'s server, for a scoreboard: on the server's slot for reads the user
+/// waits on, and asked again while refused as too busy, [`SINGLE_TRIES`] times in all, as a place
+/// of a history is ([`read_places`]). A refusal is noted, so History's pages read single games for
+/// a while.
+async fn shard_game(
+    server: &HistoryServer,
+    shard: &Shard,
+    game_id: i64,
+) -> Result<Game, CoreError> {
+    let _slot = server.interactive.acquire().await;
+    let mut tries = 1;
+    loop {
+        let answer = sgp::game(
+            shard.base,
+            &shard.token,
+            &shard.user_agent,
+            &shard.platform,
+            game_id,
+        )
+        .await
+        .map_err(server_failure);
+        server.note(&answer, Instant::now());
+        match answer {
+            Err(CoreError::Unavailable(_)) if tries < SINGLE_TRIES => tries += 1,
+            answer => return answer,
+        }
+    }
+}
+
+/// Whether a scoreboard may be the client's own copy of a game where the shard's server cannot give
+/// its own ([`Service::scoreboard`]).
+#[derive(Clone, Copy, Debug)]
+enum ClientCopy {
+    /// Whenever the server cannot, as History's scoreboards are.
+    Allowed,
+    /// Only from [`postgame::CLIENT_FROM`] after this instant, the end screen's start, on: before
+    /// it, the server's failure is the answer (赛后战报 waits for the server's copy a while).
+    After(tokio::time::Instant),
+}
+
+impl ClientCopy {
+    /// Whether the client's copy may stand in now.
+    fn allows(self) -> bool {
+        match self {
+            Self::Allowed => true,
+            Self::After(start) => postgame::client_allowed(start.elapsed()),
+        }
+    }
+}
+
+/// Where a scoreboard's game came from ([`Service::scoreboard`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScoreboardSource {
+    /// A kept page's copy, or the history cache's.
+    Kept,
+    /// The shard's server.
+    Server,
+    /// The client, on a shard without a server here: the copy its history pages are too.
+    Client,
+    /// The client, standing in for a server that could not answer.
+    StandIn,
 }
 
 /// The shard's match-history server, with what a request to it needs. The token stays in memory.
 struct Shard {
     base: &'static str,
+    /// The shard's platform id, `GZ100`: a game's id on its server begins with it.
+    platform: String,
     token: String,
     user_agent: String,
 }
@@ -3511,6 +4639,7 @@ async fn shard(client: &Client) -> Option<Result<Shard, CoreError>> {
     }
     Some(Ok(Shard {
         base,
+        platform,
         token: entitlements.access_token,
         user_agent: sgp::user_agent(&version.unwrap_or_default()),
     }))
@@ -3629,6 +4758,7 @@ async fn load_record(
     puuid: &str,
     me: &str,
     focus: Option<analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
 ) -> Result<PlayerRecord, CoreError> {
     let lcu = &client.lcu;
     let summoner_path = format!("/lol-summoner/v2/summoners/puuid/{}", segment(puuid)?);
@@ -3636,18 +4766,49 @@ async fn load_record(
     let (summoner, ranked, games) = tokio::join!(
         lcu.get::<Summoner>(&summoner_path),
         lcu.get_optional::<RankedStats>(&ranked_path),
-        record_games(client, server, puuid, me, focus.as_ref()),
+        kept_record_games(client, server, puuid, me, focus.as_ref(), keeping),
     );
     let summoner = summoner?;
-    let (games, complete) = games?;
+    let (games, complete, as_of) = games?;
     // A private profile refuses history and rank; the identity alone is still worth showing.
+    let ranked = ranked.ok().flatten();
+    if let Some(keeping) = keeping {
+        keeping.put_profile(summoner.clone(), ranked.clone()).await;
+    }
     Ok(PlayerRecord {
         summoner,
-        ranked: ranked.ok().flatten(),
+        ranked,
         games,
         focus,
         complete,
+        as_of,
     })
+}
+
+/// A record's games as the history cache keeps them, where it keeps the player
+/// (`stored::kept_record`: the top confirmed, the rest from the file); else as [`record_games`]
+/// reads them, kept as they come. The games, whether they are all there are, and when the top was
+/// last confirmed where it could not be now.
+async fn kept_record_games(
+    client: &Client,
+    server: &HistoryServer,
+    puuid: &str,
+    me: &str,
+    focus: Option<&analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
+) -> Result<(Vec<Game>, bool, Option<i64>), CoreError> {
+    if let Some(keeping) = keeping {
+        let kinds = catalog_kinds(client);
+        let cell = tokio::sync::OnceCell::new();
+        let mut fetch = stored::kept_fetch(server, &cell, client, puuid);
+        if let Some(read) =
+            stored::kept_record(keeping, &kinds, focus, stored::Reach::Server, &mut fetch).await
+        {
+            return read;
+        }
+    }
+    let (games, complete) = record_games(client, server, puuid, me, focus, keeping).await?;
+    Ok((games, complete, None))
 }
 
 /// The games of a player's record, and whether they are all there are: the shard server's pages
@@ -3662,15 +4823,22 @@ async fn record_games(
     puuid: &str,
     me: &str,
     focus: Option<&analysis::Focus>,
+    keeping: Option<&stored::Keeping>,
 ) -> Result<(Vec<Game>, bool), CoreError> {
     let kinds = catalog_kinds(client);
     let mut busy = server.busy(Instant::now());
     if !busy {
         let paged = page_through(
             |begin, count| async move {
-                let answer = server_history(client, server, puuid, begin, count).await;
+                let mut answer =
+                    server_history(client, server, puuid, begin, count, keeping.is_some()).await;
                 if let Some(answer) = &answer {
                     server.note(answer, Instant::now());
+                }
+                // Kept as it comes: the next record of the player reads its top alone.
+                if let (Some(keeping), Some(Ok(page))) = (keeping, answer.as_mut()) {
+                    let more = page.entries.len() as u32 >= count;
+                    keeping.keep_read(begin, page, more).await;
                 }
                 answer
             },
@@ -3687,8 +4855,18 @@ async fn record_games(
         match shard(client).await {
             Some(Ok(shard)) => {
                 let places = 0..analysis::RECENT_GAMES as u32;
-                let fetch = |place| shard_page(server, &shard, puuid, place, 1);
-                match record_places(read_places(fetch, places, server).await) {
+                let keep = keeping.is_some();
+                let fetch = |place| shard_page(server, &shard, puuid, None, place, 1, keep);
+                let (places, failure) = read_places(fetch, places, server).await;
+                // The places that came in order from the newest, kept: the next record reads its
+                // top alone, though the server stays busy.
+                if let Some(keeping) = keeping {
+                    let (mut page, ended) = places_page(places.clone());
+                    if !page.entries.is_empty() {
+                        keeping.keep_read(0, &mut page, !ended).await;
+                    }
+                }
+                match record_places((places, failure)) {
                     Ok((games, ended)) if ended || !games.is_empty() => return Ok((games, ended)),
                     Ok(_) => {}
                     Err(error) => debug!(%error, "no single game came either"),
@@ -3735,7 +4913,7 @@ fn record_places(
     let mut games: Vec<Game> = places
         .into_iter()
         .filter_map(|place| match place {
-            Place::Entry(game) => game,
+            Place::Entry(game, _) => game,
             Place::End | Place::Lost => None,
         })
         .collect();
@@ -3947,6 +5125,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_connection_is_announced_after_its_player_and_its_phase() {
+        let (credentials, _) = stand_in(vec![(PHASE.into(), r#""ChampSelect""#.into())]);
+        let client = Client {
+            lcu: Lcu::plain(&credentials).unwrap(),
+            credentials,
+            platform_id: "HN1".into(),
+            data: Arc::default(),
+            live: Arc::new(Mutex::new(Live::connected("me".into()))),
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client.clone());
+        let mut events = service.subscribe();
+        let summoner = Summoner {
+            puuid: "me".into(),
+            ..Summoner::default()
+        };
+        assert_eq!(
+            service.announce(&client, summoner).await,
+            Some(Phase::ChampSelect)
+        );
+        let mut patches = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            if let Event::Update(update) = event {
+                patches.push(update.patch);
+            }
+        }
+        let at = |wanted: fn(&Patch) -> bool| patches.iter().position(wanted);
+        let me = at(|patch| matches!(patch, Patch::Me(Some(_))));
+        let phase = at(|patch| matches!(patch, Patch::Phase(Phase::ChampSelect)));
+        let connected =
+            at(|patch| matches!(patch, Patch::Connection(Connection::Connected { .. })));
+        assert!(
+            me.is_some() && phase.is_some() && connected.is_some(),
+            "{patches:?}"
+        );
+        // A window that sees `connected` has the phase already: the `None` before it was no idle client.
+        assert!(me < phase && phase < connected, "{patches:?}");
+    }
+
+    #[tokio::test]
     async fn settings_changes_are_saved_and_announced() {
         let dir = tempfile::tempdir().unwrap();
         let service = Service::new(dir.path().join("settings.json"), Handle::current());
@@ -4081,6 +5299,91 @@ mod tests {
         assert_eq!(platform_from(" ", None), None);
     }
 
+    /// A service holding `client` as its connection, going back to the lobby and claiming
+    /// rewards after a game.
+    fn after_game_service(dir: &std::path::Path, client: &Client) -> Service {
+        let service = Service::new(dir.join("settings.json"), Handle::current());
+        let mut settings = service.settings();
+        settings.automation.play_again = true;
+        settings.automation.claim_rewards = true;
+        service.set_settings(settings).unwrap();
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
+        service
+    }
+
+    /// The notices sent within `within`.
+    async fn notices_within(
+        events: &mut broadcast::Receiver<Event>,
+        within: Duration,
+    ) -> Vec<NoticeKind> {
+        let mut kinds = Vec::new();
+        let _ = tokio::time::timeout(within, async {
+            loop {
+                match events.recv().await {
+                    Ok(Event::Notice(notice)) => kinds.push(notice.kind),
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(broadcast::error::RecvError::Closed) => return,
+                }
+            }
+        })
+        .await;
+        kinds
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_client_closing_after_a_game_is_no_failure_of_play_again_or_the_rewards() {
+        // The owner's PC (2026-12-07 to 12-12, four times): the owner closed the client from the
+        // post-game screen; both requests failed 9 s on, and the connection ended 2 s after.
+        let dir = tempfile::tempdir().unwrap();
+        let client = quiet_client(Phase::EndOfGame);
+        let service = after_game_service(dir.path(), &client);
+        let mut events = service.subscribe();
+
+        service.play_again(&client);
+        service.claim_rewards_by_rule(&client, true);
+        let closing = service.clone();
+        tokio::spawn(async move {
+            sleep(AFTER_GAME_WAIT + Duration::from_millis(500)).await;
+            *closing
+                .inner
+                .client
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        });
+        let kinds = notices_within(&mut events, Duration::from_secs(30)).await;
+        assert!(
+            !kinds
+                .iter()
+                .any(|kind| matches!(kind, NoticeKind::Failed { .. })),
+            "the client went: {kinds:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failure_while_the_client_stays_is_still_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let client = quiet_client(Phase::EndOfGame);
+        let service = after_game_service(dir.path(), &client);
+        let mut events = service.subscribe();
+
+        service.play_again(&client);
+        service.claim_rewards_by_rule(&client, true);
+        let kinds = notices_within(&mut events, Duration::from_secs(30)).await;
+        let failed: Vec<&str> = kinds
+            .iter()
+            .filter_map(|kind| match kind {
+                NoticeKind::Failed { action, .. } => Some(action.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(failed.len(), 2, "{kinds:?}");
+        assert!(failed.contains(&"playAgain") && failed.contains(&"claimRewards"));
+    }
+
     #[tokio::test]
     async fn a_region_is_the_current_one_whatever_its_case() {
         let dir = tempfile::tempdir().unwrap();
@@ -4098,9 +5401,20 @@ mod tests {
         assert!(!service.is_current_platform("HN1").await);
     }
 
+    #[test]
+    fn a_new_connection_takes_a_champ_select_it_finds_for_one_under_way() {
+        let live = Live::connected("me".into());
+        assert_eq!(live.me, "me");
+        assert!(
+            live.joined_champ_select,
+            "what the client holds there may be the player's own (`loadout`)"
+        );
+        assert!(!Live::default().joined_champ_select);
+    }
+
     /// A connection whose client never answers (port 1): enough for what the views do with the
     /// state they are handed.
-    fn quiet_client(phase: Phase) -> Client {
+    pub(super) fn quiet_client(phase: Phase) -> Client {
         let credentials = Credentials::new(1, "t");
         Client {
             lcu: Lcu::new(&credentials).unwrap(),
@@ -4116,6 +5430,639 @@ mod tests {
     }
 
     // Champ select automation.
+
+    fn aram_bench_json(held: i64, bench: &[i64]) -> serde_json::Value {
+        json!({
+            "gameId": 7,
+            "queueId": 450,
+            "localPlayerCellId": 0,
+            "benchEnabled": true,
+            "myTeam": [{"cellId": 0, "championId": held}],
+            "benchChampions": bench
+                .iter()
+                .map(|champion| json!({"championId": champion}))
+                .collect::<Vec<_>>()
+        })
+    }
+
+    fn aram_bench(held: i64, bench: &[i64]) -> ChampSelectSession {
+        serde_json::from_value(aram_bench_json(held, bench)).unwrap()
+    }
+
+    /// An ARAM champ select's client that refuses every request at once (`Lcu::refusing`).
+    fn bench_client(session: ChampSelectSession) -> Client {
+        bench_client_on(Credentials::new(1, "t"), false, session)
+    }
+
+    /// An ARAM champ select's client: at `credentials`, over plain HTTP when `plain` (a stand-in),
+    /// else refusing every request at once.
+    fn bench_client_on(
+        credentials: Credentials,
+        plain: bool,
+        session: ChampSelectSession,
+    ) -> Client {
+        Client {
+            lcu: if plain {
+                Lcu::plain(&credentials).unwrap()
+            } else {
+                Lcu::refusing(&credentials).unwrap()
+            },
+            credentials,
+            platform_id: String::new(),
+            data: Arc::new(Mutex::new(Some(Arc::new(GameData {
+                queues: vec![QueueInfo {
+                    id: 450,
+                    name: "极地大乱斗".into(),
+                    game_mode: "ARAM".into(),
+                    ranked: false,
+                }],
+                ..GameData::default()
+            })))),
+            live: Arc::new(Mutex::new(Live {
+                phase: Phase::ChampSelect,
+                champ_select: Some(session),
+                ..Live::default()
+            })),
+        }
+    }
+
+    fn wishlist(service: &Service, champions: &[i64]) {
+        let mut settings = service.settings();
+        settings.automation.bench.enabled = true;
+        settings.automation.bench.champions = champions.to_vec();
+        service.set_settings(settings).unwrap();
+    }
+
+    /// The stand-in [`bench_client`] is on refuses every request at once, also on a paused clock:
+    /// there a request that waits on the network lets the clock run on to its next timer, up to
+    /// the connect's 3 s timeout, at every wait. A port nothing listens on is such a request: it
+    /// took 85 s of the 120 s of the test below on Linux, and all of them on Windows, which gives
+    /// up on a refused connect after about two seconds (CI, 2026-12-19).
+    #[tokio::test(start_paused = true)]
+    async fn the_refusing_stand_in_fails_every_request_at_once() {
+        let lcu = Lcu::refusing(&Credentials::new(1, "t")).unwrap();
+        let start = tokio::time::Instant::now();
+        for _ in 0..bench::PER_CHAMPION {
+            let error = lcu
+                .post("/lol-champ-select/v1/session/bench/swap/10", &json!({}))
+                .await
+                .unwrap_err();
+            assert!(error.is_unreachable(), "{error}");
+        }
+        assert_eq!(start.elapsed(), Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_wishlist_swap_retries_without_waiting_for_another_session_event() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client(aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+
+        let started = tokio::time::Instant::now();
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        let failed = tokio::time::timeout(Duration::from_secs(120), async {
+            loop {
+                if let Ok(Event::Notice(notice)) = events.recv().await {
+                    return notice.kind;
+                }
+            }
+        })
+        .await
+        .ok();
+        assert!(
+            matches!(failed, Some(NoticeKind::Failed { ref action, .. }) if action == "swap"),
+            "the stand-in client keeps refusing the swap: {failed:?}"
+        );
+        assert!(
+            started.elapsed() >= bench::COOLDOWN + bench::BURST,
+            "tried past the bench's hold, not one burst: {:?}",
+            started.elapsed()
+        );
+        let live = lock(&client.live);
+        assert!(
+            live.bench.given_up(10),
+            "given up on while it stays on the bench"
+        );
+        assert_eq!(live.bench_pending, None);
+    }
+
+    #[test]
+    fn a_pending_automatic_upgrade_is_not_mistaken_for_a_manual_choice() {
+        let pending = BenchPending {
+            game_id: 7,
+            champion: 10,
+            held_before: 20,
+            generation: 2,
+            player: false,
+        };
+        let mut live = Live {
+            bench_game_id: Some(7),
+            automatic_bench: Some(20),
+            bench_pending: Some(pending),
+            bench_generation: pending.generation,
+            ..Live::default()
+        };
+
+        live.observe_bench(&aram_bench(10, &[20]));
+
+        assert!(!live.bench_yielded);
+        assert_eq!(live.automatic_bench, Some(10));
+        assert_eq!(live.bench_pending, Some(pending));
+    }
+
+    #[tokio::test]
+    async fn a_manual_bench_choice_stops_wishlist_swaps_for_the_rest_of_the_champ_select() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client(aram_bench(20, &[10, 42]));
+        {
+            let mut live = lock(&client.live);
+            // The preceding automatic swap took 20. The next session says the player then chose 42
+            // themselves, putting 20 back on the bench while the still-better wish 10 is available.
+            live.bench_game_id = Some(7);
+            live.automatic_bench = Some(20);
+        }
+
+        service.on_champ_select(&client, Some(aram_bench(42, &[10, 20])));
+
+        let live = lock(&client.live);
+        assert!(live.bench_yielded, "the manual change is remembered");
+        assert_eq!(
+            live.bench_pending, None,
+            "after the player replaces an automatically taken champion, their manual choice wins"
+        );
+    }
+
+    /// A stand-in for the client whose session answers `before` to its first `reads` reads, then
+    /// `after`; every bench swap answers OK. Keeps how many reads and swaps were asked for.
+    fn bench_stand_in(
+        reads: usize,
+        before: String,
+        after: String,
+    ) -> (Credentials, Arc<Mutex<(usize, usize)>>) {
+        bench_stand_in_counting(reads, before, after, false)
+    }
+
+    /// `bench_stand_in`; with `session_only`, only reads of the session count, and any other path
+    /// answers `{}`.
+    fn bench_stand_in_counting(
+        reads: usize,
+        before: String,
+        after: String,
+        session_only: bool,
+    ) -> (Credentials, Arc<Mutex<(usize, usize)>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
+        let counts = Arc::new(Mutex::new((0, 0)));
+        let seen = counts.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let body = if path.contains("/bench/swap/") {
+                    lock(&seen).1 += 1;
+                    "{}".to_owned()
+                } else if session_only && path != CHAMP_SELECT {
+                    "{}".to_owned()
+                } else {
+                    let mut seen = lock(&seen);
+                    seen.0 += 1;
+                    if seen.0 <= reads {
+                        before.clone()
+                    } else {
+                        after.clone()
+                    }
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (credentials, counts)
+    }
+
+    #[tokio::test]
+    async fn a_swap_the_bench_cooldown_holds_back_is_tried_until_it_lands() {
+        // The owner's PC (2026-12-11): four swaps over 2 s answered OK and moved nothing, and the
+        // owner's own click 0.7 s later took the champion. Here the bench moves after 15 reads.
+        let (credentials, counts) = bench_stand_in(
+            4,
+            aram_bench_json(99, &[10]).to_string(),
+            aram_bench_json(10, &[99]).to_string(),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+
+        // As the client's session event comes: the bench seen first, then the automation.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        assert!(
+            lock(&counts).1 > 4,
+            "more than the first burst was asked for"
+        );
+        assert_eq!(lock(&client.live).automatic_bench, Some(10));
+    }
+
+    #[tokio::test]
+    async fn a_session_sent_before_a_confirmed_swap_landed_is_not_taken_for_a_choice_made_by_hand()
+    {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            (
+                CHAMP_SELECT.into(),
+                aram_bench_json(10, &[99, 20]).to_string(),
+            ),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        // A second wish on the bench: the session kept, older than the swap read back, must not
+        // send winer after it.
+        wishlist(&service, &[10, 20]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10, 20]));
+        let mut events = service.subscribe();
+
+        // As the client sends it: the champ select's first session.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10, 20])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        // The stream then brings a session sent before the swap landed: 99 still in hand.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10, 20])));
+        {
+            let live = lock(&client.live);
+            assert!(!live.bench_yielded, "the player did nothing");
+            assert_eq!(live.bench_pending, None, "neither 10 again nor 20");
+        }
+        service.on_champ_select(&client, Some(aram_bench(10, &[99, 20])));
+        assert!(!lock(&client.live).bench_yielded);
+        // Then the player takes 42 themselves.
+        service.on_champ_select(&client, Some(aram_bench(42, &[10, 99, 20])));
+        let live = lock(&client.live);
+        assert!(live.bench_yielded, "now the change is the player's");
+        assert_eq!(live.bench_pending, None);
+        let swaps = lock(&asked)
+            .iter()
+            .filter(|path| path.contains("/bench/swap/"))
+            .count();
+        assert_eq!(swaps, 1, "one swap asked for");
+    }
+
+    /// An ARAM champ select with champion cards, in `phase`.
+    fn cards_bench(held: i64, bench: &[i64], phase: &str) -> ChampSelectSession {
+        let mut session = aram_bench_json(held, bench);
+        session["allowSubsetChampionPicks"] = json!(true);
+        session["timer"] = json!({
+            "phase": phase,
+            "adjustedTimeLeftInPhase": 30_000,
+            "totalTimeInPhase": 30_000,
+        });
+        serde_json::from_value(session).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_better_wish_coming_onto_the_bench_is_gone_for_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client(aram_bench(99, &[20]));
+        service.on_champ_select(&client, Some(aram_bench(99, &[20])));
+        assert_eq!(
+            lock(&client.live)
+                .bench_pending
+                .map(|pending| pending.champion),
+            Some(20)
+        );
+        service.on_champ_select(&client, Some(aram_bench(99, &[20, 10])));
+        assert_eq!(
+            lock(&client.live)
+                .bench_pending
+                .map(|pending| pending.champion),
+            Some(10),
+            "not after 20's swap is done"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_card_picked_while_the_cards_are_revealed_is_no_choice_against_the_wishlist() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client(cards_bench(0, &[], "BAN_PICK"));
+        service.on_champ_select(&client, Some(cards_bench(0, &[], "BAN_PICK")));
+        service.on_champ_select(&client, Some(cards_bench(30, &[31], "BAN_PICK")));
+        service.on_champ_select(&client, Some(cards_bench(31, &[30], "BAN_PICK")));
+        assert!(
+            !lock(&client.live).bench_yielded,
+            "switching between the player's own cards"
+        );
+        service.on_champ_select(&client, Some(cards_bench(31, &[30], "FINALIZATION")));
+        service.on_champ_select(&client, Some(cards_bench(32, &[30, 31], "FINALIZATION")));
+        assert!(
+            lock(&client.live).bench_yielded,
+            "a change once the bench is open is the player's"
+        );
+    }
+
+    /// `cards_bench` with `left_ms` left in the phase.
+    fn cards_bench_left(held: i64, bench: &[i64], phase: &str, left_ms: i64) -> ChampSelectSession {
+        let mut session = cards_bench(held, bench, phase);
+        session.timer.adjusted_time_left_in_phase = left_ms;
+        session.timer.total_time_in_phase = left_ms;
+        session
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_reveal_ending_gives_up_no_wish_and_finalization_asks_for_it_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let reveal = cards_bench_left(99, &[10], "BAN_PICK", 5_000);
+        let client = bench_client(reveal.clone());
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(reveal));
+        let ended = tokio::time::timeout(Duration::from_secs(30), async {
+            while lock(&client.live).bench_pending.is_some() {
+                sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await;
+        assert!(ended.is_ok(), "the reveal's last second ends the requests");
+        assert!(!lock(&client.live).bench.given_up(10));
+        assert!(
+            !matches!(events.try_recv(), Ok(Event::Notice(_))),
+            "no failure told"
+        );
+        let open = cards_bench_left(99, &[10], "FINALIZATION", 30_000);
+        service.on_champ_select(&client, Some(open));
+        assert_eq!(
+            lock(&client.live)
+                .bench_pending
+                .map(|pending| pending.champion),
+            Some(10)
+        );
+    }
+
+    #[test]
+    fn an_earlier_request_landing_after_a_better_wish_took_its_place_is_winers_swap() {
+        let mut live = Live::default();
+        live.observe_bench(&aram_bench(99, &[20]));
+        live.bench.tried(20, tokio::time::Instant::now(), false);
+        let better = BenchPending {
+            game_id: 7,
+            champion: 10,
+            held_before: 99,
+            generation: live.bench_generation.wrapping_add(1),
+            player: false,
+        };
+        live.bench_generation = better.generation;
+        live.bench_pending = Some(better);
+
+        let told = live.observe_bench(&aram_bench(20, &[10, 99]));
+
+        assert_eq!(told, Some(20), "told, since no task will");
+        assert!(!live.bench_yielded);
+        assert_eq!(live.automatic_bench, Some(20));
+        assert_eq!(live.bench_pending, Some(better), "10 is still asked for");
+        assert_eq!(live.observe_bench(&aram_bench(20, &[10, 99])), None);
+        assert!(!live.bench_yielded, "nor the sessions after it");
+    }
+
+    #[tokio::test]
+    async fn a_swap_the_event_stream_shows_first_leaves_the_players_swap_back_theirs() {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            // The read back is slower than the stream here.
+            (CHAMP_SELECT.into(), aram_bench_json(99, &[10]).to_string()),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        let asked_once = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/10"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(asked_once.is_ok());
+        service.on_champ_select(&client, Some(aram_bench(10, &[99])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{swapped:?}"
+        );
+        assert_eq!(
+            lock(&client.live).bench_landed,
+            None,
+            "the stream showed it"
+        );
+        // The player takes 99 back once their own hold has passed.
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        assert!(lock(&client.live).bench_yielded, "their choice");
+    }
+
+    #[tokio::test]
+    async fn the_last_request_allowed_landing_is_no_failure() {
+        // The first read of the session says not yet; every read after it shows 10 in hand.
+        let (credentials, counts) = bench_stand_in_counting(
+            1,
+            aram_bench_json(99, &[10]).to_string(),
+            aram_bench_json(10, &[99]).to_string(),
+            true,
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let session = aram_bench(99, &[10]);
+        let client = bench_client_on(credentials, true, session.clone());
+        let mut events = service.subscribe();
+        {
+            // 10 came 3 s ago, its thick requests are under way, and two are left this champ
+            // select.
+            let mut live = lock(&client.live);
+            let now = tokio::time::Instant::now();
+            let came = now.checked_sub(bench::COOLDOWN).unwrap();
+            live.bench.observe(&session, came);
+            for _ in 0..bench::PER_SELECT - 3 {
+                live.bench.tried(50, came, false);
+            }
+            live.bench.tried(
+                10,
+                now.checked_sub(Duration::from_millis(100)).unwrap(),
+                false,
+            );
+        }
+        service.on_champ_select(&client, Some(session));
+        let told = next_notice(&mut events).await;
+        assert!(
+            matches!(told, Some(NoticeKind::Swapped { champion_id: 10 })),
+            "{told:?}"
+        );
+        assert_eq!(lock(&counts).1, 2, "the two requests left");
+        assert!(!lock(&client.live).bench_yielded);
+    }
+
+    #[tokio::test]
+    async fn a_session_showing_the_swap_landed_and_a_better_wish_lets_the_swap_be_told_first() {
+        let (credentials, asked) = stand_in(vec![
+            (
+                "/lol-champ-select/v1/session/bench/swap/20".into(),
+                "{}".into(),
+            ),
+            (
+                "/lol-champ-select/v1/session/bench/swap/10".into(),
+                "{}".into(),
+            ),
+            (CHAMP_SELECT.into(), aram_bench_json(99, &[20]).to_string()),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client_on(credentials, true, aram_bench(99, &[20]));
+        let mut events = service.subscribe();
+        service.on_champ_select(&client, Some(aram_bench(99, &[20])));
+        let asked_once = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/20"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(asked_once.is_ok());
+        // 20 landed, and a teammate's reroll put 10 on the bench.
+        service.on_champ_select(&client, Some(aram_bench(20, &[10, 99])));
+        let swapped = next_notice(&mut events).await;
+        assert!(
+            matches!(swapped, Some(NoticeKind::Swapped { champion_id: 20 })),
+            "{swapped:?}"
+        );
+        let next = tokio::time::timeout(Duration::from_secs(5), async {
+            while !lock(&asked)
+                .iter()
+                .any(|path| path.contains("/bench/swap/10"))
+            {
+                sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(next.is_ok(), "then 10 goes at once");
+        assert!(!lock(&client.live).bench_yielded);
+    }
+
+    #[tokio::test]
+    async fn the_players_own_bench_click_is_tried_until_it_lands() {
+        // The plugin lifts the bench's cooldown off the client's page, so the player may click a
+        // champion still held: one request answered OK and moved nothing.
+        let (credentials, counts) = bench_stand_in(
+            3,
+            aram_bench_json(99, &[10]).to_string(),
+            aram_bench_json(10, &[99]).to_string(),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        let client = bench_client_on(credentials, true, aram_bench(99, &[10]));
+        service.on_champ_select(&client, Some(aram_bench(99, &[10])));
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client.clone());
+
+        service.bench_swap(10).await.unwrap();
+        let landed = tokio::time::timeout(Duration::from_secs(10), async {
+            while lock(&client.live).bench_pending.is_some() {
+                sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await;
+        assert!(landed.is_ok(), "the follow-ups ended");
+        assert!(lock(&counts).1 > 1, "asked again: {:?}", lock(&counts));
+        assert!(
+            lock(&client.live).bench_yielded,
+            "the player's choice: no wishlist swaps after it"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_choice_made_by_hand_before_any_automatic_swap_wins_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10, 20]);
+        let client = bench_client(aram_bench(0, &[]));
+        // Dealt 20 at the start: nothing better on the bench.
+        service.on_champ_select(&client, Some(aram_bench(0, &[])));
+        service.on_champ_select(&client, Some(aram_bench(20, &[])));
+        assert_eq!(lock(&client.live).bench_pending, None);
+        assert!(
+            !lock(&client.live).bench_yielded,
+            "the deal is not the player's choice"
+        );
+        // The player rerolls: 42 in hand, 20 on the bench.
+        service.on_champ_select(&client, Some(aram_bench(42, &[20])));
+        let live = lock(&client.live);
+        assert!(live.bench_yielded, "the reroll is the player's choice");
+        assert_eq!(live.bench_pending, None, "20 is not taken back");
+    }
+
+    #[tokio::test]
+    async fn the_champion_dealt_first_is_still_upgraded_from_the_bench() {
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        wishlist(&service, &[10]);
+        let client = bench_client(aram_bench(0, &[]));
+        service.on_champ_select(&client, Some(aram_bench(0, &[10])));
+        assert_eq!(
+            lock(&client.live).bench_pending,
+            None,
+            "no swap before the player holds a champion"
+        );
+        service.on_champ_select(&client, Some(aram_bench(42, &[10])));
+        let live = lock(&client.live);
+        assert!(!live.bench_yielded, "dealt 42: not the player's choice");
+        assert_eq!(
+            live.bench_pending
+                .map(|pending| (pending.champion, pending.held_before)),
+            Some((10, 42))
+        );
+    }
 
     #[tokio::test(start_paused = true)]
     async fn failed_session_reads_do_not_confirm_an_action() {
@@ -4276,13 +6223,14 @@ mod tests {
     fn fetched(focus: Option<analysis::Focus>) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner::default(),
                 ranked: None,
                 games: Vec::new(),
                 focus,
                 complete: false,
             }),
-            Some(Instant::now()),
+            Some(Fetched::at(Instant::now())),
         )
     }
 
@@ -4349,6 +6297,99 @@ mod tests {
         assert!(matches!(
             players.get("p"),
             Some(PlayerEntry::Ready(record, _)) if record.focus == aram
+        ));
+    }
+
+    /// A record the history cache could not confirm with the server (busy, or no token) is shown
+    /// with what is kept, and asked for again as soon as a failure is; a confirmed one is kept for
+    /// [`PLAYER_TTL`].
+    #[test]
+    fn a_record_the_server_did_not_confirm_is_asked_for_again_as_a_failure_is() {
+        let kinds = analysis::QueueKinds::default();
+        let record = |as_of| {
+            Arc::new(PlayerRecord {
+                as_of,
+                summoner: Summoner::default(),
+                ranked: None,
+                games: Vec::new(),
+                focus: None,
+                complete: true,
+            })
+        };
+        let now = Instant::now();
+        // Loaded FAILED_PLAYER_TTL ago, without moving an `Instant` back (on Windows that is
+        // `None` on a PC up for less).
+        let earlier = |entry: PlayerEntry| match entry {
+            PlayerEntry::Ready(record, Some(fetched)) => PlayerEntry::Ready(
+                record,
+                Some(Fetched {
+                    older: fetched.older + FAILED_PLAYER_TTL,
+                    ..fetched
+                }),
+            ),
+            _ => unreachable!("a record just loaded"),
+        };
+        let mut players = HashMap::from([
+            (
+                "confirmed".to_owned(),
+                earlier(PlayerEntry::loaded(record(None), now)),
+            ),
+            (
+                "kept".to_owned(),
+                earlier(PlayerEntry::loaded(record(Some(1_000)), now)),
+            ),
+            (
+                "just".to_owned(),
+                PlayerEntry::loaded(record(Some(1_000)), now),
+            ),
+        ]);
+        assert!(!begin_load(&mut players, "confirmed", None, &kinds, 1));
+        assert!(
+            begin_load(&mut players, "kept", None, &kinds, 2),
+            "unconfirmed, asked again"
+        );
+        assert!(
+            !begin_load(&mut players, "just", None, &kinds, 3),
+            "not before a failure would be"
+        );
+    }
+
+    /// A record is aged by adding to its age, never by moving its `Instant` back: on Windows an
+    /// `Instant` counts from boot, and one moved back further than the PC has been up is `None`
+    /// (CI's new machine, 2026-12-19: an unconfirmed record was taken as fresh for ten minutes).
+    /// No `Instant` can be moved back by these ages, on any platform.
+    #[test]
+    fn a_records_age_does_not_depend_on_how_long_the_pc_has_been_up() {
+        let now = Instant::now();
+        let later = now + Duration::from_secs(1);
+        assert_eq!(Fetched::at(now).age(later), Duration::from_secs(1));
+        assert_eq!(
+            Fetched::at(now).aged(Duration::MAX, now).age(later),
+            Duration::MAX
+        );
+        let old = Fetched::at(now).aged(PLAYER_TTL, now);
+        assert_eq!(
+            old.aged(NEWEST_TTL, now).age(now),
+            PLAYER_TTL,
+            "aging never makes a record younger"
+        );
+        assert_eq!(
+            Fetched::at(now).aged(NEWEST_TTL, later).age(later),
+            NEWEST_TTL,
+            "aged to the window's freshness as of when it is aged"
+        );
+        let unconfirmed = Arc::new(PlayerRecord {
+            as_of: Some(1_000),
+            summoner: Summoner::default(),
+            ranked: None,
+            games: Vec::new(),
+            focus: None,
+            complete: true,
+        });
+        assert!(matches!(
+            PlayerEntry::loaded(unconfirmed, now),
+            PlayerEntry::Ready(_, Some(fetched))
+                if fetched.age(now) == PLAYER_TTL - FAILED_PLAYER_TTL
         ));
     }
 
@@ -4800,6 +6841,7 @@ mod tests {
                 puuid.into(),
                 PlayerEntry::Ready(
                     Arc::new(PlayerRecord {
+                        as_of: None,
                         summoner: Summoner {
                             puuid: puuid.into(),
                             summoner_level: 30,
@@ -4810,7 +6852,7 @@ mod tests {
                         focus: None,
                         complete: true,
                     }),
-                    Some(Instant::now()),
+                    Some(Fetched::at(Instant::now())),
                 ),
             );
         }
@@ -4907,6 +6949,7 @@ mod tests {
     fn record(puuid: &str) -> PlayerEntry {
         PlayerEntry::Ready(
             Arc::new(PlayerRecord {
+                as_of: None,
                 summoner: Summoner {
                     puuid: puuid.into(),
                     ..Summoner::default()
@@ -4916,7 +6959,7 @@ mod tests {
                 focus: None,
                 complete: true,
             }),
-            Some(Instant::now()),
+            Some(Fetched::at(Instant::now())),
         )
     }
 
@@ -4932,6 +6975,7 @@ mod tests {
                     })
                 })
                 .collect(),
+            ..sgp::Page::default()
         }
     }
 
@@ -5239,7 +7283,7 @@ mod tests {
         // The client is not there: its list fails, and the shard's server cannot be found.
         let client = quiet_client(Phase::ChampSelect);
         let server = HistoryServer::new();
-        let refused_list = record_games(&client, &server, "p", "me", None).await;
+        let refused_list = record_games(&client, &server, "p", "me", None, None).await;
         assert!(
             matches!(&refused_list, Ok((games, true)) if games.is_empty()),
             "a list the client refuses leaves the identity alone: {refused_list:?}"
@@ -5247,7 +7291,7 @@ mod tests {
         // The server said it was too busy a moment ago: no page is asked for, and with nothing
         // read the record is an error, so it is asked for again soon.
         server.note(&Err::<(), _>(refused()), Instant::now());
-        let busy = record_games(&client, &server, "p", "me", None).await;
+        let busy = record_games(&client, &server, "p", "me", None, None).await;
         assert!(matches!(&busy, Err(CoreError::Unavailable(_))), "{busy:?}");
         assert_eq!(
             IpcError::from(busy.unwrap_err()).code,
@@ -5289,6 +7333,7 @@ mod tests {
     fn a_record_serves_the_form_it_was_fetched_for_or_one_it_holds_anyway() {
         let kinds = analysis::QueueKinds::new();
         let record = |focus, complete, games: Vec<Game>| PlayerRecord {
+            as_of: None,
             summoner: Summoner::default(),
             ranked: None,
             games,
@@ -5473,6 +7518,449 @@ mod tests {
                 .and_then(|entry| entry.fresh(NEWEST_TTL))
                 .is_some(),
             "nobody else is read again"
+        );
+    }
+
+    // Scoreboards: which copy of a game they are scored from.
+
+    /// A Hextech ARAM game the owner reported on 2026-12-05, names and ids replaced: as the shard's
+    /// server sent it with a page (`sgp-match-history-healing.json`). The owner's Seraphine,
+    /// [`HEALER`], lost it and healed and shielded teammates for 10,385, which only that copy says;
+    /// the client's copy of the same game is [`CLIENT_COPY`].
+    pub(super) fn healing_game() -> Game {
+        crate::test_support::fixture::<sgp::History>(
+            "live/responses/sgp-match-history-healing.json",
+        )
+        .into_page()
+        .entries
+        .into_iter()
+        .flatten()
+        .next()
+        .expect("the server's game")
+    }
+
+    pub(super) const HEALER: &str = "PUUID-0002";
+    pub(super) const CLIENT_COPY: &str = "live/responses/match-history-game-healing-twin.json";
+
+    /// A fixture's text, as a stand-in for the client sends it.
+    pub(super) fn fixture_text(relative: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures")
+            .join(relative);
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    }
+
+    /// The client's champion roles (16.19) without its items: every line, too thin to read, plays
+    /// its champion's first role, so the healer's Seraphine is a support and her healing on
+    /// teammates, which only the server's copy of a game holds, counts. (Her build, every item of
+    /// it ability power, reads as a mage's.)
+    pub(super) fn first_roles() -> crate::role::Roles {
+        let champions: Vec<crate::model::ChampionSummary> =
+            crate::test_support::fixture("live/static/champion-summary.json");
+        crate::role::Roles::from_champions(
+            champions
+                .iter()
+                .map(|champion| (champion.id, crate::role::champion_roles(&champion.roles))),
+        )
+    }
+
+    /// A stand-in for the client over plain HTTP (`Lcu::plain`): it answers each of `answers`'
+    /// paths with its body and anything else with 404, and keeps the paths it was asked for.
+    pub(super) fn stand_in(
+        answers: Vec<(String, String)>,
+    ) -> (Credentials, Arc<Mutex<Vec<String>>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let credentials = Credentials::new(listener.local_addr().unwrap().port(), "t");
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let (status, body) = answers.iter().find(|(at, _)| at == path).map_or(
+                    ("404 Not Found", r#"{"message":"not here"}"#),
+                    |(_, body)| ("200 OK", body.as_str()),
+                );
+                lock(&seen).push(path.to_owned());
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (credentials, asked)
+    }
+
+    /// A connection to `credentials`' stand-in on GZ100, signed in as [`HEALER`], with the
+    /// client's champion roles.
+    pub(super) fn healer_client(credentials: Credentials) -> Client {
+        Client {
+            lcu: Lcu::plain(&credentials).unwrap(),
+            credentials,
+            platform_id: "GZ100".into(),
+            data: Arc::new(Mutex::new(Some(Arc::new(GameData {
+                roles: first_roles(),
+                ..GameData::default()
+            })))),
+            live: Arc::new(Mutex::new(Live {
+                me: HEALER.into(),
+                ..Live::default()
+            })),
+        }
+    }
+
+    /// A service connected through `client`.
+    pub(super) fn connected(dir: &tempfile::TempDir, client: Client) -> Service {
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        *service
+            .inner
+            .client
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(client);
+        service
+    }
+
+    /// The healer's line on `detail`: score, grade and award.
+    fn healer_line(detail: &MatchDetail) -> (Option<f64>, Option<u8>, Option<crate::view::Award>) {
+        let line = detail
+            .teams
+            .iter()
+            .flat_map(|team| &team.players)
+            .find(|line| line.puuid == HEALER)
+            .expect("the healer's line");
+        (line.score, line.grade, line.award)
+    }
+
+    /// The History page reads a history through in the background, fifty games a request, and
+    /// keeps each page and its games. Past `history::GAMES` games the whole games let go of the
+    /// earliest kept, the newest page's, though that page and its list stayed; a scoreboard opened
+    /// then came from the client's copy, which says nothing of healing on teammates. The owner,
+    /// with more than 600 games on the server, saw their Seraphine SVP at 7.2 in the list and
+    /// another player SVP on the game's scoreboard and share card, the Seraphine at 6.4 (scored
+    /// before the role-based score; it scores her 6.1 and 6.4 now).
+    #[tokio::test]
+    async fn a_scoreboard_names_the_score_and_award_its_list_did_after_a_long_history_is_read() {
+        let game = healing_game();
+        let id = game.game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path.clone(), fixture_text(CLIENT_COPY))]);
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, healer_client(credentials));
+        service.scope_account(HEALER);
+        // The healer's history as the server pages it, each page kept as `match_history` keeps
+        // it: the game ninth on the newest page, then thirteen pages more.
+        let now = Instant::now();
+        let other = |id: i64| {
+            Some(Arc::new(Game {
+                game_id: id,
+                ..Game::default()
+            }))
+        };
+        let mut newest: Vec<_> = (1..50).map(other).collect();
+        newest.insert(8, Some(Arc::new(game)));
+        let pages = std::iter::once(newest)
+            .chain((1..14).map(|page| (page * 50..page * 50 + 50).map(other).collect()));
+        for (index, entries) in pages.enumerate() {
+            let page = HistoryPage {
+                entries,
+                more: true,
+                source: HistorySource::Server,
+            };
+            lock(&service.inner.history).put_page(HEALER, HEALER, index as u32 * 50, page, now);
+        }
+
+        let listed = service.match_history(HEALER, 0, 50).await.unwrap();
+        let row = &listed
+            .games
+            .iter()
+            .find(|summary| summary.game_id == id)
+            .expect("the game is listed")
+            .line;
+        let svp = Some(crate::view::Award::Svp);
+        assert_eq!(
+            (row.score, row.grade, row.award),
+            (Some(6.1), Some(3), None),
+            "the list scores the server's copy, her healing on teammates included: 6.1, a B"
+        );
+        let detail = service.match_detail(id).await.unwrap();
+        assert_eq!(healer_line(&detail), (row.score, row.grade, row.award));
+        let svps: Vec<(&str, Option<f64>)> = detail
+            .teams
+            .iter()
+            .flat_map(|team| &team.players)
+            .filter(|line| line.award == svp)
+            .map(|line| (line.puuid.as_str(), line.score))
+            .collect();
+        // The side's two best both show 7.4 (7.354 and 7.443): the award goes to the higher score
+        // as scored, not to the earlier line.
+        assert_eq!(
+            svps,
+            [("PUUID-0005", Some(7.4))],
+            "one SVP, the later of the two 7.4s"
+        );
+        assert!(
+            !lock(&asked).contains(&games_path),
+            "drawn from the page, not asked of the client"
+        );
+    }
+
+    /// Half an hour after a page was read it goes, and its games with it, while the History page
+    /// may still show its list: the scoreboard is then asked of the shard's server, whose copy the
+    /// list was scored from. Only where it cannot answer, or the shard has none, is it the
+    /// client's, which scores the healer without the healing on teammates.
+    #[tokio::test]
+    async fn a_scoreboard_no_page_holds_is_asked_of_the_server_before_the_client() {
+        let game = healing_game();
+        let id = game.game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path.clone(), fixture_text(CLIENT_COPY))]);
+        let client = healer_client(credentials);
+        let roles = first_roles();
+        let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
+            .expect("the healer's game")
+            .line;
+        let listed = (listed.score, listed.grade, listed.award);
+
+        let read = fetch_game(&client, Some(Ok(game.clone())), id)
+            .await
+            .unwrap();
+        assert_eq!(healer_line(&analysis::match_detail(&read, &roles)), listed);
+        assert!(
+            lock(&asked).is_empty(),
+            "the server answered: the client is not asked"
+        );
+        // The client's copy scores her without her healing on teammates.
+        let without_healing = (Some(6.4), Some(3), None);
+        for server in [Some(Err(CoreError::Remote("HTTP 503".into()))), None] {
+            let read = fetch_game(&client, server, id).await.unwrap();
+            assert_eq!(
+                healer_line(&analysis::match_detail(&read, &roles)),
+                without_healing
+            );
+        }
+        assert_eq!(*lock(&asked), [games_path.clone(), games_path.clone()]);
+
+        // The service, once the page went: the server first (this stand-in gives no token for it,
+        // as a client signing in may not), then the client.
+        lock(&asked).clear();
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client);
+        service.scope_account(HEALER);
+        let now = Instant::now();
+        let page = HistoryPage {
+            entries: vec![Some(Arc::new(game))],
+            more: false,
+            source: HistorySource::Server,
+        };
+        lock(&service.inner.history).put_page(HEALER, HEALER, 0, page, now);
+        lock(&service.inner.history).sweep(now + crate::history::OLDER_TTL);
+        let detail = service.match_detail(id).await.unwrap();
+        assert_eq!(healer_line(&detail), without_healing);
+        let paths = lock(&asked).clone();
+        let at = |wanted: &str| paths.iter().position(|path| path == wanted);
+        assert!(
+            matches!(
+                (at("/entitlements/v1/token"), at(&games_path)),
+                (Some(token), Some(game)) if token < game
+            ),
+            "the server's token is asked for first, then the client's copy: {paths:?}"
+        );
+        // The client's copy stood in for a server that could not answer this time: it is not
+        // kept, and the next look asks the server again.
+        assert!(
+            lock(&service.inner.history).game(HEALER, id).is_none(),
+            "the client's copy is not kept while the shard has a server"
+        );
+        service.match_detail(id).await.unwrap();
+        let tokens = lock(&asked)
+            .iter()
+            .filter(|path| *path == "/entitlements/v1/token")
+            .count();
+        assert_eq!(tokens, 2, "the server is asked again");
+    }
+
+    /// The shard's answer for one game, `{metadata, json}`, as its single-game endpoint sends it.
+    pub(super) fn healing_entry() -> String {
+        let page: serde_json::Value = serde_json::from_str(&fixture_text(
+            "live/responses/sgp-match-history-healing.json",
+        ))
+        .unwrap();
+        page["games"][0].to_string()
+    }
+
+    /// A stand-in for the shard's server over plain HTTP: it answers its requests with `replies`
+    /// in turn, the last of them again after that, and keeps each request's method and path.
+    pub(super) fn server_stand_in(
+        replies: Vec<(u16, String)>,
+    ) -> (&'static str, Arc<Mutex<Vec<String>>>) {
+        use std::io::{BufRead as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                if reader.read_line(&mut request).unwrap_or(0) == 0 {
+                    continue;
+                }
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header == "\r\n" {
+                        break;
+                    }
+                }
+                let line: Vec<&str> = request.split_whitespace().take(2).collect();
+                let answered = {
+                    let mut seen = lock(&seen);
+                    seen.push(line.join(" "));
+                    seen.len()
+                };
+                let (status, body) = &replies[answered.min(replies.len()) - 1];
+                let reason = if *status == 200 { "OK" } else { "Unavailable" };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status} {reason}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (Box::leak(url.into_boxed_str()), asked)
+    }
+
+    /// GZ100's server as a request to it needs it, at `base`.
+    pub(super) fn stand_in_shard(base: &'static str) -> Shard {
+        Shard {
+            base,
+            platform: "GZ100".into(),
+            token: "t".into(),
+            user_agent: sgp::user_agent(""),
+        }
+    }
+
+    /// What the server answers at the peak to a request it cannot serve in time.
+    fn too_busy() -> (u16, String) {
+        (
+            503,
+            r#"{"status":{"message":"Service Unavailable - Connection retries limit exceeded. Response timed out.","status_code":503}}"#.into(),
+        )
+    }
+
+    /// A scoreboard no kept page holds, read from the shard's single-game endpoint: the game's own
+    /// path under its platform, the copy the list was scored from, nothing asked of the client.
+    #[tokio::test]
+    async fn a_scoreboard_read_from_the_server_is_the_listed_copy_and_asks_nothing_of_the_client() {
+        let game = healing_game();
+        let id = game.game_id;
+        let (base, served) = server_stand_in(vec![(200, healing_entry())]);
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![(games_path, fixture_text(CLIENT_COPY))]);
+        let client = healer_client(credentials);
+        let roles = first_roles();
+        let listed = analysis::match_summary(HEALER, &game, &roles, &analysis::QueueKinds::new())
+            .expect("the healer's game")
+            .line;
+
+        let server = HistoryServer::new();
+        let answer = shard_game(&server, &stand_in_shard(base), id).await;
+        let read = fetch_game(&client, Some(answer), id).await.unwrap();
+        assert_eq!(
+            *lock(&served),
+            [format!(
+                "GET /match-history-query/v1/products/lol/GZ100_{id}/SUMMARY"
+            )]
+        );
+        assert_eq!(
+            healer_line(&analysis::match_detail(&read, &roles)),
+            (listed.score, listed.grade, listed.award)
+        );
+        assert!(lock(&asked).is_empty(), "the client is not asked");
+    }
+
+    /// At the evening's peak the server refuses requests it cannot serve in time (502–504). A
+    /// scoreboard's game is asked for again, three tries in all as a place of a history is, and the
+    /// server is noted busy, so History's pages read single games for a while.
+    #[tokio::test]
+    async fn a_scoreboard_refused_as_too_busy_is_asked_for_again_and_marks_the_server_busy() {
+        let id = healing_game().game_id;
+        let (base, served) = server_stand_in(vec![too_busy(), too_busy(), (200, healing_entry())]);
+        let server = HistoryServer::new();
+        let read = shard_game(&server, &stand_in_shard(base), id).await;
+        assert!(matches!(&read, Ok(game) if game.game_id == id), "{read:?}");
+        assert_eq!(lock(&served).len(), 3);
+        assert!(server.busy(Instant::now()), "the server is noted busy");
+
+        let (base, served) = server_stand_in(vec![too_busy()]);
+        let server = HistoryServer::new();
+        let refused = shard_game(&server, &stand_in_shard(base), id).await;
+        assert!(
+            matches!(&refused, Err(CoreError::Unavailable(_))),
+            "{refused:?}"
+        );
+        assert_eq!(lock(&served).len(), SINGLE_TRIES as usize);
+    }
+
+    /// Where the shard has no server, the client's copy is the scoreboard, kept as a page's game
+    /// is: it is asked of the client once.
+    #[tokio::test]
+    async fn a_scoreboard_on_a_shard_without_a_server_is_the_clients_copy_and_kept() {
+        let id = healing_game().game_id;
+        let games_path = format!("/lol-match-history/v1/games/{id}");
+        let (credentials, asked) = stand_in(vec![
+            (games_path.clone(), fixture_text(CLIENT_COPY)),
+            (
+                "/entitlements/v1/token".into(),
+                r#"{"accessToken":"t","issuer":"https://auth.riotgames.com"}"#.into(),
+            ),
+        ]);
+        let mut client = healer_client(credentials);
+        client.platform_id = "NA1".into();
+        let dir = tempfile::tempdir().unwrap();
+        let service = connected(&dir, client);
+        service.scope_account(HEALER);
+        service.match_detail(id).await.unwrap();
+        assert!(lock(&service.inner.history).game(HEALER, id).is_some());
+        service.match_detail(id).await.unwrap();
+        let reads = lock(&asked)
+            .iter()
+            .filter(|path| **path == games_path)
+            .count();
+        assert_eq!(reads, 1, "asked of the client once");
+    }
+
+    /// A scoreboard is read while the user waits, on a slot of its own: the records champ select
+    /// reads at the peak, every slot of theirs taken and hundreds of places queued, do not hold it.
+    #[tokio::test]
+    async fn a_scoreboard_is_read_while_every_record_slot_is_taken() {
+        let id = healing_game().game_id;
+        let (base, _) = server_stand_in(vec![(200, healing_entry())]);
+        let server = HistoryServer::new();
+        let _records = server
+            .slots
+            .acquire_many(SERVER_SLOTS as u32)
+            .await
+            .unwrap();
+        let read = tokio::time::timeout(
+            Duration::from_secs(5),
+            shard_game(&server, &stand_in_shard(base), id),
+        )
+        .await;
+        assert!(
+            matches!(&read, Ok(Ok(game)) if game.game_id == id),
+            "{read:?}"
         );
     }
 }

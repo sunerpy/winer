@@ -5,6 +5,7 @@ import type { ChampSelectView, Language, LobbyView, Settings, Snapshot } from "@
 
 import { BENCH_STYLE, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { Bridge, type HistoryResult } from "./bridge";
+import { HoverCard } from "./card";
 import { h } from "./dom";
 import { decorateFriends } from "./friends";
 import {
@@ -18,6 +19,7 @@ import {
 import { type HomeState, PROMOTIONS, decorateHome, forgetHub } from "./home";
 import { text } from "./i18n";
 import { LOADOUT_PANEL, LoadoutPanel } from "./loadout";
+import { champSelectShown, lobbyShown, markedKey, markedRows } from "./marks";
 import {
   type FloatingPanel,
   clearLobby,
@@ -53,6 +55,11 @@ export class Controller {
   #frame = 0;
   #panel: { host: HTMLElement; body: HTMLElement; collapsed: boolean } | null = null;
   #panelKey = "";
+  /** 玩家标记: the panel of the marked teammates, beside the party rows; and the champ select whose
+   *  panel the user closed. */
+  #marks: { host: HTMLElement; body: HTMLElement } | null = null;
+  #marksKey = "";
+  #marksClosed: number | null = null;
   /** The last report of each part of the page, so each change is logged once. */
   #reports = new Map<string, string>();
   #lifted = 0;
@@ -65,6 +72,8 @@ export class Controller {
   readonly history: HistoryPanel;
   // The runes panel in champ select.
   readonly loadout: LoadoutPanel;
+  /** A player's card beside their line in champ select, while the pointer is on it. */
+  readonly card: HoverCard;
 
   constructor(private readonly doc: Document = document) {
     this.bridge = new Bridge(
@@ -97,6 +106,11 @@ export class Controller {
           : null,
       () => this.schedule(),
     );
+    this.card = new HoverCard(
+      this.doc,
+      () => this.doc.documentElement.dataset.winerOwner === this.context,
+      { language: () => this.state.settings?.general.language ?? "zh-CN" },
+    );
   }
 
   start(): void {
@@ -107,6 +121,7 @@ export class Controller {
     interceptBenchClicks(this.doc, (championId) => this.swap(championId));
     interceptAvatarClicks(this.doc, (puuid, card) => this.pick(puuid, card));
     interceptPlayerClicks(this.doc, (puuid, line) => this.pick(puuid, line));
+    this.card.start();
     new MutationObserver(() => this.schedule()).observe(this.doc.documentElement, {
       childList: true,
       subtree: true,
@@ -146,7 +161,16 @@ export class Controller {
   }
 
   render(): void {
-    if (!this.owns()) return;
+    if (!this.owns()) {
+      this.card.close();
+      return;
+    }
+    this.#render();
+    // A card whose line went, or now shows something else, follows it.
+    this.card.sync();
+  }
+
+  #render(): void {
     const { snapshot, settings } = this.state;
     this.#home(settings);
     this.#bench(Boolean(settings?.plugin.benchNoCooldown) && snapshot?.phase === "ChampSelect");
@@ -154,20 +178,29 @@ export class Controller {
     this.#historyPanel();
     this.#loadoutPanel(snapshot, settings);
 
-    const view =
+    const raw =
       settings?.plugin.teamPanel && snapshot?.phase === "ChampSelect" ? snapshot.champSelect : null;
-    if (!view || !settings) {
+    if (!raw || !settings) {
       clearRows(this.doc);
       this.#hidePanel();
+      this.#hideMarks();
       return;
     }
+    // 玩家标记: the user's team alone, and with the marks switched off no mark nor note at all.
+    const view = champSelectShown(raw, settings);
     const language = settings.general.language;
     const rows =
       this.doc.querySelectorAll(ROW_SELECTOR).length > 0
         ? decorateRows(this.doc, view, language)
         : 0;
-    if (rows > 0) this.#hidePanel();
-    else this.#showPanel(view, language);
+    if (rows > 0) {
+      this.#hidePanel();
+      this.#showMarks(view, language);
+    } else {
+      // The team panel takes the marked teammates in: one panel at the top right, not two.
+      this.#hideMarks();
+      this.#showPanel(view, language);
+    }
     this.#log(
       rows > 0
         ? `champ select: ${rows} party rows decorated`
@@ -210,8 +243,9 @@ export class Controller {
       );
 
     // The core sends the lobby while the client is in one (in it, searching, the match-found
-    // dialog), whichever of its screens is up.
-    const lobby = settings?.plugin.lobbyPanel ? (snapshot?.lobby ?? null) : null;
+    // dialog), whichever of its screens is up. 玩家标记: no note with the marks switched off.
+    const lobby =
+      settings?.plugin.lobbyPanel && snapshot?.lobby ? lobbyShown(snapshot.lobby, settings) : null;
     if (!lobby) {
       clearLobby(this.doc);
       this.#hideLobbyPanel();
@@ -343,17 +377,99 @@ export class Controller {
     }
     // Rebuilt only when what it shows changed: rebuilding is a DOM mutation, which wakes the
     // observer, which would otherwise rebuild again every frame.
-    const key = JSON.stringify([language, view.side, view.myTeam]);
+    const key = JSON.stringify([language, view.side, view.myTeam, view.marked]);
     if (key !== this.#panelKey) {
       this.#panelKey = key;
       const open = (puuid: string, anchor: Element) => void this.pick(puuid, anchor);
-      this.#panel.body.replaceChildren(panelRows(view, language, open));
+      // 玩家标记: the marked teammates first, under a line of their own.
+      const marked =
+        view.marked.length > 0
+          ? [
+              h("div", { class: "winer-subhead" }, text(language, "marksTitle")),
+              markedRows(view.marked, language),
+            ]
+          : [];
+      this.#panel.body.replaceChildren(...marked, panelRows(view, language, open));
       this.#markTeamPanel(this.#panel.host);
     }
   }
 
-  /** Where the team panel ends, so the runes panel below it on the same edge stays clear of it
-   *  (style.css). Read only when the panel changed. */
+  /** 玩家标记: the teammates the user marked whom the alert names, at the top right where the team
+   *  panel would be, folded or closed for this champ select by its head; gone with champ select.
+   *  Never an enemy (`champSelectShown`). */
+  #showMarks(view: ChampSelectView, language: Language): void {
+    if (view.marked.length === 0 || this.#marksClosed === view.gameId) {
+      this.#hideMarks();
+      return;
+    }
+    removePanels(this.doc, "marks", this.context);
+    if (!this.#marks?.host.isConnected) {
+      const fold = h(
+        "button",
+        { type: "button", class: "winer-head", title: text(language, "marksFold") },
+        h("span", {}, `winer · ${text(language, "marksTitle")}`),
+        h("span", { class: "winer-chevron" }, "▾"),
+      );
+      const close = h(
+        "button",
+        {
+          type: "button",
+          class: "winer-head-close",
+          title: text(language, "marksClose"),
+          "aria-label": text(language, "marksClose"),
+        },
+        "✕",
+      );
+      const body = h("div");
+      const host = h(
+        "section",
+        {
+          class: "winer-panel",
+          "data-winer-context": this.context,
+          "data-winer-panel": "marks",
+          "data-collapsed": "false",
+        },
+        h("div", { class: "winer-head-bar" }, fold, close),
+        body,
+      );
+      fold.addEventListener("click", () => {
+        host.dataset.collapsed = String(host.dataset.collapsed !== "true");
+        this.#markTeamPanel(host);
+      });
+      const gameId = view.gameId;
+      close.addEventListener("click", () => {
+        this.#marksClosed = gameId;
+        this.#hideMarks();
+      });
+      this.doc.body.append(host);
+      this.#marks = { host, body };
+      this.#marksKey = "";
+    }
+    const key = markedKey(view.marked, language);
+    if (key !== this.#marksKey) {
+      this.#marksKey = key;
+      this.#marks.body.replaceChildren(markedRows(view.marked, language));
+      this.#markTeamPanel(this.#marks.host);
+    }
+    // Counts alone: the desktop log never names a player.
+    this.#log(`champ select: ${view.marked.length} marked teammates listed`, "marks");
+  }
+
+  #hideMarks(): void {
+    removePanels(this.doc, "marks");
+    const shown = this.#marks !== null;
+    this.#marks = null;
+    this.#reports.delete("marks");
+    // The runes panel below makes room for the team panel instead, when that one shows.
+    if (shown && !this.#panel) {
+      const root = this.doc.documentElement;
+      delete root.dataset.winerTeamPanel;
+      root.style.removeProperty("--winer-team-bottom");
+    }
+  }
+
+  /** Where the team panel (or the marked teammates' panel in its place) ends, so the runes panel
+   *  below it on the same edge stays clear of it (style.css). Read only when the panel changed. */
   #markTeamPanel(host: HTMLElement): void {
     const root = this.doc.documentElement;
     root.dataset.winerTeamPanel = "true";
@@ -365,10 +481,15 @@ export class Controller {
 
   #hidePanel(): void {
     removePanels(this.doc, "team");
+    const shown = this.#panel !== null;
     this.#panel = null;
-    const root = this.doc.documentElement;
-    delete root.dataset.winerTeamPanel;
-    root.style.removeProperty("--winer-team-bottom");
+    // The runes panel below makes room for the marked teammates' panel instead, when that one
+    // shows.
+    if (shown && !this.#marks) {
+      const root = this.doc.documentElement;
+      delete root.dataset.winerTeamPanel;
+      root.style.removeProperty("--winer-team-bottom");
+    }
   }
 
   // ---- The history panel: a player's latest games over the client page ----
@@ -458,9 +579,12 @@ export class Controller {
       if (this.loadout.isShown) this.loadout.hide();
       else removePanels(this.doc, LOADOUT_PANEL);
       this.#reports.delete("loadout");
+      // A fold lasts one champ select: the next one starts as 每次选人自动展开 says.
+      if (snapshot && snapshot.phase !== "ChampSelect") this.loadout.endFold();
       return;
     }
-    this.loadout.show(view, settings.general.language);
+    // On where the settings came from before the switch.
+    this.loadout.show(view, settings.general.language, settings.plugin.loadoutPanelOpen !== false);
     this.#log(`runes panel: shown (${view.mode}, ${view.recommendation.state})`, "loadout");
   }
 

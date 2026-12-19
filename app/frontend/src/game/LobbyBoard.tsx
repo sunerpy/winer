@@ -1,6 +1,6 @@
 // The party in the lobby, laid out like a team in champ select: who they are, the lanes they asked
-// for and how they have been playing on the left, their latest games on the right. A member opens
-// their history.
+// for and how they have been playing on the left, their latest games on the right, the way to mark
+// them (玩家标记) at the end. A member opens their history.
 import {
   positionLabel,
   riotId,
@@ -12,11 +12,12 @@ import { ChevronRight, Crown, TriangleAlert } from "lucide-react";
 
 import { cx } from "../lib/cx";
 import { type Translate, useLanguage, useT } from "../lib/i18n";
+import { useCatalog } from "../lib/store";
 import { Badge, Skeleton } from "../ui";
 import { ProfileIcon } from "./icons";
-import { KdaValue, RankBadge, StreakBadge, WinRate, bestRank } from "./stats";
+import { KdaValue, RankBadge, StreakBadge, WinRate, bestRank, formRule } from "./stats";
 import { RecentTiles } from "./TeamBoard";
-import { NoteChip } from "./notes";
+import { MarkButton, NoteChip } from "./notes";
 
 function laneLabel(lane: LanePreference, t: Translate, language: Language): string {
   return lane === "fill" ? t("social.fill") : positionLabel(lane, language);
@@ -25,9 +26,12 @@ function laneLabel(lane: LanePreference, t: Translate, language: Language): stri
 function MemberRow({
   member,
   onPlayer,
+  mode,
 }: {
   member: LobbyMember;
   onPlayer: (puuid: string) => void;
+  /** The lobby's queue by name, which names a rotating mode's recent form. */
+  mode?: string;
 }) {
   const t = useT();
   const language = useLanguage();
@@ -38,7 +42,7 @@ function MemberRow({
     <li
       data-self={member.isSelf || undefined}
       className={cx(
-        "grid min-w-0 grid-cols-[minmax(0,340px)_minmax(0,1fr)] items-center gap-3 rounded-10 bg-surface p-2 hairline",
+        "grid min-w-0 grid-cols-[minmax(0,340px)_minmax(0,1fr)_auto] items-center gap-3 rounded-10 bg-surface p-2 hairline",
         member.isSelf && "shadow-[inset_3px_0_0_0_var(--accent)]",
       )}
     >
@@ -69,10 +73,7 @@ function MemberRow({
               <RankBadge rank={bestRank(summary.ranked).rank} short />
               {form.games > 0 && (
                 <>
-                  <span
-                    className="inline-flex items-center gap-1"
-                    title={t("history.formRuleShort", { n: form.games })}
-                  >
+                  <span className="inline-flex items-center gap-1" title={formRule(form, t, mode)}>
                     <span className="mono">{t("common.recent", { n: form.games })}</span>
                     <WinRate wins={form.wins} games={form.games} />
                   </span>
@@ -109,6 +110,15 @@ function MemberRow({
         />
       </button>
       <RecentTiles stats={member.stats} puuid={member.puuid} />
+      {member.isSelf ? (
+        <span aria-hidden className="block w-7" />
+      ) : (
+        <MarkButton
+          puuid={member.puuid}
+          name={member.name ?? summary?.name ?? null}
+          note={member.note}
+        />
+      )}
     </li>
   );
 }
@@ -116,14 +126,19 @@ function MemberRow({
 export function LobbyBoard({
   members,
   onPlayer,
+  queueId,
 }: {
   members: LobbyMember[];
   onPlayer: (puuid: string) => void;
+  /** The lobby's queue, which names a rotating mode's recent form. */
+  queueId?: number;
 }) {
+  const catalog = useCatalog();
+  const mode = queueId === undefined ? undefined : catalog?.queues.get(queueId)?.name.trim();
   return (
     <ul className="flex flex-col gap-1.5">
       {members.map((member) => (
-        <MemberRow key={member.puuid} member={member} onPlayer={onPlayer} />
+        <MemberRow key={member.puuid} member={member} onPlayer={onPlayer} mode={mode} />
       ))}
     </ul>
   );

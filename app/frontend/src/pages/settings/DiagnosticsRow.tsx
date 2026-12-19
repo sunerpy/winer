@@ -40,7 +40,7 @@ export function DiagnosticsRow({ version }: { version: string }) {
 
   return (
     <>
-      <Row label={t("diag.title")} help={t("diag.hint")}>
+      <Row setting="action.diagnostics" label={t("diag.title")} help={t("diag.hint")}>
         {report && (
           <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copy()}>
             {t("diag.copy")}

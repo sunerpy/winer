@@ -1,7 +1,9 @@
 // Drives a Chromium page over the DevTools protocol for real-machine QA: no input reaches the
 // (shared) console, nothing takes focus. winer's QA build opens its port with WINER_DEVTOOLS_PORT
 // (scripts/windows/qa.sh deploy); WINER_CDP_PORT picks another port and WINER_CDP_MATCH a target
-// whose URL contains it. From any session:
+// whose URL contains it. The match details panel's page (`index.html?details`) and the post-game
+// report's (`index.html?postgame`) share the port and are skipped unless WINER_CDP_MATCH=details or
+// WINER_CDP_MATCH=postgame asks for one. From any session:
 //   node cdp.mjs eval "<expression>"          prints the JSON result
 //   node cdp.mjs shot <file.png> [expression]  runs the expression first (e.g. a click), then shoots
 //   node cdp.mjs click "<css selector>"        a page-level mouse click at the element's centre
@@ -13,7 +15,16 @@ const [command, ...rest] = process.argv.slice(2);
 
 const targets = await fetch(`http://127.0.0.1:${PORT}/json`).then((response) => response.json());
 const match = process.env.WINER_CDP_MATCH ?? "";
-const page = targets.find((target) => target.type === "page" && target.url.includes(match));
+// The main window's URL is a prefix of the other two pages', so no substring picks the main window
+// alone: those two are left out unless asked for by name.
+const PANELS = ["details", "postgame"];
+const isPanel = (url) => PANELS.some((panel) => new URL(url).searchParams.has(panel));
+const page = targets.find(
+  (target) =>
+    target.type === "page" &&
+    target.url.includes(match) &&
+    (PANELS.some((panel) => match.includes(panel)) || !isPanel(target.url)),
+);
 if (!page) throw new Error(`no page target on port ${PORT}`);
 
 const socket = new WebSocket(page.webSocketDebuggerUrl);

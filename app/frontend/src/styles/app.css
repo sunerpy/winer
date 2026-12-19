@@ -114,6 +114,33 @@
   }
 }
 
+/* 新功能介绍's 去看看: the target's 2px accent ring and soft ground for 1.5 s, then a 200ms fade
+   (`shell/spotlight.ts`); with reduced motion it simply goes. A settings row grows 12px each side
+   inside its own padding, so its words keep their place. */
+[data-spotlit] {
+  transition:
+    box-shadow 200ms ease-out,
+    background-color 200ms ease-out;
+}
+[data-spotlit="on"] {
+  border-radius: var(--radius-10);
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-text);
+}
+[data-spot-row][data-spotlit] {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-radius: var(--radius-10);
+}
+[data-spot-row][data-spotlit="on"] {
+  border-bottom-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-spotlit] {
+    transition: none;
+  }
+}
+
 @keyframes winer-pulse {
   0%,
   100% {

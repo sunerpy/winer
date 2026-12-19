@@ -1,10 +1,12 @@
 //! winer's domain, independent of any window: the connection to the League client, the live
 //! views built from it, the automation acting on it, and the bridge to the in-client plugin.
 
+pub mod ability;
 pub mod analysis;
 pub mod augments;
 pub mod automation;
 pub mod backup;
+pub mod bench;
 pub mod bindings;
 pub mod bridge;
 pub mod builds;
@@ -16,21 +18,25 @@ pub mod diagnose;
 pub mod export;
 pub mod friends;
 pub mod history;
+pub mod history_store;
 pub mod live;
 pub mod loadout;
 pub mod model;
 pub mod net;
 pub mod notes;
+pub mod onboarding;
 pub mod plugin;
 pub mod profile;
 pub mod rating;
 pub mod recommend;
 pub mod rewards;
+pub mod role;
 pub mod service;
 pub mod settings;
 pub mod sgp;
 pub mod sqlite;
 pub mod view;
+pub mod wegame;
 
 pub use service::{Asset, CoreError, Service};
 pub use settings::Settings;

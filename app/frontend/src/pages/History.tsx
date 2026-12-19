@@ -2,8 +2,9 @@
 // filter bar over the list of games beside the selected one. From 932px of content width the page
 // fills the window's height and the two panes scroll on their own; below, one column, where
 // choosing a game swaps the list for it. What was shown is kept for the next visit (historyCache),
-// the filters and the game selected with it.
-import { type ExportFormat, riotId } from "@winer/shared";
+// the filters and the game selected with it. A player the history cache keeps (战绩缓存) is drawn
+// from it at once, and with no client it is what the page shows, as of its last confirmation.
+import { type ExportFormat, type MatchSummary, type StoredPlayer, riotId } from "@winer/shared";
 import { ChevronLeft, ListFilter } from "lucide-react";
 import {
   type RefObject,
@@ -20,9 +21,11 @@ import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
 import { useT } from "../lib/i18n";
 import { useCatalog, useLive, useSettings, useStore } from "../lib/store";
+import { useAsync } from "../lib/useAsync";
 import { useNow } from "../lib/useNow";
 import { type HistoryOrigin, useShell } from "../shell/navigation";
 import { Button, Card, EmptyState, ErrorNote, Skeleton, Spinner, toast } from "../ui";
+import { AbilityCard } from "./ability/AbilityCard";
 import { ChampionTable } from "./history/ChampionTable";
 import { historyFailure } from "./history/failure";
 import {
@@ -56,6 +59,7 @@ import {
 } from "./history/paging";
 import { PICK_LIMIT, keepShown, pickPage, pickedGames, togglePick } from "./history/picking";
 import { type Found, PlayerStrip } from "./history/PlayerStrip";
+import { clock } from "./history/clock";
 import { regionArgs } from "./history/regions";
 import { useReading } from "./history/reading";
 import { type ExportWords, championRows, exportStem, gamesCsv, gamesJson } from "./history/records";
@@ -96,6 +100,8 @@ interface ViewProps {
   routed?: string;
   viewer: string;
   connected: boolean;
+  /** With no client: the history cache has the account's history, and these players kept. */
+  stored?: StoredPlayer[];
   platformId?: string;
   current: string;
   regions?: string[];
@@ -104,6 +110,10 @@ interface ViewProps {
   /** A game to select on arrival. */
   gameId?: number;
   from?: HistoryOrigin;
+  /** A jump to one of 更多's rows, counted: each one shows the list and opens the popover. */
+  openMore?: number;
+  /** 赛后战报's 更多, counted: each one selects `gameId` and opens 分享这一局 on it. */
+  openShare?: number;
   split: boolean;
   wide: boolean;
   frame: RefObject<HTMLDivElement | null>;
@@ -116,6 +126,7 @@ function HistoryView({
   routed,
   viewer,
   connected,
+  stored,
   platformId,
   current,
   regions,
@@ -123,6 +134,8 @@ function HistoryView({
   isMe,
   gameId,
   from,
+  openMore,
+  openShare,
   split,
   wide,
   frame,
@@ -166,7 +179,13 @@ function HistoryView({
   // One column opens on the route's game; side by side it is shown anyway. The width is not
   // measured yet on the first render, so this does not ask which layout it is.
   const [drilled, setDrilled] = useState(gameId !== undefined);
+  // 更多's popover, opened by a jump to one of its rows as well as by its button.
+  const [more, setMore] = useState(false);
   const [share, setShare] = useState<ShareKind | null>(null);
+  // 赛后战报's 更多: the game 分享这一局 opened on, whichever is selected, and the report's own line
+  // of it, which stands in while the list does not hold the game (still reading, or a busy server).
+  const [sharing, setSharing] = useState<number | null>(null);
+  const [reported, setReported] = useState<MatchSummary | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   // One column: where the page was left for a game, and the game, for going back.
   const left = useRef<{ at: number; game: number | null } | null>(null);
@@ -179,7 +198,15 @@ function HistoryView({
   const passing = useMemo(() => matcher(filters, scope), [filters, scope]);
 
   const [wanted, setWanted] = useState(perPage);
-  const reading = useReading({ store, puuid, platformId, connected, kept, wanted });
+  const reading = useReading({
+    store,
+    puuid,
+    platformId,
+    connected,
+    stored: stored !== undefined,
+    kept,
+    wanted,
+  });
   const { loaded } = reading;
   const games = loaded.games;
   const shown = useMemo(() => games.filter(passing), [games, passing]);
@@ -222,12 +249,17 @@ function HistoryView({
       setSelection({ selected: shown[0]?.gameId ?? null, page: null });
   }, [shown, index, selection, perPage, loaded.more, loaded.stale, filling, games, filters, scope]);
 
-  // A game over is a new game on top of the history: the newest are read again.
+  // A game over is a new game on top of the history: the newest are read again, the ability
+  // card's too (`ended`).
   const phase = useLive((snapshot) => snapshot.phase);
   const lastPhase = useRef(phase);
   const { refresh } = reading;
+  const [ended, setEnded] = useState(0);
   useEffect(() => {
-    if (phase === "EndOfGame" && lastPhase.current !== "EndOfGame") refresh();
+    if (phase === "EndOfGame" && lastPhase.current !== "EndOfGame") {
+      refresh();
+      setEnded((count) => count + 1);
+    }
     lastPhase.current = phase;
   }, [phase, refresh]);
 
@@ -376,6 +408,45 @@ function HistoryView({
     element.querySelector("button")?.focus({ preventScroll: true });
   }, [showing]);
 
+  // A jump to one of 更多's rows: the list again (the other views and a game opened in one column
+  // draw no 更多), the popover open, and the shell lights the row once it is drawn. The game left
+  // stays selected, without taking the focus back from the popover.
+  useEffect(() => {
+    if (openMore === undefined) return;
+    left.current = null;
+    setView("games");
+    setDrilled(false);
+    setMore(true);
+  }, [openMore]);
+
+  // 赛后战报's 更多: the game selected (the list waits for it as for any route's game) and 分享这一局
+  // opened on it; the report's line is asked for at once, in case the list does not hold it.
+  useEffect(() => {
+    if (openShare === undefined || gameId === undefined) return undefined;
+    touched.current = true;
+    arriving.current = gameId;
+    setSelection({ selected: gameId, page: null });
+    setView("games");
+    setDrilled(true);
+    setSharing(gameId);
+    setShare("match");
+    let live = true;
+    store.backend.call("get_post_game").then(
+      (report) => {
+        if (live && report?.game.gameId === gameId) setReported(report.game);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [openShare, gameId, store]);
+  const shared =
+    sharing === null
+      ? game
+      : (games.find((entry) => entry.gameId === sharing) ??
+        (reported?.gameId === sharing ? reported : null));
+
   const step = (delta: number) => {
     const next = stepFrom(shown, selected, delta);
     if (next !== null) select(next);
@@ -480,6 +551,24 @@ function HistoryView({
     .join("；");
 
   const failure = loaded.error ? historyFailure(loaded.error, t) : null;
+  // The history cache's copy: when its top was last confirmed, said where it could not be now.
+  const asOf =
+    loaded.checkedAt !== null && loaded.unconfirmed && (!connected || !loaded.stale)
+      ? clock(loaded.checkedAt, Date.now())
+      : null;
+  const offlineNotice: ListNotice = loaded.partial
+    ? {
+        tone: "info",
+        text: t("history.notice.offlineKept", { n: games.length }),
+        title: t("history.offlineKept", { n: games.length }),
+      }
+    : loaded.checkedAt !== null
+      ? {
+          tone: "info",
+          text: t("history.notice.offlineStored"),
+          title: asOf ? `${t("history.asOfOffline")} ${asOf}` : t("history.offlineStore"),
+        }
+      : { tone: "info", text: t("history.notice.offline"), title: t("history.offline") };
   const notice: ListNotice | null =
     failure && games.length > 0 && !loaded.stale
       ? {
@@ -502,23 +591,34 @@ function HistoryView({
               title: t("history.refreshFailed"),
               action: { label: t("common.retry"), onClick: reading.retry },
             }
-          : loaded.source === "client"
-            ? { tone: "info", text: t("history.notice.clientOnly"), title: t("history.clientOnly") }
-            : !connected
-              ? { tone: "info", text: t("history.notice.offline"), title: t("history.offline") }
-              : marked.size > 0
-                ? {
-                    tone: "info",
-                    text: t("history.notice.newGames", { n: marked.size }),
-                    action: {
-                      label: t("history.notice.view"),
-                      onClick: () => {
-                        setSeen(new Set(fresh));
-                        if (fresh[0] !== undefined) select(fresh[0]);
+          : connected && asOf !== null && games.length > 0
+            ? {
+                tone: "warning",
+                text: t("history.notice.staleTop"),
+                title: t("history.staleTopKept", { time: asOf }),
+                action: { label: t("common.retry"), onClick: refresh },
+              }
+            : loaded.source === "client"
+              ? {
+                  tone: "info",
+                  text: t("history.notice.clientOnly"),
+                  title: t("history.clientOnly"),
+                }
+              : !connected
+                ? offlineNotice
+                : marked.size > 0
+                  ? {
+                      tone: "info",
+                      text: t("history.notice.newGames", { n: marked.size }),
+                      action: {
+                        label: t("history.notice.view"),
+                        onClick: () => {
+                          setSeen(new Set(fresh));
+                          if (fresh[0] !== undefined) select(fresh[0]);
+                        },
                       },
-                    },
-                  }
-                : null;
+                    }
+                  : null;
 
   // The games as the filters leave them into a file in Downloads, the player's own lines.
   const exportGames = async (format: ExportFormat) => {
@@ -592,6 +692,13 @@ function HistoryView({
     [shown.length, games, filters, scope],
   );
   const empty = (() => {
+    // No client, and the history cache does not keep this player.
+    if (!connected && loaded.halted && games.length === 0)
+      return (
+        <EmptyState compact title={t("history.offlineEmpty")}>
+          {stored ? t("history.offlineStore") : t("history.offline")}
+        </EmptyState>
+      );
     if (failure && games.length === 0)
       return <ErrorNote {...failure} retryLabel={t("common.retry")} onRetry={reading.retry} />;
     if (loaded.more && (reading.filling || loaded.loading))
@@ -681,6 +788,12 @@ function HistoryView({
       filling={reading.filling}
       waiting={waiting}
       range={range}
+      local={
+        // While a list drawn from the history cache is confirmed with the server.
+        reading.filling && loaded.stale && loaded.local !== null && connected
+          ? t("history.localTitle", { n: games.length, ms: loaded.local, check: 10 })
+          : null
+      }
       rangeTitle={rangeTitle}
       notice={notice}
       totals={totals}
@@ -715,6 +828,7 @@ function HistoryView({
       viewer={viewer}
       puuid={puuid}
       connected={connected}
+      stored={stored !== undefined}
       platformId={platformId}
       flow={!split}
       shareId={shareId}
@@ -777,12 +891,27 @@ function HistoryView({
     </Card>
   );
 
+  // 能力评价 of the player shown, in place of the list and the game; the strip's refresh and a game
+  // over read it again too (each only adds to the key).
+  const abilityView = (
+    <div className={cx(split && "min-h-0 flex-1 overflow-y-auto")}>
+      <AbilityCard
+        puuid={puuid}
+        platformId={platformId}
+        isMe={isMe}
+        refreshKey={refreshes + ended}
+      />
+    </div>
+  );
+
   return (
     <>
       <PlayerStrip
         puuid={puuid}
         viewer={viewer}
         connected={connected}
+        stored={stored}
+        asOf={asOf === null ? null : loaded.checkedAt}
         platformId={platformId}
         current={current}
         regions={regions}
@@ -811,7 +940,8 @@ function HistoryView({
           })
         }
       />
-      {!(drilled && !split && game) && (
+      {/* A game opened in one column has its own way back; the other views keep the toolbar. */}
+      {!(view === "games" && drilled && !split && game) && (
         <Toolbar
           games={games}
           filters={filters}
@@ -820,12 +950,16 @@ function HistoryView({
           noAwards={awardsLocked}
           view={view}
           flow={!split}
+          more={more}
+          onMore={setMore}
           onFilters={setFilters}
           onHideCustom={setHideCustom}
           onView={setView}
         />
       )}
-      {view === "champions" ? (
+      {view === "ability" ? (
+        abilityView
+      ) : view === "champions" ? (
         championView
       ) : split ? (
         <div
@@ -860,11 +994,14 @@ function HistoryView({
       )}
       <ShareDialog
         kind={share}
-        onClose={() => setShare(null)}
+        onClose={() => {
+          setShare(null);
+          setSharing(null);
+        }}
         puuid={puuid}
         platformId={platformId}
         isMe={isMe}
-        game={game}
+        game={shared}
         games={shown}
         scope={shareScope(parts, totals.games, shown.length, t)}
         champion={filters.champion}
@@ -880,11 +1017,17 @@ export function HistoryPage({
   platformId,
   regions: searched,
   riotId,
+  openMore,
+  openShare,
 }: {
   puuid?: string;
   platformId?: string;
   regions?: string[];
   riotId?: string;
+  /** A jump to one of 更多's rows, counted (`Route`'s `open`). */
+  openMore?: number;
+  /** 赛后战报's 更多, counted (`Route`'s `share`). */
+  openShare?: number;
 }) {
   const t = useT();
   const store = useStore();
@@ -900,8 +1043,19 @@ export function HistoryPage({
   const width = useContentWidth(frame);
   const split = width >= SIDE_BY_SIDE;
   const wide = width >= WIDE;
+  // With no client: the account the history cache shows, the last one connected, and the players
+  // it kept most recently shown (the search's 本机保存的玩家).
+  const offline = useAsync(
+    () => store.backend.call("get_offline_history"),
+    [store, connected],
+    !connected,
+  );
+  const kept = connected ? null : (offline.data ?? null);
+  useEffect(() => {
+    if (kept) store.history.adopt(kept.viewer);
+  }, [store, kept]);
   // History: what is drawn belongs to the signed-in account; another one starts the page over.
-  const viewer = me ?? store.history.viewer ?? "";
+  const viewer = me ?? store.history.viewer ?? kept?.viewer ?? "";
   const puuid = requested ?? me ?? (viewer || undefined);
   const cached = Boolean(
     puuid &&
@@ -927,7 +1081,7 @@ export function HistoryPage({
     };
   }, [store, connected, puuid, riotId, platformId, searched, current, asking]);
   const regions = searched ?? (elsewhere?.key === asking ? elsewhere.regions : undefined);
-  const shown = puuid && (connected || cached) ? puuid : undefined;
+  const shown = puuid && (connected || cached || kept) ? puuid : undefined;
   return (
     <div
       ref={frame}
@@ -943,6 +1097,7 @@ export function HistoryPage({
           routed={requested}
           viewer={viewer}
           connected={connected}
+          stored={kept?.players}
           platformId={platformId}
           current={current}
           regions={regions}
@@ -950,6 +1105,8 @@ export function HistoryPage({
           isMe={!platformId && (shown === me || (!connected && shown === viewer))}
           gameId={arrival?.gameId}
           from={arrival?.from}
+          openMore={openMore}
+          openShare={openShare}
           split={split}
           wide={wide}
           frame={frame}
@@ -959,6 +1116,7 @@ export function HistoryPage({
           <PlayerStrip
             viewer={viewer}
             connected={connected}
+            stored={kept?.players}
             current={current}
             isMe
             inlineSearch={wide}

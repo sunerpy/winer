@@ -1,6 +1,8 @@
 // A believable client for `pnpm dev` in a browser: one summoner in champ select with a full team,
 // sixty games of history and a working settings round trip. Never part of a release bundle.
 import type {
+  Mastery,
+  ModeFamily,
   BackupInfo,
   BannerChoice,
   CalloutRule,
@@ -8,6 +10,7 @@ import type {
   CheckId,
   CheckReason,
   CheckStatus,
+  NoteTag,
   PlayerNote,
   ChallengeProfile,
   ChallengeToken,
@@ -26,17 +29,22 @@ import type {
   MatchDetail,
   MatchPage,
   MatchSummary,
+  OnboardingView,
   PlayerLine,
   PlayerStanding,
   PlayerSummary,
   PluginStatus,
+  PostGameView,
   Presence,
   Rank,
   RecentMatch,
+  Role,
   Seat,
   Settings,
   SkinChoice,
   Snapshot,
+  StoredKind,
+  StarMoment,
   TitleChoice,
   UpdateStatus,
 } from "@winer/shared";
@@ -44,9 +52,11 @@ import type {
 import type { ArgsOf, Backend, CommandName, Commands } from "./backend";
 import { typedLines } from "./callout";
 import { QUICK_LIMIT, fillPhrase, phrasesOf, seatLabel } from "./comeback";
+import { demoAbilityHandlers } from "./demoAbility";
 import {
   DEMO_AUGMENTS,
   DEMO_ITEMS,
+  DEMO_MODE_SPELLS,
   DEMO_PERKS,
   DEMO_SPELLS,
   demoLoadout,
@@ -77,6 +87,26 @@ const CHAMPIONS: [number, string, string, string][] = [
   [81, "探险家", "伊泽瑞尔", "Ezreal"],
 ];
 
+/** Each demo champion's first role in the client's list: the role a line plays until the core's
+ *  classifier reads the game (role::game_role). */
+const ROLE_OF = new Map<number, Role>([
+  [1, "mage"],
+  [22, "marksman"],
+  [64, "fighter"],
+  [86, "fighter"],
+  [103, "mage"],
+  [157, "fighter"],
+  [222, "marksman"],
+  [412, "support"],
+  [238, "assassin"],
+  [89, "tank"],
+  [11, "assassin"],
+  [121, "assassin"],
+  [266, "fighter"],
+  [99, "mage"],
+  [81, "marksman"],
+]);
+
 const GAME_DATA: GameData = {
   champions: CHAMPIONS.map(([id, name, shortName, alias]) => ({
     id,
@@ -105,6 +135,7 @@ const GAME_DATA: GameData = {
     { id: 3220, name: "嚎哭深渊 全随机", gameMode: "ARAM", ranked: false },
     { id: 870, name: "入门级", gameMode: "SWIFTPLAY", ranked: false },
   ],
+  modeSpells: DEMO_MODE_SPELLS,
 };
 
 /** A deterministic sequence, so the demo looks the same on every reload. */
@@ -180,6 +211,7 @@ function line(
     championId,
     championLevel: 12 + Math.floor(pick() * 6),
     position: null,
+    role: ROLE_OF.get(championId) ?? null,
     spells: [4, 14],
     items: [3031, 3006, 3094, 0, 0, 0, 3340],
     augments: [],
@@ -194,6 +226,8 @@ function line(
     damageTaken: 12_000 + Math.floor(pick() * 15_000),
     healing: 0,
     healingOnTeammates: null,
+    healsOnTeammates: null,
+    shieldsOnTeammates: null,
     vision: 10 + Math.floor(pick() * 30),
     largestMultiKill: pick() > 0.85 ? 3 : 1,
     win,
@@ -257,6 +291,8 @@ function scoreboard(gameId: number): MatchDetail {
         ...drawn,
         healing: 1_500 + Math.round(drawn.damageTaken / 5) + team,
         healingOnTeammates: team,
+        healsOnTeammates: team,
+        shieldsOnTeammates: team ? 0 : null,
       };
       if (played.puuid !== DEMO_PLAYER) return played;
       return { ...played, name: { gameName: name, tagLine: "10003" }, ...standout?.line };
@@ -497,8 +533,21 @@ function history(puuid: string, name: string, seed: number, count: number): Matc
 const scopeOf = (puuid: string, name: string, seed: number): FormScope =>
   formGames(history(puuid, name, seed, 60)).scope;
 
-function summary(puuid: string, name: string, seed: number, rank: Rank | null): PlayerSummary {
-  const games = formGames(history(puuid, name, seed, 60)).counted;
+/** The demo's queues on the Rift; the rest it draws are Hextech ARAM. */
+const RIFT_QUEUES = new Set([420, 430, 440]);
+
+/** A demo player at a glance, their form read within `family` (every kind of game where `null`) as
+ *  the core reads it for the queue being played. */
+function summary(
+  puuid: string,
+  name: string,
+  seed: number,
+  rank: Rank | null,
+  family: ModeFamily | null = null,
+): PlayerSummary {
+  const within = (game: MatchSummary) =>
+    family === null || (RIFT_QUEUES.has(game.queueId) ? "rift" : "aram") === family;
+  const games = formGames(history(puuid, name, seed, 60).filter(within)).counted;
   const matches: RecentMatch[] = games.map((game) => ({
     gameId: game.gameId,
     queueId: game.queueId,
@@ -546,9 +595,10 @@ function summary(puuid: string, name: string, seed: number, rank: Rank | null): 
       champions: [...pool.values()].sort((a, b) => b.games - a.games).slice(0, 5),
       score: strengthOf(matches),
       source: "full",
-      family: null,
+      family,
       away: 0,
     },
+    asOf: null,
   };
 }
 
@@ -577,6 +627,55 @@ const seedOf = (puuid: string): number => {
 const SUMMARIES = new Map(
   TEAM.map(([puuid, name, tierRank]) => [puuid, summary(puuid, name, seedOf(puuid), tierRank)]),
 );
+
+// ---- 赛后战报 (the post-game report) ----
+
+/** The report the browser preview shows (`?postgame`, `?postgame&loss`; `&client` for one scored
+ *  from the client's own copy): the demo player's newest ranked game won, or lost, from their
+ *  history, with the demo's names. */
+export function demoPostGame(result: "win" | "loss", fromClient = false): PostGameView {
+  const games = history(DEMO_PLAYER, "暗夜里的光", seedOf(DEMO_PLAYER), 60);
+  const game =
+    games.find(
+      (entry) =>
+        entry.kind === "matched" && entry.queueId === 420 && entry.line.win === (result === "win"),
+    ) ?? games[0];
+  if (!game) throw new Error("the demo player has games");
+  return { game, detail: scoreboard(game.gameId), fromClient };
+}
+
+// ---- The history cache (战绩缓存) ----
+
+/** A page the history cache does not hold (`get_match_history` with `stored`). */
+const EMPTY_PAGE: MatchPage = {
+  puuid: "",
+  begin: 0,
+  next: 0,
+  games: [],
+  hasMore: true,
+  source: "server",
+  checkedAt: null,
+  unconfirmed: false,
+  partial: false,
+};
+
+/** The players the demo's history cache keeps: whose, and when each was last shown. */
+const KEPT_PLAYERS: [string, StoredKind, number][] = [
+  ["demo-me", "me", NOW - 40 * 60_000],
+  ["demo-3", "met", NOW - 2 * 3_600_000],
+  ["demo-2", "viewed", NOW - 26 * 3_600_000],
+];
+
+/** What the cache keeps of a player: how many places, and when their newest games were last
+ *  confirmed; `null` for a player it does not keep. */
+function keptOf(puuid: string): { places: number; checkedAt: number } | null {
+  if (puuid === "demo-me")
+    return { places: Number.POSITIVE_INFINITY, checkedAt: NOW - 40 * 60_000 };
+  if (puuid === "demo-3") return { places: 30, checkedAt: NOW - 2 * 3_600_000 };
+  if (puuid === "demo-2")
+    return { places: Number.POSITIVE_INFINITY, checkedAt: NOW - 26 * 3_600_000 };
+  return null;
+}
 
 /** Five players in the default five Rift tiers, as the core ranks them: one in each tier. */
 const RATINGS: Seat["rating"][] = [
@@ -627,13 +726,46 @@ const RATINGS: Seat["rating"][] = [
   },
 ];
 
-function seats(): Seat[] {
-  return TEAM.map(([puuid, name, , position], index) => {
-    const stats = SUMMARIES.get(puuid);
+const DAY = 86_400_000;
+
+/** Each demo seat's mastery of the champion on it; the fourth player has never played theirs. */
+const MASTERIES: Mastery[] = [
+  { level: 24, points: 265_400, lastPlayed: NOW - 2 * DAY },
+  { level: 9, points: 61_300, lastPlayed: NOW - 6 * DAY },
+  { level: 31, points: 412_345, lastPlayed: NOW - 75 * DAY },
+  { level: 0, points: 0, lastPlayed: 0 },
+  { level: 18, points: 190_149, lastPlayed: NOW - DAY },
+];
+
+/** A seat's champion within its player's recent form, counted as the core counts it
+ *  (`analysis::pick_stats`), with the demo's mastery of it. */
+function pickOf(championId: number, stats: PlayerSummary | undefined, index: number) {
+  if (!stats || championId <= 0) return {};
+  const played = stats.recent.matches.filter(
+    (game) => game.championId === championId && !game.remake,
+  );
+  return {
+    pick: {
+      championId,
+      games: played.length,
+      wins: played.filter((game) => game.win).length,
+      window: stats.recent.games,
+      mastery: MASTERIES[index % MASTERIES.length] ?? null,
+    },
+  };
+}
+
+/** The demo team, each player's form read within `family` as the core reads it for the queue. */
+function seats(family: ModeFamily | null): Seat[] {
+  return TEAM.map(([puuid, name, tierRank, position], index) => {
+    const stats = SUMMARIES.has(puuid)
+      ? summary(puuid, name, seedOf(puuid), tierRank, family)
+      : undefined;
+    const championId = [103, 86, 64, 222, 412][index] ?? 0;
     return {
       puuid,
       name: { gameName: name, tagLine: String(10_003 + index) },
-      championId: [103, 86, 64, 222, 412][index] ?? 0,
+      championId,
       intent: index === 4,
       position,
       spells: [4, 14],
@@ -645,6 +777,7 @@ function seats(): Seat[] {
       autofilled: false,
       stats: stats ? { state: "ready", ...stats } : { state: "loading" },
       rating: RATINGS[index] ?? null,
+      ...pickOf(championId, stats, index),
     };
   });
 }
@@ -657,7 +790,7 @@ function champSelect(): ChampSelectView {
     queueId: 2400,
     timer: { phase: "BAN_PICK", endsAt: Date.now() + 47_000, totalMs: 60_000 },
     // The blue side's cells, 0 to 4, in the order champ select lists the team.
-    myTeam: seats().map((seat, index) => ({ ...seat, cellId: index })),
+    myTeam: seats("aram").map((seat, index) => ({ ...seat, cellId: index })),
     theirTeam: [],
     myBans: [],
     theirBans: [],
@@ -666,6 +799,7 @@ function champSelect(): ChampSelectView {
     rerollsRemaining: 1,
     side: "blue",
     recommendations: [],
+    marked: [],
     callout: [
       "📢【蓝色方】winer 战绩鉴定",
       "1L: 👑 峡谷通天代|近50场胜率60%|KDA4.1|战力7.4",
@@ -691,25 +825,39 @@ export function demoGame(): GameView {
       ["demo-r4", "红方射手", 81, 1, 6.6, "人形防御塔"],
       ["demo-r5", "红方辅助", 89, 3, 4.5, "移动眼位"],
     ] as const
-  ).map(([puuid, name, championId, tier, score, label]) => ({
-    puuid,
-    name: { gameName: name, tagLine: "20001" },
-    championId,
-    intent: false,
-    position: null,
-    spells: [4, 14],
-    isSelf: false,
-    premade: null,
-    premadeInferred: false,
-    note: null,
-    autofilled: false,
-    stats: { state: "ready", ...summary(puuid, name, championId % 7, null) },
-    rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
-  }));
+  ).map(([puuid, name, championId, tier, score, label], index) => {
+    const stats = summary(puuid, name, championId % 7, null, "rift");
+    return {
+      puuid,
+      name: { gameName: name, tagLine: "20001" },
+      championId,
+      ...pickOf(championId, stats, index + 2),
+      intent: false,
+      position: null,
+      spells: [4, 14],
+      isSelf: false,
+      premade: null,
+      premadeInferred: false,
+      note: null,
+      autofilled: false,
+      stats: { state: "ready", ...stats },
+      rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
+    };
+  });
   return {
     gameId: 2,
     queueId: 420,
-    teams: [seats().map((seat) => ({ ...seat, intent: false })), enemies],
+    // Solo/Duo: each ranked player's record goes with their rank.
+    teams: [
+      seats("rift").map((seat) => ({
+        ...seat,
+        intent: false,
+        ...(seat.stats.state === "ready"
+          ? { rankedRecord: { queue: "solo" as const, rank: seat.stats.ranked.solo } }
+          : {}),
+      })),
+      enemies,
+    ],
     sides: true,
     callout: [
       "【敌方·红色方】winer 战绩鉴定",
@@ -725,6 +873,7 @@ export function demoGame(): GameView {
       "【金克丝】|档位移动眼位|近50场胜率45%|KDA2.4|战力4.6",
       "【锤石】|档位纯正牛马|近50场胜率40%|KDA2.0|战力3.9",
     ],
+    marked: [],
   };
 }
 
@@ -923,7 +1072,7 @@ export function demoLobby(): LobbyView {
   };
 }
 
-const DEFAULT_SETTINGS: Settings = {
+export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: "hextech",
     accent: "default",
@@ -938,6 +1087,9 @@ const DEFAULT_SETTINGS: Settings = {
     titles: true,
     hotkey: "Alt+Backquote",
     autoUpdate: true,
+    detailsHotkey: null,
+    detailsMode: "hold",
+    postGame: { enabled: true, hideAfter: 15 },
   },
   automation: {
     accept: { enabled: true, delayMs: 1500 },
@@ -981,7 +1133,7 @@ const DEFAULT_SETTINGS: Settings = {
     },
     bench: { enabled: true, champions: [103, 99, 22] },
     scopes: defaultScopes(),
-    loadout: { enabled: false, recommended: true },
+    loadout: { applyMine: true, recommended: true },
     itemSets: false,
     claimRewards: false,
   },
@@ -997,6 +1149,7 @@ const DEFAULT_SETTINGS: Settings = {
     // The history panel in the client.
     historyInClient: true,
     loadoutPanel: true,
+    loadoutPanelOpen: true,
   },
   profile: {
     rankDisguise: { enabled: false, queue: "solo", tier: "DIAMOND", division: "I" },
@@ -1014,6 +1167,8 @@ const DEFAULT_SETTINGS: Settings = {
     hideCustomGames: true,
     // Where the share dialog starts (`ShareDefaults::default`).
     share: { ownName: true, otherNames: false, card: "personal" },
+    // 战绩缓存, on with 256 MB (`HistoryStoreSettings::default`).
+    store: { enabled: true, capMb: 256 },
   },
   // The Quick chat page: none of the user's lines or messages, no shortcut, no library in use.
   comeback: {
@@ -1026,7 +1181,16 @@ const DEFAULT_SETTINGS: Settings = {
     library: { enabled: false, level: "mild" },
     trade: { onAsk: false, onDone: false, thanks: "" },
     messages: [],
+    spacing: { on: false, intervalMs: 500 },
+    postGame: { lines: [], hotkey: null, intervalMs: 100 },
   },
+  marks: {
+    alert: true,
+    alertTags: { ace: true, reliable: true, weak: true, toxic: true, troll: true },
+    enemies: false,
+    highlight: true,
+  },
+  experimental: { wegame: false },
 };
 
 /** The downloaded library's status before any download (`ComebackLibrary::default`). */
@@ -1063,7 +1227,108 @@ function tierNames(rule: CalloutRule): string[] {
   return own.length >= 2 ? own : TIER_NAMES.horses["zh-CN"];
 }
 
-export function demoBackend(): Backend {
+/** The demo, in champ select; with `inGame`, in the demo game (`demoGame`), for the match details
+ *  panel's page (`?details`). */
+/** The onboarding record the demo starts from: nothing due, no card, no Star prompt, unless a
+ *  test or the browser preview (`?whatsnew`, `?welcome`, `?star=…`) asks for one. */
+export interface DemoOnboarding {
+  /** The versions the automatic introduction shows, newest first. */
+  whatsNew: string[];
+  since: string | null;
+  earlier: boolean;
+  welcome: boolean;
+  days: number;
+  games: number;
+  /** The Star moments the caps allow; a prompt shown takes them all (the fourteen days' gap). */
+  starMoments: StarMoment[];
+  starOpened: boolean;
+  /** The usage statistics' one-time notice is due (a build that sends, not yet told). */
+  telemetryNotice: boolean;
+  /** The WeChat card's caps allow it; a card shown takes it (once a version), and a Star prompt
+   *  shown takes it too (three days apart), as the card takes the Star's moments. */
+  wechat: boolean;
+  /** 已关注. */
+  wechatFollowed: boolean;
+}
+
+/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.28's introduction),
+ *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?telemetry`
+ *  (the usage statistics' notice; `?telemetry=none` is a build without a server, which has none),
+ *  `?wechat` (the WeChat card, idle a minute after the start). */
+export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
+  const params = new URLSearchParams(search);
+  const star = params.get("star");
+  return {
+    ...(params.has("telemetry") && params.get("telemetry") !== "none"
+      ? { telemetryNotice: true }
+      : {}),
+    ...(params.has("whatsnew") ? { whatsNew: ["0.0.28"] } : {}),
+    ...(params.has("welcome") ? { welcome: true, games: 0 } : {}),
+    ...(star === "firstSuccess" || star === "longUse" || star === "shared"
+      ? { starMoments: [star] }
+      : {}),
+    ...(params.has("wechat") ? { wechat: true } : {}),
+  };
+}
+
+const DEMO_ONBOARDING: DemoOnboarding = {
+  whatsNew: [],
+  since: null,
+  earlier: false,
+  welcome: false,
+  days: 9,
+  games: 23,
+  starMoments: [],
+  starOpened: false,
+  telemetryNotice: false,
+  wechat: false,
+  wechatFollowed: false,
+};
+
+/** The demo's usage statistics: a sending build's, its server the design's placeholder. */
+const DEMO_TELEMETRY_ID = "7f3c9a2e-5b1d-4c8e-9a0f-3e6b2d1c41d8";
+
+export function demoBackend({
+  inGame = false,
+  postGame,
+  idle = false,
+  setups = false,
+  offline = false,
+  kept: keptHistory = offline,
+  onboarding: onboardingStart,
+  telemetryServer = true,
+}: {
+  inGame?: boolean;
+  /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
+  postGame?: { result: "win" | "loss"; fromClient?: boolean };
+  /** The client idle rather than in champ select: where the onboarding prompts may show. */
+  idle?: boolean;
+  /** A few setups of the user's own already saved (我的方案), as the browser preview shows. */
+  setups?: boolean;
+  /** No client: the history cache shows what it kept (`?offline` in the browser preview). */
+  offline?: boolean;
+  /** The history cache keeps the user's history and two players' (`?kept`; always offline). */
+  kept?: boolean;
+  onboarding?: Partial<DemoOnboarding>;
+  /** A build with a statistics server (the release's); off, a build that never sends. */
+  telemetryServer?: boolean;
+} = {}): Backend {
+  let onboarding: DemoOnboarding = { ...DEMO_ONBOARDING, ...onboardingStart };
+  const onboardingView = (bundled: string[]): OnboardingView => ({
+    whatsNew: {
+      versions: onboarding.whatsNew.filter((version) => bundled.includes(version)),
+      since: onboarding.since,
+      earlier: onboarding.earlier,
+    },
+    welcome: onboarding.welcome,
+    days: onboarding.days,
+    games: onboarding.games,
+    starOpened: onboarding.starOpened,
+    starStopped: onboarding.starOpened,
+    starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
+    telemetryNotice: telemetryServer && onboarding.telemetryNotice,
+    wechat: onboarding.wechat && !onboarding.wechatFollowed,
+  });
   let settings = DEFAULT_SETTINGS;
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
@@ -1090,6 +1355,7 @@ export function demoBackend(): Backend {
     messages: Array.from({ length: QUICK_LIMIT }, (_, n) =>
       held(settings.comeback.messages[n]?.hotkey ?? null, suspended),
     ),
+    postGame: held(settings.comeback.postGame.hotkey, suspended),
   });
   let hotkey = hotkeyOf(false);
   const setHotkey = (suspended: boolean) => {
@@ -1140,30 +1406,50 @@ export function demoBackend(): Backend {
 
   const snapshot: Snapshot = {
     rev: 1,
-    connection: { status: "connected", port: 62194, platformId: "HN10" },
-    me: {
-      puuid: "demo-me",
-      name: { gameName: "暗夜里的光", tagLine: "10003" },
-      level: 312,
-      iconId: 29,
-      ranked: { solo: rank("DIAMOND", "II", 56), flex: rank("PLATINUM", "I", 75) },
-    },
-    phase: "ChampSelect",
-    champSelect: champSelect(),
-    game: null,
-    friends: friends(),
+    connection: offline
+      ? { status: "searching" }
+      : { status: "connected", port: 62194, platformId: "HN10" },
+    me: offline
+      ? null
+      : {
+          puuid: "demo-me",
+          name: { gameName: "暗夜里的光", tagLine: "10003" },
+          level: 312,
+          iconId: 29,
+          ranked: { solo: rank("DIAMOND", "II", 56), flex: rank("PLATINUM", "I", 75) },
+        },
+    phase: offline
+      ? "None"
+      : inGame
+        ? "InProgress"
+        : postGame
+          ? "EndOfGame"
+          : idle
+            ? "None"
+            : "ChampSelect",
+    champSelect: offline || inGame || postGame || idle ? null : champSelect(),
+    game: !offline && inGame ? demoGame() : null,
+    friends: offline ? null : friends(),
     // The client shows no lobby during champ select.
     lobby: null,
+    // The experimental WeGame source is off.
+    wegame: null,
   };
   // Champ select's runes and spells: the local player (cell 0) holds Ahri (103). A change draws
   // champ select again, as the core does.
-  const loadout = demoLoadout(1, 103, () => {
-    snapshot.rev += 1;
-    emit({
-      type: "update",
-      data: { rev: snapshot.rev, patch: { key: "champSelect", value: withLoadout() } },
-    });
-  });
+  const loadout = demoLoadout(
+    1,
+    103,
+    () => {
+      snapshot.rev += 1;
+      emit({
+        type: "update",
+        data: { rev: snapshot.rev, patch: { key: "champSelect", value: withLoadout() } },
+      });
+    },
+    setups,
+    () => settings.builds.enabled,
+  );
   const withLoadout = (): ChampSelectView => ({ ...champSelect(), loadout: loadout.view() });
 
   // The profile the demo player shows, and what they backed up before.
@@ -1212,7 +1498,11 @@ export function demoBackend(): Backend {
   );
 
   const handlers: { [K in CommandName]: (args: Commands[K]["args"]) => Commands[K]["result"] } = {
-    get_snapshot: () => ({ ...snapshot, champSelect: withLoadout(), friends: friends() }),
+    get_snapshot: () => ({
+      ...snapshot,
+      champSelect: snapshot.champSelect && withLoadout(),
+      friends: friends(),
+    }),
     get_settings: () => settings,
     set_settings: ({ settings: next }) => {
       // As the core keeps quick messages: a blank one goes, with its shortcut; ten at most.
@@ -1235,6 +1525,28 @@ export function demoBackend(): Backend {
       return settings;
     },
     get_game_data: () => GAME_DATA,
+    get_stored_history: ({ puuid, platformId }): MatchPage => {
+      const kept = keptHistory ? keptOf(puuid) : null;
+      if (kept === null || platformId) return { ...EMPTY_PAGE, puuid };
+      const all = history(
+        puuid,
+        samplePlayer(puuid, platformId)?.name?.gameName ?? "对手",
+        puuid.length,
+        historyLength(puuid),
+      );
+      const games = all.slice(0, Math.min(50, kept.places));
+      return {
+        puuid,
+        begin: 0,
+        next: games.length,
+        games,
+        hasMore: games.length < all.length,
+        source: "server",
+        checkedAt: kept.checkedAt,
+        unconfirmed: true,
+        partial: false,
+      };
+    },
     get_match_history: ({ puuid, begin, count, platformId }): MatchPage => {
       const all = history(
         puuid,
@@ -1242,6 +1554,27 @@ export function demoBackend(): Backend {
         puuid.length,
         historyLength(puuid),
       );
+      // The history cache (战绩缓存): the user's own games, kept whole; a teammate's newest 30.
+      const kept = keptHistory ? keptOf(puuid) : null;
+      if (offline) {
+        if (kept === null)
+          throw { code: "notConnected", message: "the League client is not connected" };
+        const end = Math.min(all.length, kept.places);
+        const games = all.slice(begin, Math.min(end, begin + count));
+        const atEnd = begin + games.length >= end;
+        const partial = atEnd && end < all.length;
+        return {
+          puuid,
+          begin,
+          next: begin + games.length,
+          games,
+          hasMore: !atEnd,
+          source: "server",
+          checkedAt: kept.checkedAt,
+          unconfirmed: true,
+          partial,
+        };
+      }
       const games = all.slice(begin, begin + count);
       return {
         puuid,
@@ -1250,6 +1583,9 @@ export function demoBackend(): Backend {
         games,
         hasMore: begin + count < all.length,
         source: "server",
+        checkedAt: kept ? NOW : null,
+        unconfirmed: false,
+        partial: false,
       };
     },
     get_match_detail: ({ gameId }) => scoreboard(gameId),
@@ -1322,9 +1658,16 @@ export function demoBackend(): Backend {
       };
     },
     get_player_regions: () => [],
-    get_player_summary: ({ puuid, platformId }) =>
-      samplePlayer(puuid, platformId) ??
-      summary(puuid, "对手", seedOf(puuid), rank("GOLD", "III", 40)),
+    get_player_summary: ({ puuid, platformId }) => {
+      const player =
+        samplePlayer(puuid, platformId) ??
+        summary(puuid, "对手", seedOf(puuid), rank("GOLD", "III", 40));
+      if (!offline) return player;
+      const kept = keptOf(puuid);
+      if (kept === null)
+        throw { code: "notConnected", message: "the League client is not connected" };
+      return { ...player, asOf: kept.checkedAt };
+    },
     get_presence: () => presence,
     set_availability: ({ availability }) => {
       presence = { ...presence, availability };
@@ -1393,7 +1736,13 @@ export function demoBackend(): Backend {
         notes.delete(puuid);
         return null;
       }
-      const note = { tag, text: trimmed, name, updatedAt: Date.now() };
+      // As the core: no name keeps the one kept.
+      const note = {
+        tag,
+        text: trimmed,
+        name: name ?? notes.get(puuid)?.name ?? null,
+        updatedAt: Date.now(),
+      };
       notes.set(puuid, note);
       return note;
     },
@@ -1402,11 +1751,51 @@ export function demoBackend(): Backend {
         .map(([puuid, note]) => ({ puuid, note }))
         .sort((a, b) => b.note.updatedAt - a.note.updatedAt),
     delete_player_note: ({ puuid }) => notes.delete(puuid),
+    get_player_notes_status: () => ({
+      count: notes.size,
+      limit: 5000,
+      textLimit: 200,
+      movedAside: false,
+      unreadable: false,
+    }),
+    clear_player_notes: () => {
+      const count = notes.size;
+      notes.clear();
+      return count;
+    },
+    export_player_notes: ({ stem }) => ({ file: `${stem}.json`, count: notes.size }),
+    // The demo merges an export's notes as they are; the core's import checks each one.
+    import_player_notes: ({ text }) => {
+      type Entry = PlayerNote & { puuid: string; mark?: NoteTag };
+      const file = JSON.parse(text) as { format?: string; marks?: Entry[] };
+      if (file.format !== "winer-player-marks" || !Array.isArray(file.marks))
+        throw { code: "invalid", message: "this file is not winer's player marks" };
+      const report = { added: 0, updated: 0, skipped: 0, invalid: 0, full: 0 };
+      for (const { puuid, mark, tag, text: line, name, updatedAt } of file.marks) {
+        const current = notes.get(puuid);
+        if (current && current.updatedAt >= updatedAt) report.skipped += 1;
+        else {
+          report[current ? "updated" : "added"] += 1;
+          notes.set(puuid, { tag: mark ?? tag, text: line, name, updatedAt });
+        }
+      }
+      return report;
+    },
     save_export: ({ stem, format }) => `${stem}.${format}`,
     retry_player: () => null,
     refresh_player: () => null,
     get_chat_apps: () => ["wechat", "qq"],
     focus_chat_app: () => "focused",
+    // 赛后战报: the preview's report; its window's own commands have no window to act on.
+    get_post_game: () =>
+      postGame ? demoPostGame(postGame.result, postGame.fromClient ?? false) : null,
+    post_game_drawn: () => null,
+    close_post_game: () => null,
+    open_post_game_share: () => null,
+    note_shared: () => null,
+    // The demo has no WeGame to log in to.
+    wegame_login: () => null,
+    wegame_logout: () => true,
     run_diagnostics: () => ({
       at: Date.now(),
       clientVersion: "16.19.8217343",
@@ -1423,7 +1812,50 @@ export function demoBackend(): Backend {
       ],
     }),
     // Storage: what winer keeps, and the cleanup.
-    ...demoStorageHandlers(),
+    ...demoStorageHandlers(() => settings),
+    get_offline_history: () =>
+      offline
+        ? {
+            viewer: "demo-me",
+            platformId: "HN10",
+            players: KEPT_PLAYERS.map(([puuid, kind, usedAt]) => {
+              const player = SUMMARIES.get(puuid);
+              const kept = keptOf(puuid);
+              return {
+                puuid,
+                platformId: null,
+                name: player?.name ?? null,
+                iconId: player?.iconId ?? 29,
+                kind,
+                games: Math.min(kept?.places ?? 0, historyLength(puuid)),
+                complete: (kept?.places ?? 0) >= historyLength(puuid),
+                usedAt,
+              };
+            }),
+          }
+        : null,
+    find_stored_player: ({ riotId }) => {
+      const wanted = riotId.replace(/\s+/g, "").toLowerCase();
+      const found = KEPT_PLAYERS.find(([puuid]) => {
+        const name = SUMMARIES.get(puuid)?.name;
+        return name && `${name.gameName}#${name.tagLine}`.toLowerCase() === wanted;
+      });
+      if (!offline) throw { code: "invalid", message: "a client is connected" };
+      if (!found) throw { code: "notFound", message: `no player is called ${riotId}` };
+      const player = SUMMARIES.get(found[0]);
+      return {
+        puuid: found[0],
+        platformId: null,
+        name: player?.name ?? null,
+        iconId: player?.iconId ?? 29,
+        kind: found[1],
+        games: Math.min(keptOf(found[0])?.places ?? 0, historyLength(found[0])),
+        complete: (keptOf(found[0])?.places ?? 0) >= historyLength(found[0]),
+        usedAt: found[2],
+      };
+    },
+    // The ability card (能力评价).
+    ...demoAbilityHandlers(),
     ...demoRewardsHandlers(snapshot.me?.iconId ?? 29),
     get_autostart: () => false,
     set_autostart: ({ enabled }) => enabled,
@@ -1437,6 +1869,55 @@ export function demoBackend(): Backend {
     open_releases: () => null,
     open_community: () => null,
     open_docs: () => null,
+    get_onboarding: ({ manifests }) =>
+      onboardingView(manifests.filter((entry) => entry.highlights).map((entry) => entry.version)),
+    mark_whats_new_seen: () => {
+      onboarding = { ...onboarding, whatsNew: [], since: null, earlier: false };
+      return null;
+    },
+    dismiss_welcome: () => {
+      onboarding = { ...onboarding, welcome: false };
+      return null;
+    },
+    record_star_prompt: ({ moment }) => {
+      const allowed = onboardingView([]).starMoments.includes(moment);
+      if (allowed) onboarding = { ...onboarding, starMoments: [], wechat: false };
+      return allowed;
+    },
+    open_repo: () => {
+      onboarding = { ...onboarding, starOpened: true };
+      return null;
+    },
+    record_wechat_prompt: () => {
+      const allowed = onboardingView([]).wechat;
+      if (allowed) onboarding = { ...onboarding, wechat: false, starMoments: [] };
+      return allowed;
+    },
+    wechat_followed: () => {
+      onboarding = { ...onboarding, wechatFollowed: true };
+      return null;
+    },
+    mark_telemetry_notice_seen: () => {
+      onboarding = { ...onboarding, telemetryNotice: false };
+      return null;
+    },
+    telemetry_status: () =>
+      telemetryServer
+        ? {
+            endpoint: "https://stats.example.com",
+            id: DEMO_TELEMETRY_ID,
+            last: { at: NOW - 3 * 60_000, event: "beat", outcome: { kind: "delivered" } },
+            next: JSON.stringify({
+              id: DEMO_TELEMETRY_ID,
+              event: "beat",
+              version: "0.0.28",
+              os: "10.0.26100",
+              lang: settings.general.language,
+              osLang: "zh-CN",
+              client: !offline,
+            }),
+          }
+        : { endpoint: null, id: null, last: null, next: null },
     get_skins: () => SKINS,
     get_profile_background: () => background,
     // As the server does with a skin the player does not own: the background stays.
@@ -1579,6 +2060,8 @@ export function demoBackend(): Backend {
     },
     // History.
     get_player_standing: ({ puuid, platformId }) => {
+      if (offline && keptOf(puuid) === null)
+        throw { code: "notConnected", message: "the League client is not connected" };
       const player =
         samplePlayer(puuid, platformId) ??
         summary(puuid, "对手", seedOf(puuid), rank("GOLD", "III", 40));
@@ -1606,5 +2089,10 @@ export function demoBackend(): Backend {
       hotkeyListeners.add(handler);
       return () => hotkeyListeners.delete(handler);
     },
+    // The demo's loader is set up already: nothing to announce.
+    onPlugin: () => () => undefined,
+    // The preview has one window: no report to ask anything of it.
+    onShared: () => () => undefined,
+    onOpenShare: () => () => undefined,
   };
 }
