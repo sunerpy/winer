@@ -6317,15 +6317,26 @@ mod tests {
             })
         };
         let now = Instant::now();
-        let then = now.checked_sub(FAILED_PLAYER_TTL).unwrap();
+        // Loaded FAILED_PLAYER_TTL ago, without moving an `Instant` back (on Windows that is
+        // `None` on a PC up for less).
+        let earlier = |entry: PlayerEntry| match entry {
+            PlayerEntry::Ready(record, Some(fetched)) => PlayerEntry::Ready(
+                record,
+                Some(Fetched {
+                    older: fetched.older + FAILED_PLAYER_TTL,
+                    ..fetched
+                }),
+            ),
+            _ => unreachable!("a record just loaded"),
+        };
         let mut players = HashMap::from([
             (
                 "confirmed".to_owned(),
-                PlayerEntry::loaded(record(None), then),
+                earlier(PlayerEntry::loaded(record(None), now)),
             ),
             (
                 "kept".to_owned(),
-                PlayerEntry::loaded(record(Some(1_000)), then),
+                earlier(PlayerEntry::loaded(record(Some(1_000)), now)),
             ),
             (
                 "just".to_owned(),
