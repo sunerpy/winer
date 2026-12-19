@@ -132,7 +132,7 @@ descriptions do not depend on it.
   client yet.
 
 - **Connected after champ select began**: when winer connects to the client with champ select
-  already under way (just started, restarted or updated), a champion already locked in is not set
+  already under way (newly started, restarted or updated), a champion already locked in is not set
   up: its runes, spells and item set stay as they are, since nothing tells whether what the client
   holds is yours. A champion not locked in yet is set up once it is; what you changed on it before
   winer connected, winer cannot know, and it goes as usual. When the connection drops and comes back
@@ -198,7 +198,7 @@ back to, included), and one without takes the recommended build of the moment fo
 lane (with **Builds** on), or none where there is no recommendation either. To take the recommended
 build instead, press **Write the item set** in the Live game page's build panel (**Items**) first
 (in Hextech ARAM the client's runes panel has the same button), then **Save as my setup**: the
-save keeps the recommended set just written. Deleting the setup and saving again may not do it:
+save keeps the recommended set written a moment before. Deleting the setup and saving again may not do it:
 where winer wrote an item set in this champ select, the save takes that set back from the client,
 and where a setup with no lane is saved, it takes that one's items. After winer restarts, an item
 set it wrote before the restart no longer counts as written in this champ select. No item set is written in
@@ -419,7 +419,7 @@ A live preview shows what one press types, with your own recent form.
   coming meanwhile takes its place, and when someone else takes it, the next goes at once. The
   **Wishlist** holds up to 20 champions, the earlier the better; while you hold a champion that is
   not on it, any wishlist champion is better.
-  - Cooldowns: a champion that just came onto the bench (rerolled or swapped there), and you after a
+  - Cooldowns: a champion that came onto the bench just now (rerolled or swapped there), and you after a
     swap of your own, wait 3 s; with champion cards, a teammate's card stays theirs while the cards
     are revealed, and the bench is held 3 s more after that (Riot's rules, not measured on the
     Chinese servers). Meanwhile the client answers OK and moves nothing, so winer times its
