@@ -932,8 +932,15 @@
   outline-offset: 2px;
 }
 
-/* A teammate's line in champ select names its player: a click opens their history. Only the
- * line's own text takes the click; the row around it stays the client's. */
+/* A teammate's party row in champ select that names its player: a click anywhere on it opens their
+ * history, except on the client's own controls in it, whose clicks stay the client's (team.ts,
+ * history.ts). A hidden player's row shows their card and no pointer: a click there opens nothing. */
+.summoner-wrapper[data-winer-history] {
+  cursor: pointer;
+}
+
+/* A line that names its player takes the pointer and the click over its text, as the row around
+ * it does. */
 .winer-inline[data-winer-puuid] {
   width: max-content;
   max-width: 100%;
@@ -945,9 +952,10 @@
   color: #ece6d6;
 }
 
-/* A line with a card (card.ts) takes the pointer for it, a hidden player's included, whose line
- * opens no history. */
-.winer-inline[data-winer-card] {
+/* The line of a row with a card (card.ts) takes the pointer over its text too, a hidden player's
+ * included, whose line opens no history: the card shows over all of it. `:where()` keeps the rule
+ * as weak as one class, so the details column's 220px (below) still holds. */
+:where(.summoner-wrapper[data-winer-card]) .winer-inline {
   width: max-content;
   max-width: 100%;
   pointer-events: auto;

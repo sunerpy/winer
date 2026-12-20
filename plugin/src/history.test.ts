@@ -15,6 +15,7 @@ import type {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Bridge, type BridgeHandlers, type HistoryResult } from "./bridge";
+import { HoverCard } from "./card";
 import {
   ANSWER_TIMEOUT_MS,
   HistoryPanel,
@@ -26,7 +27,7 @@ import {
 } from "./history";
 import { Controller } from "./index";
 import { decorateLobby } from "./lobby";
-import { decorateRows, panelRows } from "./team";
+import { ROW_CONTROLS, decorateRows, panelRows } from "./team";
 
 const HOUR = 3_600_000;
 
@@ -448,7 +449,7 @@ const RATING = {
 };
 
 describe("clicks on winer's lines", () => {
-  it("names the player on champ select's lines and takes a click on one, not on the row", () => {
+  it("names the player on champ select's lines and takes a click on one before the row's own handlers", () => {
     document.body.append(partyRows(2));
     const ready = { state: "ready" as const, ...summary("p", 12, 20) };
     decorateRows(
@@ -460,8 +461,16 @@ describe("clicks on winer's lines", () => {
     expect(lines.map((line) => line.getAttribute("data-winer-puuid"))).toEqual(["p", null]);
     // What a click does is in the player's card, shown at once; no system tooltip waits under it.
     expect(lines[0]?.getAttribute("title")).toBeNull();
-    expect(lines[0]?.hasAttribute("data-winer-card")).toBe(true);
-    expect(lines[1]?.hasAttribute("data-winer-card"), "a hidden player has no card").toBe(false);
+    // The card is the whole row's (`card.ts`), the line a part of it.
+    const shownRows = [...document.querySelectorAll<HTMLElement>(".summoner-wrapper")];
+    expect(shownRows[0]?.hasAttribute("data-winer-card")).toBe(true);
+    expect(shownRows[1]?.hasAttribute("data-winer-card"), "a hidden player has no card").toBe(
+      false,
+    );
+    expect(
+      lines.some((line) => line.hasAttribute("data-winer-card")),
+      "no second card on the line",
+    ).toBe(false);
 
     const picked: [string, Element][] = [];
     let take = true;
@@ -485,6 +494,126 @@ describe("clicks on winer's lines", () => {
     lines[0]?.click();
     expect([picked.length, client], "not taken: the client gets it").toEqual([2, 2]);
     stop();
+  });
+
+  it("opens a teammate's history from anywhere on their row, and leaves the client's own controls in it to the client", () => {
+    document.body.append(partyRows(2));
+    const rows = [...document.querySelectorAll<HTMLElement>(".summoner-wrapper")];
+    rows[0]?.insertAdjacentHTML(
+      "beforeend",
+      `<div class="champion-icon"></div><div class="summoner-spells" role="button"><img class="spell" alt=""></div><div class="pick-order-swap-icon"><span class="glyph"></span></div>`,
+    );
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    // The second seat's player is one the client hides: a card, and no history to open.
+    decorateRows(document, champSelect([seat("p", ready), seat(null, ready)]), "zh-CN");
+    expect(
+      rows.map((row) => row.getAttribute("data-winer-history")),
+      "only a known player's row opens a history, and shows a pointer for it",
+    ).toEqual(["p", null]);
+    expect(rows.map((row) => row.hasAttribute("data-winer-card"))).toEqual([true, true]);
+
+    const picked: [string, Element][] = [];
+    const stop = interceptPlayerClicks(
+      document,
+      (puuid, element) => picked.push([puuid, element]) > 0,
+    );
+    let client = 0;
+    rows[0]?.addEventListener("click", () => (client += 1));
+    const part = (selector: string) => rows[0]?.querySelector<HTMLElement>(selector) ?? null;
+    part(".player-name-wrapper")?.click();
+    part(".champion-icon")?.click();
+    rows[0]?.click();
+    expect(
+      picked.map(([puuid, element]) => [puuid, element === rows[0]]),
+      "the name, the champion, the row's empty part: the panel goes beside the row",
+    ).toEqual([
+      ["p", true],
+      ["p", true],
+      ["p", true],
+    ]);
+    expect(client, "taken before the row's own handlers").toBe(0);
+
+    for (const selector of [".trade", ".spell", ".pick-order-swap-icon .glyph"]) {
+      part(selector)?.click();
+    }
+    expect([picked.length, client], "the client's own controls stay the client's").toEqual([3, 3]);
+
+    // A press that starts on one of them is the client's, wherever it is let go.
+    part(".trade")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    rows[0]?.click();
+    expect([picked.length, client]).toEqual([3, 4]);
+    part(".player-name-wrapper")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    rows[0]?.click();
+    expect([picked.length, client]).toEqual([4, 4]);
+
+    rows[1]?.querySelector<HTMLElement>(".player-name-wrapper")?.click();
+    rows[1]?.click();
+    expect(picked.length, "a hidden player's row opens nothing").toBe(4);
+    stop();
+  });
+
+  it("finds a row under Pengu's root, unless one of the client's controls in it is on top", () => {
+    document.body.append(partyRows(1));
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+    const overlay = document.createElement("div");
+    overlay.id = "pengu-root";
+    document.body.append(overlay);
+    const row = document.querySelector(".summoner-wrapper") as Element;
+    const trade = row.querySelector(".trade") as Element;
+    const name = row.querySelector(".player-name-wrapper") as Element;
+    let under: Element[] = [];
+    // jsdom has no layout: say what a hit test at the pointer's point would find.
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [overlay, ...under, document.body],
+    });
+    const picked: string[] = [];
+    const stop = interceptPlayerClicks(document, (puuid) => picked.push(puuid) > 0);
+    const press = () =>
+      overlay.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 5 }));
+    const click = () =>
+      overlay.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 }));
+
+    under = [trade, row];
+    press();
+    click();
+    expect(picked, "the trade button is on top").toEqual([]);
+    under = [name, row];
+    press();
+    click();
+    expect(picked).toEqual(["p"]);
+    under = [trade, row];
+    press();
+    under = [name, row];
+    click();
+    expect(picked, "pressed on the trade button, let go on the name").toEqual(["p"]);
+    stop();
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  });
+
+  it("opens the history from the card's foot as a click on the row does", () => {
+    document.body.append(partyRows(1));
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+    const row = document.querySelector<HTMLElement>(".summoner-wrapper");
+    const picked: [string, Element][] = [];
+    // As the controller registers them: the clicks first, then the card.
+    const stopClicks = interceptPlayerClicks(
+      document,
+      (puuid, element) => picked.push([puuid, element]) > 0,
+    );
+    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const stopCard = card.start();
+
+    card.check(row?.querySelector(".player-name-wrapper") ?? null, 10, 10);
+    const foot = document.querySelector<HTMLElement>(".winer-card .winer-card-foot");
+    expect(foot?.textContent).toBe("点击查看完整战绩");
+    foot?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    foot?.click();
+    expect(picked.map(([puuid, element]) => [puuid, element === row])).toEqual([["p", true]]);
+    stopCard();
+    stopClicks();
   });
 
   it("takes a click on the lobby's line for whichever context draws, the card as its anchor", () => {

@@ -6,10 +6,19 @@ import { describe, expect, it } from "vitest";
 
 import { benchChampion, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { backoff, parseBootstrap } from "./bridge";
+import { HoverCard } from "./card";
 import { Controller } from "./index";
 import { hidePenguToasts, quietPengu } from "./pengu";
 import { PluginState } from "./state";
-import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatCard } from "./team";
+import {
+  ROW_CONTROLS,
+  ROW_SELECTOR,
+  clearRows,
+  decorateRows,
+  lineKey,
+  panelRows,
+  seatCard,
+} from "./team";
 
 function summary(wins: number, games: number, streak: number): PlayerSummary {
   return {
@@ -154,6 +163,26 @@ function subLines(card: HTMLElement | null, index: number): string[] | null {
   return [...sub.querySelectorAll(":scope > span")].map((part) => part.textContent ?? "");
 }
 
+/** The stylesheet the client gets (index.ts inlines it), read as rules: selector → declarations
+ *  (vitest hands CSS imports over empty, so the file itself is read). `declared` gives what each
+ *  rule naming `selector` on its own sets `property` to. */
+function stylesheet() {
+  const css = readFileSync(join(import.meta.dirname, "style.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
+    selector: (selector ?? "").replace(/\s+/g, " ").trim(),
+    body: body ?? "",
+  }));
+  const declared = (selector: string, property: string) =>
+    rules
+      .filter((rule) => rule.selector.split(",").some((one) => one.trim() === selector))
+      .map((rule) => new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(rule.body)?.[1]?.trim())
+      .filter(Boolean);
+  return { rules, declared };
+}
+
 function tiles(card: HTMLElement | null): string[][] {
   return [...(card?.querySelectorAll(".winer-card-tile") ?? [])].map((tile) =>
     [...tile.children].map((part) => part.textContent ?? ""),
@@ -180,6 +209,73 @@ describe("team", () => {
 
     clearRows(document);
     expect(document.querySelectorAll(".winer-inline")).toHaveLength(0);
+  });
+
+  it("gives each teammate's whole row their card and click, and takes them away with the line", () => {
+    document.body.replaceChildren(partyRows(3));
+    const ready = seat({ state: "ready", ...summary(12, 20, 3) });
+    const hidden: Seat = { ...ready, puuid: null, cellId: 4 };
+    decorateRows(document, view([{ ...ready, cellId: 3 }, hidden]), "zh-CN");
+    const rows = () => [...document.querySelectorAll<HTMLElement>(".summoner-wrapper")];
+    const marks = () =>
+      rows().map((row) => [
+        row.hasAttribute("data-winer-card"),
+        row.getAttribute("data-winer-history"),
+      ]);
+    expect(
+      marks(),
+      "a hidden player's row has the card, not the click; a row with no seat, neither",
+    ).toEqual([
+      [true, "p"],
+      [true, null],
+      [false, null],
+    ]);
+    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const shown = () =>
+      [...document.querySelectorAll<HTMLElement>(".winer-card")].filter((one) => !one.hidden)
+        .length;
+    card.check(rows()[0]?.querySelector(".player-name-wrapper") ?? null, 10, 10);
+    expect(shown()).toBe(1);
+
+    // The client draws the first row again: the card goes with the old one, the new one has it.
+    const old = rows()[0];
+    const again = document.createElement("div");
+    again.className = "summoner-wrapper visible left";
+    again.innerHTML = '<div class="player-name-wrapper"></div>';
+    old?.replaceWith(again);
+    decorateRows(document, view([{ ...ready, cellId: 3 }, hidden]), "zh-CN");
+    card.sync();
+    expect(shown(), "the row it was beside is gone").toBe(0);
+    expect(marks()[0]).toEqual([true, "p"]);
+    card.check(again, 10, 10);
+    expect(shown()).toBe(1);
+
+    // A seat that leaves the view takes its row's card and click with it.
+    decorateRows(document, view([{ ...ready, cellId: 3 }]), "zh-CN");
+    expect(marks()[1]).toEqual([false, null]);
+
+    clearRows(document);
+    card.sync();
+    expect(document.querySelectorAll("[data-winer-card], [data-winer-history]")).toHaveLength(0);
+    expect(shown(), "cleared with the lines").toBe(0);
+    card.check(again, 10, 10);
+    expect(shown()).toBe(0);
+  });
+
+  it("shows a pointer over a row only where a click on it opens the history", () => {
+    const { rules, declared } = stylesheet();
+    expect(declared(".summoner-wrapper[data-winer-history]", "cursor")).toEqual(["pointer"]);
+    const elsewhere = rules.filter(
+      (rule) =>
+        /\.summoner-wrapper(?!\[data-winer-history\])/.test(rule.selector) &&
+        /(?:^|;)\s*cursor:/.test(rule.body),
+    );
+    expect(elsewhere, "nor on a row a hidden player's card is on").toEqual([]);
+    // The line keeps the pointer over its text in a row with a card, a hidden player's too, whose
+    // line names nobody.
+    expect(
+      declared(":where(.summoner-wrapper[data-winer-card]) .winer-inline", "pointer-events"),
+    ).toEqual(["auto"]);
   });
 
   it("leads a rated line with the tier's own name", () => {
@@ -233,23 +329,7 @@ describe("team", () => {
   });
 
   it("draws every chip of the line alike: a 14px pill, a tint and its colour on the text, 4px apart", () => {
-    // The stylesheet the client gets (index.ts inlines it), read as rules: selector → declarations.
-    // (vitest hands CSS imports over empty, so the file itself is read).
-    const css = readFileSync(join(import.meta.dirname, "style.css"), "utf8").replace(
-      /\/\*[\s\S]*?\*\//g,
-      "",
-    );
-    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
-      selector: (selector ?? "").replace(/\s+/g, " ").trim(),
-      body: body ?? "",
-    }));
-    const declared = (selector: string, property: string) =>
-      rules
-        .filter((rule) => rule.selector.split(",").some((one) => one.trim() === selector))
-        .map((rule) =>
-          new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(rule.body)?.[1]?.trim(),
-        )
-        .filter(Boolean);
+    const { rules, declared } = stylesheet();
     const tint = /^rgba\(\d+, \d+, \d+, 0?\.\d+\)$/;
     // The tier in each tone: a tint like the figures', the tone in its text, never a solid fill.
     for (const tone of [
@@ -393,7 +473,10 @@ describe("team", () => {
     ]);
     for (const line of lines) {
       expect(line.getAttribute("title"), "no system tooltip: the card shows at once").toBeNull();
-      expect(line.hasAttribute("data-winer-card")).toBe(true);
+      expect(
+        line.closest(".summoner-wrapper")?.hasAttribute("data-winer-card"),
+        "the card is the whole row's",
+      ).toBe(true);
     }
     const card = seatCard(picked, "zh-CN", null, now);
     expect(card?.querySelector(".winer-card-name")?.textContent).toBe("Ann#1");

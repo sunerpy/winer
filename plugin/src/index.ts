@@ -32,7 +32,7 @@ import {
 import { quietPengu } from "./pengu";
 import { PluginState } from "./state";
 import style from "./style.css?inline";
-import { ROW_SELECTOR, clearRows, decorateRows, panelRows } from "./team";
+import { ROW_CONTROLS, ROW_SELECTOR, clearRows, decorateRows, panelRows } from "./team";
 
 declare const WINER_PLUGIN_VERSION: string;
 
@@ -72,7 +72,7 @@ export class Controller {
   readonly history: HistoryPanel;
   // The runes panel in champ select.
   readonly loadout: LoadoutPanel;
-  /** A player's card beside their line in champ select, while the pointer is on it. */
+  /** A player's card beside their row in champ select, while the pointer is on it. */
   readonly card: HoverCard;
 
   constructor(private readonly doc: Document = document) {
@@ -109,7 +109,10 @@ export class Controller {
     this.card = new HoverCard(
       this.doc,
       () => this.doc.documentElement.dataset.winerOwner === this.context,
-      { language: () => this.state.settings?.general.language ?? "zh-CN" },
+      {
+        language: () => this.state.settings?.general.language ?? "zh-CN",
+        controls: ROW_CONTROLS,
+      },
     );
   }
 
@@ -120,7 +123,7 @@ export class Controller {
     this.state.subscribe(() => this.schedule());
     interceptBenchClicks(this.doc, (championId) => this.swap(championId));
     interceptAvatarClicks(this.doc, (puuid, card) => this.pick(puuid, card));
-    interceptPlayerClicks(this.doc, (puuid, line) => this.pick(puuid, line));
+    interceptPlayerClicks(this.doc, (puuid, element) => this.pick(puuid, element));
     this.card.start();
     new MutationObserver(() => this.schedule()).observe(this.doc.documentElement, {
       childList: true,
@@ -166,7 +169,7 @@ export class Controller {
       return;
     }
     this.#render();
-    // A card whose line went, or now shows something else, follows it.
+    // A card whose row went, or now shows something else, follows it.
     this.card.sync();
   }
 

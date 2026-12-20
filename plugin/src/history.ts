@@ -24,7 +24,15 @@ import {
 import type { HistoryResult } from "./bridge";
 import { championIcon, h, profileIcon } from "./dom";
 import { text } from "./i18n";
-import { ROW_SELECTOR, rankChip, rateClass, standingChip, titleChip } from "./team";
+import {
+  HISTORY_ATTRIBUTE,
+  ROW_CONTROLS,
+  ROW_SELECTOR,
+  rankChip,
+  rateClass,
+  standingChip,
+  titleChip,
+} from "./team";
 
 /** The panel's kind among the plugin's panels (`data-winer-panel`). */
 export const HISTORY_PANEL = "history";
@@ -37,6 +45,8 @@ const PUUID_ATTRIBUTE = "data-winer-puuid";
 const PLAYER_LINES = ".winer-lobby, .winer-inline";
 /** Pengu Loader's root, measured lying over parts of the client page (docs/platform-notes.md). */
 const OVERLAY = "#pengu-root";
+/** winer's own cards and panels: what lies over a row there is not the row. */
+const WINER_SURFACES = ".winer-card, .winer-panel";
 /** Longer than winer's own limit on one lookup (30 s): only an answer that got lost runs into it. */
 export const ANSWER_TIMEOUT_MS = 40_000;
 /** The panel's width in `style.css`, for placing it before it has been laid out. */
@@ -149,20 +159,66 @@ function clicked(doc: Document, event: MouseEvent, selector: string): Element | 
   return null;
 }
 
-/** Hands clicks on winer's player lines to `pick` in the capture phase, with the player's puuid and
- *  the line; when `pick` takes one, nothing else sees it. Each context registers its own and only
- *  the drawing context's `pick` takes a click, so a line the page's other context drew still
- *  answers. A click Pengu's root took over a button of the history panel or the runes panel goes
- *  to that button. */
+/** The champ-select party row the pointer at `x`, `y` is on, from its target or, where Pengu's root
+ *  took the pointer, the topmost thing under its point that is in a row; and whether that is on one
+ *  of the client's own controls in the row (`ROW_CONTROLS`). None where winer's card or a panel of
+ *  its lies over the point. */
+function rowAt(
+  doc: Document,
+  target: Element | null,
+  x: number,
+  y: number,
+): { row: Element; control: boolean } | null {
+  const on = (part: Element) => {
+    const row = part.closest(ROW_SELECTOR);
+    if (!row) return null;
+    const control = part.closest(ROW_CONTROLS);
+    return { row, control: control !== null && control !== row && row.contains(control) };
+  };
+  if (!target?.closest(OVERLAY) || typeof doc.elementsFromPoint !== "function") {
+    return target ? on(target) : null;
+  }
+  for (const element of doc.elementsFromPoint(x, y)) {
+    if (element.closest(WINER_SURFACES)) return null;
+    const found = on(element);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Hands clicks on winer's player lines, and on champ select's party rows that name a player, to
+ *  `pick` in the capture phase, with the player's puuid and the line or row; when `pick` takes one,
+ *  nothing else sees it. A row's click is the client's where it is on one of the client's own
+ *  controls in the row, or where the press it ends started on one (`ROW_CONTROLS`). Each context
+ *  registers its own and only the drawing context's `pick` takes a click, so a line the page's
+ *  other context drew still answers. A click Pengu's root took over a button of the history panel
+ *  or the runes panel goes to that button. */
 export function interceptPlayerClicks(
   doc: Document,
-  pick: (puuid: string, line: Element) => boolean,
+  pick: (puuid: string, element: Element) => boolean,
 ): () => void {
+  /** The last press started on one of the client's controls in a party row. */
+  let onControl = false;
+  const onPress = (event: PointerEvent) => {
+    const target = event.target instanceof Element ? event.target : null;
+    onControl = rowAt(doc, target, event.clientX, event.clientY)?.control === true;
+  };
   const onClick = (event: MouseEvent) => {
+    const pressedControl = onControl;
+    onControl = false;
     const line = clicked(doc, event, PLAYER_LINES);
     const puuid = line?.closest(`[${PUUID_ATTRIBUTE}]`)?.getAttribute(PUUID_ATTRIBUTE);
     if (line && puuid) {
       if (!pick(puuid, line)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const hit = pressedControl ? null : rowAt(doc, target, event.clientX, event.clientY);
+    const owner = hit && !hit.control ? hit.row.getAttribute(HISTORY_ATTRIBUTE) : null;
+    if (hit && owner) {
+      if (!pick(owner, hit.row)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -174,8 +230,12 @@ export function interceptPlayerClicks(
     event.stopImmediatePropagation();
     button.click();
   };
+  doc.addEventListener("pointerdown", onPress, { capture: true, passive: true });
   doc.addEventListener("click", onClick, true);
-  return () => doc.removeEventListener("click", onClick, true);
+  return () => {
+    doc.removeEventListener("pointerdown", onPress, { capture: true });
+    doc.removeEventListener("click", onClick, true);
+  };
 }
 
 /** `峡谷通天代 · 版本答案 · 钻石 II · 胜率 60% · KDA 3.2 · 战力 7.4 · 3 连胜` as chips: the clicked

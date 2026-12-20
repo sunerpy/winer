@@ -632,9 +632,11 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   from the next with 4px padding, so the tier, `本英雄 21场 71%` and `熟练 32级` fit (217px); the
   number of chips is unchanged, since each says something the others do not. A mark (玩家标记) leads the line, before the tier; a note of text alone,
   the side and the party chips go between the first figure and the second: a full line loses its
-  end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing at the line shows the player's card at once (no system tooltip
-  delay): a 300px card in the panels' frame beside the row, on its left where the right has no
-  room, never taking the pointer. Its head is the champion's icon, the Riot ID (the tag in
+  end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing anywhere on the teammate's row, the line included, shows the player's
+  card at once (no system tooltip delay); the client's own controls in the row (its buttons, the
+  trade and swap icons) keep their hover and their click, and show no card. The card is 300px, in
+  the panels' frame beside the row, on its left where the right has no room, never taking the
+  pointer. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
   form score in `fg-muted`; then up to four tiles on `inset` (label, a mono figure 18px, what it is
   of): the window's win rate, the label giving the count and the line under it the mode and the
@@ -644,8 +646,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   only between the window and the games; mastery. Then the quip and the note's text in
   `fg-muted` (a mark's line reads 你标记过： in `fg-subtle`, the mark's pill, the text); 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
   show the same card.
-- **History in the client.** A click on a lobby member (their line or picture) or a champ-select
-  teammate's line opens a 320px card beside them over the client page, in the plugin's panel
+- **History in the client.** A click on a lobby member (their line or picture) or anywhere on a
+  champ-select teammate's row but the client's own controls in it (a press that starts on one of
+  those stays the client's; the row shows a pointer only where a click opens the history) opens a
+  320px card beside them over the client page, in the plugin's panel
   frame: profile icon, Riot ID (the tag in `fg-muted`), the line's summary as chips (tier, title,
   rank, win rate, KDA, form score, streak), then the latest ten games as rows tinted `win-soft` /
   `loss-soft` with a 3px edge of the result's colour: champion, 胜 / 负 in that colour, queue, age

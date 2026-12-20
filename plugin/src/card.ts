@@ -1,7 +1,7 @@
-// A player's card beside their line while the pointer is on it: champ select's lines under the
-// teammates' names and the rows of its fallback panel (`team.ts`). Shown at once, unlike the system
-// tooltip a `title` gives, which waits about a second; a click on the line (the history card,
-// `history.ts`) works as before.
+// A player's card beside their row while the pointer is on it: champ select's party rows, the line
+// under each teammate's name included, and the rows of its fallback panel (`team.ts`). Shown at
+// once, unlike the system tooltip a `title` gives, which waits about a second; a click on the row
+// (the history card, `history.ts`) works as before.
 
 import type { Language } from "@winer/shared";
 
@@ -17,20 +17,24 @@ const ESTIMATED_HEIGHT = 200;
 /** Between the card and what it sits beside, and between the card and the window's edges. */
 const GAP = 8;
 const MARGIN = 8;
-/** How long a card stays once the pointer has left its line and the card, so that the pointer can
- *  cross from the line into it. */
+/** How long a card stays once the pointer has left its row and the card, so that the pointer can
+ *  cross from the row into it. */
 export const GRACE_MS = 300;
 
-/** What the card's owner gives it: the language of its controls. */
+/** What the card's owner gives it: the language of its controls, and what is the page's own to act
+ *  on inside an element with a card (champ select's rows, `ROW_CONTROLS` in `team.ts`): the pointer
+ *  on that shows no card, its own hover being the page's, and a press on it is not one on the
+ *  element. The element itself is never one of them, as a fallback panel's row, a button, is not. */
 export interface CardOptions {
   language?: () => Language;
+  controls?: string;
 }
 
 interface Card {
   /** What the card shows, so an unchanged card is not drawn again. */
   key: string;
   build: () => HTMLElement;
-  /** What the card goes beside: the line's whole row. */
+  /** What the card goes beside: the player's whole row. */
   anchor: Element;
   /** Whose card it is, across the element being drawn again (a seat's cell): a pinned card
    *  follows it. */
@@ -75,13 +79,13 @@ interface Pinned {
 }
 
 /** The cards on the page, drawn by the context that draws: the one following the pointer, and one
- *  the user pinned. The pointer can go from a line into its card (within [`GRACE_MS`]), whose pin
- *  holds it until it is unpinned or closed, its player's line goes, or another context draws; held,
+ *  the user pinned. The pointer can go from a row into its card (within [`GRACE_MS`]), whose pin
+ *  holds it until it is unpinned or closed, its player's row goes, or another context draws; held,
  *  it stays through presses elsewhere, scrolling (it follows its row) and the window losing the
  *  focus, as it does for a screenshot. Its texts are then shown whole (`style.css`). Unpinned, only
  *  its pin and its foot take the pointer, so that a press or the wheel over the rest of it reaches
  *  the client; it is kept while the pointer is within it. Pinned, it takes the pointer, below
- *  winer's panels (a history its foot or its line opens draws over it). */
+ *  winer's panels (a history its foot or its row opens draws over it). */
 export class HoverCard {
   #host: HTMLElement | null = null;
   /** The element whose card shows, and what it showed. */
@@ -259,15 +263,29 @@ export class HoverCard {
   }
 
   /** The element with a card under the pointer: from the pointer's target, or, where Pengu's root
-   *  took the pointer, at its point (as the clicks on the lines are found, `history.ts`). */
+   *  took the pointer, from the topmost thing at its point that is in one (as the clicks on the rows
+   *  are found, `history.ts`). None where that is on one of the page's controls in it. */
   #under(target: Element | null, x: number, y: number): Element | null {
-    const direct = target?.closest(`[${CARD_ATTRIBUTE}]`) ?? null;
-    if (direct && cards.has(direct)) return direct;
+    const direct = target ? this.#holder(target) : null;
+    if (direct) return direct.control ? null : direct.element;
     for (const element of this.#at(target, x, y)) {
-      const found = element.closest(`[${CARD_ATTRIBUTE}]`);
-      if (found && cards.has(found)) return found;
+      const found = this.#holder(element);
+      if (found) return found.control ? null : found.element;
     }
     return null;
+  }
+
+  /** The element with a card that `part` is in, and whether `part` is on one of the page's controls
+   *  inside it (`CardOptions.controls`). */
+  #holder(part: Element): { element: Element; control: boolean } | null {
+    const element = part.closest(`[${CARD_ATTRIBUTE}]`);
+    if (!element || !cards.has(element)) return null;
+    const controls = this.options.controls;
+    const control = controls ? part.closest(controls) : null;
+    return {
+      element,
+      control: control !== null && control !== element && element.contains(control),
+    };
   }
 
   /** A click on a card: its pin, its close, or its foot, which opens the player's history. */
@@ -293,7 +311,7 @@ export class HoverCard {
     const host = (control ?? foot)?.closest<HTMLElement>(".winer-card") ?? null;
     const pinned = host !== null && host === this.#pinned?.host;
     if (foot) {
-      // As a click on the card's own line or row: that opens the player's history.
+      // As a click on the card's own row: that opens the player's history.
       const element = pinned ? this.#pinned?.element : this.#shown;
       if (!pinned) {
         this.hide();
