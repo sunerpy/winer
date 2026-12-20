@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { ChampSelectView, PlayerSummary, Seat, Settings, Snapshot } from "@winer/shared";
 import { describe, expect, it } from "vitest";
 
@@ -227,6 +230,54 @@ describe("team", () => {
     expect(lineKey(graded, "zh-CN"), "a new title rewrites the line").not.toBe(
       lineKey({ ...graded, rating: { ...rating, title: null } }, "zh-CN"),
     );
+  });
+
+  it("draws every chip of the line alike: a 14px pill, a tint and its colour on the text, 4px apart", () => {
+    // The stylesheet the client gets (index.ts inlines it), read as rules: selector → declarations.
+    // (vitest hands CSS imports over empty, so the file itself is read).
+    const css = readFileSync(join(import.meta.dirname, "style.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
+      selector: (selector ?? "").replace(/\s+/g, " ").trim(),
+      body: body ?? "",
+    }));
+    const declared = (selector: string, property: string) =>
+      rules
+        .filter((rule) => rule.selector.split(",").some((one) => one.trim() === selector))
+        .map((rule) =>
+          new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(rule.body)?.[1]?.trim(),
+        )
+        .filter(Boolean);
+    const tint = /^rgba\(\d+, \d+, \d+, 0?\.\d+\)$/;
+    // The tier in each tone: a tint like the figures', the tone in its text, never a solid fill.
+    for (const tone of [
+      "",
+      ".winer-pill--best",
+      ".winer-pill--good",
+      ".winer-pill--weak",
+      ".winer-pill--worst",
+    ]) {
+      const selector = `.winer-pill--tier${tone}`;
+      const [background] = declared(selector, "background");
+      expect(background, selector).toMatch(tint);
+      expect(declared(selector, "color"), selector).toHaveLength(1);
+    }
+    // The side and the party in the same shape as the figures, the side in the map's colours.
+    for (const chip of [".winer-side", ".winer-group"]) {
+      expect(declared(chip, "height"), chip).toEqual(["14px"]);
+      expect(declared(chip, "border-radius"), chip).toEqual(["7px"]);
+      expect(declared(chip, "font-size"), chip).toEqual(["10.5px"]);
+    }
+    expect(declared(".winer-side--blue", "background")[0]).toMatch(tint);
+    expect(declared(".winer-side--red", "background")[0]).toMatch(tint);
+    expect(declared(".winer-group", "background")[0]).toMatch(tint);
+    // One rhythm between every chip of the champ-select line.
+    const gap = rules.find((rule) =>
+      rule.selector.includes(".player-details > .winer-inline > .winer-line > :is("),
+    );
+    expect(gap?.body).toMatch(/margin-left:\s*4px/);
   });
 
   it("names the side on the local player's line only, loading or not", () => {

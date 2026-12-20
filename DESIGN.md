@@ -616,14 +616,19 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   a neutral badge led by its colour, with the number. A row opens the friend's history. In the
   client, a friend in a game gets the same `mode · time` line under their name in Hextech gold,
   and a group the same stripe; the lobby's members get one line of form above their banner.
-- **Champ select's lines in the client.** Each teammate's line under their name is a row of filled
-  pills, 14px high and 10.5px bold, at most 220px: the tier filled in its tone (best `#e3bd66` on
-  navy, good green, middle slate, weak amber, worst `#b8372f`, every pair ≥ 5:1), then the recent
-  win rate and KDA, or once a champion is on the seat its games and win rate (`本英雄 8场 63%`) and
-  the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half.
-  Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game reads 100% or 0%.
-  Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
-  `熟练 32级` fit (215px). A mark (玩家标记) leads the line, before the tier; a note of text alone,
+- **Champ select's lines in the client.** Each teammate's line under their name is a row of pills,
+  14px high and 10.5px bold, at most 220px, every one a tint with its colour in the text (one
+  shape, one recipe; 0.0.29's solid tier fills stood out over the splash art): the tier in its
+  tone (best `rgba(227,189,102,.2)` / `#f1d58f`, good green, middle slate, weak amber, worst
+  `rgba(240,115,106,.2)` / `#ff8f86`, the figures' own pairs, each text ≥ 6:1 on the client's dark
+  rows) with a 1px inset ring of the tone at 45%, which keeps it the tier beside the mastery's gold;
+  then the recent win rate and KDA, or once a champion is on the seat its games and win rate
+  (`本英雄 8场 63%`) and the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past
+  ±5 points of half. Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game
+  reads 100% or 0%. The side (a tint of the map's blue or red, the colour lighter in the text) and
+  the party (neutral, its group's square first) are pills of the same shape. Every chip sits 4px
+  from the next with 4px padding, so the tier, `本英雄 21场 71%` and `熟练 32级` fit (217px); the
+  number of chips is unchanged, since each says something the others do not. A mark (玩家标记) leads the line, before the tier; a note of text alone,
   the side and the party chips go between the first figure and the second: a full line loses its
   end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing at the line shows the player's card at once (no system tooltip
   delay): a 300px card in the panels' frame beside the row, on its left where the right has no
@@ -657,8 +662,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   switch, disabled while that is off: on, each champ select starts unfolded; off, folded.
 - **Sides.** On a map of two sides a team carries its side: the board's switch says 我方 · 红色方,
   a lone team a `side-blue` or `side-red` dot and its name. The callout's first line names the side
-  (【蓝色方】) before the opening line. In the client the local player's line starts with the same
-  chip, in the map's colours.
+  (【蓝色方】) before the opening line. In the client the local player's line carries it as a pill
+  tinted in the map's colours.
 - **Modes.** Every automation rule is scoped to kinds of game (排位, 匹配, 极地大乱斗, 海克斯大乱斗,
   斗魂竞技场, 其他模式), and only to those it can act in at all: no picks or bans in the two ARAMs,
   a bench only there. Under each switch a row of pill toggles (`aria-pressed`, `accent-soft` when
@@ -670,8 +675,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   `neutral`, weak → `warning`, worst → `loss`; three tiers use best, middle and worst. The label is
   the user's word for the tier, led by the grade's letter in mono where the scheme grades (峡谷八档);
   the score is its tooltip. The tier's quip is a third, `fg-subtle` line of the player's cell. The
-  plugin draws the same chip, the same colours by value, at the start of each party row's line, the
-  score and the quip as its tooltip.
+  plugin draws the tier at the start of each party row's line as a tinted pill in the same tones
+  (see Champ select's lines in the client).
 - **Feats.** What a line did that a badge names, computed by the core from the whole game
   (`view::Feat`): its best multikill (双杀, 三杀, 四杀, 五杀), 超神 (eight kills without dying), 一血,
   逃兵 (the server marked the player away), and the game's leads (杀人最多, 输出最高, 推塔最多, 助攻最多,

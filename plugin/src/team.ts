@@ -104,7 +104,7 @@ function shownRank(summary: PlayerSummary, record: RankedRecord | null | undefin
   return record ? record.rank : (summary.ranked.solo ?? summary.ranked.flex);
 }
 
-/** A figure of the line as a filled pill (DESIGN.md, In the client): neutral, a win rate's colour, or
+/** A figure of the line as a tinted pill (DESIGN.md, In the client): neutral, a win rate's colour, or
  *  gold for mastery. */
 type PillTone = "neutral" | "win" | "loss" | "gold";
 
@@ -118,7 +118,8 @@ function rateTone(ratio: number | null): PillTone {
   return tone === "winer-win" ? "win" : tone === "winer-loss" ? "loss" : "neutral";
 }
 
-/** The tier as a filled pill in its tone, its grade letter first where the scheme grades. */
+/** The tier as a tinted pill in its tone, ringed in it, its grade letter first where the scheme
+ *  grades. */
 function tierPill(rating: SeatRating | null): HTMLElement | null {
   if (!rating) return null;
   const grade = rating.grade === null ? undefined : GRADE_LETTERS[rating.grade];

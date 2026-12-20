@@ -224,20 +224,28 @@
   color: #f5b45a;
 }
 
-/* The local player's side: the map's own colours, never the result's. */
+/* The local player's side: the map's own colours, never the result's, as a pill of the line's
+ * figures (a tint, the colour lighter in the text: at least 7:1 on the client's dark rows). */
 .winer-side {
+  display: inline-block;
+  height: 14px;
   padding: 0 4px;
-  border-radius: 3px;
+  border-radius: 7px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #ffffff;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
 }
 
 .winer-side--blue {
-  background: #2a64c8;
+  background: rgba(42, 100, 200, 0.3);
+  color: #a9c8ff;
 }
 
 .winer-side--red {
-  background: #c8433c;
+  background: rgba(200, 67, 60, 0.3);
+  color: #ffa39d;
 }
 
 .winer-standing--weak {
@@ -256,11 +264,16 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 4px;
-  border-radius: 3px;
+  height: 14px;
+  padding: 0 5px 0 4px;
+  border-radius: 7px;
+  font-size: 10.5px;
   font-weight: 700;
-  background: #223142;
-  color: #ece6d6;
+  line-height: 14px;
+  white-space: nowrap;
+  vertical-align: top;
+  background: rgba(155, 167, 179, 0.16);
+  color: #dfe5ea;
 }
 
 .winer-group::before {
@@ -940,7 +953,7 @@
   pointer-events: auto;
 }
 
-/* The line's figures as filled pills, each its own, so they read at a glance in the client's dark
+/* The line's figures as tinted pills, each its own, so they read at a glance in the client's dark
  * rows (DESIGN.md, In the client). 14px: the row leaves that much below the name. */
 .winer-pill {
   display: inline-block;
@@ -974,31 +987,38 @@
   color: #f1d58f;
 }
 
-/* The tier, filled in its tone: best gold, good green, middle slate, weak amber, worst red; every
- * pair is at least 5:1. */
+/* The tier in its tone the way the figures are, a tint with the tone in its text (best gold, good
+ * green, middle slate, weak amber, worst red; 0.0.29's solid fills stood out over the splash art),
+ * and a 1px ring of the tone, so it still reads as the tier beside the mastery's gold. On the
+ * client's dark rows every text is at least 6:1 on its tint. */
 .winer-pill--tier {
-  background: #5b6b7c;
-  color: #f2f5f7;
+  background: rgba(155, 167, 179, 0.16);
+  color: #dfe5ea;
+  box-shadow: inset 0 0 0 1px rgba(155, 167, 179, 0.4);
 }
 
 .winer-pill--tier.winer-pill--best {
-  background: #e3bd66;
-  color: #0f1a26;
+  background: rgba(227, 189, 102, 0.2);
+  color: #f1d58f;
+  box-shadow: inset 0 0 0 1px rgba(227, 189, 102, 0.45);
 }
 
 .winer-pill--tier.winer-pill--good {
-  background: #2fa877;
-  color: #06150f;
+  background: rgba(76, 203, 147, 0.2);
+  color: #6fe0ad;
+  box-shadow: inset 0 0 0 1px rgba(76, 203, 147, 0.45);
 }
 
 .winer-pill--tier.winer-pill--weak {
-  background: #d99a3a;
-  color: #1a1204;
+  background: rgba(240, 180, 76, 0.22);
+  color: #f0b44c;
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 76, 0.45);
 }
 
 .winer-pill--tier.winer-pill--worst {
-  background: #b8372f;
-  color: #fff4f3;
+  background: rgba(240, 115, 106, 0.2);
+  color: #ff8f86;
+  box-shadow: inset 0 0 0 1px rgba(240, 115, 106, 0.45);
 }
 
 /* A player's card beside their line (card.ts): the panels' frame, above the page. Unpinned, only its
@@ -1239,10 +1259,15 @@
   margin-left: 6px;
 }
 
-/* Pills sit closer: their own fill parts them. At 3px the tier, 本英雄 21场 71% and 熟练 47级 fit
- * the 220px (215px measured in Microsoft YaHei UI). */
-.player-details > .winer-inline > .winer-line > .winer-pill + .winer-pill {
-  margin-left: 3px;
+/* Every chip of the line (the figures, the mark or note, the side, the party) sits 4px from the
+ * next: one rhythm, their own tint parts them. The tier, 本英雄 21场 71% and 熟练 47级 take 217px of
+ * the 220px (215px measured in Microsoft YaHei UI at 3px apart). */
+.player-details
+  > .winer-inline
+  > .winer-line
+  > :is(.winer-pill, .winer-note, .winer-side, .winer-group)
+  + :is(.winer-pill, .winer-note, .winer-side, .winer-group) {
+  margin-left: 4px;
 }
 
 /* A fallback panel's own row keeps its highlight as a button. */
