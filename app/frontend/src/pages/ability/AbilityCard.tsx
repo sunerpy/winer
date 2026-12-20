@@ -143,11 +143,19 @@ function figure(value: number, digits: number, language: string): string {
 
 /** The table: the player's figure, with ↑ or ↓ where it is better or worse than the sample's (not
  *  on the two axes of how one plays), beside the sample's. */
-function Figures({ axes, who }: { axes: readonly AbilityAxis[]; who: string }) {
+function Figures({
+  axes,
+  who,
+  className,
+}: {
+  axes: readonly AbilityAxis[];
+  who: string;
+  className?: string;
+}) {
   const t = useT();
   const language = useLanguage();
   return (
-    <table className="text-[12px]">
+    <table className={cx("text-[12px]", className)}>
       <caption className="sr-only">{t("ability.tableCaption", { who })}</caption>
       <thead>
         <tr className="text-[11px] text-fg-subtle">
@@ -243,7 +251,15 @@ const mixWords = (mix: DamageMix) => ({
 
 /** 伤害构成: the role's games' damage to champions by type as one bar, the shares written out,
  *  and the sample's own under it. */
-function Mix({ mix, average }: { mix: DamageMix; average: DamageMix | null }) {
+function Mix({
+  mix,
+  average,
+  className,
+}: {
+  mix: DamageMix;
+  average: DamageMix | null;
+  className?: string;
+}) {
   const t = useT();
   const parts: [keyof DamageMix, string][] = [
     ["physical", "bg-damage-physical"],
@@ -251,7 +267,7 @@ function Mix({ mix, average }: { mix: DamageMix; average: DamageMix | null }) {
     ["true", "bg-damage-true"],
   ];
   return (
-    <div className="flex w-[210px] max-w-full flex-col gap-1">
+    <div className={cx("flex w-[210px] max-w-full flex-col gap-1", className)}>
       <p className="text-[11px] text-fg-subtle">{t("ability.mix")}</p>
       <div aria-hidden className="flex h-2 w-full overflow-hidden rounded-pill bg-inset2">
         {parts.map(([part, tone]) => (
@@ -278,10 +294,11 @@ function scopeWords(view: AbilityView, isMe: boolean, t: Translate) {
   };
 }
 
-/** The radar with its legend, the table and the mix, then the sample's footnote. By the card's
- *  width: stacked below 600px; from 600px the table over the mix beside the radar; from 880px
- *  three columns 48px apart, so a full-width card keeps its parts together without an empty
- *  half. */
+/** The radar with its legend, the table and the mix, then the sample's footnote, in one grid. By
+ *  the card's width: stacked below 600px; from 600px the table over the mix beside the radar, the
+ *  footnote under a hairline across the card; from 880px three columns 48px apart, the third taking
+ *  the rest of the width with the mix over the footnote, so a full-width card keeps no empty
+ *  block at its right. */
 function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
   const t = useT();
   const language = useLanguage();
@@ -304,39 +321,59 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
     )
     .join(t("history.rowJoin"));
   const sample = view.sample;
+  const mixed = view.damageMix !== null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid justify-items-center gap-4 @[600px]:grid-cols-[minmax(0,390px)_auto] @[600px]:items-center @[600px]:justify-start @[600px]:justify-items-start @[600px]:gap-x-6 @[880px]:grid-cols-[minmax(0,390px)_auto_auto] @[880px]:gap-x-12">
-        <div className="flex w-full max-w-[390px] flex-col items-center gap-1">
-          <Radar
-            axes={axes}
-            label={t("ability.radar", { scope: `${words.mode} · ${words.role}`, values })}
-          />
-          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-fg-muted">
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2 w-[18px] rounded-pill border border-accent bg-accent/55"
-              />
-              {t("ability.legendWho", { who: words.who, scope: words.role, n: view.games })}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2 w-[18px] rounded-pill border border-dashed border-fg-subtle"
-              />
-              {t("ability.legendAverage", { scope: words.average })}
-            </span>
-          </div>
-        </div>
-        {/* One column beside the radar from 600px; its two parts take a column each from 880px. */}
-        <div className="flex min-w-0 flex-col items-center gap-4 @[600px]:items-start @[880px]:contents">
-          <Figures axes={view.axes} who={words.who} />
-          {view.damageMix && <Mix mix={view.damageMix} average={view.averageMix} />}
+    <div className="grid justify-items-center gap-4 @[600px]:grid-cols-[minmax(0,390px)_auto] @[600px]:justify-start @[600px]:justify-items-start @[600px]:gap-x-6 @[880px]:grid-cols-[minmax(0,390px)_auto_minmax(0,1fr)] @[880px]:gap-x-12">
+      <div className="flex w-full max-w-[390px] flex-col items-center gap-1 @[600px]:row-start-1 @[600px]:row-end-3 @[600px]:self-center">
+        <Radar
+          axes={axes}
+          label={t("ability.radar", { scope: `${words.mode} · ${words.role}`, values })}
+        />
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-fg-muted">
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="h-2 w-[18px] rounded-pill border border-accent bg-accent/55"
+            />
+            {t("ability.legendWho", { who: words.who, scope: words.role, n: view.games })}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="h-2 w-[18px] rounded-pill border border-dashed border-fg-subtle"
+            />
+            {t("ability.legendAverage", { scope: words.average })}
+          </span>
         </div>
       </div>
+      {/* Beside the radar from 600px, over the mix; its own column from 880px. */}
+      <Figures
+        axes={view.axes}
+        who={words.who}
+        className={cx(
+          "@[600px]:col-start-2 @[600px]:row-start-1",
+          mixed ? "@[600px]:self-end" : "@[600px]:row-end-3 @[600px]:self-center",
+          "@[880px]:row-end-3 @[880px]:self-center",
+        )}
+      />
+      {view.damageMix && (
+        <Mix
+          mix={view.damageMix}
+          average={view.averageMix}
+          className="@[600px]:col-start-2 @[600px]:row-start-2 @[600px]:self-start @[880px]:col-start-3 @[880px]:row-start-1 @[880px]:self-end"
+        />
+      )}
       {sample && (
-        <p className="border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle">
+        <p
+          className={cx(
+            "col-span-full w-full border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle",
+            // The third column's second part from 880px, under the mix (or beside the table alone).
+            "@[880px]:col-start-3 @[880px]:col-end-4 @[880px]:border-t-0 @[880px]:pt-0",
+            mixed
+              ? "@[880px]:row-start-2 @[880px]:self-start"
+              : "@[880px]:row-start-1 @[880px]:row-end-3 @[880px]:self-center",
+          )}
+        >
           {t("ability.footnote", {
             platform: sample.platform ? regionName(t, sample.platform) : "—",
             date: sample.date,

@@ -305,7 +305,8 @@ function WelcomeCard() {
 }
 
 /** 能力评价: the signed-in player's newest games of one mode against winer's own sample, a row of
- *  its own under the two cards about them. Another account starts it over. */
+ *  its own after the recent games: the tallest card goes last, so the first screen keeps the
+ *  everyday ones. Another account starts it over. */
 function AbilityPanel() {
   const puuid = useLive((snapshot) => snapshot.me?.puuid);
   return (
@@ -375,8 +376,9 @@ function SummaryRow() {
 }
 
 /** 动态: what winer did this run, each line with where it was set, or for a failure a setting
- *  fixes, the way to that setting (or the restart itself). */
-function ActivityCard() {
+ *  fixes, the way to that setting (or the restart itself). Under 召唤师, on its 5 of 12 columns
+ *  from 900px, beside 好友动态; the whole width without a client. */
+function ActivityCard({ wide = false }: { wide?: boolean }) {
   const t = useT();
   const catalog = useCatalog();
   const language = useLanguage();
@@ -388,7 +390,7 @@ function ActivityCard() {
     <Panel
       eyebrow={t("overview.activity")}
       right={<span className="text-[11px] text-fg-subtle">{t("overview.activityScope")}</span>}
-      className="col-span-12"
+      className={wide ? "col-span-12" : "col-span-12 @[900px]:col-span-5"}
       bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {notices.length === 0 ? (
@@ -527,6 +529,8 @@ function FriendRow({ friend, now }: { friend: FriendView; now: number }) {
   );
 }
 
+/** 好友动态: under 近期状态, on its 7 of 12 columns from 900px, beside 动态; its body as tall as 动态's
+ *  at most, scrolling past it, so the row stays short however many friends play. */
 function FriendsCard() {
   const t = useT();
   const friends = useLive((snapshot) => snapshot.friends);
@@ -536,7 +540,8 @@ function FriendsCard() {
     <Panel
       eyebrow={t("social.friends")}
       title={shown.length > 0 ? t("social.friendsPlaying", { n: shown.length }) : undefined}
-      className="col-span-12"
+      className="col-span-12 @[900px]:col-span-7"
+      bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {friends === null ? (
         <div aria-busy className="grid grid-cols-2 gap-1.5">
@@ -655,19 +660,21 @@ export function OverviewPage() {
       )}
       <WelcomeCard />
       {connected ? (
+        // 0.0.27's two columns: 召唤师 | 近期状态, then 动态 | 好友动态 on the same 5 | 7 lines, then
+        // the recent games on the first screen; the ability card, the tallest, after them.
         <div className="grid grid-cols-12 gap-3">
           <SummaryRow />
           <MeCard />
           <FormCard />
           <ActivityCard />
-          <AbilityPanel />
           <FriendsCard />
           <RecentMatches />
+          <AbilityPanel />
         </div>
       ) : (
         <div className="grid grid-cols-12 gap-3">
           <SummaryRow />
-          <ActivityCard />
+          <ActivityCard wide />
           <Card className="col-span-12">
             <EmptyState compact title={t("connection.searchingHint")} />
           </Card>

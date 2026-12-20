@@ -525,7 +525,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   match found, champ select or a game, in which it never shows.
 - **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
   role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
-  full-width row under 召唤师 and 近期状态; on 战绩 the 能力 view, the player shown. Its title says 近 N
+  full-width row after 近期对局 (the tallest card last, so the first screen keeps the everyday
+  ones); on 战绩 the 能力 view, the player shown. Its title says 近 N
   局 · the mode. The mode tabs are a small Segmented (匹配 · 快速模式 · 单双排 · 灵活组排 · 大乱斗 ·
   海克斯大乱斗), opening on the tab of the player's newest game; a tab reads its games when chosen.
   Under them the role chips, pill radios with the tab's count in 11px mono, the six roles in a
@@ -542,11 +543,13 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   (输出, 承伤占本方 as a percentage, 控制时长（秒）, 助攻, 死亡, 金钱 under 每分钟), the player's figure
   in mono with ↑ `win` or ↓ `loss` past a twentieth of the average (never on 承伤占本方 and
   控制时长), the average in `fg-subtle`; and 伤害构成, an 8px bar of `damage-physical`,
-  `damage-magic` and `damage-true` with the shares written out and the sample's under them. By the
-  card's width: stacked below 600px, the table over the mix beside the radar from 600px, three
-  columns 48px apart from 880px. A footnote under a hairline opens with 样本平均 · region · day ·
-  games, then says the sample is winer's own, never the whole server's, the scale, the drawing
-  toward the average under fifty games and the five-game rule. A tab loading shows a skeleton of
+  `damage-magic` and `damage-true` with the shares written out and the sample's under them. A
+  footnote opens with 样本平均 · region · day · games, then says the sample is winer's own, never the
+  whole server's, the scale, the drawing toward the average under fifty games and the five-game
+  rule. One grid lays them out by the card's width: stacked below 600px; from 600px the table over
+  the mix beside the radar, the footnote under a hairline across the card; from 880px three
+  columns 48px apart (390px · the table · the rest), the third holding the mix over the footnote,
+  which has no hairline there, so the card's right keeps no empty block. A tab loading shows a skeleton of
   the radar and the table, the last card faded while another role of the same tab is read; a
   failure is an ErrorNote with 重试, the tab's chips and count staying; no counted game of the mode,
   no role to read, fewer than five of the role, no sample for the mode and a region without a
@@ -606,7 +609,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
 - **Lobby.** While the client shows the lobby, the live page lists the party as the team board's
   rows: profile icon, name, 你 / 房主 badges and the lanes asked for, rank and recent form, the
   form score in mono, and the latest games as tiles on the right. A row opens the member's history.
-- **Friends.** The overview's 好友动态 lists the friends in champ select or in a game, an inset row
+- **Friends.** The overview's 好友动态 (beside 动态, its body at most 232px and scrolling, one row a
+  line at that width) lists the friends in champ select or in a game, an inset row
   each: profile icon, name, mode · state, an eye where the game can be spectated and the elapsed
   time in mono, ticking by the second. Friends in one game or party carry their group's stripe and
   a neutral badge led by its colour, with the number. A row opens the friend's history. In the
@@ -802,7 +806,12 @@ players, a file on this PC, never in a chat line, a share card or the statistics
   are 没有在生效的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
   first line (on 正在生效's with nothing to fix), or with nothing on goes to 自动化. The loader's state
   is read once for every reader and again when the shell has set it up on a connection.
-- **动态.** The grid's width under 召唤师 and 近期状态 and above the ability card, its body at most 232px
+- **The grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
+  lines 动态 (5) | 好友动态 (7), then 近期对局 and the ability card the grid's width; one column below
+  900px of content. 0.0.27's two columns without its switches (each feature's settings live on its
+  page), so 近期对局 starts on the first screen (about 515px down at 1280 × 800 with the sidebar
+  open). Without a client: the summary, 动态 the grid's width, the searching note.
+- **动态.** Beside 好友动态 under 召唤师, its body at most 232px
   and scrolling. Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
   failure), and under them its source as an 11.5px `fg-subtle` path with a chevron, `accent-text`
   on hover; a failure a setting would have prevented says 去设置 / 去添加 / 去打开 / 去查看 · its path in

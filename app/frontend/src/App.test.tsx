@@ -2823,7 +2823,7 @@ describe("history", () => {
     ).toHaveAttribute("aria-selected", "true");
   });
 
-  it("shows the signed-in player's ability card on the overview, under the two cards about them and the activity", async () => {
+  it("opens the overview on two columns, the recent games on the first screen and the ability card after them", async () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     await renderApp(backend);
@@ -2835,16 +2835,41 @@ describe("history", () => {
     });
     const card = radar.closest("div.rounded-10") as HTMLElement;
     expect(within(card).getByText(zhCN["ability.title"])).toBeInTheDocument();
-    const follows = (first: Element, then: Element) =>
-      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
     const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
-    expect(follows(heading(zhCN["overview.form"]), card)).toBe(true);
-    // The summary's one line comes first, and 动态, the whole row's width, between the two cards
-    // and the ability card, as the design places them.
+    const panel = (name: string) => heading(name).closest("div.rounded-10") as HTMLElement;
+    await screen.findByRole("heading", { level: 2, name: zhCN["overview.recentMatches"] });
+    // Top to bottom: the summary's one line, 召唤师 | 近期状态, 动态 | 好友动态, 近期对局, then the
+    // ability card, the tallest, last.
     const summary = document.querySelector('[data-spot="overview.summary"]') as HTMLElement;
-    expect(follows(summary, heading(zhCN["overview.me"]))).toBe(true);
-    expect(follows(heading(zhCN["overview.form"]), heading(zhCN["overview.activity"]))).toBe(true);
-    expect(follows(heading(zhCN["overview.activity"]), card)).toBe(true);
+    const order = [
+      summary,
+      heading(zhCN["overview.me"]),
+      heading(zhCN["overview.form"]),
+      heading(zhCN["overview.activity"]),
+      heading(zhCN["social.friends"]),
+      heading(zhCN["overview.recentMatches"]),
+      card,
+    ];
+    for (const [index, element] of order.entries())
+      if (index > 0)
+        expect(
+          Boolean(
+            (order[index - 1]?.compareDocumentPosition(element) ?? 0) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+          `${index}: after the one before`,
+        ).toBe(true);
+    // Two rows on the same 5 | 7 lines from 900px of content, one column below; the ability card
+    // and the recent games the grid's width.
+    expect(panel(zhCN["overview.me"])).toHaveClass("col-span-12", "@[900px]:col-span-5");
+    expect(panel(zhCN["overview.activity"])).toHaveClass("col-span-12", "@[900px]:col-span-5");
+    expect(panel(zhCN["overview.form"])).toHaveClass("col-span-12", "@[900px]:col-span-7");
+    expect(panel(zhCN["social.friends"])).toHaveClass("col-span-12", "@[900px]:col-span-7");
+    expect(panel(zhCN["overview.recentMatches"])).toHaveClass("col-span-12");
+    expect(card).toHaveClass("col-span-12");
+    // 动态 and 好友动态 keep their row short: each body at most 232px, scrolling past it.
+    for (const name of [zhCN["overview.activity"], zhCN["social.friends"]])
+      expect(panel(name).querySelector(".max-h-\\[232px\\].overflow-y-auto"), name).not.toBeNull();
   });
 
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {
