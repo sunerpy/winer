@@ -609,8 +609,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
 - **Lobby.** While the client shows the lobby, the live page lists the party as the team board's
   rows: profile icon, name, 你 / 房主 badges and the lanes asked for, rank and recent form, the
   form score in mono, and the latest games as tiles on the right. A row opens the member's history.
-- **Friends.** The overview's 好友动态 (beside 动态, its body at most 232px and scrolling, one row a
-  line at that width) lists the friends in champ select or in a game, an inset row
+- **Friends.** The overview's 好友动态 (beside 动态, its body at most 232px and scrolling; two rows a
+  line from 520px of the card, three from 960px) lists the friends in champ select or in a game, an inset row
   each: profile icon, name, mode · state, an eye where the game can be spectated and the elapsed
   time in mono, ticking by the second. Friends in one game or party carry their group's stripe and
   a neutral badge led by its colour, with the number. A row opens the friend's history. In the
@@ -814,8 +814,8 @@ players, a file on this PC, never in a chat line, a share card or the statistics
 - **The grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
   lines 动态 (5) | 好友动态 (7), then 近期对局 and the ability card the grid's width; one column below
   900px of content. 0.0.27's two columns without its switches (each feature's settings live on its
-  page), so 近期对局 starts on the first screen (about 515px down at 1280 × 800 with the sidebar
-  open). Without a client: the summary, 动态 the grid's width, the searching note.
+  page), so 近期对局 starts on the first screen (644px down in the demo at 1280 × 800 with the
+  sidebar open and the champ-select banner, 0.0.27's 620px; 0.0.29 had it at about 1430px). Without a client: the summary, 动态 the grid's width, the searching note.
 - **动态.** Beside 好友动态 under 召唤师, its body at most 232px
   and scrolling. Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
   failure), and under them its source as an 11.5px `fg-subtle` path with a chevron, `accent-text`
