@@ -312,7 +312,7 @@ Primitives (`app/frontend/src/ui`), each with its states:
 | CommitInput  | an Input that saves on blur or Enter, never per key                                                                                                                                                 | commits only when the text changed while focused; a saved value comes back normalized                                                  |
 | Dialog       | sized frame `min(absolute, viewport)` (xs 400, sm 460, lg 820×600), lifted surface, corner ✕, an optional mono readout before it                                                                    | focus trapped (edges only), Esc and scrim close, focus restored by the shell; `bare`: no header bar, the ✕ floats in the corner        |
 | Popover      | a layer of its own (portal, fixed), anchored to its trigger                                                                                                                                         | prefers a side, flips when that side has no room, never leaves the window; closes on an outside pointer or Esc                         |
-| Hint         | a 20px help glyph (14px circle-help) beside a figure; a Popover with the rule                                                                                                                       | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
+| Hint         | a 20px help glyph (14px circle-help) beside a figure, beside a setting's label (`Row`'s `more`) or at the end of a panel's lead line; a Popover with the rule or the setting's details              | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
 | Toast        | bottom-right stack, auto-dismiss 4s (7s danger); optional bold title, own glyph, a source link (11.5px path, `fg-subtle`; a fix in `accent-text`), a row of 28px actions, a longer stay, 372px wide | ok · danger · info; the pointer over it holds its time; an action or the link dismisses it; never takes the focus                      |
 | Pager        | ‹ · page numbers · ›, mono 12px, the current page in `accent-soft`                                                                                                                                  | the first, the last known and two either side of the current; a trailing … while more pages may follow; ‹ and › disable at the ends    |
 | EmptyState   | glyph, title, one sentence saying what to do, optional action                                                                                                                                       |                                                                                                                                        |
@@ -904,7 +904,12 @@ Icons: one family, Lucide (24-unit grid, stroke 2), rendered at 14 / 16 / 20.
 
 zh-CN is the source language; en follows key-for-key (a compile-time check). Labels are short and
 specific (自动接受对局, not 开启功能). Empty and error states say what to do next. Numbers carry their
-unit in `fg-subtle` (`56 LP`, `1,240 ms`).
+unit in `fg-subtle` (`56 LP`, `1,240 ms`). A setting's help is one line at the window's default
+width (about 70 Chinese characters): what it does and its default. What else there is goes word
+for word into `<key>More` behind the question mark beside the row's label (`MoreHint`, named
+「{label}：详细说明」, titled by the label; at the end of the line for a panel's lead, `LeadLine`),
+which the search reads as it reads the help. A safety fact stays in the line itself: that winer
+types into the game with synthesized key presses and what it types, the rights a game needs.
 
 ## Motion
 

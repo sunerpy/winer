@@ -80,6 +80,7 @@ export function Panel({
 export function Row({
   label,
   help,
+  more,
   children,
   htmlFor,
   className,
@@ -89,6 +90,8 @@ export function Row({
 }: {
   label: ReactNode;
   help?: ReactNode;
+  /** Beside the label: the question mark (`Hint`) holding what the one-line help leaves out. */
+  more?: ReactNode;
   children?: ReactNode;
   htmlFor?: string;
   className?: string;
@@ -113,9 +116,18 @@ export function Row({
       )}
     >
       <div className="min-w-0 flex-1">
-        <label id={labelId} htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
-          {label}
-        </label>
+        {more === undefined ? (
+          <label id={labelId} htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
+            {label}
+          </label>
+        ) : (
+          <div className="flex min-w-0 items-center gap-1">
+            <label id={labelId} htmlFor={htmlFor} className="text-[14px] font-medium text-fg">
+              {label}
+            </label>
+            {more}
+          </div>
+        )}
         {help !== undefined && <p className="mt-0.5 text-[12px] leading-4 text-fg-muted">{help}</p>}
       </div>
       <div className="flex max-w-[60%] min-w-0 shrink-0 items-center justify-end gap-2">

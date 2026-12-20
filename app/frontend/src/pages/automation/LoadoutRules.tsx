@@ -11,6 +11,7 @@ import { useLive, useSetupsChanged, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
 import { useShell } from "../../shell/navigation";
 import { Badge, Button, Panel, Row, Toggle, toast } from "../../ui";
+import { MoreHint } from "../common";
 import { AttentionLine } from "../related";
 import { SetupsDialog } from "../settings/SetupsSection";
 
@@ -63,6 +64,7 @@ export function LoadoutPanel({
       <Row
         setting="automation.loadout"
         label={t("loadout.rule")}
+        more={<MoreHint label={t("loadout.rule")} text={t("loadout.ruleMore")} />}
         help={
           <>
             {t("loadout.ruleHint")}
@@ -80,6 +82,7 @@ export function LoadoutPanel({
       <Row
         setting="automation.loadout.recommended"
         label={t("loadout.recommended")}
+        more={<MoreHint label={t("loadout.recommended")} text={t("loadout.recommendedMore")} />}
         help={
           <>
             {t("loadout.recommendedHint")}

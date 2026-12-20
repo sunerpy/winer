@@ -65,6 +65,7 @@ export const en: Record<MessageKey, string> = {
   "common.bot": "Bot",
   "common.loading": "Loading",
   "common.retry": "Retry",
+  "common.moreAbout": "More about {label}",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.save": "Save",
@@ -140,8 +141,9 @@ export const en: Record<MessageKey, string> = {
   "auto.previewHint": "Your own recent form in every tier, exactly as it would be sent.",
   "auto.previewOffline": "Connect the client to see a preview.",
   "auto.template": "Line template",
-  "auto.templateHint":
-    "One line per teammate, with {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}; {seat} is the place in your team's list in champ select, P1 to P5, and {emoji} the tier's emoji. Blank uses the chosen style's default.",
+  "auto.templateHint": "One line per teammate; blank uses the chosen style's default.",
+  "auto.templateMore":
+    "With {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}; {seat} is the place in your team's list in champ select, P1 to P5, and {emoji} the tier's emoji.",
   "auto.reset": "Reset",
   "auto.section.bench": "Bench",
   "auto.benchClient": "Clicking the bench in the client",
@@ -677,7 +679,9 @@ export const en: Record<MessageKey, string> = {
     "Likely Pengu Loader 1.2 (a test build). winer still links its own loader, so both may load; if you use 1.2, turn on the experimental switch below.",
   "plugin.penguIfeo": "Work with Pengu Loader 1.2",
   "plugin.penguIfeoHint":
-    "Pengu Loader 1.2 is still a test build and takes over the client's start through the registry's IFEO. On, winer then links no loader of its own, writes nothing into the configured folder and keeps up only a link the client has already; the in-client features may be off meanwhile. Off by default.",
+    "Turn it on where Pengu Loader 1.2 takes over the client's start: winer makes way and links no loader of its own; the in-client features may be off. Off by default.",
+  "plugin.penguIfeoMore":
+    "Pengu Loader 1.2 is still a test build and takes over the client's start through the registry's IFEO. On, once winer finds that takeover, it links no loader of its own, writes nothing into the configured folder and keeps up only a link the client has already; the in-client features may be off meanwhile.",
   "plugin.loaderFailed": "Not set up: {error}",
   "plugin.loaderFailedHint":
     "That is the reason Windows gave; winer tries again each time it connects to the client.",
@@ -1389,10 +1393,14 @@ export const en: Record<MessageKey, string> = {
   "loadout.section": "Runes and summoner spells",
   "loadout.rule": "Apply my setup automatically",
   "loadout.ruleHint":
-    "Once a champion is locked in (in ARAM, each time it changes), the setup you saved for it in this mode (and lane, on ranked and normal games) goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up. On by default.",
+    "Once a champion is locked in, the setup you saved for it in this mode goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. On by default.",
+  "loadout.ruleMore":
+    "In ARAM, each time the champion changes; on ranked and normal games a setup is kept by lane too. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
-    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells, and the half a setup of yours lacks too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Automation › Builds), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. It acts under Apply my setup automatically above. Off by default: only your own setups go up.",
+    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells. It acts under Apply my setup automatically above. Off by default.",
+  "loadout.recommendedMore":
+    "The half a setup of yours lacks comes from the recommendation too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Automation › Builds), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. Off, only your own setups go up.",
   "loadout.presets": "My setups: {n}",
   "loadout.presetsHint":
     "Save as my setup, on the Live page or in the runes panel at the bottom right of the client, keeps one per champion and mode (on ranked and normal games, per lane too) with its items, on this computer only. Manage lists them, to see, change and delete one by one.",
@@ -1551,7 +1559,9 @@ export const en: Record<MessageKey, string> = {
   // Match details: both teams above the game while its shortcut is held.
   "details.hotkey": "Match details shortcut",
   "details.hotkeyHint":
-    "Press it in a game to show both teams above the game: each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. It works only while the game's window is in front and leaves the combination to other programs the rest of the time. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
+    "Press it in a game to show both teams' ranks and records above the game; it works only while the game's window is in front.",
+  "details.hotkeyMore":
+    "Each player's rank, ranked record, recent form, and games and mastery on their champion; how it goes away is set below. The rest of the time it leaves the combination to other programs. It tries over a game in full screen too; should the game leave full screen or minimize as it shows, it no longer shows over full screen, and borderless is the way.",
   "details.rightsNote":
     "A game started from WeGame runs as administrator: unless winer does too, it hears no keys in the game, and match details never shows.",
   "details.useSuggested": "Use {combo}",
@@ -1612,14 +1622,18 @@ export const en: Record<MessageKey, string> = {
   "callout.gameSection": "In-game callout",
   "callout.inGame": "In-game sending",
   "callout.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
+    "winer types in the game for you with synthesized key presses: Enter opens the team chat, a line goes in, Enter sends it, line by line.",
+  "callout.inGameMore":
+    "The game's chat has no API, so this is the only way in. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing the shortcut.",
   "callout.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service; you use it at your own risk. Off by default.",
   "callout.watch": "Enemy to watch",
   "callout.target": "Enemy to go after",
   "callout.ally": "Each teammate",
   "callout.linesHint":
-    "In a game everyone goes by their champion, or by name where the champion is not known. Two enemies at most: the best rated above the middle of the scheme goes in the line to watch, the worst rated below it in the line to go after, and nobody like that, no line; your team gets one line per teammate, as in champ select. The placeholders are the team line's; {champion} is the champion the player plays and {seat} their place in their team's list. Blank uses the default.",
+    "In a game everyone goes by their champion; two enemies at most, and a line per teammate. Blank uses the default.",
+  "callout.linesMore":
+    "Where the champion is not known, by name. The best rated above the middle of the scheme goes in the line to watch, the worst rated below it in the line to go after, and nobody like that, no line; your team gets one line per teammate, as in champ select. The placeholders are the team line's; {champion} is the champion the player plays and {seat} their place in their team's list.",
   "callout.gameTeams": "Whose lines to type",
   "callout.gameTeamsHint":
     "The enemy lines by default. Each line typed holds your keyboard for about a second, so one press types {n} lines at most: with Both, the enemy lines go first, then your team best first, and what does not fit is left out.",
@@ -1695,7 +1709,9 @@ export const en: Record<MessageKey, string> = {
   "comeback.quickHotkeyHint": "Press it to send this message. None by default.",
   "postGame.title": "After the game",
   "postGame.hint":
-    "Press the shortcut below while a game runs and winer types these sentences into the game's chat for everyone: in order, each its own message after /all (a long one in several), for example a gg as the game ends. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
+    "Press the shortcut below while a game runs and winer types these sentences into the game's chat for everyone, each its own message, for example a gg as the game ends.",
+  "postGame.more":
+    "Each goes after /all, a long one in several. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
   "postGame.empty": "No sentences yet",
   "postGame.emptyHint":
     "Write a few things to say to everyone as the game ends, then give them a shortcut.",
@@ -1749,7 +1765,9 @@ export const en: Record<MessageKey, string> = {
   "comeback.gameSection": "In-game sending",
   "comeback.inGame": "Type in the game",
   "comeback.inGameHint":
-    "The game's chat has no API, so winer types for you with synthesized key presses: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Quick messages, random lines and the after-game sentences alike. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
+    "winer types into the game's chat for you with synthesized key presses. Quick messages, random lines and the after-game sentences alike.",
+  "comeback.inGameMore":
+    "The game's chat has no API, so this is the only way in: Enter opens the chat, the line goes in, Enter sends it, a long line in several messages. Typing starts as you press: a Ctrl, Alt, Shift or Win still held is lifted for you, so for a game combination with it afterwards (Ctrl+Q to level up), let go of it and press it again. It types only while the game's window is already in front and stops the moment it is not; close the chat box before pressing a shortcut.",
   "comeback.inGameRisk":
     "Key presses another program sends to the game are third-party input and may break the game's terms of service, and abusive chat gets reported. Either can get the account muted or banned; you use it at your own risk. Off by default.",
   // Custom spacing (自定义发送间隔), experimental: the user's own spacing, shorter than 3 seconds.
@@ -1830,7 +1848,9 @@ export const en: Record<MessageKey, string> = {
   "phrase.title": "Champ-select phrases",
   "phrase.list": "Phrases",
   "phrase.listHint":
-    "On the Live page in champ select, the button at the end of a teammate's row sends that teammate one line, such as when you want to swap champions. Use {seat} (their place in your team's list, like P5), {champion} (their champion) and {name} (their name); a value that cannot be read goes, with the brackets it sits in. 20 at most.",
+    "On the Live page in champ select, the button at the end of a teammate's row sends that teammate one line. 20 at most.",
+  "phrase.listMore":
+    "Such as when you want to swap champions. Use {seat} (their place in your team's list, like P5), {champion} (their champion) and {name} (their name); a value that cannot be read goes, with the brackets it sits in.",
   "phrase.default": "Default",
   "phrase.defaultHint":
     "Offered while you have none of your own; once you add one, only yours are.",

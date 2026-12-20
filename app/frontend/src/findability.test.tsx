@@ -13,7 +13,8 @@ import { App } from "./App";
 import type { Backend } from "./lib/backend";
 import { demoBackend } from "./lib/demo";
 import { translate } from "./lib/i18n";
-import { zhCN } from "./lib/i18n/zh-CN";
+import { en } from "./lib/i18n/en";
+import { type MessageKey, zhCN } from "./lib/i18n/zh-CN";
 import { SETTINGS } from "./lib/settingsIndex";
 
 /** The demo client with its settings changed first and the core's events in the test's hand. */
@@ -1098,5 +1099,67 @@ describe("a jump to 战绩 › 更多", () => {
     await jump(user);
     const after = screen.getByRole("group", { name: zhCN["history.alsoIn"] });
     expect(within(after).getByRole("button", { name: zhCN["history.region.hn1"] })).toBeVisible();
+  });
+});
+
+describe("the help under a row", () => {
+  /** The ten longest help lines of 0.0.29, each now one line, with its details in `<key>More`
+   *  (`postGame.more` for `postGame.hint`). */
+  const SHORTENED: [help: MessageKey, more: MessageKey][] = [
+    ["loadout.ruleHint", "loadout.ruleMore"],
+    ["comeback.inGameHint", "comeback.inGameMore"],
+    ["callout.inGameHint", "callout.inGameMore"],
+    ["loadout.recommendedHint", "loadout.recommendedMore"],
+    ["auto.templateHint", "auto.templateMore"],
+    ["callout.linesHint", "callout.linesMore"],
+    ["postGame.hint", "postGame.more"],
+    ["details.hotkeyHint", "details.hotkeyMore"],
+    ["phrase.listHint", "phrase.listMore"],
+    ["plugin.penguIfeoHint", "plugin.penguIfeoMore"],
+  ];
+
+  it("keeps the ten longest to one line, both languages, their details kept for the question mark", () => {
+    for (const [help, more] of SHORTENED) {
+      // One line of a row's help at the window's default width: about 75 Chinese characters.
+      expect(zhCN[help].length, help).toBeLessThanOrEqual(70);
+      expect(en[help].length, help).toBeLessThanOrEqual(200);
+      expect(zhCN[more].trim(), more).not.toBe("");
+      expect(en[more].trim(), more).not.toBe("");
+    }
+  });
+
+  it("opens a row's details from the question mark beside its label, and the search still finds their words", async () => {
+    const { backend } = await demo();
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    await waitFor(() => expect(setting("automation.loadout")).not.toBeNull());
+    const row = setting("automation.loadout") as HTMLElement;
+    expect(row).toHaveTextContent(zhCN["loadout.ruleHint"]);
+    expect(row).not.toHaveTextContent(zhCN["loadout.ruleMore"]);
+    const more = within(row).getByRole("button", {
+      name: translate("zh-CN", "common.moreAbout", { label: zhCN["loadout.rule"] }),
+    });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText(zhCN["loadout.ruleMore"])).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText(zhCN["loadout.ruleMore"])).toBeNull();
+    // A jump's focus goes to the row's own control, never to the question mark before it.
+    await search(user, zhCN["loadout.rule"]);
+    await user.keyboard("{Enter}");
+    const landed = await lit("automation.loadout");
+    await waitFor(() =>
+      expect(within(landed).getByRole("switch", { name: zhCN["loadout.rule"] })).toHaveFocus(),
+    );
+
+    // 无边框 is only in 对局详情快捷键's details: the search reads them as it reads the help.
+    expect(zhCN["details.hotkeyHint"]).not.toContain("无边框");
+    expect(zhCN["details.hotkeyMore"]).toContain("无边框");
+    await search(user, "无边框");
+    const dialog = screen.getByRole("dialog", { name: zhCN["search.open"] });
+    expect(
+      within(dialog).getByRole("option", { name: new RegExp(`^${zhCN["details.hotkey"]}`) }),
+    ).toBeInTheDocument();
   });
 });

@@ -12,7 +12,7 @@ import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "../../lib/store";
 import { ShellContext } from "../../shell/navigation";
 import { LivePage } from "../Live";
-import { BOARD_LAYOUT_KEY, type BoardLayout } from "./boardLayout";
+import { BOARD_LAYOUT_KEY } from "./boardLayout";
 import { defaultOrder, inOrder, laneOrder, moved } from "./seatOrder";
 
 function seat(puuid: string, position: Position | null = null, isSelf = false): Seat {
@@ -71,9 +71,9 @@ function champSelect(gameId: number, mine: Seat[], theirs: Seat[]): ChampSelectV
 }
 
 /** The Live page over a store holding `snapshot`, the board's layout as the user last chose it
- *  (`layout`; none chosen otherwise); `live` changes what the client shows, `page` swaps the page
+ *  (`layout`, as kept: `single`, `pair`, or what another version wrote; none chosen otherwise); `live` changes what the client shows, `page` swaps the page
  *  for another and back, as a page switch does. */
-async function livePage(snapshot: Partial<Snapshot>, layout?: BoardLayout | string) {
+async function livePage(snapshot: Partial<Snapshot>, layout?: string) {
   if (layout !== undefined) localStorage.setItem(BOARD_LAYOUT_KEY, layout);
   onTestFinished(() => localStorage.removeItem(BOARD_LAYOUT_KEY));
   const store = new AppStore(demoBackend());

@@ -36,6 +36,8 @@ interface Spec {
   /** A heading inside the panel or the section (游戏中喊话, 数据源, 分享图). */
   group?: MessageKey;
   help?: MessageKey;
+  /** What the one-line help leaves out, behind the row's question mark: searched as the help is. */
+  more?: MessageKey;
   /** Other words for it, space-separated, in both languages (`search.syn.*`). */
   synonyms?: MessageKey;
   kind: SettingKind;
@@ -126,6 +128,7 @@ const SPECS = {
     place: LIVE,
     section: "details.title",
     help: "details.hotkeyHint",
+    more: "details.hotkeyMore",
     synonyms: "search.syn.hotkey",
     kind: "hotkey",
     value: hotkey((settings) => settings.general.detailsHotkey),
@@ -336,6 +339,7 @@ const SPECS = {
     place: AUTOMATION,
     section: "loadout.section",
     help: "loadout.ruleHint",
+    more: "loadout.ruleMore",
     synonyms: "search.syn.loadout",
     kind: "switch",
     value: on((settings) => settings.automation.loadout.applyMine),
@@ -346,6 +350,7 @@ const SPECS = {
     place: AUTOMATION,
     section: "loadout.section",
     help: "loadout.recommendedHint",
+    more: "loadout.recommendedMore",
     kind: "switch",
     value: on((settings) => settings.automation.loadout.recommended),
   },
@@ -464,6 +469,7 @@ const SPECS = {
     place: AUTOMATION,
     section: "auto.section.callout",
     help: "auto.templateHint",
+    more: "auto.templateMore",
     kind: "text",
   },
   "automation.callout.inGame": {
@@ -472,6 +478,7 @@ const SPECS = {
     section: "auto.section.callout",
     group: "callout.gameSection",
     help: "callout.inGameHint",
+    more: "callout.inGameMore",
     synonyms: "search.syn.inGame",
     kind: "switch",
     value: on((settings) => settings.automation.callout.inGame),
@@ -729,6 +736,7 @@ const SPECS = {
     place: PLUGIN,
     section: "plugin.features",
     help: "plugin.penguIfeoHint",
+    more: "plugin.penguIfeoMore",
     kind: "switch",
     value: on((settings) => settings.plugin.penguIfeo),
   },
@@ -777,6 +785,7 @@ const SPECS = {
     place: QUICK,
     section: "postGame.title",
     help: "postGame.hint",
+    more: "postGame.more",
     kind: "list",
     value: count((settings) => settings.comeback.postGame.lines.length),
   },
@@ -831,6 +840,7 @@ const SPECS = {
     place: QUICK,
     section: "comeback.gameSection",
     help: "comeback.inGameHint",
+    more: "comeback.inGameMore",
     synonyms: "search.syn.inGame",
     kind: "switch",
     value: on((settings) => settings.comeback.inGame),
@@ -888,6 +898,7 @@ const SPECS = {
     place: PHRASES,
     section: "phrase.list",
     help: "phrase.listHint",
+    more: "phrase.listMore",
     kind: "list",
     value: count((settings) => settings.comeback.phrases.length),
   },

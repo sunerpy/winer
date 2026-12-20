@@ -33,7 +33,8 @@ export function Hint({
     if (inside) button.current?.focus();
   };
   return (
-    <span ref={anchor} className={cx("inline-flex shrink-0", className)}>
+    // `data-hint`: a lit row's focus passes it over for the row's own control (`shell/spotlight.ts`).
+    <span ref={anchor} data-hint="" className={cx("inline-flex shrink-0", className)}>
       <button
         ref={button}
         type="button"

@@ -3226,15 +3226,25 @@ describe("comebacks", () => {
     for (const words of ["游戏进行中", "所有人", "每句一条消息", "gg"])
       expect(zhCN["postGame.hint"], words).toContain(words);
     expect(zhCN["postGame.hint"]).not.toContain("结算页的聊天");
-    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too.
-    expect(zhCN["postGame.hint"]).toContain("太长的一句分成几条");
-    expect(en["postGame.hint"]).toContain("a long one in several");
+    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too: the
+    // first in the panel's details, behind the question mark at the end of its line.
+    expect(zhCN["postGame.more"]).toContain("太长的一句分成几条");
+    expect(en["postGame.more"]).toContain("a long one in several");
+    await user.click(
+      within(panel).getByRole("button", {
+        name: translate("zh-CN", "common.moreAbout", { label: zhCN["postGame.title"] }),
+      }),
+    );
+    expect(await screen.findByText(zhCN["postGame.more"])).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(panel).toHaveTextContent(zhCN["postGame.intervalHint"]);
     expect(zhCN["postGame.intervalHint"]).toContain("一句分成的几条之间也一样");
     expect(en["postGame.intervalHint"]).toContain("between the pieces of a long sentence too");
-    // 在游戏里输入 is the consent for this typing too: its hint names it among what it types.
+    // 在游戏里输入 is the consent for this typing too: its one line of help, kept as a safety fact,
+    // names it among what it types.
     expect(document.body).toHaveTextContent(zhCN["comeback.inGameHint"]);
     expect(zhCN["comeback.inGameHint"]).toContain("快捷消息、随机语句和赛后喊话都是这样");
+    expect(zhCN["comeback.inGameHint"]).toContain("模拟按键");
     expect(en["comeback.inGameHint"]).toContain(
       "Quick messages, random lines and the after-game sentences alike",
     );

@@ -19,6 +19,7 @@ import { useT } from "../lib/i18n";
 import { useSettings, useStore } from "../lib/store";
 import { Badge, Button, CommitInput, Panel, Row, Toggle, toast } from "../ui";
 import { Count, TextList } from "./TextList";
+import { LeadLine } from "./common";
 import { PhraseHotkeyRow } from "./settings/HotkeyRow";
 
 /** The teammate the quick phrases are previewed for, in the user's language. */
@@ -66,7 +67,12 @@ function PhrasesPanel() {
         </>
       }
     >
-      <p className="pb-2 text-[12px] leading-4 text-fg-muted">{t("phrase.listHint")}</p>
+      <LeadLine
+        text={t("phrase.listHint")}
+        label={t("phrase.list")}
+        more={t("phrase.listMore")}
+        className="pb-2"
+      />
       <TextList
         items={own}
         limit={PHRASE_LIMIT}

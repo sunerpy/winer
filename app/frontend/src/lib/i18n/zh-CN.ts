@@ -63,6 +63,7 @@ export const zhCN = {
   "common.bot": "电脑",
   "common.loading": "正在加载",
   "common.retry": "重试",
+  "common.moreAbout": "{label}：详细说明",
   "common.cancel": "取消",
   "common.close": "关闭",
   "common.save": "保存",
@@ -136,8 +137,9 @@ export const zhCN = {
   "auto.previewHint": "用你自己的近期战绩演示每个档位，发出去的格式和这里一样。",
   "auto.previewOffline": "连接客户端后显示预览。",
   "auto.template": "每行内容",
-  "auto.templateHint":
-    "每位队友一行，可用 {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}；{seat} 是选人界面里我方从上往下的位置（1L 到 5L），{emoji} 是档位的表情。留空用所选样式的默认格式。",
+  "auto.templateHint": "每位队友一行；留空用所选样式的默认格式。",
+  "auto.templateMore":
+    "可用 {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}；{seat} 是选人界面里我方从上往下的位置（1L 到 5L），{emoji} 是档位的表情。",
   "auto.reset": "恢复默认",
   "auto.section.bench": "备选席",
   "auto.benchClient": "在客户端里点换",
@@ -645,7 +647,9 @@ export const zhCN = {
     "可能是 Pengu Loader 1.2（测试版）。winer 仍链接自带的 loader，两者可能同时加载；在用 1.2 的话，可以打开下方的实验开关。",
   "plugin.penguIfeo": "兼容 Pengu Loader 1.2",
   "plugin.penguIfeoHint":
-    "Pengu Loader 1.2 还是测试版，改用注册表 IFEO 接管客户端启动。打开后，检测到这种接管时 winer 不再链接自带的 loader，也不往配置的目录写东西，只维护客户端里原有的链接；客户端内插件这时可能不可用。默认关闭。",
+    "Pengu Loader 1.2 接管客户端启动时打开：winer 让路，不再链接自带的 loader；客户端内插件可能不可用。默认关闭。",
+  "plugin.penguIfeoMore":
+    "Pengu Loader 1.2 还是测试版，改用注册表 IFEO 接管客户端启动。打开后，检测到这种接管时 winer 不再链接自带的 loader，也不往配置的目录写东西，只维护客户端里原有的链接；客户端内插件这时可能不可用。",
   "plugin.loaderFailed": "没有装好：{error}",
   "plugin.loaderFailedHint": "这是 Windows 给出的原因；winer 每次连上客户端都会再试一次。",
   "plugin.loaderNeedsAdmin": "需要管理员权限才能激活",
@@ -1321,10 +1325,14 @@ export const zhCN = {
   "loadout.section": "符文与召唤师技能",
   "loadout.rule": "自动应用我的方案",
   "loadout.ruleHint":
-    "锁定英雄后（大乱斗里每换一次英雄），这个英雄在这个模式（排位和匹配再按分路）存了「我的方案」，就换上它的符文和召唤师技能，方案里存了出装的，同时写入装备方案。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。默认开启。",
+    "锁定英雄后，换上你为这个英雄在这个模式存的「我的方案」：符文和召唤师技能，方案里存了出装的同时写入装备方案。默认开启。",
+  "loadout.ruleMore":
+    "大乱斗里每换一次英雄就换一次；排位和匹配的方案再按分路分开。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。",
   "loadout.recommended": "没有我的方案时用推荐",
   "loadout.recommendedHint":
-    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能，方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或 自动化 › 配装推荐 里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。要先打开上面的「自动应用我的方案」。默认关闭，关闭时只换你自己的方案。",
+    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能；要先打开上面的「自动应用我的方案」。默认关闭。",
+  "loadout.recommendedMore":
+    "方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或 自动化 › 配装推荐 里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。关闭时只换你自己的方案。",
   "loadout.presets": "我的方案 {n} 套",
   "loadout.presetsHint":
     "在对局页或客户端右下角的符文面板里点「保存为我的方案」，按英雄和模式分开保存（排位和匹配再按分路），出装一起保存，只保存在这台电脑上。点「管理」逐套查看、修改和删除。",
@@ -1480,7 +1488,9 @@ export const zhCN = {
   // Match details (对局详情): both teams above the game while its shortcut is held.
   "details.hotkey": "对局详情快捷键",
   "details.hotkeyHint":
-    "游戏中按下这个快捷键，在游戏画面上方显示双方十人的段位、排位战绩、近期战绩、所选英雄的场次和熟练度，怎么收起见下面的显示方式。只在游戏窗口位于最前面时生效，平时不占用这个组合键。全屏模式下也会尝试显示；如果弹出时游戏退出了全屏或最小化，之后就不再在全屏游戏上弹出，把游戏改成无边框模式即可。",
+    "游戏中按下这个快捷键，在游戏画面上方显示双方十人的段位和战绩；只在游戏窗口位于最前面时生效。",
+  "details.hotkeyMore":
+    "显示每人的段位、排位战绩、近期战绩、所选英雄的场次和熟练度，怎么收起见下面的显示方式。平时不占用这个组合键。全屏模式下也会尝试显示；如果弹出时游戏退出了全屏或最小化，之后就不再在全屏游戏上弹出，把游戏改成无边框模式即可。",
   "details.rightsNote":
     "从 WeGame 启动的游戏以管理员身份运行：winer 不是管理员时听不到游戏里的按键，对局详情不会出现。",
   "details.useSuggested": "使用 {combo}",
@@ -1539,14 +1549,17 @@ export const zhCN = {
   "callout.gameSection": "游戏中喊话",
   "callout.inGame": "游戏内发送",
   "callout.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "winer 用模拟按键在游戏里替你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。",
+  "callout.inGameMore":
+    "游戏的聊天没有接口，所以只能这样输入。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "callout.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款，使用风险由你自行承担。默认关闭。",
   "callout.watch": "提防的敌人",
   "callout.target": "可以针对的敌人",
   "callout.ally": "我方每行",
-  "callout.linesHint":
-    "游戏里按英雄称呼每个人，读不到英雄时改用名称。对面只写两位：评级在中游以上、最高的一位写进「提防」这一行，中游以下、最低的一位写进「针对」这一行，没有这样的人就不写；我方和选人时一样，每位队友一行。占位符与每行内容相同，{champion} 是这位玩家正在玩的英雄，{seat} 是他在本队列表里的位置。留空用默认。",
+  "callout.linesHint": "游戏里按英雄称呼每个人；对面最多写两位，我方每位队友一行。留空用默认。",
+  "callout.linesMore":
+    "读不到英雄时改用名称。对面：评级在中游以上、最高的一位写进「提防」这一行，中游以下、最低的一位写进「针对」这一行，没有这样的人就不写；我方和选人时一样，每位队友一行。占位符与每行内容相同，{champion} 是这位玩家正在玩的英雄，{seat} 是他在本队列表里的位置。",
   "callout.gameTeams": "游戏中输入哪一方",
   "callout.gameTeamsHint":
     "默认只输入对面。每输入一行要占用键盘一秒左右，所以每按一次最多输入 {n} 行：选「双方」时先输入对面，再按档位从高到低输入我方，超出的不输入。",
@@ -1615,7 +1628,9 @@ export const zhCN = {
   "comeback.quickHotkeyHint": "按下就发这一条。默认不设置。",
   "postGame.title": "赛后喊话",
   "postGame.hint":
-    "游戏进行中按一下下面的快捷键，winer 替你在游戏聊天里把这些句子发给所有人：按顺序每句一条消息（太长的一句分成几条），前面加上 /all，比如对局快结束时说一句 gg。不在游戏里（大厅、英雄选择、结算页）按它什么也不发；不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
+    "游戏进行中按下面的快捷键，winer 在游戏聊天里把这些句子发给所有人，每句一条消息，比如对局快结束时说一句 gg。",
+  "postGame.more":
+    "每句前面加上 /all，太长的一句分成几条。不在游戏里（大厅、英雄选择、结算页）按它什么也不发；不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
   "postGame.empty": "还没有赛后喊话",
   "postGame.emptyHint": "写几句对局快结束时想对所有人说的话，再给它设一个快捷键。",
   "postGame.line": "第 {n} 句",
@@ -1666,7 +1681,9 @@ export const zhCN = {
   "comeback.gameSection": "游戏内发送",
   "comeback.inGame": "在游戏里输入",
   "comeback.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息、随机语句和赛后喊话都是这样。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "winer 用模拟按键在游戏聊天里替你输入。快捷消息、随机语句和赛后喊话都是这样。",
+  "comeback.inGameMore":
+    "游戏的聊天没有接口，所以只能这样输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "comeback.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款；辱骂性的聊天会被举报。两者都可能让账号被禁言或封禁，使用风险由你自行承担。默认关闭。",
   // 自定义发送间隔 (custom spacing), experimental: the user's own spacing, shorter than 3 seconds.
@@ -1743,8 +1760,9 @@ export const zhCN = {
   // The Phrases page (快捷语): champ select's quick phrases and what goes out around a trade.
   "phrase.title": "选人快捷语",
   "phrase.list": "快捷语",
-  "phrase.listHint":
-    "在对局页的英雄选择里，点队友这一行右端的按钮，单独给他发一句，比如想和他换英雄时。可用 {seat}（他在本队列表里的位置，如 5L）、{champion}（他选的英雄）和 {name}（他的名字）；读不到的值连同所在的括号一起省去。最多 20 句。",
+  "phrase.listHint": "在对局页的英雄选择里，点队友这一行右端的按钮，单独给他发一句。最多 20 句。",
+  "phrase.listMore":
+    "比如想和他换英雄时。可用 {seat}（他在本队列表里的位置，如 5L）、{champion}（他选的英雄）和 {name}（他的名字）；读不到的值连同所在的括号一起省去。",
   "phrase.default": "默认",
   "phrase.defaultHint": "还没有自己的快捷语时用这一句；添加之后只用你自己写的。",
   "phrase.item": "第 {n} 句快捷语",

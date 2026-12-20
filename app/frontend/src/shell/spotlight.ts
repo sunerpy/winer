@@ -45,7 +45,7 @@ function unfolded(element: HTMLElement): boolean {
 
 /** The control a lit row hands the focus to: the element itself where it is one, else the first
  *  control inside it that Tab reaches, leaving out the links its help holds to other rows (相关
- *  and what keeps a feature from working). */
+ *  and what keeps a feature from working) and the question mark beside its label (`Hint`). */
 function controlOf(element: HTMLElement): HTMLElement | null {
   if (element.matches(CONTROLS) && element.tabIndex >= 0) return element;
   return (
@@ -53,7 +53,7 @@ function controlOf(element: HTMLElement): HTMLElement | null {
       (control) =>
         control.tabIndex >= 0 &&
         !control.hasAttribute("disabled") &&
-        !control.closest("[data-related], [data-attention]"),
+        !control.closest("[data-related], [data-attention], [data-hint]"),
     ) ?? null
   );
 }
