@@ -56,7 +56,7 @@ Choose a name to open that player's history.
   ARAM's champ select, and in Arena and other modes without sides there is one team to show, and no
   choice.
 - **Default order**: when every player on both teams has a lane (as ranked champ select and the game
-  usually give), each team runs top, jungle, mid, bottom, support, so each row is a lane matchup; if
+  usually give), each team runs top, jungle, mid, bottom, support, so side by side each row is a lane matchup; if
   anyone has none, both teams keep the client's order (the seats in champ select, the client's list in
   the game). The line under the board's title says which order it is.
 - **Reordering**: drag a card by the handle at its left to move it within its team, or use the

@@ -356,7 +356,10 @@ export function Teams({
                   title: wide ? undefined : t("live.layoutNarrow"),
                 },
               ]}
+              // What the board shows already is no change: while too narrow, an arrow key or a
+              // click on 单排, the one option left, keeps 并排对比 for when it is wide again.
               onChange={(next) => {
+                if (next === (sideBySide ? "pair" : "single")) return;
                 setLayout(next);
                 saveBoardLayout(next);
               }}
@@ -391,7 +394,16 @@ export function Teams({
               </>
             ) : (
               <>
-                <span>{t(order.lanes ? "live.order.lanes" : "live.order.client")}</span>
+                {/* A row is a lane matchup only where the two teams share it. */}
+                <span>
+                  {t(
+                    !order.lanes
+                      ? "live.order.client"
+                      : sideBySide
+                        ? "live.order.lanes"
+                        : "live.order.lanesSingle",
+                  )}
+                </span>
                 <span>{t("live.order.drag")}</span>
               </>
             )}

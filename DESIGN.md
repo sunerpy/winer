@@ -585,7 +585,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   after the eyebrow follows the layout (`live.boardHint` one team at a time, `live.boardPairHint`
   side by side); with no enemy seat yet, the user's team alone with its heading on the right.
   Under the scope line, in either layout, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
-  排列 where every seat of both teams has a lane (a row is then the lane matchup), else 按客户端里的
+  排列 where every seat of both teams has a lane, side by side with 同一行就是对位 after it (a row is then
+  the lane matchup; one team at a time has no row to pair, `live.order.lanesSingle`), else 按客户端里的
   顺序 (champ select's cells, the game's list); after a change 按你调整后的顺序 with 恢复默认顺序 as
   a link button. Each seat leads with a 20px-wide `GripVertical` handle (14px, `fg-subtle`,
   `cursor-grab`), a button: held with the pointer, the seat follows it within its own column; from

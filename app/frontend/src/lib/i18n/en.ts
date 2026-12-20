@@ -214,6 +214,8 @@ export const en: Record<MessageKey, string> = {
     "The board is too narrow for two columns: widen the window or fold the sidebar to see both teams side by side",
   "live.order.lanes":
     "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support and each row is a lane matchup.",
+  "live.order.lanesSingle":
+    "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support.",
   "live.order.client": "In the client's order; lane order needs every player's lane on both teams.",
   "live.order.hand": "In the order you set, for this game only.",
   "live.order.drag": "Drag a seat by its handle to move it, for this game only.",

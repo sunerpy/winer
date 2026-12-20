@@ -206,6 +206,7 @@ export const zhCN = {
   "live.layoutNarrow": "看板不够宽，放不下两列：拉宽窗口或收起侧栏后可以并排对比",
   // How the board orders each team's seats, and moving them by hand (pages/live/Teams.tsx).
   "live.order.lanes": "双方每人都有分路，按上单、打野、中单、下路、辅助排列，同一行就是对位。",
+  "live.order.lanesSingle": "双方每人都有分路，按上单、打野、中单、下路、辅助排列。",
   "live.order.client": "按客户端里的顺序排列；双方每人都有分路时才按分路排。",
   "live.order.hand": "按你调整后的顺序排列，只在这一局有效。",
   "live.order.drag": "拖动左边的把手可以调整顺序，只在这一局有效。",

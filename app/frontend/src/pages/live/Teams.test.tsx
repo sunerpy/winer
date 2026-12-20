@@ -247,6 +247,19 @@ describe("the board's default order", () => {
     expect(screen.getByText(zhCN["live.order.lanes"])).toBeInTheDocument();
   });
 
+  it("says the lane order without a matchup while one team shows at a time", async () => {
+    await livePage({
+      phase: "InProgress",
+      game: game(
+        2,
+        team("me", SHUFFLED, 0),
+        team("them", ["bottom", "top", "jungle", "utility", "middle"]),
+      ),
+    });
+    expect(screen.getByText(zhCN["live.order.lanesSingle"])).toBeInTheDocument();
+    expect(screen.queryByText(zhCN["live.order.lanes"]), "no row pairs two players").toBeNull();
+  });
+
   it("keeps the client's order where a seat has no lane", async () => {
     await livePage(
       {
@@ -489,13 +502,18 @@ describe("the board's layout: 单排 or 并排对比", () => {
 
   it("disables 并排对比 where two columns do not fit, says why, and shows one team", async () => {
     const resize = boardWidth(719);
-    await livePage({ phase: "InProgress", game: both() }, "pair");
+    const { user } = await livePage({ phase: "InProgress", game: both() }, "pair");
     const pair = option(zhCN["live.layoutPair"]);
     expect(pair).toBeDisabled();
     expect(pair).toHaveAttribute("title", zhCN["live.layoutNarrow"]);
     expect(option(zhCN["live.layoutSingle"]), "what the board shows").toBeChecked();
     expect(teamSwitch()).toBeInTheDocument();
     expect(screen.getByText(zhCN["live.boardHint"])).toBeInTheDocument();
+    // Neither an arrow key nor a click on 单排, the one option left, changes the choice kept.
+    option(zhCN["live.layoutSingle"]).focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(option(zhCN["live.layoutSingle"]));
+    expect(localStorage.getItem(BOARD_LAYOUT_KEY)).toBe("pair");
     // Wide again, the choice comes back: it was never changed.
     resize(800);
     expect(option(zhCN["live.layoutPair"])).toBeEnabled();
