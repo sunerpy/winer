@@ -116,7 +116,7 @@ export function Dialog({
         className={cx(
           "relative flex flex-col overflow-hidden rounded-14 bg-raised shadow-win hairline",
           size === "lg"
-            ? "h-[min(600px,calc(100vh-96px))] w-[min(820px,calc(100vw-64px))]"
+            ? "h-[min(600px,calc(100vh-96px))] w-[min(820px,calc(100vw-64px))] max-h-[calc(100vh/var(--ui-zoom)-32px)] max-w-[calc(100vw/var(--ui-zoom)-32px)]"
             : size === "xs"
               ? "max-h-[calc(100vh-96px)] w-[min(400px,calc(100vw-64px))]"
               : "max-h-[calc(100vh-96px)] w-[min(460px,calc(100vw-64px))]",

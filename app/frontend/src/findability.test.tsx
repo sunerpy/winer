@@ -189,7 +189,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 112 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 114 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");

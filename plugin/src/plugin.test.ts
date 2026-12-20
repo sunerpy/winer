@@ -1,5 +1,13 @@
-import type { ChampSelectView, PlayerSummary, Seat, Settings, Snapshot } from "@winer/shared";
-import { describe, expect, it } from "vitest";
+import type {
+  Accent,
+  ChampSelectView,
+  PlayerSummary,
+  Seat,
+  Settings,
+  Snapshot,
+  Theme,
+} from "@winer/shared";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { benchChampion, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { backoff, parseBootstrap } from "./bridge";
@@ -540,6 +548,10 @@ describe("team", () => {
       ["熟练度", "9级", "6.1万"],
     ]);
     const pickTile = card?.querySelectorAll(".winer-card-tile")[2];
+    expect(
+      card?.querySelector(".winer-card-meter"),
+      "one game never draws a win-rate bar",
+    ).toBeNull();
     expect(pickTile?.querySelector(".winer-card-figure")?.className, "a count: no tone").toBe(
       "winer-card-figure",
     );
@@ -557,6 +569,11 @@ describe("team", () => {
 
     // From five games on, the rate, coloured as before; with none, the same scope.
     const often: Seat = { ...me, pick: { ...me.pick!, games: 8, wins: 5 } };
+    expect(
+      seatCard(often, "zh-CN", null, now)
+        ?.querySelector<HTMLElement>(".winer-card-meter")
+        ?.style.getPropertyValue("--winer-rate"),
+    ).toBe("63%");
     expect(tiles(seatCard(often, "zh-CN", null, now))[2]).toEqual([
       "本英雄",
       "63%",
@@ -742,6 +759,129 @@ describe("bench", () => {
   it("is a no-op without a bench", () => {
     document.body.innerHTML = "<main></main>";
     expect(liftBenchCooldown(document)).toBe(0);
+  });
+});
+
+describe("client appearance", () => {
+  const root = document.documentElement;
+  const settings = (theme: Theme, clientTheme: Theme | null = null, accent: Accent = "default") =>
+    ({
+      appearance: { theme, clientTheme, accent },
+      plugin: { teamPanel: true, historyInClient: true },
+      general: { language: "zh-CN" },
+    }) as Settings;
+
+  function controller(options: Settings): Controller {
+    const player = seat({ state: "ready", ...summary(12, 20, 3) });
+    const ctrl = new Controller(document);
+    ctrl.state.connection(true);
+    ctrl.state.hello(
+      {
+        rev: 1,
+        phase: "ChampSelect",
+        connection: { status: "searching" },
+        me: null,
+        game: null,
+        champSelect: view([player]),
+        friends: null,
+        lobby: null,
+        wegame: null,
+      },
+      options,
+    );
+    ctrl.render();
+    return ctrl;
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    for (const key of [
+      "winerOwner",
+      "winerBeat",
+      "winerConnected",
+      "winerTheme",
+      "winerAccent",
+      "winerTeamPanel",
+      "theme",
+    ])
+      delete root.dataset[key];
+    root.style.removeProperty("--winer-team-bottom");
+  });
+
+  it("follows desktop changes in place, with a separate client choice and a return to Hextech", () => {
+    root.dataset.theme = "host";
+    document.body.replaceChildren(partyRows(1));
+    const ctrl = controller(settings("moon"));
+    expect(root.dataset.winerTheme).toBe("moon");
+    expect(root.dataset.winerAccent).toBe("default");
+    const line = document.querySelector(".winer-inline");
+    ctrl.card.check(line, 0, 0);
+    const card = document.querySelector(".winer-card-body");
+    expect(card).not.toBeNull();
+    const apply = (data: Settings) => {
+      ctrl.state.event({ type: "settings", data });
+      ctrl.render();
+    };
+    apply(settings("sakura", null, "pink"));
+    expect(root.dataset.winerTheme).toBe("sakura");
+    expect(root.dataset.winerAccent).toBe("pink");
+    apply(settings("moon", "aurora", "green"));
+    expect(root.dataset.winerTheme).toBe("aurora");
+    apply(settings("light", "aurora", "blue"));
+    expect(root.dataset.winerTheme).toBe("aurora");
+    expect(root.dataset.winerAccent).toBe("blue");
+    expect(document.querySelector(".winer-inline")).toBe(line);
+    expect(document.querySelector(".winer-card-body")).toBe(card);
+    apply(settings("neon", "hextech", "pink"));
+    expect(root.dataset.winerTheme).toBeUndefined();
+    expect(root.dataset.winerAccent).toBeUndefined();
+    expect(root.dataset.theme).toBe("host");
+    expect(line?.textContent).toBe("近20场 60%KDA 6.0");
+  });
+
+  it("only lets the drawing context change the theme and clears it on disconnection", () => {
+    const live = controller(settings("mist"));
+    const other = controller(settings("arcade"));
+    expect(root.dataset.winerTheme).toBe("mist");
+    live.state.connection(false);
+    live.render();
+    expect(root.dataset.winerTheme).toBeUndefined();
+    expect(root.dataset.winerAccent).toBeUndefined();
+    other.render();
+    live.render();
+    expect(root.dataset.winerTheme).toBe("arcade");
+    expect(document.querySelector('[data-winer-panel="team"]')).not.toBeNull();
+  });
+
+  it("repositions a card after its theme changes its height without closing or replacing it", () => {
+    document.body.replaceChildren(partyRows(1));
+    const ctrl = controller(settings("hextech"));
+    const line = document.querySelector(".winer-inline");
+    const row = document.querySelector(".summoner-wrapper")!;
+    row.getBoundingClientRect = () => new DOMRect(0, window.innerHeight - 300, 300, 78);
+    ctrl.card.check(line, 0, 0);
+    const card = document.querySelector<HTMLElement>(".winer-card")!;
+    expect(card.style.top).toBe(`${window.innerHeight - 300}px`);
+    Object.defineProperty(card, "offsetHeight", { value: 260 });
+    ctrl.state.event({ type: "settings", data: settings("mist") });
+    ctrl.render();
+    expect(card.hidden).toBe(false);
+    expect(card.style.top, "the themed card leaves the skin picker clear").toBe(
+      `${window.innerHeight - 260 - 188}px`,
+    );
+  });
+
+  it("keeps the original palette for earlier settings and the original desktop choices", () => {
+    const ctrl = controller(settings("ember"));
+    expect(root.dataset.winerTheme).toBe("ember");
+    const { appearance: _, ...old } = settings("light");
+    const legacy: Theme[] = ["system", "light", "dark", "graphite", "hextech"];
+    for (const data of [old as Settings, ...legacy.map((theme) => settings(theme))]) {
+      ctrl.state.event({ type: "settings", data });
+      ctrl.render();
+      expect(root.dataset.winerTheme).toBeUndefined();
+      expect(root.dataset.winerAccent).toBeUndefined();
+    }
   });
 });
 

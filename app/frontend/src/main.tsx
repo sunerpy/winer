@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App, type View } from "./App";
-import { applyAppearanceHint } from "./lib/appearance";
+import { applyAppearanceHint, THEMES } from "./lib/appearance";
 import { type Backend, tauriBackend } from "./lib/backend";
 import { installContextMenuPolicy } from "./lib/contextMenu";
 import "./styles/app.css";
@@ -24,6 +24,7 @@ async function backend(): Promise<Backend> {
     const { demoBackend, demoOnboardingFrom } = await import("./lib/demo");
     const onboarding = demoOnboardingFrom(window.location.search);
     return demoBackend({
+      theme: THEMES.find((theme) => theme === params.get("theme")) ?? "moon",
       inGame: view === "details",
       postGame:
         view === "postgame"

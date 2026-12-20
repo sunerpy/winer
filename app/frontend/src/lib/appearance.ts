@@ -1,11 +1,56 @@
 // Appearance lives in the core's settings; <html> attributes make every token follow it.
-import type { Appearance, Theme } from "@winer/shared";
+import type { Appearance, Cover, Theme } from "@winer/shared";
 import { useEffect, useState } from "react";
 
 export type ResolvedTheme = Exclude<Theme, "system">;
+export type ResolvedCover = Exclude<Cover, "auto">;
 
-const DARK_THEMES: ReadonlySet<ResolvedTheme> = new Set(["dark", "graphite", "hextech"]);
+const SHOWCASE_THEMES = [
+  "moon",
+  "gold",
+  "neon",
+  "sakura",
+  "ink",
+  "aurora",
+  "mist",
+  "ember",
+  "arcade",
+] as const satisfies readonly Theme[];
+
+export const THEMES: readonly Theme[] = [
+  "system",
+  "light",
+  "dark",
+  "graphite",
+  "hextech",
+  ...SHOWCASE_THEMES,
+];
+// Older desktop palettes use the client's original Hextech styling.
+export const CLIENT_THEMES: readonly Theme[] = ["hextech", ...SHOWCASE_THEMES];
+export const COVERS: readonly Cover[] = [
+  "auto",
+  "moon",
+  "gold",
+  "neon",
+  "sakura",
+  "ember",
+  "classic",
+  "aurora",
+  "mist",
+  "arcade",
+  "none",
+];
 const HINT_KEY = "winer.appearance";
+
+export function isShowcaseTheme(theme: Theme): theme is (typeof SHOWCASE_THEMES)[number] {
+  return SHOWCASE_THEMES.some((option) => option === theme);
+}
+
+/** A pinned cover survives theme changes. Hints written before covers existed default to auto. */
+export function resolveCover(theme: Theme, cover: Cover = "auto"): ResolvedCover {
+  if (cover !== "auto") return cover;
+  return isShowcaseTheme(theme) && theme !== "ink" ? theme : "none";
+}
 
 export function resolveTheme(theme: Theme, systemDark: boolean): ResolvedTheme {
   if (theme === "system") return systemDark ? "dark" : "light";
@@ -13,7 +58,7 @@ export function resolveTheme(theme: Theme, systemDark: boolean): ResolvedTheme {
 }
 
 export function modeOf(theme: ResolvedTheme): "light" | "dark" {
-  return DARK_THEMES.has(theme) ? "dark" : "light";
+  return theme === "light" || theme === "sakura" || theme === "mist" ? "light" : "dark";
 }
 
 export function applyAppearance(
@@ -23,6 +68,8 @@ export function applyAppearance(
 ): void {
   const theme = resolveTheme(appearance.theme, systemDark);
   root.dataset.theme = theme;
+  root.toggleAttribute("data-showcase", isShowcaseTheme(theme));
+  root.dataset.cover = resolveCover(theme, appearance.cover);
   root.dataset.mode = modeOf(theme);
   root.dataset.accent = appearance.accent;
   root.dataset.density = appearance.density;

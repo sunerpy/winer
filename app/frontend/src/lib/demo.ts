@@ -1075,6 +1075,8 @@ export function demoLobby(): LobbyView {
 export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: "hextech",
+    cover: "auto",
+    clientTheme: null,
     accent: "default",
     density: "comfortable",
     fontSize: 13,
@@ -1279,6 +1281,7 @@ const DEMO_ONBOARDING: DemoOnboarding = {
 };
 
 export function demoBackend({
+  theme = DEFAULT_SETTINGS.appearance.theme,
   inGame = false,
   postGame,
   idle = false,
@@ -1287,6 +1290,8 @@ export function demoBackend({
   kept: keptHistory = offline,
   onboarding: onboardingStart,
 }: {
+  /** Default fixture is an existing Hextech profile. The browser can preview a fresh install or a named theme. */
+  theme?: Settings["appearance"]["theme"];
   inGame?: boolean;
   /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
   postGame?: { result: "win" | "loss"; fromClient?: boolean };
@@ -1315,7 +1320,10 @@ export function demoBackend({
     starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
     wechat: onboarding.wechat && !onboarding.wechatFollowed,
   });
-  let settings = DEFAULT_SETTINGS;
+  let settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    appearance: { ...DEFAULT_SETTINGS.appearance, theme },
+  };
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
   const samplePlayer = (puuid: string, platformId?: string) =>

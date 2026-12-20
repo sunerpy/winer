@@ -106,6 +106,7 @@ pub fn typescript() -> String {
         settings::Settings,
         settings::Appearance,
         settings::Theme,
+        settings::Cover,
         settings::Accent,
         settings::Density,
         settings::General,

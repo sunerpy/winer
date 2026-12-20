@@ -291,7 +291,7 @@ export function GameDetail({
     <Card
       padding="none"
       aria-label={t("history.detail")}
-      className={cx("flex flex-col overflow-hidden", !flow && "min-h-0")}
+      className={cx("history-detail flex flex-col overflow-hidden", !flow && "min-h-0")}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) onEscape();
       }}

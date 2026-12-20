@@ -17,6 +17,9 @@ const ESTIMATED_HEIGHT = 200;
 /** Between the card and what it sits beside, and between the card and the window's edges. */
 const GAP = 8;
 const MARGIN = 8;
+/** The new cards use full-width rows for the details. Leave the skin name and the action bar
+ * beneath it clear in a 1280×720 select, as far as the position of the row allows. */
+const PICKER_SPACE = 188;
 /** How long a card stays once the pointer has left its line and the card, so that the pointer can
  *  cross from the line into it. */
 export const GRACE_MS = 300;
@@ -206,6 +209,13 @@ export class HoverCard {
   close(): void {
     this.hide();
     this.#closePinned();
+  }
+
+  /** A theme change can resize both cards even when neither needs new content. */
+  reposition(): void {
+    this.#placePinned();
+    const card = this.#shown ? cards.get(this.#shown) : undefined;
+    if (this.#host && card) this.#place(this.#host, card.anchor);
   }
 
   /** Hides the card following the pointer; a pinned one stays. */
@@ -466,7 +476,10 @@ export class HoverCard {
     let left = rect.right + GAP;
     if (left + width > room.width - MARGIN) left = rect.left - GAP - width;
     left = Math.max(MARGIN, Math.min(left, room.width - MARGIN - width));
-    const top = Math.max(MARGIN, Math.min(rect.top, room.height - MARGIN - height));
+    const bottom = this.doc.documentElement.dataset.winerTheme
+      ? Math.min(room.height - MARGIN, Math.max(rect.bottom, room.height - PICKER_SPACE))
+      : room.height - MARGIN;
+    const top = Math.max(MARGIN, Math.min(rect.top, bottom - height));
     host.style.left = `${Math.round(left)}px`;
     host.style.top = `${Math.round(top)}px`;
   }

@@ -1,0 +1,651 @@
+/* The in-client palettes, by value as the plugin is injected into Chromium 108. Only the
+ * --winer-* variables are inherited. The client's page, even the party rows we draw into,
+ * keeps its own font, colours, background and geometry. No theme attribute means Hextech. */
+html[data-winer-theme] {
+  --winer-key: var(--winer-dark-accent, var(--winer-default));
+  --winer-accent: rgb(var(--winer-key));
+  --winer-on-accent: #10121b;
+  --winer-wash: rgb(var(--winer-key) / 0.09);
+  --winer-outline: rgb(var(--winer-key) / 0.32);
+  --winer-text: #f2f6ff;
+  --winer-muted: #bacbe1;
+  --winer-rule: rgb(198 217 240 / 0.16);
+  --winer-win: #52e2bb;
+  --winer-loss: #ff8195;
+  --winer-best: #ffda8f;
+  --winer-weak: #ffc694;
+  --winer-control: 6px;
+  --winer-label: 4px;
+  --winer-cap: var(--winer-wash);
+  --winer-depth: 0 14px 40px rgb(0 0 0 / 0.55);
+}
+
+html[data-winer-theme="moon"] {
+  --winer-default: 158 201 255;
+  --winer-panel: linear-gradient(128deg, #192a43, #101b2e 63%, #111d31);
+  --winer-border: #495d7a;
+  --winer-tag: #07101ef5;
+  --winer-corner: 13px;
+}
+
+html[data-winer-theme="gold"] {
+  --winer-default: 235 202 137;
+  --winer-panel: linear-gradient(135deg, #25231f, #1a1a18 58%);
+  --winer-border: #9b7c4a;
+  --winer-tag: #14120ff5;
+  --winer-text: #faf0d9;
+  --winer-muted: #ccc3af;
+  --winer-depth: 0 8px 32px #000b, inset 0 0 0 3px #12110e, inset 0 0 0 4px #896b3a55;
+  --winer-corner: 5px;
+  --winer-control: 3px;
+  --winer-label: 1px;
+}
+
+html[data-winer-theme="neon"] {
+  --winer-default: 196 154 255;
+  --winer-panel: linear-gradient(140deg, #271c42, #161328 69%);
+  --winer-border: #514472;
+  --winer-tag: #110d23f5;
+  --winer-text: #faf6ff;
+  --winer-muted: #c4bddf;
+  --winer-depth: 0 0 23px #230a4580, 0 0 0 1px var(--winer-outline);
+  --winer-corner: 4px;
+  --winer-control: 2px;
+  --winer-label: 2px;
+}
+
+html[data-winer-theme="ink"] {
+  --winer-default: 119 220 197;
+  --winer-panel: #1e2123;
+  --winer-border: #494d50;
+  --winer-tag: #0c0f10f5;
+  --winer-muted: #bcc2c6;
+  --winer-cap: #26292b;
+  --winer-corner: 9px;
+}
+
+html[data-winer-theme="aurora"] {
+  --winer-default: 107 241 214;
+  --winer-panel: linear-gradient(130deg, #143d47fb, #0a2333fa 74%);
+  --winer-border: #539e9e9c;
+  --winer-tag: #07222df5;
+  --winer-text: #effaff;
+  --winer-muted: #b4d0db;
+  --winer-corner: 18px;
+  --winer-control: 9px;
+  --winer-label: 6px;
+}
+
+html[data-winer-theme="ember"] {
+  --winer-default: 255 147 118;
+  --winer-panel: linear-gradient(118deg, #322322, #211b1e 55%);
+  --winer-border: #8c5348;
+  --winer-tag: #1a1010fa;
+  --winer-text: #fff6ef;
+  --winer-muted: #d0bfbc;
+  --winer-corner: 11px;
+}
+
+html[data-winer-theme="arcade"] {
+  --winer-default: 255 219 113;
+  --winer-panel: #201f41;
+  --winer-border: #71679b;
+  --winer-tag: #17132dfc;
+  --winer-text: #fffbf6;
+  --winer-muted: #c9c8e7;
+  --winer-cap: #302959;
+  --winer-depth: inset 0 2px #7466a374, 0 0 0 2px #120f27, 3px 5px #07061bcf;
+  --winer-corner: 1px;
+  --winer-control: 0px;
+  --winer-label: 0px;
+}
+
+html[data-winer-theme="sakura"] {
+  --winer-default: 168 50 99;
+  --winer-panel: linear-gradient(140deg, #fffdf9, #fff7fa 90%);
+  --winer-border: #e8d1df;
+  --winer-tag: #fff8f5fa;
+  --winer-text: #382938;
+  --winer-muted: #625769;
+  --winer-cap: linear-gradient(104deg, #fbe4eb, #fcf1f1 73%, #f7e8ee);
+  --winer-corner: 16px;
+  --winer-control: 9px;
+  --winer-label: 5px;
+}
+
+html[data-winer-theme="mist"] {
+  --winer-default: 20 99 81;
+  --winer-panel: linear-gradient(140deg, #fffdf6, #f0f3e9 90%);
+  --winer-border: #cad4c2;
+  --winer-tag: #fbfaf3fa;
+  --winer-text: #25423e;
+  --winer-muted: #435a54;
+  --winer-cap: linear-gradient(104deg, #e4ebdf, #f8f7ea 73%, #eeeeda);
+  --winer-corner: 6px;
+  --winer-control: 4px;
+  --winer-label: 2px;
+}
+
+/* The same seven accent choices have separate text tones for light and dark surfaces.
+ * Neither the two outcomes, the MVP, nor the team's side inherit the accent. */
+html:is([data-winer-theme="mist"], [data-winer-theme="sakura"]) {
+  --winer-key: var(--winer-light-accent, var(--winer-default));
+  --winer-on-accent: #fff;
+  --winer-rule: rgb(46 29 38 / 0.14);
+  --winer-win: #006750;
+  --winer-loss: #a02548;
+  --winer-best: #81500e;
+  --winer-weak: #90431b;
+}
+
+html[data-winer-accent="blue"] {
+  --winer-dark-accent: 129 189 255;
+  --winer-light-accent: 36 95 163;
+}
+html[data-winer-accent="gold"] {
+  --winer-dark-accent: 243 197 116;
+  --winer-light-accent: 128 88 20;
+}
+html[data-winer-accent="teal"] {
+  --winer-dark-accent: 92 225 214;
+  --winer-light-accent: 7 110 105;
+}
+html[data-winer-accent="green"] {
+  --winer-dark-accent: 141 220 133;
+  --winer-light-accent: 40 109 54;
+}
+html[data-winer-accent="orange"] {
+  --winer-dark-accent: 255 170 115;
+  --winer-light-accent: 160 72 11;
+}
+html[data-winer-accent="pink"] {
+  --winer-dark-accent: 255 159 201;
+  --winer-light-accent: 170 45 101;
+}
+html[data-winer-accent="purple"] {
+  --winer-dark-accent: 193 171 255;
+  --winer-light-accent: 113 66 182;
+}
+
+/* A single 14px strip keeps the champion art out of the figures. At the 220px limit the mark
+ * and tier still come first. Keep the client's existing hit areas, ellipsis and click handling. */
+[data-winer-theme] :is(.winer-inline, .winer-lobby) {
+  background: var(--winer-tag);
+  color: var(--winer-text);
+  border-radius: var(--winer-label);
+  border-color: var(--winer-border);
+  box-shadow: 0 1px 4px #0004;
+  text-shadow: none;
+}
+
+[data-winer-theme] :is(.winer-inline, .winer-lobby):hover {
+  box-shadow:
+    0 0 0 1px var(--winer-accent),
+    0 1px 7px #0005;
+  color: var(--winer-text);
+  border-color: var(--winer-accent);
+}
+
+[data-winer-theme] .winer-inline .winer-pill {
+  background: transparent;
+  padding: 0 3px;
+  border-radius: 0;
+  color: var(--winer-text);
+}
+
+[data-winer-theme] .player-details > .winer-inline > .winer-line > .winer-pill + .winer-pill {
+  margin-left: 0;
+  box-shadow: inset 1px 0 var(--winer-rule);
+}
+
+[data-winer-theme] .winer-inline :is(.winer-pill--best, .winer-pill--gold) {
+  color: var(--winer-best);
+}
+
+[data-winer-theme] .winer-inline .winer-pill--weak {
+  color: var(--winer-weak);
+}
+
+[data-winer-theme] .winer-inline :is(.winer-pill--good, .winer-pill--win),
+[data-winer-theme] :is(.winer-win, .winer-loadout-tag--mine, .winer-loadout-tag--recommended),
+[data-winer-theme] .winer-game--win .winer-game-result {
+  color: var(--winer-win);
+}
+
+[data-winer-theme] .winer-inline :is(.winer-pill--worst, .winer-pill--loss),
+[data-winer-theme]
+  :is(.winer-loss, .winer-loadout-said--bad, .winer-history-note--failed .winer-history-message),
+[data-winer-theme] .winer-game--loss .winer-game-result {
+  color: var(--winer-loss);
+}
+
+[data-winer-theme] .winer-friend {
+  /* The friends list itself stays dark, even with a light panel. */
+  color: rgb(var(--winer-dark-accent, 232 208 151));
+}
+
+/* Shared frame, headers, labels and keyboard feedback. */
+[data-winer-theme] :is(.winer-panel, .winer-card, .winer-home-card) {
+  border-radius: var(--winer-corner);
+  border-color: var(--winer-border);
+  color: var(--winer-text);
+  background: var(--winer-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-winer-theme] :is(.winer-panel, .winer-card) {
+  box-sizing: border-box;
+  box-shadow: var(--winer-depth);
+}
+
+[data-winer-theme] :is(.winer-card-head, .winer-history-top, .winer-head) {
+  border-radius: calc(var(--winer-corner) - 1px) calc(var(--winer-corner) - 1px) 0 0;
+  border-color: var(--winer-rule);
+  background: var(--winer-cap);
+}
+
+[data-winer-theme] .winer-panel[data-collapsed="true"] .winer-head {
+  border-radius: calc(var(--winer-corner) - 1px);
+}
+
+[data-winer-theme] :is(.winer-history-foot, .winer-head-bar) {
+  border-color: var(--winer-rule);
+}
+
+[data-winer-theme]
+  :is(
+    .winer-muted,
+    .winer-floor,
+    .winer-marked-text,
+    .winer-panel .winer-line,
+    .winer-chevron,
+    .winer-head-close,
+    .winer-game-when,
+    .winer-game-place,
+    .winer-game-slash,
+    .winer-history-close,
+    .winer-history-note,
+    .winer-tag,
+    .winer-home-hint,
+    .winer-card-label,
+    .winer-card-meta,
+    .winer-card-sub,
+    .winer-card-quip,
+    .winer-card-line,
+    .winer-card-control,
+    .winer-loadout-muted,
+    .winer-loadout-rates,
+    .winer-loadout-label,
+    .winer-loadout-augment-name,
+    .winer-loadout-tag--changed,
+    .winer-loadout-said:not(.winer-loadout-said--bad)
+  ) {
+  color: var(--winer-muted);
+}
+
+[data-winer-theme] :is(.winer-rank, .winer-loadout-title, .winer-home-show, .winer-history-retry) {
+  color: var(--winer-text);
+}
+
+[data-winer-theme]
+  :is(
+    .winer-head,
+    .winer-history-link,
+    .winer-subhead,
+    .winer-home-mark,
+    .winer-card-control[aria-pressed="true"]
+  ) {
+  color: var(--winer-accent);
+}
+
+[data-winer-theme]
+  :is(
+    .winer-row--self,
+    .winer-row--button:hover,
+    .winer-head-close:hover,
+    .winer-card-control:hover,
+    .winer-history-close:hover,
+    .winer-head:hover,
+    .winer-home-show:hover,
+    .winer-history-retry:hover
+  ) {
+  background: var(--winer-wash);
+  color: var(--winer-text);
+}
+
+[data-winer-theme] .winer-row--self {
+  box-shadow: inset 2px 0 var(--winer-accent);
+}
+
+[data-winer-theme] :is(.winer-card, .winer-panel, .winer-home-card) button:focus-visible {
+  outline: 2px solid var(--winer-accent);
+  outline-offset: -2px;
+}
+
+/* The card's two summary numbers sit above the champion, career and mastery details. No
+ * fixed height: the pinned card can show the complete name, notes and source explanations. */
+[data-winer-theme] .winer-card--pinned {
+  border-color: var(--winer-accent);
+}
+
+[data-winer-theme] .winer-card-head {
+  padding: 10px 13px;
+  gap: 10px;
+}
+
+[data-winer-theme] .winer-card-name {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+[data-winer-theme] .winer-card-name .winer-muted {
+  margin-left: 5px;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+[data-winer-theme] .winer-card-tiles {
+  padding: 8px 13px 3px;
+  gap: 5px;
+}
+
+[data-winer-theme] .winer-card-tile {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--winer-control);
+  background: var(--winer-wash);
+  padding: 6px 9px;
+}
+
+[data-winer-theme] .winer-card-tile .winer-card-label {
+  font-size: 11.5px;
+}
+
+[data-winer-theme] .winer-card-tile .winer-card-figure {
+  font:
+    700 14px/18px "Segoe UI",
+    "Microsoft YaHei UI",
+    sans-serif;
+}
+
+[data-winer-theme] .winer-card-sub {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+
+[data-winer-theme] .winer-card-mastery {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: 7px;
+}
+
+[data-winer-theme] .winer-card-mastery .winer-card-sub {
+  grid-column: auto;
+  text-align: right;
+  margin: 0;
+}
+
+[data-winer-theme] .winer-card-meter::after {
+  content: "";
+  height: 4px;
+  grid-column: 1 / -1;
+  margin-top: 7px;
+  border-radius: var(--winer-label);
+  background: linear-gradient(
+    90deg,
+    var(--winer-win) var(--winer-rate),
+    var(--winer-loss) var(--winer-rate)
+  );
+}
+
+[data-winer-theme] .winer-card-stat {
+  grid-column: auto;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  background: none;
+  padding: 2px 5px 4px;
+}
+
+[data-winer-theme] .winer-card-stat + .winer-card-stat {
+  padding-left: 14px;
+  background: linear-gradient(var(--winer-rule), var(--winer-rule)) left center / 1px 34px no-repeat;
+}
+
+[data-winer-theme] .winer-card-stat .winer-card-figure {
+  font-size: 21px;
+  line-height: 26px;
+}
+
+[data-winer-theme] .winer-card-stat .winer-card-sub {
+  margin: 0;
+}
+
+[data-winer-theme] .winer-card-foot {
+  padding: 8px 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-color: var(--winer-rule);
+  border-radius: 0 0 calc(var(--winer-corner) - 1px) calc(var(--winer-corner) - 1px);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--winer-accent);
+  background: var(--winer-wash);
+}
+
+[data-winer-theme] .winer-card-foot::after {
+  content: "›";
+  margin-left: auto;
+  font-size: 16px;
+}
+
+[data-winer-theme] .winer-card-foot:hover {
+  text-decoration: underline;
+}
+
+/* A small brand mark shares the link's hit area; the header still folds on any part of it. */
+[data-winer-theme] :is(.winer-head, .winer-card-foot, .winer-history-link)::before {
+  display: inline-grid;
+  place-items: center;
+  content: "W";
+  flex: none;
+  width: 14px;
+  height: 16px;
+  background: #e3bd66;
+  color: #0f1a26;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  font: 900 10px/1 sans-serif;
+  pointer-events: none;
+}
+
+[data-winer-theme] .winer-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+[data-winer-theme] .winer-game {
+  border-radius: var(--winer-control);
+  background: var(--winer-wash);
+}
+
+[data-winer-theme] .winer-game--win {
+  background: rgb(38 191 142 / 0.09);
+  box-shadow: inset 3px 0 var(--winer-win);
+}
+
+[data-winer-theme] .winer-game--loss {
+  background: rgb(239 81 115 / 0.09);
+  box-shadow: inset 3px 0 var(--winer-loss);
+}
+
+[data-winer-theme] .winer-award--svp {
+  color: var(--winer-text);
+  background: var(--winer-rule);
+  box-shadow: none;
+}
+
+/* Pair the setup and rates with their real buttons. The panel keeps the measured top/bottom
+ * bounds in style.css. Its body can scroll if the team panel or a status takes more space. */
+[data-winer-theme] .winer-panel[data-winer-panel="loadout"] .winer-head {
+  height: 40px;
+  flex: none;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+[data-winer-theme] .winer-loadout {
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+[data-winer-theme] .winer-loadout-now {
+  border-radius: var(--winer-control);
+  gap: 6px;
+  padding: 5px;
+  background: var(--winer-wash);
+}
+
+[data-winer-theme] .winer-loadout-section + .winer-loadout-section {
+  padding-top: 9px;
+  border-top: 1px solid var(--winer-rule);
+}
+
+[data-winer-theme] .winer-loadout-option {
+  min-height: 31px;
+  gap: 6px;
+}
+
+[data-winer-theme] .winer-loadout-rates {
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  white-space: normal;
+}
+
+[data-winer-theme] .winer-loadout-page .winer-loadout-icon {
+  border-radius: 50%;
+  background: #0c1120;
+}
+
+[data-winer-theme] .winer-loadout-button {
+  flex: none;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: var(--winer-control);
+  border-color: var(--winer-outline);
+  background: var(--winer-wash);
+  color: var(--winer-accent);
+}
+
+[data-winer-theme] .winer-loadout-actions .winer-loadout-button {
+  height: 30px;
+}
+
+[data-winer-theme] .winer-loadout-button--primary {
+  flex: 1 0 auto;
+  border-color: var(--winer-accent);
+  color: var(--winer-on-accent);
+  background: var(--winer-accent);
+}
+
+[data-winer-theme] .winer-loadout-button--hot {
+  box-shadow: 0 0 0 2px var(--winer-outline);
+}
+
+[data-winer-theme] .winer-loadout-button:hover:not([disabled]) {
+  border-color: var(--winer-accent);
+  text-decoration: underline;
+}
+
+[data-winer-theme] .winer-loadout-said:empty {
+  display: none;
+}
+
+/* Preserve the meaning of every player mark and note on the two light backgrounds. */
+:is([data-winer-theme="sakura"], [data-winer-theme="mist"]) .winer-note--reliable {
+  color: var(--winer-win);
+}
+:is([data-winer-theme="sakura"], [data-winer-theme="mist"]) .winer-note--weak {
+  color: var(--winer-weak);
+}
+:is([data-winer-theme="sakura"], [data-winer-theme="mist"])
+  :is(.winer-note--toxic, .winer-note--troll) {
+  color: var(--winer-loss);
+}
+:is([data-winer-theme="sakura"], [data-winer-theme="mist"]) .winer-title {
+  color: var(--winer-best);
+}
+
+/* Distinguish the nine finishes without varying panel widths, borders or the anchors. */
+:is([data-winer-theme="gold"], [data-winer-theme="mist"])
+  :is(.winer-head, .winer-card-name, .winer-loadout-title) {
+  font-family: "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  font-weight: 700;
+}
+
+:is([data-winer-theme="gold"], [data-winer-theme="aurora"]) .winer-card-head > .winer-icon {
+  outline: 1px solid var(--winer-accent);
+  outline-offset: 2px;
+}
+
+[data-winer-theme="ink"] .winer-card-tile .winer-card-figure {
+  font-family: "JetBrains Mono", Consolas, monospace;
+}
+
+[data-winer-theme="ink"] .winer-card-foot {
+  background: none;
+}
+
+[data-winer-theme="aurora"] .winer-loadout-button {
+  border-radius: 16px;
+}
+
+[data-winer-theme="ember"] .winer-head {
+  background: linear-gradient(90deg, var(--winer-wash), transparent);
+}
+
+[data-winer-theme="neon"] :is(.winer-card-head, .winer-head) {
+  box-shadow: inset 0 2px var(--winer-accent);
+}
+
+[data-winer-theme="neon"] .winer-card-head > .winer-icon {
+  border-radius: 0;
+  clip-path: polygon(22% 0, 100% 0, 100% 78%, 78% 100%, 0 100%, 0 22%);
+}
+
+[data-winer-theme="neon"] .winer-card-stat .winer-card-figure {
+  transform: skewX(-8deg);
+}
+
+[data-winer-theme="neon"] .winer-loadout-button {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+}
+
+[data-winer-theme="arcade"] :is(.winer-loadout-button, .winer-card-head, .winer-head) {
+  box-shadow:
+    inset 0 2px #ffffff2b,
+    inset 0 -3px #10082325,
+    0 2px #100c25;
+}
+
+[data-winer-theme="arcade"] .winer-card-head > .winer-icon {
+  border-radius: 1px;
+  outline: 1px solid var(--winer-border);
+}
+
+[data-winer-theme="arcade"] .winer-card-meter::after {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 8px, #211d42 8px 10px),
+    linear-gradient(90deg, var(--winer-win) var(--winer-rate), var(--winer-loss) var(--winer-rate));
+}
+
+[data-winer-theme="arcade"] .winer-card-stat .winer-card-figure {
+  font-family: Consolas, monospace;
+  text-shadow: 2px 2px #0f0d26;
+}

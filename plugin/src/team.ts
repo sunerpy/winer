@@ -272,12 +272,16 @@ function pickTile(pick: PickStats, family: Family, language: Language): HTMLElem
       sub(textWith(language, "cardPickFew", counts)),
     );
   const ratio = winRate(pick.wins, pick.games);
-  return tile(
+  const result = tile(
     label,
     percent(ratio),
     sub(textWith(language, "cardPickSome", counts)),
     rateClass(ratio),
   );
+  // The themed card's bar has the very same sample threshold and rounding as its label.
+  result.classList.add("winer-card-meter");
+  result.style.setProperty("--winer-rate", percent(ratio));
+  return result;
 }
 
 /** The rank line of the card: the record of the queue the game is ranked by where there is one
@@ -346,6 +350,9 @@ export function seatCard(
         textWith(language, "cardKdaSub", { n: form.games }),
       ),
     );
+    // These are the only two tiles the themed card sets side by side. Every other tile has
+    // room for the whole window, career source, mastery or explanation even when this pair is absent.
+    for (const stat of tiles) stat.classList.add("winer-card-stat");
   }
   const pick = seat.pick;
   if (pick && pick.window > 0) tiles.push(pickTile(pick, form.family, language));
@@ -356,8 +363,8 @@ export function seatCard(
     if (why) tiles.push(why);
   }
   const mastery = pick?.mastery;
-  if (mastery)
-    tiles.push(
+  if (mastery) {
+    const detail =
       mastery.points > 0
         ? tile(
             text(language, "cardMastery"),
@@ -366,8 +373,10 @@ export function seatCard(
               .filter(Boolean)
               .join(" · "),
           )
-        : tile(text(language, "cardMastery"), "0", text(language, "masteryHintNever")),
-    );
+        : tile(text(language, "cardMastery"), "0", text(language, "masteryHintNever"));
+    detail.classList.add("winer-card-mastery");
+    tiles.push(detail);
+  }
   return h(
     "div",
     { class: "winer-card-body" },

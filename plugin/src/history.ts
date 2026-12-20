@@ -520,7 +520,7 @@ export class HistoryPanel {
     const name = displayName(subject, this.#language);
     const shown = typeof name === "string" ? name : name.gameName;
     this.#host.setAttribute("aria-label", `${shown} · ${text(this.#language, "historyTitle")}`);
-    this.#place();
+    this.reposition();
   }
 
   #ask(request: number): void {
@@ -554,11 +554,11 @@ export class HistoryPanel {
     this.#body.replaceChildren(
       content(this.#shown, this.#language, Date.now(), () => this.#retry()),
     );
-    this.#place();
+    this.reposition();
   }
 
   /** Beside the anchor, inside the window; written only when it moved. */
-  #place(): void {
+  reposition(): void {
     const host = this.#host;
     if (!host) return;
     const view = this.doc.defaultView;

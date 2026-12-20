@@ -1,8 +1,10 @@
 import type { Accent, Appearance, Language, Settings, Theme, TierSet } from "@winer/shared";
 import {
   ArrowUpRight,
+  Ban,
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   FolderOpen,
@@ -19,7 +21,15 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 
-import { modeOf, resolveTheme, systemPrefersDark } from "../../lib/appearance";
+import {
+  CLIENT_THEMES,
+  COVERS,
+  THEMES,
+  modeOf,
+  resolveCover,
+  resolveTheme,
+  useSystemDark,
+} from "../../lib/appearance";
 import { errorMessage } from "../../lib/backend";
 import { cx } from "../../lib/cx";
 import { type MessageKey, useT } from "../../lib/i18n";
@@ -60,7 +70,6 @@ const SECTIONS: { id: SettingsSection; label: MessageKey; icon: typeof Palette }
   { id: "about", label: "settings.about", icon: Info },
 ];
 
-const THEMES: Theme[] = ["system", "light", "dark", "graphite", "hextech"];
 const ACCENTS: Accent[] = ["default", "gold", "blue", "teal", "green", "orange", "pink", "purple"];
 const FONT_SIZES = ["12", "13", "14", "15", "16"] as const;
 
@@ -72,19 +81,28 @@ function useSave() {
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
 }
 
-/** A miniature of the window in one theme: rail, title bar and a card. */
+const COVER_STYLE = {
+  backgroundImage: "var(--cover-art)",
+  backgroundPosition: "var(--cover-focus)",
+};
+
+/** The preview always shows this theme's own accent and cover, including when the user has
+ * pinned a different cover. The selection ring uses the current window's contrasting colour. */
 function ThemeTile({
   theme,
+  systemDark,
   selected,
   onSelect,
   label,
 }: {
   theme: Theme;
+  systemDark: boolean;
   selected: boolean;
   onSelect: () => void;
   label: string;
 }) {
-  const resolved = resolveTheme(theme, systemPrefersDark());
+  const resolved = resolveTheme(theme, systemDark);
+  const cover = resolveCover(resolved);
   return (
     <button
       type="button"
@@ -93,29 +111,51 @@ function ThemeTile({
       data-value={theme}
       tabIndex={selected ? 0 : -1}
       onClick={onSelect}
-      className="group flex flex-col items-center gap-1.5"
+      className="group relative flex min-w-0 flex-col items-center gap-1.5 rounded-6"
+      title={label}
     >
       <span
-        data-theme={resolved}
-        data-mode={modeOf(resolved)}
-        data-accent="default"
+        aria-hidden
         className={cx(
-          "relative block h-[68px] w-[104px] overflow-hidden rounded-10 bg-canvas transition-shadow duration-150",
+          "relative block h-12 w-full overflow-hidden rounded-6 transition-shadow duration-150",
           selected
             ? "shadow-[0_0_0_2px_var(--accent-text)]"
             : "hairline group-hover:border-border-strong",
         )}
       >
-        <span className="absolute inset-y-0 left-0 w-6 border-r border-border bg-nav" />
-        <span className="absolute top-0 right-0 left-6 h-3 border-b border-border bg-surface" />
-        <span className="absolute top-5 right-2 left-8 h-5 rounded-4 bg-surface hairline" />
-        <span className="absolute top-[30px] left-10 h-1.5 w-8 rounded-pill bg-accent" />
-        <span className="absolute right-2 bottom-2 left-8 h-3 rounded-4 bg-inset" />
-        {theme === "system" && (
-          <span className="absolute inset-y-0 right-0 w-1/2 bg-[linear-gradient(90deg,transparent,rgb(0_0_0/0.35))]" />
+        <span
+          data-theme={resolved}
+          data-mode={modeOf(resolved)}
+          data-accent="default"
+          data-cover={cover}
+          className="absolute inset-0 bg-canvas"
+        >
+          <span className="absolute inset-y-0 left-0 w-[18%] border-r border-border bg-nav" />
+          <span
+            className="absolute top-1 right-1 bottom-4 left-[23%] rounded-4 bg-surface bg-cover"
+            style={COVER_STYLE}
+          />
+          <span className="absolute bottom-1 left-[23%] h-2 w-[40%] rounded-4 bg-surface hairline" />
+          <span className="absolute right-1 bottom-1 h-2 w-[25%] rounded-4 bg-accent" />
+          {theme === "system" && (
+            <span
+              data-theme={systemDark ? "light" : "dark"}
+              className="absolute inset-y-0 right-0 w-1/2 border-l border-border bg-nav"
+            />
+          )}
+        </span>
+        {selected && (
+          <span className="absolute top-1 left-1 grid size-4 place-items-center rounded-pill bg-accent text-accent-fg shadow-thumb">
+            <Check size={11} strokeWidth={3} />
+          </span>
         )}
       </span>
-      <span className={cx("text-[12px]", selected ? "font-medium text-fg" : "text-fg-muted")}>
+      <span
+        className={cx(
+          "max-w-full truncate text-[12px]",
+          selected ? "font-medium text-accent-text" : "text-fg-muted",
+        )}
+      >
         {label}
       </span>
     </button>
@@ -128,8 +168,11 @@ function AppearanceSection() {
   const appearance = useSettings().appearance;
   const set = (change: Partial<Appearance>) =>
     save((settings) => ({ ...settings, appearance: { ...settings.appearance, ...change } }));
-  const resolved = resolveTheme(appearance.theme, systemPrefersDark());
+  const systemDark = useSystemDark();
+  const resolved = resolveTheme(appearance.theme, systemDark);
   const themeLabel = useId();
+  const coverLabel = useId();
+  const clientThemeId = useId();
   return (
     <div>
       <div data-setting="appearance.theme" className="border-b border-border pt-3 pb-4">
@@ -142,12 +185,13 @@ function AppearanceSection() {
           onKeyDown={(event) =>
             onRadioKeys(event, THEMES, appearance.theme, (theme) => set({ theme }))
           }
-          className="flex flex-wrap gap-3"
+          className="grid grid-cols-7 gap-x-2.5 gap-y-3"
         >
           {THEMES.map((theme) => (
             <ThemeTile
               key={theme}
               theme={theme}
+              systemDark={systemDark}
               label={t(`settings.theme.${theme}`)}
               selected={appearance.theme === theme}
               onSelect={() => set({ theme })}
@@ -201,6 +245,91 @@ function AppearanceSection() {
               </button>
             );
           })}
+        </div>
+      </Row>
+      <div data-setting="appearance.cover" className="border-b border-border py-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <p id={coverLabel} className="text-[14px] font-medium text-fg">
+            {t("settings.cover")}
+          </p>
+          <span className="text-[12px] text-fg-muted">
+            {t(`settings.cover.${appearance.cover}`)}
+          </span>
+        </div>
+        <div
+          role="radiogroup"
+          aria-labelledby={coverLabel}
+          onKeyDown={(event) =>
+            onRadioKeys(event, COVERS, appearance.cover, (cover) => set({ cover }))
+          }
+          className="my-2.5 grid grid-cols-11 gap-1.5"
+        >
+          {COVERS.map((cover) => {
+            const selected = appearance.cover === cover;
+            const label = t(`settings.cover.${cover}`);
+            return (
+              <button
+                key={cover}
+                type="button"
+                role="radio"
+                aria-label={label}
+                title={label}
+                aria-checked={selected}
+                tabIndex={selected ? 0 : -1}
+                data-value={cover}
+                data-cover={cover === "auto" ? "none" : cover}
+                onClick={() => set({ cover })}
+                style={COVER_STYLE}
+                className={cx(
+                  "relative grid h-9 place-items-center rounded-6 bg-inset bg-cover text-fg-muted transition-shadow duration-150",
+                  selected
+                    ? "shadow-[0_0_0_2px_var(--accent-text)]"
+                    : "hairline hover:border-border-strong",
+                )}
+              >
+                {cover === "auto" && <Sparkles size={16} aria-hidden />}
+                {cover === "none" && <Ban size={16} aria-hidden />}
+                {selected && (
+                  <span className="absolute right-0 bottom-0 grid size-3.5 place-items-center rounded-pill bg-accent text-accent-fg shadow-thumb">
+                    <Check size={10} strokeWidth={3} aria-hidden />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[12px] leading-4 text-fg-muted">{t("settings.coverHint")}</p>
+      </div>
+      <Row
+        setting="appearance.clientTheme"
+        htmlFor={clientThemeId}
+        label={t("settings.clientTheme")}
+        help={t("settings.clientThemeHint")}
+      >
+        <div className="relative">
+          <select
+            id={clientThemeId}
+            value={appearance.clientTheme ?? ""}
+            onChange={(event) => {
+              const clientTheme = CLIENT_THEMES.find(
+                (theme) => theme === event.currentTarget.value,
+              );
+              set({ clientTheme: clientTheme ?? null });
+            }}
+            className="h-8 w-40 cursor-pointer appearance-none rounded-6 bg-inset pr-7 pl-3 text-[13px] text-fg hairline hover:border-border-strong"
+          >
+            <option value="">{t("settings.clientTheme.follow")}</option>
+            {CLIENT_THEMES.map((theme) => (
+              <option key={theme} value={theme}>
+                {t(`settings.theme.${theme}`)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden
+            size={14}
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-muted"
+          />
         </div>
       </Row>
       <Row setting="appearance.density" label={t("settings.density")}>
@@ -791,14 +920,14 @@ export function SettingsDialog({
             <button
               type="button"
               onClick={onSearch}
+              aria-label={t("search.open")}
               aria-keyshortcuts="Control+K"
-              className="mb-2 flex h-8 shrink-0 items-center gap-1.5 rounded-6 bg-inset pr-1.5 pl-2.5 text-[12px] text-fg-subtle transition-colors duration-150 hairline hover:border-border-strong hover:text-fg"
+              className="mb-2 flex h-8 shrink-0 items-center gap-1 rounded-6 bg-inset px-1.5 text-[12px] whitespace-nowrap text-fg-subtle transition-colors duration-150 hairline hover:border-border-strong hover:text-fg"
             >
               <Search size={13} strokeWidth={2} aria-hidden />
-              {t("search.open")}
+              <span className="truncate">{t("search.inSettings")}</span>
               <span className="ml-auto inline-flex items-center gap-1" aria-hidden>
-                <Kbd>Ctrl</Kbd>
-                <Kbd>K</Kbd>
+                <Kbd>Ctrl K</Kbd>
               </span>
             </button>
           )}

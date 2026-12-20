@@ -2,14 +2,12 @@
 
 The desktop window is a task tool people keep open beside the client for hours: dense, calm,
 legible at a glance. Its visual language is a neutral system (hairline cards, mono readouts, status
-lamps, one accent) with one addition that gives winer its own identity — the **Hextech** theme,
-navy and gold after the League client itself — and the game's own imagery (champion, item and
-profile icons) as the only pictures on screen.
+lamps, one accent) with Moonlight for new installations. Saved theme choices, including Hextech, stay in place. Optional themes vary the shell, profile, typography and data surfaces. The only decorative pictures are bundled covers. Game data still supplies the live portraits and equipment.
 
-Every value below is a token in `app/frontend/src/styles/tokens.css`. A literal colour, radius or
+The base tokens are in `app/frontend/src/styles/tokens.css`. Additional palettes and artwork are in `themes.css` and `covers.css` in the same folder. A literal colour, radius or
 shadow in a component is a defect. The in-client plugin reuses the palette by value (it renders
 inside the client's Chromium 108, where `color-mix()` and `oklch()` do not exist), so a token change
-here is mirrored in `plugin/src/style.css`.
+here is mirrored in `plugin/src/style.css` and `plugin/src/appearance.css`.
 
 ## Mark
 
@@ -29,23 +27,43 @@ share cards and in the client.
 
 ## Themes
 
-`data-theme` on `<html>` selects one of four palettes; `data-mode` (`light` | `dark`) is derived
+`data-theme` on `<html>` selects one of thirteen palettes; `data-mode` (`light` | `dark`) is derived
 from it and selects the accent's text tone. `System` follows the OS between Light and Dark.
 
-| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 (default) |
-| --------------- | ---------- | --------- | ------------- | ------------------------ |
-| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017                  |
-| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923                  |
-| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230                  |
-| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939                  |
-| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142                  |
-| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157                  |
-| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6                  |
-| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3                  |
-| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190                  |
-| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f                  |
-| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a                  |
-| default accent  | blue       | blue      | blue          | gold                     |
+| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 |
+| --------------- | ---------- | --------- | ------------- | -------------- |
+| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017        |
+| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923        |
+| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230        |
+| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939        |
+| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142        |
+| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157        |
+| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6        |
+| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3        |
+| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190        |
+| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f        |
+| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a        |
+| default accent  | blue       | blue      | blue          | gold           |
+
+### Optional desktop themes
+
+The system option and the four original palettes keep their saved names. Moonlight starts with its own cover and accent. Nine additional options share the real game data, commands, keyboard shortcuts, status indicators and scroll owners. Each has a default accent and an optional profile and history cover. Explicit accents persist across theme changes. The brand mark, MVP, outcomes, rank and side colours keep their meanings.
+
+| Key    | Name | Ground  | Default accent | Layout and detail                                  |
+| ------ | ---- | ------- | -------------- | -------------------------------------------------- |
+| moon   | 月辉 | #090f1b | #9ec9ff        | Midnight blue, soft corners                        |
+| gold   | 鎏金 | #0f100f | #ebca89        | Champagne trim, serif headings                     |
+| neon   | 霓虹 | #0d0b19 | #c49aff        | Violet light, angled selection                     |
+| sakura | 春樱 | #faf4f6 | #a83263        | Blush white, round controls                        |
+| ink    | 墨影 | #101213 | #77dcc5        | Low-glare, compact readouts                        |
+| aurora | 极光 | #071620 | #6bf1d6        | Short rail, portrait card, arctic skyline          |
+| mist   | 青岚 | #f2f1e7 | #146351        | Paper, pine ink, serif headings                    |
+| ember  | 赤焰 | #130f10 | #ff9376        | Wide top navigation, score panel beside the player |
+| arcade | 街机 | #100e26 | #ffdb71        | Pixel skyline, block details, 6×8 numerals         |
+
+`appearance.cover` defaults to `auto`. Ink and the original palettes use no cover on auto. Other themes select their own art. A specific cover or `none` stays selected across theme changes. With an automatic hero cover, the selected match prefers the champion’s base splash from the client, using the same cached skin catalogue as the share card. The resolved `data-cover` gives each image a focal point and a contrasting text ground. Selecting a cover does not change the player's in-game profile. The nine local artworks comprise six Ahri splashes and three original landscapes.
+
+`appearance.clientTheme` follows the desktop when null. The original palettes retain the client's Hextech style. A player can keep Hextech or select one of the nine looks independently. Only winer's contributions to the client use these tokens. The client's own interface and skin stay untouched.
 
 Surfaces are three levels apart (canvas recessed, surface raised, inset sunk), so a wall of cards
 still separates without shadows. Borders are opaque: a translucent border vanishes exactly at a
