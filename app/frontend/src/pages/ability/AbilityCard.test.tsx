@@ -129,6 +129,9 @@ describe("AbilityCard", () => {
     expect(footnote).toHaveClass("@[880px]:col-start-3", "@[880px]:row-start-2");
     // …while narrower the footnote spans the card under a hairline, as before.
     expect(footnote).toHaveClass("col-span-full", "border-t", "@[880px]:border-t-0");
+    // Spanning the card, its line's width must not widen the table's column (an `auto` track) and
+    // shrink the radar's beside it: measured in the browser, a 742px card drew a 280px radar.
+    expect(footnote).toHaveClass("[contain:inline-size]");
   });
 
   it("asks the core for the opening tab, then for the tab chosen", async () => {

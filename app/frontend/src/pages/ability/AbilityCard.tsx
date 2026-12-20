@@ -366,7 +366,9 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
       {sample && (
         <p
           className={cx(
-            "col-span-full w-full border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle",
+            // Its line's width is the card's, never a part of the columns': spanning them, it would
+            // widen the table's `auto` column and narrow the radar's.
+            "col-span-full w-full border-t border-border pt-2 text-[11px] leading-4 text-fg-subtle [contain:inline-size]",
             // The third column's second part from 880px, under the mix (or beside the table alone).
             "@[880px]:col-start-3 @[880px]:col-end-4 @[880px]:border-t-0 @[880px]:pt-0",
             mixed

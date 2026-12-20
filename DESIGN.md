@@ -547,7 +547,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   footnote opens with 样本平均 · region · day · games, then says the sample is winer's own, never the
   whole server's, the scale, the drawing toward the average under fifty games and the five-game
   rule. One grid lays them out by the card's width: stacked below 600px; from 600px the table over
-  the mix beside the radar, the footnote under a hairline across the card; from 880px three
+  the mix beside the radar, the footnote under a hairline across the card (`contain: inline-size`,
+  so its line never widens the table's column and narrows the radar); from 880px three
   columns 48px apart (390px · the table · the rest), the third holding the mix over the footnote,
   which has no hairline there, so the card's right keeps no empty block. A tab loading shows a skeleton of
   the radar and the table, the last card faded while another role of the same tab is read; a
