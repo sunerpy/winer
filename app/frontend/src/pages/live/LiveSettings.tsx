@@ -33,6 +33,7 @@ export function LiveSettings() {
   const store = useStore();
   const open = useObservable(store.liveSettingsOpen);
   const body = useId();
+  const holds = useId();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = root.current;
@@ -44,8 +45,11 @@ export function LiveSettings() {
   return (
     // Not a landmark: the bar names what it folds, and the board's regions stay the page's only ones.
     <div ref={root} data-fold={open ? "open" : "closed"} className="mt-4 flex flex-col gap-3">
+      {/* Named by its title, what it holds its description, so a screen reader keeps the two apart. */}
       <button
         type="button"
+        aria-label={t("live.settings")}
+        aria-describedby={holds}
         aria-expanded={open}
         aria-controls={body}
         onClick={() => store.liveSettingsOpen.set(!open)}
@@ -61,7 +65,7 @@ export function LiveSettings() {
           )}
         />
         <span className="shrink-0 text-[13px] font-medium text-fg">{t("live.settings")}</span>
-        <span className="min-w-0 truncate text-[12px] text-fg-subtle">
+        <span id={holds} className="min-w-0 truncate text-[12px] text-fg-subtle">
           {[t("details.title"), t("postGameReport.title"), t("wegame.title")].join(" · ")}
         </span>
       </button>

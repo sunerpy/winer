@@ -43,6 +43,11 @@ describe("对局页设置", () => {
     // The bar says what it holds.
     for (const key of ["details.title", "postGameReport.title", "wegame.title"] as const)
       expect(bar()).toHaveTextContent(zhCN[key]);
+    // Named by its title alone, what it holds read after it as its description, not run into it.
+    expect(bar()).toHaveAccessibleName(zhCN["live.settings"]);
+    expect(bar()).toHaveAccessibleDescription(
+      [zhCN["details.title"], zhCN["postGameReport.title"], zhCN["wegame.title"]].join(" · "),
+    );
     // Folded, the rows are kept in the page (so a jump finds them) but not shown.
     for (const id of ["general.detailsHotkey", "general.postGame", "experimental.wegame"]) {
       const row = page.querySelector(`[data-setting="${id}"]`);
