@@ -1127,9 +1127,10 @@ describe("the help under a row", () => {
 
   it("keeps the ten longest to one line, both languages, their details kept for the question mark", () => {
     for (const [help, more] of SHORTENED) {
-      // One line of a row's help at the window's default width: about 75 Chinese characters.
+      // One line of a row's help at the window's default width, 868px of 12px text (measured at
+      // 1240px): about 70 Chinese characters (840px), or 150 English ones (about 840px).
       expect(zhCN[help].length, help).toBeLessThanOrEqual(70);
-      expect(en[help].length, help).toBeLessThanOrEqual(200);
+      expect(en[help].length, help).toBeLessThanOrEqual(150);
       expect(zhCN[more].trim(), more).not.toBe("");
       expect(en[more].trim(), more).not.toBe("");
     }

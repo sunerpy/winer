@@ -681,7 +681,7 @@ export const en: Record<MessageKey, string> = {
     "Likely Pengu Loader 1.2 (a test build). winer still links its own loader, so both may load; if you use 1.2, turn on the experimental switch below.",
   "plugin.penguIfeo": "Work with Pengu Loader 1.2",
   "plugin.penguIfeoHint":
-    "Turn it on where Pengu Loader 1.2 takes over the client's start: winer makes way and links no loader of its own; the in-client features may be off. Off by default.",
+    "Turn on if Pengu Loader 1.2 takes over the client's start: winer then links no loader of its own; in-client features may be off. Off by default.",
   "plugin.penguIfeoMore":
     "Pengu Loader 1.2 is still a test build and takes over the client's start through the registry's IFEO. On, once winer finds that takeover, it links no loader of its own, writes nothing into the configured folder and keeps up only a link the client has already; the in-client features may be off meanwhile.",
   "plugin.loaderFailed": "Not set up: {error}",
@@ -1395,12 +1395,12 @@ export const en: Record<MessageKey, string> = {
   "loadout.section": "Runes and summoner spells",
   "loadout.rule": "Apply my setup automatically",
   "loadout.ruleHint":
-    "Once a champion is locked in, the setup you saved for it in this mode goes up: its runes and summoner spells, and its items as the champion's item set where it holds some. On by default.",
+    "Once a champion is locked in, your saved setup for it in this mode goes up: runes, summoner spells, and items, if any, as an item set. On by default.",
   "loadout.ruleMore":
     "In ARAM, each time the champion changes; on ranked and normal games a setup is kept by lane too. Runes or spells you change yourself count for the champion in hand then (declared, hovered or locked in, before the lock as well as after it), and a change made with no champion in hand counts for the first champion that becomes yours. When winer sets that champion up, what the client still holds as you made it stays; where it no longer does, as in ARAM after a swap away and back, what you made for it goes back up. When winer connects to the client after champ select began, a champion already locked in is not set up.",
   "loadout.recommended": "Use the recommendation without a setup of mine",
   "loadout.recommendedHint":
-    "Where you saved no setup for the champion in this mode, winer sets up the recommended runes and spells. It acts under Apply my setup automatically above. Off by default.",
+    "With no saved setup for the champion in this mode, winer sets up the recommended runes and spells; needs Apply my setup automatically. Off by default.",
   "loadout.recommendedMore":
     "The half a setup of yours lacks comes from the recommendation too. On ranked and normal games the recommendation comes from Tencent 101 (or OP.GG, as chosen in Automation › Builds), in ARAM from OP.GG, and in Hextech ARAM from the client's own recommended pages; other modes have none. Off, only your own setups go up.",
   "loadout.presets": "My setups: {n}",
@@ -1711,9 +1711,9 @@ export const en: Record<MessageKey, string> = {
   "comeback.quickHotkeyHint": "Press it to send this message. None by default.",
   "postGame.title": "After the game",
   "postGame.hint":
-    "Press the shortcut below while a game runs and winer types these sentences into the game's chat for everyone, each its own message, for example a gg as the game ends.",
+    "Press the shortcut below in a game and winer types these sentences into the game's chat for everyone, each its own message, say a gg as the game ends.",
   "postGame.more":
-    "Each goes after /all, a long one in several. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
+    "In order, each after /all, a long one in several. Outside a game (the lobby, champ select, the end-of-game screen) it sends nothing. The 3-second spacing does not apply. Up to 6 sentences of up to 200 characters; winer ships none.",
   "postGame.empty": "No sentences yet",
   "postGame.emptyHint":
     "Write a few things to say to everyone as the game ends, then give them a shortcut.",

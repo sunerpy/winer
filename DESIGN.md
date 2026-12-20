@@ -907,7 +907,7 @@ Icons: one family, Lucide (24-unit grid, stroke 2), rendered at 14 / 16 / 20.
 zh-CN is the source language; en follows key-for-key (a compile-time check). Labels are short and
 specific (自动接受对局, not 开启功能). Empty and error states say what to do next. Numbers carry their
 unit in `fg-subtle` (`56 LP`, `1,240 ms`). A setting's help is one line at the window's default
-width (about 70 Chinese characters): what it does and its default. What else there is goes word
+width (about 70 Chinese characters, 150 English ones): what it does and its default. What else there is goes word
 for word into `<key>More` behind the question mark beside the row's label (`MoreHint`, named
 「{label}：详细说明」, titled by the label; at the end of the line for a panel's lead, `LeadLine`),
 which the search reads as it reads the help. A safety fact stays in the line itself: that winer
