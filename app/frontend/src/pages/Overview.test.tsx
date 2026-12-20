@@ -41,6 +41,31 @@ async function open(theme: Theme, offline = false) {
 }
 
 describe("Overview themes", () => {
+  it("includes the champion and contribution for wide match rows and keeps unrated queues distinct", async () => {
+    const { store } = await open("moon");
+    await screen.findByText("近期战力");
+    await act(async () =>
+      store.live.update((s) => ({
+        ...s,
+        me: s.me && { ...s.me, ranked: { solo: null, flex: null } },
+      })),
+    );
+    const card = screen.getByRole("region", { name: "召唤师" });
+    expect(within(card).getAllByText("未定级")).toHaveLength(2);
+    expect(within(card).getByText("单双排")).toBeInTheDocument();
+    expect(within(card).getByText("灵活组排")).toBeInTheDocument();
+    const games = await within(screen.getByRole("region", { name: "最近对局" })).findAllByRole(
+      "button",
+      { pressed: false },
+    );
+    expect(games).toHaveLength(5);
+    const first = games[0]!;
+    expect(first.querySelector(".overview-champion")).toHaveTextContent("安妮");
+    expect(first).toHaveTextContent("参团");
+    expect(first).toHaveTextContent("伤害");
+    expect(first).toHaveTextContent("补刀");
+  });
+
   it("uses the signed-in player's actual form, keeps summary links and opens cover settings", async () => {
     const { backend, user, reveal, navigate, store } = await open("aurora");
     expect(await screen.findByText("近期战力")).toBeInTheDocument();

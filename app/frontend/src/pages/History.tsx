@@ -1092,7 +1092,7 @@ export function HistoryPage({
     <div
       ref={frame}
       className={cx(
-        "@container mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-6",
+        "@container mx-auto flex w-full max-w-(--page-limit) flex-col gap-3 px-6",
         shown && split ? "h-full min-h-[520px] pt-4 pb-4" : "pt-5 pb-8",
       )}
     >

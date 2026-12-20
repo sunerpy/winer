@@ -1,5 +1,6 @@
 import { averageLine, duration, riotId, type FriendView } from "@winer/shared";
 import {
+  Activity,
   ArrowRight,
   Bot,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   ShieldAlert,
   Swords,
   TriangleAlert,
+  Users,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -414,13 +416,18 @@ function ActivityCard({ wide = false }: { wide?: boolean }) {
   const relaunch = useRelaunch();
   return (
     <Panel
-      eyebrow={t("overview.activity")}
+      eyebrow={
+        <>
+          <Activity className="overview-feed-icon" aria-hidden size={16} />
+          {t("overview.activity")}
+        </>
+      }
       right={<span className="text-[11px] text-fg-subtle">{t("overview.activityScope")}</span>}
       className={wide ? "col-span-12" : "col-span-12 @[900px]:col-span-5"}
       bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {notices.length === 0 ? (
-        <EmptyState compact title={t("overview.activityEmpty")} />
+        <EmptyState className="overview-empty" compact title={t("overview.activityEmpty")} />
       ) : (
         <ol className="flex flex-col">
           {notices.map((notice) => {
@@ -564,7 +571,12 @@ function FriendsCard() {
   const now = useNow(1000, shown.length > 0);
   return (
     <Panel
-      eyebrow={t("social.friends")}
+      eyebrow={
+        <>
+          <Users className="overview-feed-icon" aria-hidden size={16} />
+          {t("social.friends")}
+        </>
+      }
       title={shown.length > 0 ? t("social.friendsPlaying", { n: shown.length }) : undefined}
       className="col-span-12 @[900px]:col-span-7"
       bodyClassName="max-h-[232px] overflow-y-auto"
@@ -577,7 +589,7 @@ function FriendsCard() {
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <EmptyState compact title={t("social.friendsEmpty")} />
+        <EmptyState className="overview-empty" compact title={t("social.friendsEmpty")} />
       ) : (
         <div className="@container">
           {/* Two a line from 520px, so beside 动态 (about 545px at the default width) four
@@ -718,7 +730,7 @@ export function OverviewPage() {
           <RecentMatches showcase />
           <AbilityPanel showcase />
         </div>
-        <div className="grid grid-cols-12 gap-3">
+        <div className="overview-feed grid grid-cols-12 gap-3">
           <ActivityCard />
           <FriendsCard />
         </div>

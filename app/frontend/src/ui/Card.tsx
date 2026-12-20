@@ -55,7 +55,7 @@ export function Panel({
     <Card className={cx("flex flex-col", className)} {...rest}>
       <header className="mb-3 flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="eyebrow whitespace-nowrap">{eyebrow}</h2>
+          <h2 className="eyebrow max-w-full shrink-0">{eyebrow}</h2>
           {title !== undefined && (
             <>
               <span className="eyebrow" aria-hidden>

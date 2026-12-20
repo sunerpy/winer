@@ -2,7 +2,7 @@
 
 The desktop window is a task tool people keep open beside the client for hours: dense, calm,
 legible at a glance. Its visual language is a neutral system (hairline cards, mono readouts, status
-lamps, one accent) with Moonlight for new installations. Saved theme choices, including Hextech, stay in place. Optional themes vary the shell, profile, typography and data surfaces. The only decorative pictures are bundled covers. Game data still supplies the live portraits and equipment.
+lamps, one accent) with Moonlight for new installations and the first upgrade to these themes. Later changes persist. Optional themes vary the shell, profile, typography and data surfaces. The only decorative pictures are bundled covers. Game data still supplies the live portraits and equipment.
 
 The base tokens are in `app/frontend/src/styles/tokens.css`. Additional palettes and artwork are in `themes.css` and `covers.css` in the same folder. A literal colour, radius or
 shadow in a component is a defect. The in-client plugin reuses the palette by value (it renders
@@ -60,6 +60,8 @@ The system option and the four original palettes keep their saved names. Moonlig
 | mist   | 青岚 | #f2f1e7 | #146351        | Paper, pine ink, serif headings                    |
 | ember  | 赤焰 | #130f10 | #ff9376        | Wide top navigation, score panel beside the player |
 | arcade | 街机 | #100e26 | #ffdb71        | Pixel skyline, block details, 6×8 numerals         |
+
+The first time winer reads a valid settings file without the disk-only `_moonThemeApplied` marker, it sets `appearance.theme` to `moon` and writes the marker in the same atomic replacement. Accent, cover, the client override, other preferences and unrecognized fields survive this upgrade. A fresh install writes the marker at the first save. Subsequent launches respect the saved theme.
 
 `appearance.cover` defaults to `auto`. Ink and the original palettes use no cover on auto. Other themes select their own art. A specific cover or `none` stays selected across theme changes. With an automatic hero cover, the selected match prefers the champion’s base splash from the client, using the same cached skin catalogue as the share card. The resolved `data-cover` gives each image a focal point and a contrasting text ground. Selecting a cover does not change the player's in-game profile. The nine local artworks comprise six Ahri splashes and three original landscapes.
 
@@ -129,8 +131,7 @@ an emblem stroke next to the tier's name, never as text.
   width it fills the page body's height and its two panes, the game list and the selected game,
   scroll on their own (the player strip and the filter bar stay put); below 932px it is one column
   and the page scrolls as everywhere else.
-- Page body: `max-w-[1280px]` centred, cards in a 12-column grid that collapses to one column below
-  1100px of content width (container queries, not viewport queries).
+- Page bodies are centred with a 1280px limit, raised to 1536px from a 1600px viewport. Illustrated overviews can use up to 2192px with 24–48px gutters. The main window scales text and controls together on larger screens, multiplying the selected font scale. The dialogs use this same combined scale for their available height. The independent game windows keep their own sizing.
 - Window minimum 1000×660, so there is no mobile layout to maintain.
 
 ## Navigation
@@ -842,6 +843,7 @@ players, a file on this PC, never in a chat line, a share card or the statistics
   player card beside them and Ember uses a top navigation bar in wide windows. Below this group,
   动态 and 好友动态 follow the same 5 to 7 split and scrolling limits as on the classic palettes.
   The full ability dialog and 战绩 share the responsive chart, table, damage mix and sample note.
+  From 1240px of overview content the artwork, charts and match rows gain space according to the available height. From 1824px the player card occupies its own column. Wide match rows show the champion, damage and CS beside items from 820px, adding kill participation from 920px. Both idle feeds share a compact row. An unranked queue uses a neutral shield and its label.
 - **The classic grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
   lines 动态 (5) | 好友动态 (7), then 近期对局 and the ability card the grid's width; one column below
   900px of content. 0.0.27's two columns without its switches (each feature's settings live on its

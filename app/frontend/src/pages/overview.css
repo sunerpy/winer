@@ -374,7 +374,7 @@
 }
 .overview-recent {
   grid-area: recent;
-  container-type: inline-size;
+  container: matches / inline-size;
 }
 .overview-dashboard > .overview-recent > header > div:first-child {
   align-items: center;
@@ -529,7 +529,7 @@
 }
 
 /* A compact position for each player summary, leaving the same five games visible. */
-@container overview (min-width:936px) {
+@container overview (936px <= width < 1824px) {
   [data-theme="aurora"] .overview-dashboard {
     grid-template-columns: 346px minmax(0, 1fr);
     grid-template-areas:
@@ -777,4 +777,415 @@
 [data-theme="arcade"] .overview-strip span {
   border-radius: 0;
   box-shadow: inset 0 -3px color-mix(in srgb, var(--canvas) 35%, transparent);
+}
+
+/* Let the overview use the available canvas. Other task pages have narrower
+   limits for their forms. The side gutters grow before the maximum kicks in. */
+.overview-showcase {
+  max-width: 2192px;
+  padding-inline: clamp(24px, 6% - 50px, 48px);
+  padding-bottom: 10px;
+}
+.overview-champion,
+.overview-participation,
+.overview-feed-icon {
+  display: none;
+}
+.overview-unranked {
+  display: grid;
+  width: 48px;
+  place-items: center;
+  color: var(--fg-subtle);
+}
+.overview-unranked svg {
+  fill: var(--inset2);
+  max-width: 100%;
+  height: auto;
+}
+.overview-rank:has(.overview-unranked) strong {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+.overview-feed h2 {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.overview-feed .overview-feed-icon {
+  display: block;
+  color: var(--accent-text);
+}
+.overview-feed .overview-empty {
+  padding-block: 12px;
+}
+.overview-feed .overview-empty p {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+@container overview (min-width:900px) {
+  /* When both lists are empty keep them as one short row, with no empty
+     placeholders reserving the full height of a populated list. */
+  .overview-feed:not(:has(ol, ul, [aria-busy])) > .winer-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+    padding-block: 13px;
+  }
+  .overview-feed:not(:has(ol, ul, [aria-busy])) header {
+    margin-bottom: 0;
+  }
+  .overview-feed:not(:has(ol, ul, [aria-busy])) .overview-empty {
+    align-items: flex-start;
+    text-align: left;
+    padding: 0;
+  }
+}
+
+/* A wider match can carry the champion name and real game totals alongside
+   the items. The same cells also serve as the artwork fallback on small rows. */
+@container matches (min-width:820px) {
+  .overview-game .overview-champion {
+    display: block;
+    max-width: 38%;
+    color: var(--fg);
+    font-weight: 650;
+    font-size: 14px;
+  }
+  .overview-game {
+    padding-inline: 14px;
+    gap: clamp(12px, 1.45cqw, 24px);
+  }
+  .overview-game .overview-totals,
+  .overview-game .overview-items:not(:has(img)) + .overview-totals {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: auto;
+    gap: clamp(14px, 2cqw, 32px);
+    margin: 0;
+    order: 1;
+  }
+  .overview-totals > span {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11.5px;
+    min-width: 44px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .overview-totals > span:not(.overview-participation) {
+    display: flex;
+  }
+  .overview-game .overview-totals b {
+    margin: 0;
+    font: 650 14px/19px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .overview-line {
+    min-width: clamp(105px, 12cqw, 146px);
+  }
+  .overview-items > span {
+    width: 25px !important;
+    height: 25px !important;
+  }
+  .overview-items {
+    order: 2;
+    gap: 4px;
+  }
+  .overview-score,
+  .overview-game > svg {
+    order: 3;
+  }
+  .overview-kda,
+  .overview-score {
+    font-size: 17px;
+  }
+  .overview-game .overview-score {
+    min-width: 68px;
+  }
+}
+@container matches (min-width:920px) {
+  .overview-participation {
+    display: flex;
+  }
+}
+@container overview (min-width:1240px) {
+  /* Depend on height too. Wide but short windows keep compact rows. */
+  .overview-dashboard {
+    --room: clamp(0px, (100vh / var(--window-zoom) - 840px) / 10, 26px);
+    gap: 16px;
+  }
+  .overview-toolbar > [data-spot] {
+    height: 30px;
+    font-size: 13px;
+    padding-inline: 18px;
+  }
+  .overview-dashboard > .winer-card {
+    padding: calc(10px + var(--room) * 0.25) clamp(18px, 1.42cqw, 26px);
+  }
+  .overview-dashboard > .winer-card > header {
+    margin-bottom: calc(7px + var(--room) * 0.3);
+  }
+  .overview-dashboard > .winer-card > header h2.eyebrow {
+    font-size: 16px;
+  }
+  .overview-profile {
+    min-height: calc(169px + var(--room) * 1.8);
+    gap: calc(12px + var(--room) * 0.42);
+    padding-inline: clamp(28px, 2.4cqw, 46px);
+  }
+  .overview-id strong {
+    font-size: 28px;
+  }
+  .overview-region {
+    font-size: 13px;
+  }
+  .overview-rank {
+    font-size: 12.5px;
+    line-height: 20px;
+  }
+  .overview-rank strong {
+    font-size: 14px;
+  }
+  .overview-readout dt {
+    font-size: 13px;
+  }
+  .overview-readout dl {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 0.85fr;
+    align-content: center;
+  }
+  .overview-readout dl > div + div {
+    padding-left: clamp(20px, 6cqw, 80px);
+  }
+  .overview-readout dl > div:last-child {
+    padding-left: clamp(20px, 8cqw, 120px);
+  }
+  .overview-readout dd {
+    font-size: 28px;
+  }
+  .overview-readout dd small {
+    font-size: 12.5px;
+  }
+  .overview-result > span:first-child > span:last-child {
+    color: var(--fg-muted);
+  }
+  .overview-readout .overview-ratio {
+    padding-left: calc(78px + var(--room) * 0.65);
+    min-height: calc(60px + var(--room) * 0.65);
+  }
+  .overview-readout .overview-ratio dd {
+    font-size: 15px;
+  }
+  .overview-dial {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 1;
+    font-size: 19px;
+  }
+  .overview-strip {
+    gap: 4px;
+  }
+  .overview-strip > span {
+    height: 10px;
+    max-width: 28px;
+  }
+  .overview-game {
+    min-height: calc(53px + var(--room) * 0.6);
+    max-height: 88px;
+  }
+  .overview-games {
+    gap: 6px;
+  }
+  .overview-result > span:first-child > strong {
+    font-size: 14px;
+  }
+  .overview-result > span:first-child > span:last-child {
+    font-size: 13px;
+  }
+  .overview-radar > div {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .overview-radar svg {
+    max-height: calc(195px + var(--room) * 3);
+  }
+  .overview-radar svg text {
+    font-size: 13px;
+  }
+  .overview-ability header button,
+  .overview-radar svg + div {
+    font-size: 12px;
+  }
+  .overview-champions ul {
+    gap: 5px;
+  }
+  .overview-champions button {
+    font-size: 14px;
+    column-gap: 14px;
+    min-height: calc(26px + var(--room) * 0.32);
+  }
+  .overview-feed {
+    gap: 16px;
+  }
+  .overview-champions button {
+    grid-template-columns: 30px minmax(54px, 1fr) auto minmax(22px, 0.72fr) 38px;
+  }
+  .overview-champions button > span:first-child {
+    width: 30px !important;
+    height: 30px !important;
+  }
+}
+@container overview (1240px <= width < 1824px) {
+  [data-theme="aurora"] .overview-dashboard {
+    grid-template-columns: clamp(368px, 29cqw, 488px) minmax(0, 1fr);
+  }
+  [data-theme="aurora"] .overview-profile {
+    min-height: calc(348px + var(--room) * 5);
+  }
+  [data-theme="aurora"] .overview-radar svg {
+    max-height: calc(225px + var(--room) * 2.4);
+  }
+  [data-theme="aurora"] .overview-champions button {
+    grid-template-columns: 30px minmax(34px, 1fr) auto auto;
+  }
+  [data-theme="ember"] .overview-dashboard {
+    grid-template-columns: minmax(0, 1fr) clamp(390px, 31cqw, 542px);
+  }
+  [data-theme="ember"] .overview-profile {
+    min-height: calc(200px + var(--room) * 3);
+  }
+  [data-theme="ember"] .overview-radar svg {
+    max-height: calc(174px + var(--room) * 3);
+  }
+  [data-theme="ember"] .overview-readout dl > div:last-child {
+    padding-left: 20px;
+  }
+  [data-theme="ink"] .overview-profile {
+    min-height: calc(125px + var(--room));
+  }
+}
+
+/* Ultrawide monitors give the profile its own column. Keep match rows near
+   the same readable width as on a 16:9 display, not one monitor long. */
+@container overview (min-width:1824px) {
+  .overview-dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1.08fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "profile form ability"
+      "profile recent ability"
+      "profile recent champions";
+    min-height: clamp(630px, 100vh / var(--window-zoom) - 224px, 900px);
+    gap: 20px;
+  }
+  .overview-profile {
+    padding: 22px;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 24px;
+  }
+  :root[data-theme][data-cover] .overview-dashboard .overview-profile::before {
+    inset: 0 0 auto;
+    height: calc(100% - 300px);
+    min-height: 262px;
+    mask-image: linear-gradient(to bottom, black 62%, transparent);
+  }
+  :root[data-cover="none"] .overview-profile {
+    justify-content: center;
+  }
+  [data-theme="neon"] .overview-profile::after {
+    inset: auto 0 305px;
+    width: auto;
+    height: 3px;
+    transform: skewY(-3deg);
+    box-shadow: 0 6px var(--accent-soft);
+  }
+  .overview-player {
+    flex-direction: column;
+    text-align: center;
+    width: 100%;
+  }
+  .overview-player div {
+    max-width: 100%;
+    justify-content: center;
+  }
+  .overview-portrait {
+    width: 92px;
+    height: 92px;
+  }
+  .overview-portrait > span:first-child {
+    width: 82px !important;
+    height: 82px !important;
+  }
+  .overview-ranks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+  .overview-rank:has(.overview-emblem) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--canvas) 36%, transparent);
+    border-radius: min(var(--panel-radius), 12px);
+    padding: 12px 14px 12px 75px;
+    min-height: 72px;
+    gap: 12px;
+  }
+  .overview-emblem {
+    left: 12px;
+  }
+  .overview-rank dd {
+    min-width: 0;
+    text-align: right;
+  }
+  .overview-rank dd > span:not(.overview-emblem) {
+    justify-content: flex-end;
+  }
+  .overview-rank + .overview-rank {
+    margin: 0;
+  }
+  .overview-rank + .overview-rank::before {
+    display: none;
+  }
+  .overview-radar svg {
+    max-height: 300px;
+  }
+  .overview-game > span:first-child,
+  .overview-game > span:first-child > span:first-child {
+    width: 52px !important;
+    height: 52px !important;
+  }
+  .overview-game .overview-items > span {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .overview-champions button {
+    grid-template-columns: 36px minmax(54px, 1fr) auto minmax(22px, 0.72fr) 38px;
+  }
+  .overview-champions button > span:first-child {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .overview-champions li {
+    padding-block: 4px;
+  }
+  .overview-form .overview-readout {
+    justify-content: space-evenly;
+  }
+  .overview-games {
+    gap: 10px;
+    justify-content: space-evenly;
+  }
+  .overview-game {
+    max-height: 105px;
+  }
+  .overview-feed {
+    gap: 20px;
+  }
 }

@@ -13,7 +13,7 @@ import {
   type Rank,
   type RecentForm,
 } from "@winer/shared";
-import { ChevronRight, Crown, Image, MapPin } from "lucide-react";
+import { ChevronRight, Crown, Image, MapPin, ShieldMinus } from "lucide-react";
 
 import { StandingRule } from "../game/FormRules";
 import { GradeLetter, KdaLine, Played, Portrait, queueName } from "../game/MatchRow";
@@ -52,7 +52,12 @@ function QueueRank({ queue, rank }: { queue: string; rank: Rank | null }) {
             </span>
           </>
         ) : (
-          t("common.unranked")
+          <>
+            <span className="overview-emblem overview-unranked" aria-hidden>
+              <ShieldMinus size={32} strokeWidth={1.45} />
+            </span>
+            <strong>{t("common.unranked")}</strong>
+          </>
         )}
       </dd>
     </div>
@@ -234,8 +239,11 @@ export function MainChampions({ form, loading }: { form?: RecentForm; loading: b
 export function RecentGame({ game, now }: { game: MatchSummary; now: number }) {
   const t = useT();
   const { navigate } = useShell();
-  const queue = queueName(game.queueId, game.gameMode, useCatalog(), t("common.unknownQueue"));
+  const catalog = useCatalog();
+  const queue = queueName(game.queueId, game.gameMode, catalog, t("common.unknownQueue"));
   const { line } = game;
+  const champion = catalog?.champions.get(championOf(line.championId));
+  const name = champion?.shortName || champion?.name;
   const result = outcome(game, t);
   return (
     <button
@@ -249,6 +257,11 @@ export function RecentGame({ game, now }: { game: MatchSummary; now: number }) {
       <span className="overview-result flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-2">
           <strong className={cx("shrink-0", resultText(result.tone))}>{result.word}</strong>
+          {name && (
+            <span className="overview-champion truncate" title={name}>
+              {name}
+            </span>
+          )}
           <span className="truncate text-[12px]" title={queue}>
             {queue}
           </span>
@@ -281,6 +294,9 @@ export function RecentGame({ game, now }: { game: MatchSummary; now: number }) {
         </span>
         <span>
           {t("history.cs")} <b>{line.cs}</b>
+        </span>
+        <span className="overview-participation">
+          {t("history.kp")} <b>{percent(line.killParticipation)}</b>
         </span>
       </span>
       {line.score !== null && (

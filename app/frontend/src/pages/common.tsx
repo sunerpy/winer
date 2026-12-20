@@ -52,7 +52,7 @@ export function LeadLine({
 
 export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx("@container mx-auto w-full max-w-[1280px] px-6 pt-5 pb-8", className)}>
+    <div className={cx("@container mx-auto w-full max-w-(--page-limit) px-6 pt-5 pb-8", className)}>
       {children}
     </div>
   );
