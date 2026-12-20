@@ -7,10 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { demoBackend } from "../lib/demo";
 import { zhCN } from "../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../lib/store";
-import { RELEASES, type ReleaseNotes } from "./releases";
+import { releaseOf, type ReleaseNotes } from "./releases";
 import { WhatsNewDialog, type WhatsNewDialogProps } from "./WhatsNewDialog";
 
-const RELEASE = RELEASES[0] as ReleaseNotes;
+// This fixture exercises the original seven-page tour, including its specific destinations.
+const RELEASE = releaseOf("0.0.29") as ReleaseNotes;
 const TOTAL = RELEASE.highlights.length + 1;
 
 async function open(props: Partial<WhatsNewDialogProps> = {}) {

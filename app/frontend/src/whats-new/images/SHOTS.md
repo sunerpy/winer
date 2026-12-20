@@ -3,12 +3,25 @@
 Each highlight in `../releases.ts` shows one picture: 1104 × 622 WebP (552 × 311 at 2×), at most
 60 KB, and at most 300 KB for one version's folder (`releases.test.ts` checks both). `<id>.webp` is
 the Chinese window, `<id>.en.webp` the English one; a highlight without an English file shows the
-Chinese one. Capture from `pnpm dev` (the demo data: no real Riot ID, `docs/site` style), Hextech
-theme, dark, at a window of 1280 × 800, then crop or scale to 1104 × 622.
+Chinese one. Use the browser demo with fictional players, then crop or scale to 1104 × 622.
+
+## 0.0.30
+
+Both languages use Moonlight. Capture the desktop demo with 13 px text at 2× in Chromium
+with local champion and item artwork. The English UI retains the demo's Chinese player and champion names.
+
+- `themes` shows Settings › Appearance, from Theme through the client theme, in a 1380 × 1000 window.
+- `overview` shows the main dashboard in a 1590 × 935 window with recent games and player stats.
+- `live` shows the board in a 1320 × 1040 window. Open `?ingame`, select Side by side and crop
+  from the layout switch through the first three pairs.
+- `client` uses the bundled plugin in a simulated 1280 × 720 champ select with fictional teammates.
+  Hover over Lee Sin's row and pin the card. Capture the team list and card at CSS (0, 165), width 664.
+
+All eight files total 284,088 bytes.
 
 ## 0.0.29
 
-These were taken for 0.0.28, which was withdrawn on the day it was released (2026-12-19); 0.0.29
+These use the dark Hextech theme at 1280 × 800 unless noted. They were taken for 0.0.28, which was withdrawn on the day it was released (2026-12-19); 0.0.29
 carries its pages, and the files moved from `0.0.28/` unchanged.
 
 `details`, `findability`, `post-game`, `marks` and `side-by-side` (both languages) are captures of the demo window. The match

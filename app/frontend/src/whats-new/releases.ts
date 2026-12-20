@@ -7,10 +7,14 @@ import {
   Bookmark,
   Columns2,
   DatabaseZap,
+  Image,
+  LayoutDashboard,
   type LucideIcon,
   MessagesSquare,
+  Palette,
   Radar,
   Search,
+  Settings2,
   Swords,
   Tags,
   UsersRound,
@@ -29,6 +33,14 @@ import postGame029 from "./images/0.0.29/post-game.webp";
 import postGame029En from "./images/0.0.29/post-game.en.webp";
 import sideBySide029 from "./images/0.0.29/side-by-side.webp";
 import sideBySide029En from "./images/0.0.29/side-by-side.en.webp";
+import client030 from "./images/0.0.30/client.webp";
+import client030En from "./images/0.0.30/client.en.webp";
+import live030 from "./images/0.0.30/live.webp";
+import live030En from "./images/0.0.30/live.en.webp";
+import overview030 from "./images/0.0.30/overview.webp";
+import overview030En from "./images/0.0.30/overview.en.webp";
+import themes030 from "./images/0.0.30/themes.webp";
+import themes030En from "./images/0.0.30/themes.en.webp";
 
 /** Where 去看看 goes: a page or a settings section, and the element to light up there
  *  (`data-spot`). `path` names it in the window's own words, joined with ›. */
@@ -69,7 +81,91 @@ export interface ReleaseNotes {
 /** The newest first; the bundle keeps the newest 5. */
 export const RELEASES: ReleaseNotes[] = [
   {
+    version: "0.0.30",
+    highlights: [
+      {
+        id: "themes",
+        icon: Palette,
+        rail: "wn.0030.themes.rail",
+        title: "wn.0030.themes.title",
+        line: "wn.0030.themes.line",
+        image: { "zh-CN": themes030, en: themes030En },
+        target: {
+          kind: "settings",
+          section: "appearance",
+          spot: "appearance.theme",
+          path: ["settings.title", "settings.appearance", "settings.theme"],
+        },
+      },
+      {
+        id: "overview",
+        icon: LayoutDashboard,
+        rail: "wn.0030.overview.rail",
+        title: "wn.0030.overview.title",
+        line: "wn.0030.overview.line",
+        image: { "zh-CN": overview030, en: overview030En },
+        target: { kind: "page", route: { page: "overview" }, path: ["nav.overview"] },
+      },
+      {
+        id: "client",
+        icon: UsersRound,
+        rail: "wn.0030.client.rail",
+        title: "wn.0030.client.title",
+        line: "wn.0030.client.line",
+        image: { "zh-CN": client030, en: client030En },
+        target: {
+          kind: "page",
+          route: { page: "plugin" },
+          spot: "plugin.teamPanel",
+          path: ["nav.plugin", "plugin.teamPanel"],
+        },
+      },
+      {
+        id: "live",
+        icon: Columns2,
+        rail: "wn.0030.live.rail",
+        title: "wn.0030.live.title",
+        line: "wn.0030.live.line",
+        image: { "zh-CN": live030, en: live030En },
+        target: { kind: "page", route: { page: "live" }, path: ["nav.live"] },
+      },
+    ],
+    improvements: [
+      {
+        id: "cover",
+        icon: Image,
+        title: "wn.0030.cover.title",
+        line: "wn.0030.cover.line",
+        target: {
+          kind: "settings",
+          section: "appearance",
+          spot: "appearance.cover",
+          path: ["settings.title", "settings.appearance", "settings.cover"],
+        },
+      },
+      {
+        id: "liveSettings",
+        icon: Settings2,
+        title: "wn.0030.liveSettings.title",
+        line: "wn.0030.liveSettings.line",
+        target: {
+          kind: "page",
+          route: { page: "live" },
+          spot: "general.postGame",
+          path: ["nav.live", "live.settings", "postGameReport.title"],
+        },
+      },
+      {
+        id: "search",
+        icon: Search,
+        title: "wn.0030.search.title",
+        line: "wn.0030.search.line",
+      },
+    ],
+  },
+  {
     version: "0.0.29",
+    date: "12-19",
     highlights: [
       {
         id: "pills",

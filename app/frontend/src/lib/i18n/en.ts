@@ -2127,6 +2127,30 @@ export const en: Record<MessageKey, string> = {
   "whatsNew.done": "Done",
   "whatsNew.remaining": "{n} more new features",
   "whatsNew.remainingHide": "Hide the new-features note",
+  "wn.0030.themes.rail": "Nine new themes",
+  "wn.0030.themes.title": "Try Moonlight and eight more new themes",
+  "wn.0030.themes.line":
+    "This update switches your desktop to Moonlight once. You can switch back in Settings › Appearance. winer will remember your choice.",
+  "wn.0030.overview.rail": "Wide overview",
+  "wn.0030.overview.title": "See your recent games at a glance",
+  "wn.0030.overview.line":
+    "Recent games are higher up. Wide windows show champion, items, damage, CS and kill participation in one row. Ultra-wide windows fit three columns.",
+  "wn.0030.client.rail": "Teammate cards",
+  "wn.0030.client.title": "Hover over a teammate in champ select to see their card",
+  "wn.0030.client.line":
+    "Click the row for their last ten games. Cards, history and builds can match the desktop theme or use a separate one in Settings › Appearance.",
+  "wn.0030.live.rail": "Team layout",
+  "wn.0030.live.title": "View one team or compare both side by side",
+  "wn.0030.live.line":
+    "Live game starts with one team. Choose Side by side to see both. Narrowing the window temporarily shows one team until you widen it again.",
+  "wn.0030.cover.title": "Choose your profile cover and accent colour",
+  "wn.0030.cover.line":
+    "Mix and match a cover and colour with your theme in Settings › Appearance.",
+  "wn.0030.liveSettings.title": "Find your game settings in one place",
+  "wn.0030.liveSettings.line":
+    "Find match details, post-game reports and WeGame stats in one panel.",
+  "wn.0030.search.title": "Jump straight to a setting",
+  "wn.0030.search.line": "Press Ctrl K and select a result to reveal and highlight the setting.",
   "wn.0029.pills.rail": "Champ select tags",
   "wn.0029.pills.title": "Champ select in the client: coloured tags and player cards",
   "wn.0029.pills.line":

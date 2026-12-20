@@ -49,6 +49,7 @@ import type {
   UpdateStatus,
 } from "@winer/shared";
 
+import { RELEASES } from "../whats-new/releases";
 import type { ArgsOf, Backend, CommandName, Commands } from "./backend";
 import { typedLines } from "./callout";
 import { QUICK_LIMIT, fillPhrase, phrasesOf, seatLabel } from "./comeback";
@@ -1266,14 +1267,16 @@ export interface DemoOnboarding {
   wechatFollowed: boolean;
 }
 
-/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.29's introduction),
+/** The browser preview's onboarding, from its address: `?whatsnew` (the latest introduction),
  *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?wechat` (the
  *  WeChat card, idle a minute after the start). */
 export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
   const params = new URLSearchParams(search);
   const star = params.get("star");
   return {
-    ...(params.has("whatsnew") ? { whatsNew: ["0.0.29"] } : {}),
+    ...(params.has("whatsnew")
+      ? { whatsNew: RELEASES.slice(0, 1).map((release) => release.version) }
+      : {}),
     ...(params.has("welcome") ? { welcome: true, games: 0 } : {}),
     ...(star === "firstSuccess" || star === "longUse" || star === "shared"
       ? { starMoments: [star] }
@@ -1731,7 +1734,7 @@ export function demoBackend({
       return plugin;
     },
     get_app_info: () => ({
-      version: "0.2.0",
+      version: onboardingStart?.whatsNew?.[0] ?? "0.2.0",
       elevated: true,
       logDir: "C:\\Users\\demo\\AppData\\Local\\app.winer.desktop\\logs",
       settingsPath: "settings.json",

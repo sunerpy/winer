@@ -17,6 +17,8 @@ import { noteShared } from "./prompts";
 
 const VERSION = RELEASES[0]?.version ?? "";
 const TITLE = `winer ${VERSION} 新功能`;
+const PREVIOUS = "0.0.29";
+const PREVIOUS_TITLE = `winer ${PREVIOUS} 新功能`;
 const TOTAL = (RELEASES[0]?.highlights.length ?? 0) + 1;
 
 let rev = 10_000;
@@ -157,9 +159,28 @@ describe("新功能介绍 by itself", () => {
     ).toBeVisible();
   });
 
+  it("opens the new theme picker from the first page of the 0.0.30 introduction", async () => {
+    const { user } = await start({ whatsNew: ["0.0.30"] });
+    const dialog = await screen.findByRole("dialog", { name: "winer 0.0.30 新功能" });
+    expect(within(dialog).getByText("1 / 5")).toBeVisible();
+    expect(within(dialog).getByText(zhCN["whatsNew.thisUpdate"])).toBeVisible();
+    expect(within(dialog).getByText(zhCN["wn.0030.themes.line"])).toBeVisible();
+    await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
+    const settings = await screen.findByRole("dialog", { name: zhCN["settings.title"] });
+    expect(
+      within(settings).getByRole("tab", { name: zhCN["settings.appearance"] }),
+    ).toHaveAttribute("aria-selected", "true");
+    await waitFor(() =>
+      expect(settings.querySelector('[data-setting="appearance.theme"]')).toHaveAttribute(
+        "data-spotlit",
+        "on",
+      ),
+    );
+  });
+
   it("goes to a setting and lights its row up", async () => {
-    const { user } = await start({ whatsNew: [VERSION] });
-    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    const { user } = await start({ whatsNew: [PREVIOUS] });
+    const dialog = await screen.findByRole("dialog", { name: PREVIOUS_TITLE });
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
     // Match details' shortcut lives on the Live page now, under the board, folded in 对局页设置:
@@ -175,11 +196,11 @@ describe("新功能介绍 by itself", () => {
   });
 
   it("goes to a page and lights its target up", async () => {
-    const { user } = await start({ whatsNew: [VERSION] });
-    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    const { user } = await start({ whatsNew: [PREVIOUS] });
+    const dialog = await screen.findByRole("dialog", { name: PREVIOUS_TITLE });
     // 选人标签和信息卡 → 客户端增强 › 选人阶段队友面板.
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
-    expect(screen.queryByRole("dialog", { name: TITLE })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: PREVIOUS_TITLE })).toBeNull();
     const toggle = await screen.findByRole("switch", { name: zhCN["plugin.teamPanel"] });
     await waitFor(() =>
       expect(toggle.closest("[data-spot]")).toHaveAttribute("data-spotlit", "on"),
@@ -187,7 +208,7 @@ describe("新功能介绍 by itself", () => {
   });
 
   it("puts back the mode filter of the page it goes to, so its target is drawn", async () => {
-    const { phase, user } = await start({ whatsNew: [VERSION] }, "ChampSelect");
+    const { phase, user } = await start({ whatsNew: [PREVIOUS] }, "ChampSelect");
     const nav = screen.getByRole("navigation", { name: zhCN["nav.label"] });
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
     // 斗魂竞技场 has no rune page: 符文与召唤师技能, which holds 我的方案, is not drawn for it.
@@ -195,7 +216,7 @@ describe("新功能介绍 by itself", () => {
     await user.click(within(modes).getByRole("radio", { name: zhCN["mode.arena"] }));
     expect(document.querySelector('[data-spot="action.forgetSetups"]')).toBeNull();
     await phase("None");
-    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    const dialog = await screen.findByRole("dialog", { name: PREVIOUS_TITLE });
     const rail = within(dialog).getByRole("navigation", { name: zhCN["whatsNew.list"] });
     await user.click(within(rail).getAllByRole("button").at(-1) as HTMLElement);
     // 我的方案、自动换心愿英雄和 WeGame 生涯数据, one of the other improvements: its 去看看.
@@ -442,7 +463,17 @@ describe("设置 › 关于", () => {
     const open = within(row).getByRole("button", { name: zhCN["settings.whatsNewOpen"] });
     expect(open).toHaveTextContent("查看");
     await user.click(open);
-    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    const dialog = await screen.findByRole("dialog", { name: zhCN["whatsNew.titleAll"] });
+    const rail = within(dialog).getByRole("navigation", { name: zhCN["whatsNew.list"] });
+    expect(within(rail).getByText(VERSION)).toBeVisible();
+    expect(within(rail).getByText(PREVIOUS)).toBeVisible();
+    expect(
+      within(dialog).getByRole("heading", { name: zhCN["wn.0030.themes.title"] }),
+    ).toBeVisible();
+    await user.click(within(rail).getByText(zhCN["wn.0029.pills.rail"]));
+    expect(
+      within(dialog).getByRole("heading", { name: zhCN["wn.0029.pills.title"] }),
+    ).toBeVisible();
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(within(dialog).queryByText(zhCN["whatsNew.again"])).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: zhCN["common.close"] }));

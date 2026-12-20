@@ -101,6 +101,20 @@ describe("the bundled release notes", () => {
     expect(translate("zh-CN", "whatsNew.title", { version: "0.0.29" })).toBe("winer 0.0.29 新功能");
   });
 
+  it("introduces the four illustrated 0.0.30 features in both languages and retains 0.0.29", () => {
+    const release = releaseOf("0.0.30");
+    expect(release).toBeDefined();
+    expect(MANIFEST_ENTRIES.slice(0, 2)).toEqual([
+      { version: "0.0.30", highlights: true },
+      { version: "0.0.29", highlights: true },
+    ]);
+    expect(release?.highlights.map((h) => h.id)).toEqual(["themes", "overview", "client", "live"]);
+    for (const h of release!.highlights) {
+      expect(imageOf(h, "en")).not.toBe(imageOf(h, "zh-CN"));
+    }
+    expect(release?.improvements.map((row) => row.id)).toEqual(["cover", "liveSettings", "search"]);
+  });
+
   it("hold 3 to 6 highlights and at most 3 other improvements a version", () => {
     for (const release of RELEASES) {
       expect(release.highlights.length, release.version).toBeGreaterThanOrEqual(3);

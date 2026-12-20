@@ -2030,6 +2030,28 @@ export const zhCN = {
   "whatsNew.done": "完成",
   "whatsNew.remaining": "还有 {n} 项新功能",
   "whatsNew.remainingHide": "收起新功能提示",
+  "wn.0030.themes.rail": "九套新主题",
+  "wn.0030.themes.title": "从月辉开始，试试九套新主题",
+  "wn.0030.themes.line":
+    "首次升级时，桌面主题会切换到「月辉」一次。你可以在「设置 › 外观」换回原来的主题，之后会保留你的选择。",
+  "wn.0030.overview.rail": "宽屏概览",
+  "wn.0030.overview.title": "在概览里看清最近几场的表现",
+  "wn.0030.overview.line":
+    "最近对局移到了上方。宽屏下，英雄、装备、伤害、补刀和参团率排在同一行，超宽屏还能同时看三栏。",
+  "wn.0030.client.rail": "队友资料卡",
+  "wn.0030.client.title": "选人时，鼠标移到队友那一行就能看资料",
+  "wn.0030.client.line":
+    "点击这一行可查看队友最近十场战绩。资料卡、战绩和配装面板可跟随桌面主题，也可以在「设置 › 外观」单独换肤。",
+  "wn.0030.live.rail": "对局布局",
+  "wn.0030.live.title": "一次看一队，或并排对比双方",
+  "wn.0030.live.line":
+    "对局分析默认显示一队。选中「并排对比」后，缩窄窗口会暂时显示一队，拉宽就会自动恢复并排。",
+  "wn.0030.cover.title": "自选名片封面和强调色",
+  "wn.0030.cover.line": "在「设置 › 外观」里，给喜欢的主题搭配封面和颜色。",
+  "wn.0030.liveSettings.title": "对局相关的设置放在一起了",
+  "wn.0030.liveSettings.line": "展开「对局页设置」，就能调整对局详情、赛后战报和 WeGame 生涯数据。",
+  "wn.0030.search.title": "搜到设置，直接跳转",
+  "wn.0030.search.line": "按 Ctrl K 搜索设置，选中结果后会自动展开对应区域并点亮选项。",
   "wn.0029.pills.rail": "选人标签和信息卡",
   "wn.0029.pills.title": "客户端选人界面：彩色标签和信息卡",
   "wn.0029.pills.line":
