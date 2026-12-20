@@ -225,7 +225,7 @@
 }
 
 /* The local player's side: the map's own colours, never the result's, as a pill of the line's
- * figures (a tint, the colour lighter in the text: at least 7:1 on the client's dark rows). */
+ * figures (a tint, the colour lighter in the text: at least 7.5:1 over #0a1017, 6.2:1 over #1e2328). */
 .winer-side {
   display: inline-block;
   height: 14px;
@@ -989,8 +989,8 @@
 
 /* The tier in its tone the way the figures are, a tint with the tone in its text (best gold, good
  * green, middle slate, weak amber, worst red; 0.0.29's solid fills stood out over the splash art),
- * and a 1px ring of the tone, so it still reads as the tier beside the mastery's gold. On the
- * client's dark rows every text is at least 6:1 on its tint. */
+ * and a 1px ring of the tone, so it still reads as the tier beside the mastery's gold. Each text on
+ * its tint is at least 6.5:1 over #0a1017 and 5.2:1 over a lighter #1e2328 row. */
 .winer-pill--tier {
   background: rgba(155, 167, 179, 0.16);
   color: #dfe5ea;

@@ -620,8 +620,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   14px high and 10.5px bold, at most 220px, every one a tint with its colour in the text (one
   shape, one recipe; 0.0.29's solid tier fills stood out over the splash art): the tier in its
   tone (best `rgba(227,189,102,.2)` / `#f1d58f`, good green, middle slate, weak amber, worst
-  `rgba(240,115,106,.2)` / `#ff8f86`, the figures' own pairs, each text ≥ 6:1 on the client's dark
-  rows) with a 1px inset ring of the tone at 45%, which keeps it the tier beside the mastery's gold;
+  `rgba(240,115,106,.2)` / `#ff8f86`, the figures' own pairs, each text ≥ 6.5:1 over
+  `#0a1017` and ≥ 5.2:1 over a lighter `#1e2328` row) with a 1px inset ring of the tone at 45%, which keeps it the tier beside the mastery's gold;
   then the recent win rate and KDA, or once a champion is on the seat its games and win rate
   (`本英雄 8场 63%`) and the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past
   ±5 points of half. Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game
