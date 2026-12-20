@@ -107,9 +107,15 @@ export function spotlight(spot: string | readonly string[], options: SpotlightOp
     }
     for (const fallback of fallbacks) {
       const other = find(fallback);
-      if (other && unfolded(other)) {
+      if (!other) continue;
+      if (unfolded(other)) {
         light(other);
         options.onFallback?.(fallback);
+        return;
+      }
+      // Folded: its section is opening, so a later frame finds it drawn, within as many again.
+      if (frame < 2 * WAIT_FRAMES) {
+        handle = requestAnimationFrame(look);
         return;
       }
     }
