@@ -2077,6 +2077,7 @@ export const zhCN = {
   // Finding settings: the Ctrl K search, 正在生效, where a notice came from and the lines that
   // tie one setting to another (lib/settingsIndex.ts, lib/activeFeatures.ts, shell/noticeSource.ts).
   "search.open": "搜索设置",
+  "search.openButton": "搜索设置（Ctrl K）",
   "search.placeholder": "搜索设置，例如 喊话、快捷键、托盘、隐身",
   "search.results": "搜索结果",
   "search.recent": "刚刚发生",
@@ -2196,7 +2197,6 @@ export const zhCN = {
   "overview.activityScope": "本次运行最近 30 条",
   "status.active": "{n} 项生效",
   "status.attention": "{n} 项需处理",
-  "status.activeTitle": "查看开着的功能和需要处理的设置",
   "status.search": "Ctrl K 搜索设置",
   "summary.none": "没有在生效的自动化和增强功能",
   "summary.waiting": "{n} 项已打开，连上客户端后生效",

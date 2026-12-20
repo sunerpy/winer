@@ -130,7 +130,7 @@ export interface ShellApi {
    *  A whole page just opens. */
   reveal: (target: JumpTarget) => void;
   /** Opens the settings search (Ctrl K); with `focus`, its first result of 需要处理 or of 正在生效
-   *  selected (the overview's summary and the status bar's readout). */
+   *  selected (the overview's summary). */
   openSearch: (focus?: SearchFocus) => void;
 }
 

@@ -2,10 +2,10 @@
 // dialog (`lib/settingsIndex.ts`). Results are read-only: a label, where it lives and its current
 // value; Enter or a click goes there and lights the row up, so the switch is always changed in its
 // own row, beside its risk line. Empty, it lists what needs attention, what is in effect (the
-// overview's and the status bar's N, each with its parameters) and what reaches the network, both
-// from `lib/activeFeatures.ts`, then what just happened (the last three notices, each to its fix or
-// its source). The overview's summary and the status bar open it on the first of what needs
-// attention or of what is in effect. It sits over the settings dialog when that is open; the shell
+// overview's N, each with its parameters) and what reaches the network, both from
+// `lib/activeFeatures.ts`, then what just happened (the last three notices, each to its fix or its
+// source). The overview's summary opens it on the first of what needs attention or of what is in
+// effect. It sits over the settings dialog when that is open; the shell
 // closes the dialog for a result on a page.
 import type { Settings } from "@winer/shared";
 import {

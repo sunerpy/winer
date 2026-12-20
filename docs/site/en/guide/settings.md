@@ -159,7 +159,7 @@ column, gives each page's count; a click closes the dialog and opens that page.
 
 ### Searching the settings
 
-`Ctrl` + `K` anywhere in the window, **Search settings** at the right of the title bar, or the
+`Ctrl` + `K` anywhere in the window, the magnifier at the right of the title bar (**Search settings**), or the
 search box at the top of the dialog's left column all open the same search. It covers every
 setting on the pages and in the dialog, and a few one-off actions (restarting the client's
 interface, clearing the cache, checking for updates, restarting as administrator and others,
@@ -188,8 +188,8 @@ the row that fixes it), **In effect** (what is on and not blocked, with its mode
 the right, going to its row), **Online** (where what is on connects to, such as "Tencent 101 · OP.GG
 · ARAM.GG" for builds and "GitHub" for update checks, not counted among those in effect), **Just
 happened** (the last three notices, each going to the setting behind it, or for a failure to the
-row that fixes it) and **Try**, a few words to search for. The overview's summary line and the status bar's readout
-open this search too, on the first of Needs attention or of In effect. To see every shortcut at
+row that fixes it) and **Try**, a few words to search for. The overview's summary line
+opens this search too, on the first of Needs attention or of In effect. To see every shortcut at
 once, search for "shortcut": each gives its combination or "Off". The search runs locally and
 fetches nothing; it does not look up players, which the **History** page's search box does.
 

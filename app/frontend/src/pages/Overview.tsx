@@ -320,8 +320,8 @@ function AbilityPanel() {
 }
 
 /** The overview's one line about what winer does on its own: how many features are in effect and
- *  how many need attention, counted as the status bar counts them (`working`,
- *  `needingAttention`). The whole line is one button, with no switch in it: it opens the search on
+ *  how many need attention (`working`, `needingAttention`), the window's only count of them. The
+ *  whole line is one button, with no switch in it: it opens the search on
  *  the first of what needs attention, else of what is in effect; with nothing on, it goes to 自动化. */
 function SummaryRow() {
   const t = useT();

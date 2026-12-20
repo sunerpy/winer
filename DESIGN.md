@@ -136,8 +136,8 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
 `data-setting="<id>"` on its page and every such mark is registered (a test renders every page, with
 战绩's 更多 open, to check both ways).
 
-- **搜索设置 (Ctrl K).** The title bar's right end holds a 28px `inset` button with a hairline: a 14px
-  Search, 搜索设置 (from 1024px of window) and `Ctrl` `K` caps. It, Ctrl K anywhere (not while a
+- **搜索设置 (Ctrl K).** The title bar's right end holds a 28px IconButton: a 16px Search in `fg-muted`,
+  no fill and no hairline, named and titled 搜索设置（Ctrl K）, `aria-keyshortcuts` Control+K. It, Ctrl K anywhere (not while a
   shortcut is being recorded, whose recorder takes the keys first) and the settings dialog's rail
   open one panel: 640px wide, 64px from the top, `raised`, radius 14, `shadow-win`, over a scrim and
   over the settings dialog. A 52px field (a 16px Search, the query at 15px, an `Esc` cap), the
@@ -158,8 +158,8 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   (what the overview's summary counts: on and not blocked, its parameters at the right read from the
   feature itself, never its switch's value), 联网 (不计入 at the head's right: what is on and reaches
   the network, the host in mono at the right), 刚刚发生 (the last three notices, each to its fix or its
-  source) and 试试搜索 as pills; the first two heads carry their counts. Opened from the summary or the
-  status bar, the first of 需要处理 is chosen, or of 正在生效 with nothing to fix. The shortcuts have no
+  source) and 试试搜索 as pills; the first two heads carry their counts. Opened from the overview's
+  summary, the first of 需要处理 is chosen, or of 正在生效 with nothing to fix. The shortcuts have no
   group: searching 快捷键 lists all eight, each with its combination or 未设置. ← and → stay in
   the field: a dialog under the panel hears neither. Nothing found: 没有叫这个的设置；画面、按键这类客户端自己的设置要在客户端里改.
   No players, no pinyin, nothing fetched.
@@ -791,12 +791,11 @@ players, a file on this PC, never in a chat line, a share card or the statistics
   `accent-text` semibold instead, or offers 以管理员身份重启. A failure of timing names its source
   only. A failed automation names itself: 自动换心愿英雄没有成功：{the core's message}. 本次运行最近 30 条 at
   the right of the header.
-- **The status bar's readout.** Right of the connection, while anything is in effect or needs
-  attention: a 20px quiet button, an 11px Zap and N 项生效, then · and in `warning` with a triangle M
-  项需处理, counted by the same two functions as the summary, so the two never disagree;
-  a click opens the search as the summary does, and its tooltip is 查看开着的功能和需要处理的设置. Then,
-  from xl, Ctrl K 搜索设置 · and the page shortcuts, which give way first with an ellipsis, so the
-  readout stays whole at the 1000px minimum in either language.
+- **The status bar.** The connection and the phase, then at the right, from xl, Ctrl K 搜索设置 · and
+  the page shortcuts, which give way with an ellipsis. It counts nothing: the summary is the
+  window's one count of what is in effect and what needs attention (0.0.29's second readout here
+  said the same number twice on the overview), and the title bar's search icon opens the search
+  from every page.
 
 ### Onboarding
 
