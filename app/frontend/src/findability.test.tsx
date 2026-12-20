@@ -741,6 +741,13 @@ describe("the overview's summary", () => {
     expect(label).toHaveClass("min-w-0", "flex-1");
     expect(within(label as HTMLElement).getByText(zhCN["nav.plugin"])).toHaveClass("truncate");
     expect(label?.querySelector("[data-part='path']")).toHaveClass("truncate");
+    // 联网's hosts give way the same, on one line.
+    const online = within(dialog).getByRole("group", { name: zhCN["search.network"] });
+    const hosts = within(within(online).getByRole("option", { name: /^配装推荐/ })).getByText(
+      /OP\.GG/,
+    );
+    expect(hosts).toHaveClass("truncate");
+    expect(hosts).toHaveAttribute("title", hosts.textContent);
   });
 
   it("lists a feature that something keeps from working under 需要处理 alone", async () => {

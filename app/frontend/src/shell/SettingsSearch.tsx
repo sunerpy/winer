@@ -251,7 +251,11 @@ function SearchPanel({
         target: feature.id,
         label: <span className="truncate">{feature.label}</span>,
         sub: targetPath(feature.id, t, false),
-        value: <span className="mono text-[11.5px] text-fg-subtle">{feature.host}</span>,
+        value: (
+          <span className="mono truncate text-[11.5px] text-fg-subtle" title={feature.host}>
+            {feature.host}
+          </span>
+        ),
       }));
     const group = (
       key: string,
