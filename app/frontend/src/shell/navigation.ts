@@ -60,6 +60,8 @@ export type Route = (
       /** A game to select on arrival, its page turned to (the overview's recent games, the way
        *  back from a teammate). Not read for when it is not among the games read. */
       gameId?: number;
+      /** Overview's most-played champion: keep the list narrowed even before its game arrives. */
+      championId?: number;
       /** Opened from a scoreboard: the history to go back to. Only that way in sets it. */
       from?: HistoryOrigin;
       /** A jump to one of 更多's rows (`ShellApi.reveal`): the list shown again and the popover

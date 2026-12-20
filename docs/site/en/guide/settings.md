@@ -195,8 +195,14 @@ fetches nothing; it does not look up players, which the **History** page's searc
 
 ### Appearance
 
-- **Theme**: System, Light, Dark, Graphite and Hextech, the client's own navy and gold.
-- **Accent**, **Density** (comfortable or compact), **Font size** and **Reduce motion**.
+Choose a preview in **Settings › Appearance** or switch themes from the navigation bar without leaving the current page.
+
+- **Theme** starts on Moonlight for new installations. Updates keep your saved choice. System follows the computer's light or dark mode. Other choices include Light, Dark, Graphite, Hextech, Gilded, Neon, Sakura, Ink, Aurora, Jade Mist, Ember and Arcade.
+- With enough room, **Aurora** puts the player card on the left and **Ember** moves navigation to the top. The layout adapts to the window and font size.
+- **Accent** follows the theme or uses one of seven colours. Results, team sides and MVP keep their own colours.
+- **Profile cover** applies to Overview and History. With **Follow theme**, champion themes prefer the current game's champion artwork in History when the client has it. A specific cover stays selected across themes. **No cover** hides it. This setting leaves your League profile unchanged.
+- **Client theme** defaults to **Follow desktop**. You can also choose Hextech or any of the nine new themes for winer's in-client panels alone. When following Light, Dark, Graphite or System, the panels use Hextech.
+- You can also adjust **Density** (comfortable or compact), **Font size** and **Reduce motion**.
 
 ### General
 

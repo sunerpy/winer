@@ -1,0 +1,273 @@
+/* Optional themes. Each tile in Settings uses the same variables as the full window.
+   Theme and accent are separate axes: only the default accent comes from the theme. */
+@font-face {
+  font-family: "Arcade Readout";
+  src: url("../assets/arcade.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --font-display: var(--font-ui);
+  --font-readout: var(--font-ui);
+  --panel-radius: 10px;
+}
+
+[data-theme="moon"] {
+  --canvas: #090f1b;
+  --surface: #111b2c;
+  --raised: #182740;
+  --inset: #17243a;
+  --inset2: #20314c;
+  --border: #25364e;
+  --border-strong: #3a506d;
+  --fg: #f2f6ff;
+  --fg-muted: #b2c3db;
+  --fg-subtle: #96aac7;
+  --nav: #0d1524;
+  --nav-active: #20395c;
+  --theme-color: #9ec9ff;
+  --panel-radius: 13px;
+}
+
+[data-theme="gold"] {
+  --canvas: #0f100f;
+  --surface: #1a1a18;
+  --raised: #28251f;
+  --inset: #25231f;
+  --inset2: #302d26;
+  --border: #3d392e;
+  --border-strong: #61533b;
+  --fg: #faf0d9;
+  --fg-muted: #ccc3af;
+  --fg-subtle: #b6ad98;
+  --nav: #141413;
+  --nav-active: #382e1f;
+  --theme-color: #ebca89;
+  --panel-radius: 5px;
+  --font-display: "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+}
+
+[data-theme="neon"] {
+  --canvas: #0d0b19;
+  --surface: #19162d;
+  --raised: #25203e;
+  --inset: #221d38;
+  --inset2: #30284e;
+  --border: #383353;
+  --border-strong: #574b79;
+  --fg: #faf6ff;
+  --fg-muted: #c8bde3;
+  --fg-subtle: #b3a6d5;
+  --nav: #131128;
+  --nav-active: #362459;
+  --theme-color: #c49aff;
+  --panel-radius: 4px;
+}
+
+[data-theme="sakura"] {
+  --canvas: #faf4f6;
+  --surface: #fffefc;
+  --raised: #ffffff;
+  --inset: #f9f1f4;
+  --inset2: #f4e9ef;
+  --border: #e8dbe2;
+  --border-strong: #ccb9c9;
+  --fg: #2e2532;
+  --fg-muted: #625769;
+  --fg-subtle: #6b5d70;
+  --nav: #fffafa;
+  --nav-active: #f6dde8;
+  --theme-color: #a83263;
+  --panel-radius: 17px;
+}
+
+[data-theme="ink"] {
+  --canvas: #101213;
+  --surface: #1b1d1f;
+  --raised: #282b2e;
+  --inset: #222628;
+  --inset2: #2f3436;
+  --border: #323739;
+  --border-strong: #494f54;
+  --fg: #f0f2f3;
+  --fg-muted: #bcc2c6;
+  --fg-subtle: #a6afb4;
+  --nav: #151718;
+  --nav-active: #203532;
+  --theme-color: #77dcc5;
+  --panel-radius: 9px;
+  --font-readout: var(--font-mono);
+}
+
+[data-theme="aurora"] {
+  --canvas: #071620;
+  --surface: #0d2633;
+  --raised: #113543;
+  --inset: #112f3d;
+  --inset2: #1b3e48;
+  --border: #244651;
+  --border-strong: #386471;
+  --fg: #effaff;
+  --fg-muted: #b4d0db;
+  --fg-subtle: #9ab8c5;
+  --nav: #0a1d28;
+  --nav-active: #174044;
+  --theme-color: #6bf1d6;
+  --panel-radius: 17px;
+}
+
+[data-theme="mist"] {
+  --canvas: #f2f1e7;
+  --surface: #fcfbf4;
+  --raised: #fffef8;
+  --inset: #f0f1e7;
+  --inset2: #e8ede4;
+  --border: #d6d9cb;
+  --border-strong: #b2bfae;
+  --fg: #192f30;
+  --fg-muted: #465d56;
+  --fg-subtle: #566a62;
+  --nav: #e6ecdf;
+  --nav-active: #d6e6d8;
+  --theme-color: #146351;
+  --panel-radius: 6px;
+  --font-display: "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+}
+
+[data-theme="ember"] {
+  --canvas: #130f10;
+  --surface: #211b1b;
+  --raised: #302323;
+  --inset: #2a2020;
+  --inset2: #392b2c;
+  --border: #42322f;
+  --border-strong: #674d42;
+  --fg: #fff6ef;
+  --fg-muted: #d0bfbc;
+  --fg-subtle: #bda9a6;
+  --nav: #1a1719;
+  --nav-active: #492820;
+  --theme-color: #ff9376;
+  --panel-radius: 11px;
+}
+
+[data-theme="arcade"] {
+  --canvas: #100e26;
+  --surface: #201f41;
+  --raised: #2b2851;
+  --inset: #252448;
+  --inset2: #343058;
+  --border: #494872;
+  --border-strong: #6a6494;
+  --fg: #fffbf6;
+  --fg-muted: #c9c8e7;
+  --fg-subtle: #b6b4df;
+  --nav: #1a1737;
+  --nav-active: #483d36;
+  --theme-color: #ffdb71;
+  --panel-radius: 2px;
+  --font-readout: "Arcade Readout", var(--font-ui);
+}
+
+/* The base sheet also sets these on Light, so declare them on the new surfaces
+   and their previews. Nested palettes such as exported match cards keep their own mode. */
+[data-showcase][data-mode="dark"] {
+  color-scheme: dark;
+  --primary: var(--fg);
+  --primary-fg: var(--canvas);
+  --thumb: white;
+  --scrim: rgb(0 4 12 / 56%);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 46%), 0 0 0 1px var(--border);
+  --shadow-win: 0 24px 60px -16px rgb(0 0 0 / 72%), 0 0 0 1px var(--border);
+  --win: #60e2bb;
+  --loss: #ff91a4;
+  --danger: #ff96a3;
+  --ok-text: #60e2bb;
+  --info: #87c6ff;
+  --group-1: #f0a818;
+  --group-2: #62bdf0;
+  --group-3: #3fd0ac;
+  --group-4: #dc8fbc;
+  --group-5: #f0e442;
+  --group-6: #e8705a;
+}
+[data-showcase][data-mode="light"] {
+  color-scheme: light;
+  --primary: var(--fg);
+  --primary-fg: var(--surface);
+  --win: #006954;
+  --loss: #ac2845;
+  --danger: #ad2d39;
+  --info: #135da2;
+  --ok-text: var(--win);
+  --warning: #925516;
+}
+
+[data-theme="moon"][data-accent="default"],
+[data-theme="gold"][data-accent="default"],
+[data-theme="neon"][data-accent="default"],
+[data-theme="sakura"][data-accent="default"],
+[data-theme="ink"][data-accent="default"],
+[data-theme="aurora"][data-accent="default"],
+[data-theme="mist"][data-accent="default"],
+[data-theme="ember"][data-accent="default"],
+[data-theme="arcade"][data-accent="default"] {
+  --accent: var(--theme-color);
+  --accent-text-light: var(--theme-color);
+  --accent-text-dark: var(--theme-color);
+  --accent-fg: var(--canvas);
+}
+/* A swatch may live inside a different palette. Explicit values win over the
+   theme default and dark surfaces need brighter text than the four base palettes. */
+[data-showcase][data-accent="blue"] {
+  --accent-text-light: #245b9c;
+  --accent-text-dark: #81bdff;
+}
+[data-showcase][data-accent="gold"] {
+  --accent-text-light: #795013;
+  --accent-text-dark: #f3c574;
+}
+[data-showcase][data-accent="teal"] {
+  --accent-text-light: #06675f;
+  --accent-text-dark: #5ce1d6;
+}
+[data-showcase][data-accent="green"] {
+  --accent-text-light: #256634;
+  --accent-text-dark: #8ddc85;
+}
+[data-showcase][data-accent="orange"] {
+  --accent-text-light: #963d0a;
+  --accent-text-dark: #ffaa73;
+}
+[data-showcase][data-accent="pink"] {
+  --accent-text-light: #9f285e;
+  --accent-text-dark: #ff9fc9;
+}
+[data-showcase][data-accent="purple"] {
+  --accent-text-light: #693ab0;
+  --accent-text-dark: #c7afff;
+}
+[data-showcase] {
+  --accent: var(--accent-text);
+  --accent-fg: var(--canvas);
+  --nav-active: color-mix(in srgb, var(--accent) 16%, var(--nav));
+}
+[data-showcase] .winer-card {
+  border-radius: var(--panel-radius);
+}
+[data-showcase] .winer-card > header h2.eyebrow {
+  font: 700 15px/1.4 var(--font-display);
+  color: var(--fg);
+  letter-spacing: 0.02em;
+}
+[data-theme="arcade"] .winer-card {
+  box-shadow:
+    inset 0 2px #b7a6ff23,
+    0 3px #08071b;
+}
+[data-theme="sakura"] .winer-card {
+  box-shadow:
+    0 4px 12px #61374308,
+    0 1px 3px #57364206;
+}

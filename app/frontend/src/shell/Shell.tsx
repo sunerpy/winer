@@ -391,7 +391,7 @@ export function Shell() {
   return (
     <ShellContext value={shell}>
       <ActiveFeaturesProvider>
-        <div className="flex h-full min-h-0 bg-canvas text-fg">
+        <div className="app-shell flex h-full min-h-0 bg-canvas text-fg">
           <Sidebar
             page={route.page}
             onNavigate={(page) => setRoute({ page })}
@@ -400,7 +400,7 @@ export function Shell() {
             onToggleCollapsed={toggleCollapsed}
             trafficLights={chrome.platform === "macos"}
           />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="app-workspace flex min-w-0 flex-1 flex-col">
             <TitleBar
               title={t(TITLES[route.page])}
               readout={<Readout />}

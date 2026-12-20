@@ -24,6 +24,8 @@ import { SCHEMES, TIER_NAMES, gameTitle } from "./tiers";
 const SETTINGS = {
   appearance: {
     theme: "hextech",
+    cover: "auto",
+    clientTheme: null,
     accent: "default",
     density: "comfortable",
     fontSize: 13,
@@ -474,6 +476,40 @@ describe("appearance", () => {
     expect(resolveTheme("system", false)).toBe("light");
     expect(modeOf("hextech")).toBe("dark");
     expect(modeOf("light")).toBe("light");
+  });
+
+  it("applies each theme's mode and default artwork to the desktop independently of the client", () => {
+    const root = document.createElement("html");
+    for (const theme of [
+      "moon",
+      "gold",
+      "neon",
+      "sakura",
+      "ink",
+      "aurora",
+      "mist",
+      "ember",
+      "arcade",
+    ] as const) {
+      applyAppearance({ ...SETTINGS.appearance, theme, clientTheme: "hextech" }, false, root);
+      expect(root.hasAttribute("data-showcase")).toBe(true);
+      expect(root.dataset).toMatchObject({
+        theme,
+        mode: theme === "sakura" || theme === "mist" ? "light" : "dark",
+        cover: theme === "ink" ? "none" : theme,
+      });
+    }
+  });
+
+  it("honours pinned artwork and clears it when the original theme has none of its own", () => {
+    const root = document.createElement("html");
+    applyAppearance({ ...SETTINGS.appearance, theme: "system", cover: "arcade" }, true, root);
+    expect(root.dataset.cover).toBe("arcade");
+    applyAppearance(SETTINGS.appearance, false, root);
+    expect(root.hasAttribute("data-showcase")).toBe(false);
+    expect(root.dataset.cover).toBe("none");
+    applyAppearance({ ...SETTINGS.appearance, theme: "gold", cover: "none" }, false, root);
+    expect(root.dataset.cover).toBe("none");
   });
 
   it("writes the attributes every token keys on, and the zoom", () => {

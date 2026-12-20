@@ -2,14 +2,12 @@
 
 The desktop window is a task tool people keep open beside the client for hours: dense, calm,
 legible at a glance. Its visual language is a neutral system (hairline cards, mono readouts, status
-lamps, one accent) with one addition that gives winer its own identity — the **Hextech** theme,
-navy and gold after the League client itself — and the game's own imagery (champion, item and
-profile icons) as the only pictures on screen.
+lamps, one accent) with Moonlight for new installations. Saved theme choices, including Hextech, stay in place. Optional themes vary the shell, profile, typography and data surfaces. The only decorative pictures are bundled covers. Game data still supplies the live portraits and equipment.
 
-Every value below is a token in `app/frontend/src/styles/tokens.css`. A literal colour, radius or
+The base tokens are in `app/frontend/src/styles/tokens.css`. Additional palettes and artwork are in `themes.css` and `covers.css` in the same folder. A literal colour, radius or
 shadow in a component is a defect. The in-client plugin reuses the palette by value (it renders
 inside the client's Chromium 108, where `color-mix()` and `oklch()` do not exist), so a token change
-here is mirrored in `plugin/src/style.css`.
+here is mirrored in `plugin/src/style.css` and `plugin/src/appearance.css`.
 
 ## Mark
 
@@ -29,23 +27,43 @@ share cards and in the client.
 
 ## Themes
 
-`data-theme` on `<html>` selects one of four palettes; `data-mode` (`light` | `dark`) is derived
+`data-theme` on `<html>` selects one of thirteen palettes; `data-mode` (`light` | `dark`) is derived
 from it and selects the accent's text tone. `System` follows the OS between Light and Dark.
 
-| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 (default) |
-| --------------- | ---------- | --------- | ------------- | ------------------------ |
-| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017                  |
-| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923                  |
-| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230                  |
-| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939                  |
-| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142                  |
-| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157                  |
-| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6                  |
-| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3                  |
-| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190                  |
-| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f                  |
-| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a                  |
-| default accent  | blue       | blue      | blue          | gold                     |
+| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 |
+| --------------- | ---------- | --------- | ------------- | -------------- |
+| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017        |
+| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923        |
+| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230        |
+| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939        |
+| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142        |
+| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157        |
+| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6        |
+| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3        |
+| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190        |
+| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f        |
+| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a        |
+| default accent  | blue       | blue      | blue          | gold           |
+
+### Optional desktop themes
+
+The system option and the four original palettes keep their saved names. Moonlight starts with its own cover and accent. Nine additional options share the real game data, commands, keyboard shortcuts, status indicators and scroll owners. Each has a default accent and an optional profile and history cover. Explicit accents persist across theme changes. The brand mark, MVP, outcomes, rank and side colours keep their meanings.
+
+| Key    | Name | Ground  | Default accent | Layout and detail                                  |
+| ------ | ---- | ------- | -------------- | -------------------------------------------------- |
+| moon   | 月辉 | #090f1b | #9ec9ff        | Midnight blue, soft corners                        |
+| gold   | 鎏金 | #0f100f | #ebca89        | Champagne trim, serif headings                     |
+| neon   | 霓虹 | #0d0b19 | #c49aff        | Violet light, angled selection                     |
+| sakura | 春樱 | #faf4f6 | #a83263        | Blush white, round controls                        |
+| ink    | 墨影 | #101213 | #77dcc5        | Low-glare, compact readouts                        |
+| aurora | 极光 | #071620 | #6bf1d6        | Short rail, portrait card, arctic skyline          |
+| mist   | 青岚 | #f2f1e7 | #146351        | Paper, pine ink, serif headings                    |
+| ember  | 赤焰 | #130f10 | #ff9376        | Wide top navigation, score panel beside the player |
+| arcade | 街机 | #100e26 | #ffdb71        | Pixel skyline, block details, 6×8 numerals         |
+
+`appearance.cover` defaults to `auto`. Ink and the original palettes use no cover on auto. Other themes select their own art. A specific cover or `none` stays selected across theme changes. With an automatic hero cover, the selected match prefers the champion’s base splash from the client, using the same cached skin catalogue as the share card. The resolved `data-cover` gives each image a focal point and a contrasting text ground. Selecting a cover does not change the player's in-game profile. The nine local artworks comprise six Ahri splashes and three original landscapes.
+
+`appearance.clientTheme` follows the desktop when null. The original palettes retain the client's Hextech style. A player can keep Hextech or select one of the nine looks independently. Only winer's contributions to the client use these tokens. The client's own interface and skin stay untouched.
 
 Surfaces are three levels apart (canvas recessed, surface raised, inset sunk), so a wall of cards
 still separates without shadows. Borders are opaque: a translucent border vanishes exactly at a
@@ -101,7 +119,7 @@ an emblem stroke next to the tier's name, never as text.
 └─────────┴──────────────────────────────────────────────┘
 ```
 
-- Shell primitive: `fixed-sidenav-shell`. The sidebar is full height, 224px or a 56px icon rail;
+- Shell primitive: `fixed-sidenav-shell`. The original sidebar is full height, 224px or a 56px icon rail;
   its 40px brand row and the title bar form one continuous `data-tauri-drag-region="deep"` strip,
   with the window controls (44×40) at its right end on Windows. On macOS the brand row clears the
   traffic lights (80px).
@@ -525,8 +543,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   match found, champ select or a game, in which it never shows.
 - **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
   role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
-  full-width row after 近期对局 (the tallest card last, so the first screen keeps the everyday
-  ones); on 战绩 the 能力 view, the player shown. Its title says 近 N
+  full-width row after 近期对局 on the classic palettes, a compact radar with 模式与明细
+  opening the full card on the nine new themes. On 战绩 the 能力 view shows the player being inspected. Its title says 近 N
   局 · the mode. The mode tabs are a small Segmented (匹配 · 快速模式 · 单双排 · 灵活组排 · 大乱斗 ·
   海克斯大乱斗), opening on the tab of the player's newest game; a tab reads its games when chosen.
   Under them the role chips, pill radios with the tab's count in 11px mono, the six roles in a
@@ -624,7 +642,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   tone (best `rgba(227,189,102,.2)` / `#f1d58f`, good green, middle slate, weak amber, worst
   `rgba(240,115,106,.2)` / `#ff8f86`, the figures' own pairs, each text ≥ 6.5:1 over
   `#0a1017` and ≥ 5.2:1 over a lighter `#1e2328` row) with a 1px inset ring of the tone at 45%, which keeps it the tier beside the mastery's gold;
-  then the recent win rate and KDA, or once a champion is on the seat its games and win rate
+  Sakura and Jade Mist use dark text on their light strips for the same information, including the tier, side and party.
+  Next come the recent win rate and KDA, or once a champion is on the seat its games and win rate
   (`本英雄 8场 63%`) and the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past
   ±5 points of half. Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game
   reads 100% or 0%. The side (a tint of the map's blue or red, the colour lighter in the text) and
@@ -637,8 +656,7 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   trade and swap icons) keep their hover and their click, and show no card. On its way into the
   card the pointer may cross the next teammates' rows: a row crossed heading for the card shows its
   own card only once the pointer rests on it (150 ms) or turns away. The card is 300px, in
-  the panels' frame beside the row, on its left where the right has no room, never taking the
-  pointer. Its head is the champion's icon, the Riot ID (the tag in
+  the panels' frame beside the row, on its left where the right has no room. The pointer can enter a card to pin it without activating the player behind it. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
   form score in `fg-muted`; then up to four tiles on `inset` (label, a mono figure 18px, what it is
   of): the window's win rate, the label giving the count and the line under it the mode and the
@@ -819,12 +837,17 @@ players, a file on this PC, never in a chat line, a share card or the statistics
   are 没有在生效的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
   first line (on 正在生效's with nothing to fix), or with nothing on goes to 自动化. The loader's state
   is read once for every reader and again when the shell has set it up on a connection.
-- **The grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
+- **The nine new themes.** When connected, the summary shares a toolbar with the game shortcut.
+  The player card, form, recent games, most played and compact radar come first. Aurora places the
+  player card beside them and Ember uses a top navigation bar in wide windows. Below this group,
+  动态 and 好友动态 follow the same 5 to 7 split and scrolling limits as on the classic palettes.
+  The full ability dialog and 战绩 share the responsive chart, table, damage mix and sample note.
+- **The classic grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
   lines 动态 (5) | 好友动态 (7), then 近期对局 and the ability card the grid's width; one column below
   900px of content. 0.0.27's two columns without its switches (each feature's settings live on its
   page), so 近期对局 starts on the first screen (644px down in the demo at 1280 × 800 with the
   sidebar open and the champ-select banner, 0.0.27's 620px; 0.0.29 had it at about 1430px). Without a client: the summary, 动态 the grid's width, the searching note.
-- **动态.** Beside 好友动态 under 召唤师, its body at most 232px
+- **动态.** Beside 好友动态, its body at most 232px
   and scrolling. Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
   failure), and under them its source as an 11.5px `fg-subtle` path with a chevron, `accent-text`
   on hover; a failure a setting would have prevented says 去设置 / 去添加 / 去打开 / 去查看 · its path in

@@ -14,7 +14,7 @@ import { useObservable } from "../../lib/observable";
 import { useLive, useSettings, useStore } from "../../lib/store";
 import { UNFOLD_EVENT } from "../../shell/spotlight";
 import { Badge, Button, Lamp, type LampTone, Panel, Row, Segmented, Toggle, toast } from "../../ui";
-import { DetailsHotkeyRows } from "../settings/HotkeyRow";
+import { DetailsHotkeyRows, stopRecording } from "../settings/HotkeyRow";
 
 function useSave() {
   const store = useStore();
@@ -52,7 +52,11 @@ export function LiveSettings() {
         aria-describedby={holds}
         aria-expanded={open}
         aria-controls={body}
-        onClick={() => store.liveSettingsOpen.set(!open)}
+        onClick={() => {
+          // The hidden rows stay mounted, so folding must release the keyboard explicitly.
+          if (open) stopRecording();
+          store.liveSettingsOpen.set(!open);
+        }}
         className="flex h-10 w-full min-w-0 items-center gap-2 rounded-10 bg-surface px-3.5 text-left transition-shadow duration-150 hairline hover:shadow-[0_0_0_1px_var(--border-strong)]"
       >
         <ChevronRight

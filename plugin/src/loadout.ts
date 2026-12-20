@@ -696,11 +696,12 @@ export class LoadoutPanel {
           ?.setAttribute("aria-expanded", String(!this.#collapsed));
       }
     }
+    const title = `winer · ${text(language, "loadoutTitle")}`;
     if (!this.#host?.isConnected) {
       const head = h(
         "button",
         { type: "button", class: "winer-head", "aria-expanded": String(!this.#collapsed) },
-        h("span", {}, `winer · ${text(language, "loadoutTitle")}`),
+        h("span", {}, title),
         h("span", { class: "winer-chevron" }, "▾"),
       );
       const body = h("div", { class: "winer-loadout-body" });
@@ -730,6 +731,10 @@ export class LoadoutPanel {
       this.#body = body;
       this.#key = "";
       this.#followPointer();
+    } else if (language !== this.#language) {
+      // Keep the folding button, its focus and the user's choice of open or folded.
+      const label = this.#host.querySelector(".winer-head > span");
+      if (label) label.textContent = title;
     }
     // A request made on another champ select or champion is not this view's to report, unless it
     // did nothing: then the player is asked to click again.

@@ -1,0 +1,42 @@
+/* The cover is a local, decorative layer. It never changes the client or summoner profile. */
+:root,
+[data-cover="none"] {
+  --cover-art: none;
+  --cover-focus: center;
+}
+[data-cover="moon"] {
+  --cover-art: url("../assets/covers/Ahri_76.jpg");
+  --cover-focus: 53% 6%;
+}
+[data-cover="gold"] {
+  --cover-art: url("../assets/covers/Ahri_86.jpg");
+  --cover-focus: 52% 2%;
+}
+[data-cover="neon"] {
+  --cover-art: url("../assets/covers/Ahri_28.jpg");
+  --cover-focus: 50% 1%;
+}
+[data-cover="sakura"] {
+  --cover-art: url("../assets/covers/Ahri_27.jpg");
+  --cover-focus: 61% 9%;
+}
+[data-cover="ember"] {
+  --cover-art: url("../assets/covers/Ahri_3.jpg");
+  --cover-focus: 72% 26%;
+}
+[data-cover="classic"] {
+  --cover-art: url("../assets/covers/Ahri_0.jpg");
+  --cover-focus: 60% 18%;
+}
+[data-cover="aurora"] {
+  --cover-art: url("../assets/covers/aurora.svg");
+  --cover-focus: 58% 22%;
+}
+[data-cover="mist"] {
+  --cover-art: url("../assets/covers/mist.svg");
+  --cover-focus: 76% 50%;
+}
+[data-cover="arcade"] {
+  --cover-art: url("../assets/covers/arcade.svg");
+  --cover-focus: 84% 50%;
+}

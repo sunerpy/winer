@@ -774,9 +774,11 @@ export type Appearance = { theme: Theme, accent: Accent, density: Density,
 /**
  * Base font size in px, 12–16.
  */
-fontSize: number, reduceMotion: boolean, };
+fontSize: number, reduceMotion: boolean, cover: Cover, clientTheme: Theme | null, };
 
-export type Theme = "system" | "light" | "dark" | "graphite" | "hextech";
+export type Theme = "system" | "light" | "dark" | "graphite" | "hextech" | "moon" | "gold" | "neon" | "sakura" | "ink" | "aurora" | "mist" | "ember" | "arcade";
+
+export type Cover = "auto" | "moon" | "gold" | "neon" | "sakura" | "ember" | "classic" | "aurora" | "mist" | "arcade" | "none";
 
 export type Accent = "default" | "gold" | "blue" | "teal" | "green" | "orange" | "pink" | "purple";
 

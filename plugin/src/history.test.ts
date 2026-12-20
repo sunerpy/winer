@@ -759,6 +759,49 @@ describe("clicks on winer's lines", () => {
     Reflect.deleteProperty(document, "elementsFromPoint");
   });
 
+  it("does not click or hover a party row through a panel or a trade control under Pengu", () => {
+    document.body.append(partyRows(1));
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+    const row = document.querySelector(".summoner-wrapper")!;
+    const trade = row.querySelector(".trade")!;
+    const line = row.querySelector(".winer-inline")!;
+    const panel = document.createElement("section");
+    panel.className = "winer-panel";
+    const button = document.createElement("button");
+    const close = vi.fn();
+    button.addEventListener("click", close);
+    panel.append(button);
+    const overlay = document.createElement("div");
+    overlay.id = "pengu-root";
+    document.body.append(panel, overlay);
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
+    const pick = vi.fn(() => true);
+    const stop = interceptPlayerClicks(document, pick);
+    let top: Element = button;
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [overlay, top, line, row, document.body],
+    });
+    try {
+      card.check(overlay, 5, 5);
+      expect(document.querySelector(".winer-card")).toBeNull();
+      overlay.click();
+      expect(close).toHaveBeenCalledOnce();
+      top = panel;
+      overlay.click();
+      top = trade;
+      overlay.click();
+      expect(pick).not.toHaveBeenCalled();
+      top = line;
+      overlay.click();
+      expect(pick).toHaveBeenCalledWith("p", line);
+    } finally {
+      stop();
+      Reflect.deleteProperty(document, "elementsFromPoint");
+    }
+  });
+
   it("makes the fallback panel's rows open their player", () => {
     const opened: string[] = [];
     const list = panelRows(

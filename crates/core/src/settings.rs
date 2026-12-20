@@ -127,16 +127,22 @@ pub struct Appearance {
     /// Base font size in px, 12–16.
     pub font_size: u8,
     pub reduce_motion: bool,
+    // The desktop card's artwork. Auto uses the theme's own cover.
+    pub cover: Cover,
+    // The in-client panels follow the desktop theme unless explicitly overridden.
+    pub client_theme: Option<Theme>,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            theme: Theme::Hextech,
+            theme: Theme::default(),
             accent: Accent::Default,
             density: Density::Comfortable,
             font_size: 13,
             reduce_motion: false,
+            cover: Cover::Auto,
+            client_theme: None,
         }
     }
 }
@@ -150,8 +156,34 @@ pub enum Theme {
     Dark,
     Graphite,
     /// Navy and gold, after the client itself.
-    #[default]
     Hextech,
+    #[default]
+    Moon,
+    Gold,
+    Neon,
+    Sakura,
+    Ink,
+    Aurora,
+    Mist,
+    Ember,
+    Arcade,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Cover {
+    #[default]
+    Auto,
+    Moon,
+    Gold,
+    Neon,
+    Sakura,
+    Ember,
+    Classic,
+    Aurora,
+    Mist,
+    Arcade,
+    None,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1741,6 +1773,66 @@ mod tests {
         changed.appearance.theme = Theme::Light;
         store.set(changed.clone()).unwrap();
         assert_eq!(SettingsStore::open(&path).get(), changed);
+    }
+
+    #[test]
+    fn appearance_from_an_older_file_keeps_the_palette_and_follows_it_in_the_client() {
+        let old: Settings = serde_json::from_str(
+            r#"{"appearance":{"theme":"graphite","accent":"teal","density":"compact","fontSize":15,"reduceMotion":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(old.appearance).unwrap(),
+            serde_json::json!({
+                "theme": "graphite", "accent": "teal", "cover": "auto", "clientTheme": null,
+                "density": "compact", "fontSize": 15, "reduceMotion": true
+            })
+        );
+        let hextech: Settings =
+            serde_json::from_str(r#"{"appearance":{"theme":"hextech"}}"#).unwrap();
+        assert_eq!(hextech.appearance.theme, Theme::Hextech);
+    }
+
+    #[test]
+    fn fresh_install_opens_in_moonlight_but_does_not_replace_saved_themes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let store = SettingsStore::open(&path);
+        let mut settings = store.get();
+        assert_eq!(settings.appearance.theme, Theme::Moon);
+        assert_eq!(settings.appearance.client_theme, None);
+        assert_eq!(settings.appearance.cover, Cover::Auto);
+        settings.appearance.theme = Theme::Hextech;
+        store.set(settings.clone()).unwrap();
+        assert_eq!(SettingsStore::open(&path).get(), settings);
+    }
+
+    #[test]
+    fn appearance_round_trips_the_cover_and_client_theme_independently() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let store = SettingsStore::open(&path);
+        let mut settings = store.get();
+        for (theme, cover) in [
+            ("moon", "gold"),
+            ("gold", "neon"),
+            ("neon", "sakura"),
+            ("sakura", "ember"),
+            ("ink", "classic"),
+            ("aurora", "mist"),
+            ("mist", "arcade"),
+            ("ember", "none"),
+            ("arcade", "aurora"),
+            ("system", "moon"),
+        ] {
+            let input = serde_json::json!({"theme":theme,"clientTheme":"ink","cover":cover});
+            settings.appearance = serde_json::from_value(input.clone()).unwrap();
+            store.set(settings.clone()).unwrap();
+            let saved = serde_json::to_value(SettingsStore::open(&path).get().appearance).unwrap();
+            for field in ["theme", "clientTheme", "cover"] {
+                assert_eq!(saved[field], input[field]);
+            }
+        }
     }
 
     #[test]

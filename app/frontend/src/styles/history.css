@@ -1,0 +1,109 @@
+/* The selection and multiselect markers remain independent of the result tint.
+   The row pitch is part of paging.ts and must stay at 56px. */
+[data-showcase] [role="option"][data-outcome] {
+  border-color: transparent;
+  border-radius: min(9px, var(--panel-radius));
+}
+[data-showcase] [role="option"][data-outcome="win"] {
+  --result: var(--win);
+}
+[data-showcase] [role="option"][data-outcome="loss"] {
+  --result: var(--loss);
+}
+[data-showcase] [role="option"][data-outcome][aria-selected="false"] {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--result, var(--fg-muted)) 12%, transparent),
+    transparent
+  );
+}
+[data-showcase] [role="option"][data-outcome][aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
+[data-showcase] .history-detail > header {
+  background: linear-gradient(115deg, var(--accent-soft), var(--surface) 76%);
+}
+[data-showcase] .history-detail > header h2 {
+  font: 700 16px/1.3 var(--font-display);
+}
+[data-showcase] .match-kda {
+  font-family: var(--font-readout);
+  font-size: 26px;
+}
+[data-showcase] .match-performance > div {
+  border-radius: var(--panel-radius);
+}
+[data-showcase] .match-performance h3 {
+  font: 600 13px/1.5 var(--font-display);
+  color: var(--fg-muted);
+}
+
+.match-highlights {
+  position: relative;
+  isolation: isolate;
+}
+.match-splash {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 56%;
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, #0002 30%, #0005);
+  background: var(--cover-art) var(--cover-focus) / cover no-repeat;
+}
+.match-splash img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 16%;
+}
+/* The local compact table still has six stats. Below the artwork they can
+   share a single row, keeping the first team in sight. */
+@container (min-width:560px) {
+  :root[data-showcase]:not([data-cover="none"]) .match-performance > div > div:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root[data-showcase]:not([data-cover="none"]) .match-highlights {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 36%;
+    gap: 9px;
+    background: linear-gradient(105deg, var(--surface), var(--inset));
+  }
+  .match-highlights:has(.match-splash) > div:last-child {
+    border: 0;
+    padding: 0;
+  }
+  [data-showcase] .match-highlights .match-splash {
+    mask-image: linear-gradient(90deg, transparent, #0002 31%, black 62%);
+  }
+  :root[data-showcase]:not([data-cover="none"]) .match-figures {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+[data-showcase] .history-detail .score-team {
+  gap: 0;
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  --team-color: var(--fg-muted);
+}
+[data-showcase] .score-team[data-side="100"] {
+  --team-color: var(--side-blue);
+}
+[data-showcase] .score-team[data-side="200"] {
+  --team-color: var(--side-red);
+}
+[data-showcase] .history-detail .score-team > header {
+  height: 31px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--team-color) 9%, var(--surface));
+}
+[data-showcase] .history-detail .score-team > div {
+  border: 0;
+  border-radius: 0;
+}
+[data-showcase] .history-detail .score-damage > span {
+  background: var(--team-color);
+}

@@ -41,7 +41,7 @@ describe("settings registry", () => {
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
     // Each feature's settings on its page: 5 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
-    // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 15 in the dialog (外观 5, 通用 4, 评级 3, 关于 3).
+    // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 17 in the dialog (外观 7, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
       live: 5,
       history: 4,
@@ -50,7 +50,24 @@ describe("settings registry", () => {
       plugin: 10,
       comeback: 19,
       marks: 4,
-      settings: 15,
+      settings: 17,
+    });
+  });
+
+  it("finds the cover and client theme and describes their respective stored choices", () => {
+    const settings = settingsWith((value) => ({
+      ...value,
+      appearance: { ...value.appearance, theme: "mist", clientTheme: "arcade", cover: "classic" },
+    }));
+    expect(searchSettings("封面", zh).map((hit) => hit.entry.id)).toContain("appearance.cover");
+    expect(searchSettings("Client theme", english).map((hit) => hit.entry.id)).toContain(
+      "appearance.clientTheme",
+    );
+    expect(valueOf("appearance.cover", settings, zh)).toEqual({ kind: "text", text: "经典阿狸" });
+    expect(valueOf("appearance.clientTheme", settings, zh)).toEqual({ kind: "text", text: "街机" });
+    expect(valueOf("appearance.clientTheme", DEFAULT_SETTINGS, zh)).toEqual({
+      kind: "text",
+      text: "跟随桌面",
     });
   });
 
@@ -199,6 +216,22 @@ describe("settings registry", () => {
 describe("settings search", () => {
   const ids = (query: string, t = zh) => searchSettings(query, t).map((hit) => hit.entry.id);
 
+  it("finds the three in-game callout templates by their shared hint and expanded help", () => {
+    const rows = [
+      "automation.callout.watch",
+      "automation.callout.target",
+      "automation.callout.ally",
+    ];
+    for (const [t, hint, details] of [
+      [zh, "游戏里按英雄称呼每个人", "读不到英雄时改用名称"],
+      [english, "two enemies at most", "Where the champion is not known"],
+    ] as const) {
+      for (const query of [hint, details]) {
+        expect(ids(query, t), query).toEqual(expect.arrayContaining(rows));
+      }
+    }
+  });
+
   it("ranks the label's start, then the label, its words, a synonym, the section, the help", () => {
     const hits = searchSettings("换英雄", zh);
     const rank = (id: SettingId) => hits.find((hit) => hit.entry.id === id)?.rank;
@@ -207,9 +240,7 @@ describe("settings search", () => {
     expect(rank("automation.bench.champions")).toBe(RANK.synonym);
     expect(rank("comeback.trade.onAsk")).toBe(RANK.section);
     expect(rank("comeback.phraseHotkey")).toBe(RANK.section);
-    expect(hits.map((hit) => hit.rank)).toEqual(
-      [...hits.map((hit) => hit.rank)].sort((a, b) => b - a),
-    );
+    expect(hits.map((hit) => hit.rank)).toEqual(hits.map((hit) => hit.rank).sort((a, b) => b - a));
     // The characters it matched, for the accent.
     const bench = hits.find((hit) => hit.entry.id === "automation.bench");
     expect(bench?.labelRanges).toEqual([

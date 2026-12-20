@@ -196,6 +196,70 @@ async function myGames(): Promise<MatchSummary[]> {
 }
 
 describe("the History page", () => {
+  it("keeps a most-played champion from Overview selected past the first busy batch", async () => {
+    const demo = demoBackend();
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", { ...args, count: 10 });
+        return {
+          ...page,
+          games: page.games.map((game, at) => ({
+            ...game,
+            kind: "matched" as const,
+            line: { ...game.line, championId: args.begin + at === 14 ? 60_103 : 86 },
+          })),
+        };
+      },
+    });
+    const call = vi.spyOn(backend, "call");
+    const second = await demo.call("get_match_history", { puuid: "demo-me", begin: 10, count: 10 });
+    const gameId = second.games[4]!.gameId;
+    const { user } = await renderPage({ page: "history", gameId, championId: 103 }, backend);
+    expect(await screen.findByText(zhCN["history.notice.busy"])).toBeInTheDocument();
+    expect(within(detail()).getByText(zhCN["history.noGame"])).toBeInTheDocument();
+    expect(call.mock.calls.some(([name]) => name === "get_match_detail")).toBe(false);
+    expect(begins(call)).toEqual([0]);
+    await user.click(screen.getByRole("button", { name: zhCN["history.notice.readMore"] }));
+    expect(await screen.findByText(`#${gameId}`)).toBeInTheDocument();
+    expect(options()).toHaveLength(1);
+    expect(begins(call)).toEqual([0, 10]);
+  });
+
+  it("replaces a cached filter and selection when the Overview champion is beyond game 50", async () => {
+    const demo = demoBackend();
+    const backend = backendWith({
+      get_match_history: async (args: { puuid: string; begin: number; count: number }) => {
+        const page = await demo.call("get_match_history", args);
+        return {
+          ...page,
+          games: page.games.map((game, at) => ({
+            ...game,
+            kind: "matched" as const,
+            queueId: args.begin + at === 50 ? 430 : 420,
+            line: { ...game.line, championId: args.begin + at === 50 ? 103 : 86 },
+          })),
+        };
+      },
+    });
+    const later = await demo.call("get_match_history", { puuid: "demo-me", begin: 50, count: 10 });
+    const gameId = later.games[0]!.gameId;
+    const { store } = await renderPage({ page: "history" }, backend);
+    await waitFor(() => expect(store.history.list("demo-me", "demo-me")?.more).toBe(false));
+    const kept = store.history.list("demo-me", "demo-me")!;
+    store.history.putList("demo-me", "demo-me", {
+      ...kept,
+      games: kept.games.slice(0, 50),
+      next: 50,
+      more: true,
+      filter: "ranked",
+      selected: kept.games[0]!.gameId,
+    });
+    visit(store, { page: "history", gameId, championId: 103 });
+    expect(await screen.findByText(`#${gameId}`)).toBeInTheDocument();
+    expect(options()).toHaveLength(1);
+    expect(chosen()).toBe(options()[0]);
+  });
+
   it("opens on the route's game, its page turned to", async () => {
     const target = (await myGames())[14]!;
     await renderPage({ page: "history", gameId: target.gameId });
@@ -1737,4 +1801,33 @@ describe("the history cache when the client comes", () => {
       expect(screen.queryByText(zhCN["history.notice.offlineStored"])).toBeNull(),
     );
   });
+});
+
+it("reuses the client's champion art on automatic hero covers only, preserving the selected game", async () => {
+  const backend = demoBackend();
+  const spy = vi.spyOn(backend, "call");
+  const { store } = await renderPage(undefined, backend);
+  const selected = await waitFor(chosen);
+  const reads = () => spy.mock.calls.filter(([name]) => name === "get_skins");
+  expect(reads()).toHaveLength(0);
+  const apply = (cover: "auto" | "mist" | "none") =>
+    act(async () => {
+      await store.updateSettings((settings) => ({
+        ...settings,
+        appearance: { ...settings.appearance, theme: "moon", cover },
+      }));
+    });
+  await apply("none");
+  await apply("mist");
+  expect(reads()).toHaveLength(0);
+  await apply("auto");
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  const hero = () => document.querySelector(".match-splash img");
+  await waitFor(() => expect(hero()?.getAttribute("src")).toContain("/Skins/Base/"));
+  await apply("mist");
+  expect(hero()).toBeNull();
+  await apply("auto");
+  expect(reads()).toHaveLength(1);
+  expect(chosen()).toBe(selected);
+  expect(selected).toHaveAttribute("aria-selected", "true");
 });

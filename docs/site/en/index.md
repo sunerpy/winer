@@ -126,8 +126,8 @@ home:
             body: Switch between online, away and invisible, edit your status message, restart a stuck client interface.
             status: available
             link: /en/guide/settings#tools
-          - title: Five themes
-            body: Light, Dark, Graphite, Hextech and System, eight accents, the tray and start with Windows.
+          - title: Personalize the look
+            body: Choose from thirteen themes, pick an accent and a profile cover, or style the in-client panels separately.
             status: available
             link: /en/guide/settings#settings
 

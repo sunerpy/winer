@@ -190,7 +190,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 112 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 114 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -384,6 +384,24 @@ describe("the settings search (Ctrl K)", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true, code: "KeyK" });
     expect(screen.queryByRole("dialog", { name: zhCN["search.open"] })).toBeNull();
     expect(within(row).getByRole("status")).toHaveTextContent("Ctrl");
+  });
+
+  it("returns Ctrl K and the global shortcuts when folding the Live settings during recording", async () => {
+    const { backend } = await demo();
+    const call = vi.spyOn(backend, "call");
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.live"] }));
+    const fold = screen.getByRole("button", { name: zhCN["live.settings"] });
+    await user.click(fold);
+    const row = setting("general.detailsHotkey") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    expect(call).toHaveBeenCalledWith("suspend_hotkey", { suspended: true });
+    await user.click(fold);
+    expect(row).not.toBeVisible();
+    expect(call).toHaveBeenCalledWith("suspend_hotkey", { suspended: false });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, code: "KeyK" });
+    expect(await screen.findByRole("combobox", { name: zhCN["search.open"] })).toHaveFocus();
+    expect((await backend.call("get_settings")).general.detailsHotkey).toBeNull();
   });
 
   it("puts back the mode filter and the tab that hide a row", async () => {

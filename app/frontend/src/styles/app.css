@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./themes.css";
+@import "./covers.css";
+@import "./chrome.css";
+@import "./history.css";
 
 @layer base {
   html,

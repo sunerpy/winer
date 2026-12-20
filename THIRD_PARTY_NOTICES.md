@@ -70,6 +70,10 @@ The window draws GitHub's mark (`app/frontend/src/ui/GitHubMark.tsx`) from the p
 Inc.). The mark is GitHub's trademark; winer shows it, unchanged and in one colour, only to link to
 its own repository, as GitHub's logo guidelines allow.
 
+## League of Legends cover art
+
+The six optional Ahri covers in `app/frontend/src/assets/covers/` come from Riot Games’ [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) splash collection (Ahri 0, 3, 27, 28, 76 and 86). League of Legends and the artwork are the property of Riot Games, Inc. winer is an independent project and is not endorsed by Riot Games.
+
 ## Libraries
 
 The Rust crates and npm packages winer is built from are listed with their versions in

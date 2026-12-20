@@ -13,6 +13,7 @@ import {
   type DamageMix,
   type Role,
 } from "@winer/shared";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Radar } from "../../game/Radar";
@@ -31,7 +32,16 @@ import { cx } from "../../lib/cx";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
 import { type Catalog, useCatalog, useLive, useStore } from "../../lib/store";
 import { useAsync } from "../../lib/useAsync";
-import { EmptyState, ErrorNote, Panel, Segmented, Skeleton, onRadioKeys } from "../../ui";
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorNote,
+  Panel,
+  Segmented,
+  Skeleton,
+  onRadioKeys,
+} from "../../ui";
 import { historyFailure } from "../history/failure";
 import { regionArgs, regionName } from "../history/regions";
 
@@ -299,7 +309,15 @@ function scopeWords(view: AbilityView, isMe: boolean, t: Translate) {
  *  footnote under a hairline across the card; from 880px three columns 48px apart, the third taking
  *  the rest of the width with the mix over the footnote, so a full-width card keeps no empty
  *  block at its right. */
-function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
+function Drawn({
+  view,
+  isMe,
+  compact = false,
+}: {
+  view: AbilityView;
+  isMe: boolean;
+  compact?: boolean;
+}) {
   const t = useT();
   const language = useLanguage();
   const words = scopeWords(view, isMe, t);
@@ -320,32 +338,41 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
       }),
     )
     .join(t("history.rowJoin"));
+  const chart = (
+    <div
+      className={cx(
+        "flex w-full max-w-[390px] flex-col items-center gap-1",
+        !compact && "@[600px]:row-start-1 @[600px]:row-end-3 @[600px]:self-center",
+      )}
+    >
+      <Radar
+        axes={axes}
+        label={t("ability.radar", { scope: `${words.mode} · ${words.role}`, values })}
+      />
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-fg-muted">
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-2 w-[18px] rounded-pill border border-accent bg-accent/55"
+          />
+          {t("ability.legendWho", { who: words.who, scope: words.role, n: view.games })}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-2 w-[18px] rounded-pill border border-dashed border-fg-subtle"
+          />
+          {compact ? t("ability.average") : t("ability.legendAverage", { scope: words.average })}
+        </span>
+      </div>
+    </div>
+  );
+  if (compact) return chart;
   const sample = view.sample;
   const mixed = view.damageMix !== null;
   return (
-    <div className="grid justify-items-center gap-4 @[600px]:grid-cols-[minmax(0,390px)_auto] @[600px]:justify-start @[600px]:justify-items-start @[600px]:gap-x-6 @[880px]:grid-cols-[minmax(0,390px)_auto_minmax(0,1fr)] @[880px]:gap-x-12">
-      <div className="flex w-full max-w-[390px] flex-col items-center gap-1 @[600px]:row-start-1 @[600px]:row-end-3 @[600px]:self-center">
-        <Radar
-          axes={axes}
-          label={t("ability.radar", { scope: `${words.mode} · ${words.role}`, values })}
-        />
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-fg-muted">
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-2 w-[18px] rounded-pill border border-accent bg-accent/55"
-            />
-            {t("ability.legendWho", { who: words.who, scope: words.role, n: view.games })}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-2 w-[18px] rounded-pill border border-dashed border-fg-subtle"
-            />
-            {t("ability.legendAverage", { scope: words.average })}
-          </span>
-        </div>
-      </div>
+    <div className="grid justify-items-center gap-4 @[600px]:grid-cols-[minmax(0,390px)_auto] @[600px]:justify-stretch @[600px]:justify-items-start @[600px]:gap-x-6 @[880px]:grid-cols-[minmax(0,390px)_auto_minmax(0,1fr)] @[880px]:gap-x-12">
+      {chart}
       {/* Beside the radar from 600px, over the mix; its own column from 880px. */}
       <Figures
         axes={view.axes}
@@ -392,19 +419,23 @@ function Drawn({ view, isMe }: { view: AbilityView; isMe: boolean }) {
 }
 
 /** What stands in for the radar while its games are read. */
-function Loading({ label }: { label: string }) {
+function Loading({ label, chartOnly }: { label: string; chartOnly: boolean }) {
   return (
     <div aria-busy className="flex flex-col items-center gap-4 @[600px]:flex-row">
       <span className="sr-only" role="status">
         {label}
       </span>
-      <Skeleton className="size-[240px] shrink-0 rounded-full!" />
-      <div className="flex w-full max-w-[260px] flex-col gap-2">
-        {[0, 1, 2, 3, 4, 5].map((row) => (
-          <Skeleton key={row} className="h-3.5 w-full" />
-        ))}
-        <Skeleton className="mt-2 h-2 w-[210px]" />
-      </div>
+      <Skeleton
+        className={cx(chartOnly ? "size-[165px]" : "size-[240px]", "shrink-0 rounded-full!")}
+      />
+      {!chartOnly && (
+        <div className="flex w-full max-w-[260px] flex-col gap-2">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <Skeleton key={row} className="h-3.5 w-full" />
+          ))}
+          <Skeleton className="mt-2 h-2 w-[210px]" />
+        </div>
+      )}
     </div>
   );
 }
@@ -440,6 +471,7 @@ export function AbilityCard({
   platformId,
   isMe,
   refreshKey = 0,
+  compact = false,
   className,
   spot,
 }: {
@@ -451,12 +483,15 @@ export function AbilityCard({
   isMe: boolean;
   /** Changes when the player's games are asked for again (刷新战绩): the card reads them again. */
   refreshKey?: number;
+  /** Overview: lead with the radar; keep filters and the comparison in one dialog. */
+  compact?: boolean;
   className?: string;
   /** Where 新功能介绍's 去看看 lights the card up. */
   spot?: string;
 }) {
   const t = useT();
   const store = useStore();
+  const [details, setDetails] = useState(false);
   const catalog = useCatalog();
   // It reads the server a mode at a time: what the history cache keeps is not enough for it.
   const connected = useLive((snapshot) => snapshot.connection.status === "connected");
@@ -525,53 +560,98 @@ export function AbilityCard({
     setRole(null);
   };
   const modeName = tab ? t(MODE_NAME[tab]) : null;
+  const readout = (chartOnly: boolean) =>
+    !connected && !drawn ? (
+      <EmptyState compact title={t("ability.offline")}>
+        {t("ability.offlineHint")}
+      </EmptyState>
+    ) : unsupported ? (
+      <EmptyState compact title={t("ability.noServer")}>
+        {t("ability.noServerHint")}
+      </EmptyState>
+    ) : failed ? (
+      <ErrorNote
+        {...historyFailure(request.error, t, t("ability.loadFailed"))}
+        retryLabel={t("common.retry")}
+        onRetry={request.reload}
+      />
+    ) : drawn ? (
+      <div
+        aria-busy={faded ? true : undefined}
+        className={cx("transition-opacity duration-150", faded && "opacity-60")}
+      >
+        {drawn.axes.length > 0 ? (
+          <Drawn view={drawn} isMe={isMe} compact={chartOnly} />
+        ) : (
+          <Undrawn view={drawn} />
+        )}
+      </div>
+    ) : (
+      <Loading
+        chartOnly={chartOnly}
+        label={modeName ? t("ability.loading", { mode: modeName }) : t("common.loading")}
+      />
+    );
+  const title = last
+    ? t("ability.scope", { n: last.total, mode: t(MODE_NAME[last.mode]) })
+    : undefined;
+  const full = (
+    <div className="@container flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-2">
+        <Segmented<AbilityMode>
+          size="sm"
+          label={t("ability.modes")}
+          value={tab}
+          onChange={chooseMode}
+          options={ABILITY_MODES.map((each) => ({ value: each, label: t(MODE_NAME[each]) }))}
+        />
+        <RoleChips view={last} role={chip} onRole={setRole} />
+      </div>
+      {readout(false)}
+    </div>
+  );
   return (
     <Panel
       eyebrow={t("ability.title")}
-      title={
-        last ? t("ability.scope", { n: last.total, mode: t(MODE_NAME[last.mode]) }) : undefined
-      }
+      title={compact ? undefined : title}
       className={className}
       data-spot={spot}
-    >
-      <div className="@container flex flex-col gap-3">
-        <div className="flex flex-col items-start gap-2">
-          <Segmented<AbilityMode>
+      right={
+        compact ? (
+          <Button
             size="sm"
-            label={t("ability.modes")}
-            value={tab}
-            onChange={chooseMode}
-            options={ABILITY_MODES.map((each) => ({ value: each, label: t(MODE_NAME[each]) }))}
-          />
-          <RoleChips view={last} role={chip} onRole={setRole} />
-        </div>
-        {!connected && !drawn ? (
-          <EmptyState compact title={t("ability.offline")}>
-            {t("ability.offlineHint")}
-          </EmptyState>
-        ) : unsupported ? (
-          <EmptyState compact title={t("ability.noServer")}>
-            {t("ability.noServerHint")}
-          </EmptyState>
-        ) : failed ? (
-          <ErrorNote
-            {...historyFailure(request.error, t, t("ability.loadFailed"))}
-            retryLabel={t("common.retry")}
-            onRetry={request.reload}
-          />
-        ) : drawn ? (
-          <div
-            aria-busy={faded ? true : undefined}
-            className={cx("transition-opacity duration-150", faded && "opacity-60")}
+            variant="link"
+            aria-haspopup="dialog"
+            aria-label={t("overview.abilityMore")}
+            title={t("overview.abilityMore")}
+            onClick={() => setDetails(true)}
           >
-            {drawn.axes.length > 0 ? <Drawn view={drawn} isMe={isMe} /> : <Undrawn view={drawn} />}
+            <span className="truncate">{title ?? modeName ?? t("overview.abilityMore")}</span>
+            <ChevronRight size={14} aria-hidden />
+          </Button>
+        ) : undefined
+      }
+    >
+      {compact ? (
+        <>
+          <div className="overview-radar" aria-hidden={details || undefined}>
+            {readout(true)}
           </div>
-        ) : (
-          <Loading
-            label={modeName ? t("ability.loading", { mode: modeName }) : t("common.loading")}
-          />
-        )}
-      </div>
+          <Dialog
+            open={details}
+            onClose={() => setDetails(false)}
+            size="lg"
+            title={t("ability.title")}
+            aside={title}
+            closeLabel={t("common.close")}
+            dismissOnScrim
+          >
+            <div className="min-h-0 overflow-y-auto p-5">{full}</div>
+          </Dialog>
+        </>
+      ) : (
+        full
+      )}
     </Panel>
   );
 }

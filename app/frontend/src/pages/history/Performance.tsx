@@ -22,7 +22,11 @@ import { Crest, TONE_TEXT, gradeTone } from "../../game/marks";
 import { KdaValue } from "../../game/stats";
 import { cx } from "../../lib/cx";
 import { type MessageKey, type Translate, useLanguage, useT } from "../../lib/i18n";
-import { useCatalog } from "../../lib/store";
+import { resolveCover } from "../../lib/appearance";
+import { assetUrl } from "../../lib/assets";
+import { baseSplashes } from "../../lib/splashes";
+import { useCatalog, useLive, useSettings, useStore } from "../../lib/store";
+import { useAsync } from "../../lib/useAsync";
 import { TIER_NAMES } from "../../lib/tiers";
 import { Skeleton } from "../../ui";
 import { type MatchCard, type StatCell, matchCard } from "./share/model";
@@ -242,7 +246,7 @@ function Numbers({ line }: { line: PlayerLine }) {
           {name && <span className="px-1.5 text-fg-subtle">·</span>}
           {t("common.level", { level: line.championLevel })}
         </span>
-        <span className="mono text-[28px] leading-8 font-semibold tracking-tight whitespace-nowrap text-fg">
+        <span className="match-kda mono text-[28px] leading-8 font-semibold tracking-tight whitespace-nowrap text-fg">
           {line.kills}
           {slash}
           <span className="text-loss">{line.deaths}</span>
@@ -254,6 +258,41 @@ function Numbers({ line }: { line: PlayerLine }) {
           <KdaValue kills={line.kills} deaths={line.deaths} assists={line.assists} />
         </span>
       </div>
+    </div>
+  );
+}
+
+/** Keep a pinned cover and the landscape themes. For automatic champion art the
+ *  game's own splash replaces the bundled cover once it is available. */
+function MatchSplash({ championId }: { championId: number }) {
+  const { theme, cover } = useSettings().appearance;
+  const store = useStore();
+  const connected = useLive((snapshot) => snapshot.connection.status === "connected");
+  const art = resolveCover(theme, cover);
+  const automatic =
+    connected &&
+    cover === "auto" &&
+    championId > 0 &&
+    art !== "none" &&
+    art !== "aurora" &&
+    art !== "mist" &&
+    art !== "arcade";
+  const skins = useAsync(() => baseSplashes(store), [store], automatic);
+  if (art === "none") return null;
+  const url = automatic ? assetUrl(skins.data?.get(championId)) : undefined;
+  return (
+    <div aria-hidden className="match-splash">
+      {url && (
+        <img
+          key={url}
+          alt=""
+          draggable={false}
+          src={url}
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -310,7 +349,10 @@ export function Performance({
         : null;
   const figures = !line.remake;
   return (
-    <section aria-label={t("history.hero")} className="@container flex shrink-0 flex-col gap-1.5">
+    <section
+      aria-label={t("history.hero")}
+      className="match-performance @container flex shrink-0 flex-col gap-1.5"
+    >
       <h3 className="eyebrow">{t("history.hero")}</h3>
       <div className="overflow-hidden rounded-10 bg-inset hairline">
         <div
@@ -321,10 +363,11 @@ export function Performance({
         >
           <div
             className={cx(
-              "grid content-center gap-x-6 gap-y-3 p-3 @[600px]:grid-cols-[auto_minmax(0,1fr)] @[600px]:items-center",
+              "match-highlights grid content-center gap-x-6 gap-y-3 p-3 @[600px]:grid-cols-[auto_minmax(0,1fr)] @[600px]:items-center",
               figures && "@[680px]:grid-cols-1",
             )}
           >
+            <MatchSplash championId={line.championId} />
             <Numbers line={line} />
             <div
               className={cx(
@@ -337,7 +380,7 @@ export function Performance({
           </div>
           {figures && (
             // Hairlines between the cells in any arrangement: the grid's gaps over a border ground.
-            <div className="grid grid-cols-3 gap-px border-t border-border bg-border @[560px]:grid-cols-6 @[680px]:grid-cols-3 @[680px]:border-t-0 @[680px]:border-l">
+            <div className="match-figures grid grid-cols-3 gap-px border-t border-border bg-border @[560px]:grid-cols-6 @[680px]:grid-cols-3 @[680px]:border-t-0 @[680px]:border-l">
               {cells.map((cell) => (
                 <Figure key={cell.label} cell={cell} sub={sub(cell)} />
               ))}

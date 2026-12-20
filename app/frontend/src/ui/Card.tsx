@@ -19,7 +19,7 @@ export function Card({
   return (
     <div
       className={cx(
-        "min-w-0 rounded-10 bg-surface hairline",
+        "winer-card min-w-0 rounded-10 bg-surface hairline",
         padding === "md" && "p-[var(--card-pad)]",
         padding === "sm" && "p-3",
         interactive && "transition-colors duration-150 hover:border-border-strong",

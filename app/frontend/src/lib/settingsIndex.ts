@@ -493,6 +493,8 @@ const SPECS = {
   },
   "automation.callout.watch": {
     label: "callout.watch",
+    help: "callout.linesHint",
+    more: "callout.linesMore",
     place: AUTOMATION,
     section: "auto.section.callout",
     group: "callout.gameSection",
@@ -500,6 +502,8 @@ const SPECS = {
   },
   "automation.callout.target": {
     label: "callout.target",
+    help: "callout.linesHint",
+    more: "callout.linesMore",
     place: AUTOMATION,
     section: "auto.section.callout",
     group: "callout.gameSection",
@@ -507,6 +511,8 @@ const SPECS = {
   },
   "automation.callout.ally": {
     label: "callout.ally",
+    help: "callout.linesHint",
+    more: "callout.linesMore",
     place: AUTOMATION,
     section: "auto.section.callout",
     group: "callout.gameSection",
@@ -1031,6 +1037,28 @@ const SPECS = {
     synonyms: "search.syn.theme",
     kind: "choice",
     value: text((settings, t) => t(`settings.accent.${settings.appearance.accent}`)),
+  },
+  "appearance.cover": {
+    label: "settings.cover",
+    place: APPEARANCE,
+    section: "settings.appearance",
+    help: "settings.coverHint",
+    synonyms: "search.syn.cover",
+    kind: "choice",
+    value: text((settings, t) => t(`settings.cover.${settings.appearance.cover}`)),
+  },
+  "appearance.clientTheme": {
+    label: "settings.clientTheme",
+    place: APPEARANCE,
+    section: "settings.appearance",
+    help: "settings.clientThemeHint",
+    synonyms: "search.syn.theme",
+    kind: "choice",
+    value: text(({ appearance }, t) =>
+      appearance.clientTheme === null
+        ? t("settings.clientTheme.follow")
+        : t(`settings.theme.${appearance.clientTheme}`),
+    ),
   },
   "appearance.density": {
     label: "settings.density",

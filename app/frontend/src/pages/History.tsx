@@ -109,6 +109,8 @@ interface ViewProps {
   isMe: boolean;
   /** A game to select on arrival. */
   gameId?: number;
+  /** Only from Overview's most-played champions. */
+  championId?: number;
   from?: HistoryOrigin;
   /** A jump to one of 更多's rows, counted: each one shows the list and opens the popover. */
   openMore?: number;
@@ -133,6 +135,7 @@ function HistoryView({
   riotId: searched,
   isMe,
   gameId,
+  championId,
   from,
   openMore,
   openShare,
@@ -156,6 +159,9 @@ function HistoryView({
   // first: filters left that would hide it give way.
   const [kept] = useState(() => store.history.list(viewer, puuid, platformId));
   const [filters, setFiltersNow] = useState<Filters>(() => {
+    // A form can reach beyond the first page. A busy server may not send the champion's
+    // game until the user asks for another batch. Never show an unrelated game in its place.
+    if (championId !== undefined) return { ...NO_FILTERS, champion: championId };
     const left = filtersFrom(kept);
     const routed = kept?.games.find((entry) => entry.gameId === gameId);
     return routed && !matcher(left, scope, "hideCustom")(routed) ? NO_FILTERS : left;
@@ -1104,6 +1110,7 @@ export function HistoryPage({
           riotId={riotId}
           isMe={!platformId && (shown === me || (!connected && shown === viewer))}
           gameId={arrival?.gameId}
+          championId={arrival?.championId}
           from={arrival?.from}
           openMore={openMore}
           openShare={openShare}

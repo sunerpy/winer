@@ -1,7 +1,7 @@
 // The settings dialog: winer's own settings (外观, 通用, 关于) and 评级, the one feature setting it
 // keeps; 通用's shortcut, which takes no other shortcut's combination; and the line for whoever
 // looks there for what moved to the pages in 0.0.28.
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { demoBackend } from "../../lib/demo";
@@ -11,7 +11,7 @@ import { Toaster } from "../../ui";
 import { ComebackHotkeyRow } from "./HotkeyRow";
 import { SettingsDialog } from "./SettingsDialog";
 
-async function openGeneral(section: "general" | "about" = "general") {
+async function openGeneral(section: "appearance" | "general" | "about" = "general") {
   const backend = demoBackend();
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
@@ -29,6 +29,37 @@ async function openGeneral(section: "general" | "about" = "general") {
   );
   return { call, store, dialog: screen.getByRole("dialog", { name: zhCN["settings.title"] }) };
 }
+
+describe("settings › 外观", () => {
+  it("keeps theme, accent, artwork and client overrides independent across keyboard and pointer changes", async () => {
+    const { dialog, store } = await openGeneral("appearance");
+    const themes = within(within(dialog).getByRole("radiogroup", { name: "主题" }));
+    expect(themes.getAllByRole("radio")).toHaveLength(14);
+    expect(themes.getByRole("radio", { name: "海克斯" })).toBeChecked();
+    const chosen = themes.getByRole("radio", { name: "极光" });
+    expect(chosen.querySelector("[data-theme=aurora][data-cover=aurora]")).not.toBeNull();
+    fireEvent.click(chosen);
+    const covers = within(within(dialog).getByRole("radiogroup", { name: "名片封面" }));
+    expect(covers.getAllByRole("radio")).toHaveLength(11);
+    fireEvent.keyDown(covers.getByRole("radio", { checked: true }), { key: "ArrowRight" });
+    expect(covers.getByRole("radio", { name: "净雪之月" })).toHaveFocus();
+    const client = within(dialog).getByRole("combobox", { name: "客户端主题" });
+    fireEvent.change(client, { target: { value: "arcade" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "青" }));
+    fireEvent.keyDown(chosen, { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(store.settings.get()?.appearance).toMatchObject({
+        theme: "mist",
+        cover: "moon",
+        clientTheme: "arcade",
+        accent: "teal",
+      }),
+    );
+    expect(themes.getByRole("radio", { name: "青岚" })).toHaveFocus();
+    fireEvent.change(client, { target: { value: "" } });
+    await waitFor(() => expect(store.settings.get()?.appearance.clientTheme).toBeNull());
+  });
+});
 
 describe("settings › 通用", () => {
   it("has four sections, and 通用 holds winer's own four settings and where the rest went", async () => {

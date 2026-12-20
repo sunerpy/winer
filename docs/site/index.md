@@ -126,8 +126,8 @@ home:
             body: 切换在线、离开和隐身，修改个性签名，重启卡住的客户端界面。
             status: available
             link: /guide/settings#工具
-          - title: 五套主题
-            body: 明亮、暗黑、石墨、海克斯和跟随系统，八种强调色，托盘常驻与开机自启。
+          - title: 个性化外观
+            body: 十三套主题，可搭配强调色和名片封面。客户端里的队友资料和配装面板也能单独换肤。
             status: available
             link: /guide/settings#设置
 

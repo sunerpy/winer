@@ -365,7 +365,7 @@ function SearchPanel({
           id={listId}
           role="listbox"
           aria-label={t("search.results")}
-          className="max-h-[min(440px,calc(100vh-220px))] overflow-y-auto px-2 pt-1.5 pb-2"
+          className="max-h-[min(440px,calc(100vh/var(--ui-zoom)-220px))] overflow-y-auto px-2 pt-1.5 pb-2"
         >
           {groups.map((group) => (
             <div key={group.key} role="group" aria-label={group.title}>

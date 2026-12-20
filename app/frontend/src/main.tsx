@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App, type View } from "./App";
-import { applyAppearanceHint } from "./lib/appearance";
+import { applyAppearanceHint, THEMES } from "./lib/appearance";
 import { type Backend, tauriBackend } from "./lib/backend";
 import { installContextMenuPolicy } from "./lib/contextMenu";
 import "./styles/app.css";
@@ -29,6 +29,7 @@ async function backend(): Promise<Backend> {
     return demoBackend({
       inGame: view === "details" || lanes,
       lanes,
+      theme: THEMES.find((theme) => theme === params.get("theme")) ?? "moon",
       postGame:
         view === "postgame"
           ? { result: params.has("loss") ? "loss" : "win", fromClient: params.has("client") }
