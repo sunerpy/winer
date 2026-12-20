@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.0.30](https://github.com/sunerpy/winer/compare/v0.0.29...v0.0.30) (2026-12-20)
+
+
+### 新功能
+
+* 「设置 › 外观」新增月辉、鎏金、霓虹、春樱、墨影、极光、青岚、赤焰和街机九套主题，可自由搭配强调色和名片封面 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 客户端里的队友资料卡、战绩和配装面板可跟随桌面主题，也可以单独换肤。选人时悬停队友所在行可看资料，点击可看最近十场战绩 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 对局分析默认一次看一队，也可切换到「并排对比」。窗口变窄时自动显示一队，拉宽后恢复并排 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 对局详情、赛后战报和 WeGame 生涯数据收进「对局页设置」。按 Ctrl K 搜索设置，可以直接跳到折叠的选项 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 概览把最近对局移到更靠前的位置。宽屏可同时查看英雄、装备、伤害、补刀和参团率，超宽屏采用三栏布局 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 首次升级到新版时，桌面主题会切换到「月辉」一次。想用回原来的主题，可在「设置 › 外观」中切换，之后的选择会保留 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+
+
+### 问题修复
+
+* 修复设置搜索里长内容挤掉选项名称，以及放大字号后搜索框可能超出窗口的问题 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+* 修复选人时鼠标移向资料卡却切到其他队友，以及点击浮层可能误触下方控件的问题 ([#70](https://github.com/sunerpy/winer/issues/70)) ([c28b468](https://github.com/sunerpy/winer/commit/c28b468fd1018b0f4b8fa8332bdb8fa06ee345bb))
+
 ## [0.0.29](https://github.com/sunerpy/winer/compare/v0.0.28...v0.0.29) (2026-12-19)
 
 
