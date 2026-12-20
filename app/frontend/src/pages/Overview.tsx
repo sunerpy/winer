@@ -554,7 +554,9 @@ function FriendsCard() {
         <EmptyState compact title={t("social.friendsEmpty")} />
       ) : (
         <div className="@container">
-          <ul className="grid grid-cols-1 gap-1.5 @[640px]:grid-cols-2 @[960px]:grid-cols-3">
+          {/* Two a line from 520px, so beside 动态 (about 545px at the default width) four
+              friends take two lines and the row stays as short as 0.0.27's. */}
+          <ul className="grid grid-cols-1 gap-1.5 @[520px]:grid-cols-2 @[960px]:grid-cols-3">
             {shown.map((friend) => (
               <FriendRow key={friend.puuid} friend={friend} now={now} />
             ))}
