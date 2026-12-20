@@ -685,6 +685,35 @@ describe("the overview's summary and the status bar", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
   });
 
+  it("lets a long value give way to the label: the value is capped and cut, the label and its path cut too", async () => {
+    const { backend } = await demo();
+    const { user } = await renderApp(backend);
+    await waitFor(() => expect(summary()).toHaveTextContent(/^\d+ 项生效查看$/));
+    await search(user, "");
+    const dialog = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    const active = within(dialog).getByRole("group", { name: zhCN["search.active"] });
+    // 客户端增强's value names its six in-client features: the longest of the list.
+    const plugin = within(active).getByRole("option", {
+      name: new RegExp(`^${zhCN["nav.plugin"]}`),
+    });
+    const value = plugin.querySelector<HTMLElement>("[data-part='value']");
+    expect(value).toHaveTextContent(/项客户端内功能/);
+    // jsdom lays nothing out: the classes are the layout. The value shrinks, up to a cap…
+    expect(value).toHaveClass("min-w-0");
+    expect(value).not.toHaveClass("shrink-0");
+    expect(value?.className).toMatch(/max-w-\[\d+%\]/);
+    // …its words are cut with an ellipsis and read whole on hover…
+    const words = within(value as HTMLElement).getByText(/项客户端内功能/);
+    expect(words).toHaveClass("truncate");
+    expect(words).toHaveAttribute("title", words.textContent);
+    // …and the side that keeps the room is the label's: its name and its path cut, never squeezed
+    // to a character by a value that does not give way.
+    const label = plugin.querySelector<HTMLElement>("[data-part='label']");
+    expect(label).toHaveClass("min-w-0", "flex-1");
+    expect(within(label as HTMLElement).getByText(zhCN["nav.plugin"])).toHaveClass("truncate");
+    expect(label?.querySelector("[data-part='path']")).toHaveClass("truncate");
+  });
+
   it("lists a feature that something keeps from working under 需要处理 alone", async () => {
     const { backend } = await demo((settings) => ({
       ...settings,

@@ -237,7 +237,11 @@ function SearchPanel({
       target: feature.id,
       label: <span className="truncate">{feature.label}</span>,
       sub: targetPath(feature.id, t, false),
-      value: feature.meta ? <span className="truncate">{feature.meta}</span> : null,
+      value: feature.meta ? (
+        <span className="truncate" title={feature.meta}>
+          {feature.meta}
+        </span>
+      ) : null,
     }));
     // 联网: whom what is on asks, not counted among those in effect.
     const network: Option[] = inEffect(features)
@@ -389,22 +393,31 @@ function SearchPanel({
                       chosen && "bg-accent-soft shadow-[inset_3px_0_0_var(--accent)]",
                     )}
                   >
-                    <div className="min-w-0 flex-1">
+                    {/* The label's side keeps the room: a long value gives way, capped and
+                        cut, so a name is never squeezed to its first character. */}
+                    <div data-part="label" className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-2 text-[14px] whitespace-nowrap text-fg">
-                        {option.label}
+                        {typeof option.label === "string" ? (
+                          <span className="truncate">{option.label}</span>
+                        ) : (
+                          option.label
+                        )}
                       </div>
-                      <div className="mt-px truncate text-[11.5px] text-fg-subtle">
+                      <div data-part="path" className="mt-px truncate text-[11.5px] text-fg-subtle">
                         {option.sub}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2 text-[12px] text-fg-muted">
+                    <div
+                      data-part="value"
+                      className="flex max-w-[45%] min-w-0 items-center justify-end gap-2 text-[12px] text-fg-muted"
+                    >
                       {option.value}
                       {chosen && (
                         <CornerDownLeft
                           size={14}
                           strokeWidth={2}
                           aria-hidden
-                          className="text-fg-subtle"
+                          className="shrink-0 text-fg-subtle"
                         />
                       )}
                     </div>

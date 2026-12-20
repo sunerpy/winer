@@ -146,7 +146,9 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   with the page's glyph; a result is a 14px label (the matched characters in `accent-text`
   semibold), an 操作 or 快捷键 Badge where it is one, the path in 11.5px `fg-subtle` with its help
   after a dot, and at the right its value: 开 (accent Badge) or 关 (neutral), `N 个` in mono, the
-  combination as `Kbd` caps or 未设置. The selected one is `accent-soft` with a 3px accent inset edge
+  combination as `Kbd` caps or 未设置. The value takes at most 45% of the row and gives way first: a
+  long one (正在生效's parameters) is cut with an ellipsis, its whole text the tooltip, and the label
+  and the path each truncate in the rest, so a name is never squeezed to its first character. The selected one is `accent-soft` with a 3px accent inset edge
   and a ↵ glyph. An option is read by its whole content (label, path, value), so the rows of one
   label (every rule's 适用模式) read apart. Results are read-only: no switch, so a risk line is
   always read in its own row.
