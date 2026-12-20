@@ -32,7 +32,7 @@ import {
 import { quietPengu } from "./pengu";
 import { PluginState } from "./state";
 import style from "./style.css?inline";
-import { ROW_CONTROLS, ROW_SELECTOR, clearRows, decorateRows, panelRows } from "./team";
+import { ROW_SELECTOR, clearRows, decorateRows, onRowControl, panelRows } from "./team";
 
 declare const WINER_PLUGIN_VERSION: string;
 
@@ -111,7 +111,7 @@ export class Controller {
       () => this.doc.documentElement.dataset.winerOwner === this.context,
       {
         language: () => this.state.settings?.general.language ?? "zh-CN",
-        controls: ROW_CONTROLS,
+        onControl: onRowControl,
       },
     );
   }

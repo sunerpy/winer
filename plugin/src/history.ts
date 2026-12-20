@@ -26,8 +26,8 @@ import { championIcon, h, profileIcon } from "./dom";
 import { text } from "./i18n";
 import {
   HISTORY_ATTRIBUTE,
-  ROW_CONTROLS,
   ROW_SELECTOR,
+  onRowControl,
   rankChip,
   rateClass,
   standingChip,
@@ -161,7 +161,7 @@ function clicked(doc: Document, event: MouseEvent, selector: string): Element | 
 
 /** The champ-select party row the pointer at `x`, `y` is on, from its target or, where Pengu's root
  *  took the pointer, the topmost thing under its point that is in a row; and whether that is on one
- *  of the client's own controls in the row (`ROW_CONTROLS`). None where winer's card or a panel of
+ *  of the client's own controls in the row (`onRowControl`). None where winer's card or a panel of
  *  its lies over the point. */
 function rowAt(
   doc: Document,
@@ -171,9 +171,7 @@ function rowAt(
 ): { row: Element; control: boolean } | null {
   const on = (part: Element) => {
     const row = part.closest(ROW_SELECTOR);
-    if (!row) return null;
-    const control = part.closest(ROW_CONTROLS);
-    return { row, control: control !== null && control !== row && row.contains(control) };
+    return row ? { row, control: onRowControl(part, row) } : null;
   };
   if (!target?.closest(OVERLAY) || typeof doc.elementsFromPoint !== "function") {
     return target ? on(target) : null;
@@ -189,7 +187,8 @@ function rowAt(
 /** Hands clicks on winer's player lines, and on champ select's party rows that name a player, to
  *  `pick` in the capture phase, with the player's puuid and the line or row; when `pick` takes one,
  *  nothing else sees it. A row's click is the client's where it is on one of the client's own
- *  controls in the row, or where the press it ends started on one (`ROW_CONTROLS`). Each context
+ *  controls in the row (`onRowControl`), and so is a click whose press started on one, wherever it
+ *  is let go, on winer's line too (where Pengu's root took it, the click's point says where). Each context
  *  registers its own and only the drawing context's `pick` takes a click, so a line the page's
  *  other context drew still answers. A click Pengu's root took over a button of the history panel
  *  or the runes panel goes to that button. */
@@ -206,22 +205,24 @@ export function interceptPlayerClicks(
   const onClick = (event: MouseEvent) => {
     const pressedControl = onControl;
     onControl = false;
-    const line = clicked(doc, event, PLAYER_LINES);
-    const puuid = line?.closest(`[${PUUID_ATTRIBUTE}]`)?.getAttribute(PUUID_ATTRIBUTE);
-    if (line && puuid) {
-      if (!pick(puuid, line)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-    const target = event.target instanceof Element ? event.target : null;
-    const hit = pressedControl ? null : rowAt(doc, target, event.clientX, event.clientY);
-    const owner = hit && !hit.control ? hit.row.getAttribute(HISTORY_ATTRIBUTE) : null;
-    if (hit && owner) {
-      if (!pick(owner, hit.row)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
+    if (!pressedControl) {
+      const line = clicked(doc, event, PLAYER_LINES);
+      const puuid = line?.closest(`[${PUUID_ATTRIBUTE}]`)?.getAttribute(PUUID_ATTRIBUTE);
+      if (line && puuid) {
+        if (!pick(puuid, line)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      const hit = rowAt(doc, target, event.clientX, event.clientY);
+      const owner = hit && !hit.control ? hit.row.getAttribute(HISTORY_ATTRIBUTE) : null;
+      if (hit && owner) {
+        if (!pick(owner, hit.row)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
     }
     if (!(event.target instanceof Element) || !event.target.closest(OVERLAY)) return;
     const button = clicked(doc, event, PANEL_BUTTONS);

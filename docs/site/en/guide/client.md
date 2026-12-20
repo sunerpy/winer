@@ -67,7 +67,8 @@ has already asked for those rights to connect to it, so the activation asks noth
   and has everything the line cut. The client's own buttons in the row, such as the trade icon,
   stay the client's: the pointer over one shows no card, and a click on one does what the client
   does. The pointer can move from the row into the card (it waits
-  0.3 s before it goes), and the pin at its top right holds it. Unpinned, the card takes the pointer
+  0.3 s before it goes; crossing the rows of the teammates below on the way does not swap it for
+  theirs), and the pin at its top right holds it. Unpinned, the card takes the pointer
   only on its pin and its foot: a press or the wheel over the rest of it reaches the client under
   it, and the card goes. A pinned card stays, shows every text whole, and does not go on a click
   elsewhere, a scroll, or a switch to another window for a screenshot. Press the pin again to let

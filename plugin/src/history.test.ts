@@ -27,7 +27,7 @@ import {
 } from "./history";
 import { Controller } from "./index";
 import { decorateLobby } from "./lobby";
-import { ROW_CONTROLS, decorateRows, panelRows } from "./team";
+import { decorateRows, onRowControl, panelRows } from "./team";
 
 const HOUR = 3_600_000;
 
@@ -592,6 +592,104 @@ describe("clicks on winer's lines", () => {
     Reflect.deleteProperty(document, "elementsFromPoint");
   });
 
+  it("opens the history through a container whose class mentions a trade, a swap or a button, and leaves the client's custom buttons to it", () => {
+    for (const container of [
+      "summoner-container trade-enabled",
+      "summoner-container show-swap-button",
+    ]) {
+      document.body.replaceChildren(partyRows(1));
+      const row = document.querySelector<HTMLElement>(".summoner-wrapper") as HTMLElement;
+      const wrap = document.createElement("div");
+      wrap.className = container;
+      wrap.append(...row.childNodes);
+      wrap.insertAdjacentHTML(
+        "beforeend",
+        `<div class="champion-icon"></div><lol-uikit-flat-button-tertiary class="reroll"><span class="label">↻</span></lol-uikit-flat-button-tertiary>`,
+      );
+      row.append(wrap);
+      const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+      decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+      const picked: string[] = [];
+      const stop = interceptPlayerClicks(document, (puuid) => picked.push(puuid) > 0);
+      let client = 0;
+      row.addEventListener("click", () => (client += 1));
+
+      row.querySelector<HTMLElement>(".player-name-wrapper")?.click();
+      row.querySelector<HTMLElement>(".champion-icon")?.click();
+      wrap.click();
+      row.querySelector<HTMLElement>(".winer-inline span span")?.click();
+      expect(
+        [picked, client],
+        `${container}: the name, the champion, the empty part, the line`,
+      ).toEqual([["p", "p", "p", "p"], 0]);
+      row.querySelector<HTMLElement>(".trade")?.click();
+      row.querySelector<HTMLElement>(".reroll .label")?.click();
+      expect([picked.length, client], `${container}: the client's own buttons`).toEqual([4, 2]);
+      stop();
+    }
+  });
+
+  it("leaves a press that starts on one of the client's controls to the client, let go on winer's line too", () => {
+    document.body.append(partyRows(1));
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+    const overlay = document.createElement("div");
+    overlay.id = "pengu-root";
+    document.body.append(overlay);
+    const row = document.querySelector(".summoner-wrapper") as Element;
+    const trade = row.querySelector(".trade") as Element;
+    const line = row.querySelector(".winer-inline") as Element;
+    const pill = line.querySelector("span span") as Element;
+    let under: Element[] = [];
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => [overlay, ...under, document.body],
+    });
+    const picked: string[] = [];
+    const stop = interceptPlayerClicks(document, (puuid) => picked.push(puuid) > 0);
+    const press = () =>
+      overlay.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 5 }));
+    const click = () =>
+      overlay.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 5, clientY: 5 }));
+
+    under = [trade, row];
+    press();
+    under = [pill, line, row];
+    click();
+    expect(picked, "pressed on the trade button, let go on the line").toEqual([]);
+    press();
+    click();
+    expect(picked, "pressed and let go on the line").toEqual(["p"]);
+    stop();
+    Reflect.deleteProperty(document, "elementsFromPoint");
+  });
+
+  it("forgets a seat that leaves the view: its row's line, card and click go with it", () => {
+    document.body.append(partyRows(2));
+    const ready = { state: "ready" as const, ...summary("p", 12, 20) };
+    decorateRows(document, champSelect([seat("p", ready), seat("q", ready)]), "zh-CN");
+    const rows = [...document.querySelectorAll<HTMLElement>(".summoner-wrapper")];
+    expect(rows[1]?.querySelector(".winer-inline")?.getAttribute("data-winer-puuid")).toBe("q");
+
+    decorateRows(document, champSelect([seat("p", ready)]), "zh-CN");
+    expect(
+      rows.map((row) => [
+        row.querySelector(".winer-inline")?.getAttribute("data-winer-puuid") ?? null,
+        row.getAttribute("data-winer-history"),
+        row.hasAttribute("data-winer-card"),
+      ]),
+    ).toEqual([
+      ["p", "p", true],
+      [null, null, false],
+    ]);
+    const picked: string[] = [];
+    const stop = interceptPlayerClicks(document, (puuid) => picked.push(puuid) > 0);
+    rows[1]?.querySelector<HTMLElement>(".player-name-wrapper")?.click();
+    rows[1]?.click();
+    expect(picked, "the player who left opens nothing").toEqual([]);
+    stop();
+  });
+
   it("opens the history from the card's foot as a click on the row does", () => {
     document.body.append(partyRows(1));
     const ready = { state: "ready" as const, ...summary("p", 12, 20) };
@@ -603,7 +701,7 @@ describe("clicks on winer's lines", () => {
       document,
       (puuid, element) => picked.push([puuid, element]) > 0,
     );
-    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
     const stopCard = card.start();
 
     card.check(row?.querySelector(".player-name-wrapper") ?? null, 10, 10);

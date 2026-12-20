@@ -636,9 +636,9 @@ bottom: 140px` spans x 1002–1268 and y 210–580 with three rune pages and thr
   The line's pills, and the card and the click that take the whole row (`card.ts`, `history.ts`),
   are not measured on the client yet: where Pengu's root lies over the rows, both find the row
   under the pointer (`elementsFromPoint`), which only the tests have shown. Nor is the rest of the
-  row beyond the details column: `ROW_CONTROLS` (`team.ts`) guesses the shapes of the client's own
-  controls there (the trade and swap icons), and whether the client sets a cursor of its own inside
-  the row, over winer's pointer, is not known.
+  row beyond the details column: `onRowControl` (`team.ts`) guesses the shapes of the client's own
+  controls there (the trade and swap icons; `ROW_CONTROLS`, and a tag that names a button), and
+  whether the client sets a cursor of its own inside the row, over winer's pointer, is not known.
 - **The Home tab is the activity centre** (16.19, 2026-10-06):
   `div.screen-root[data-screen-name="rcp-fe-lol-activity-center"]` › `section#activity-center` ›
   `main.activity-center__contents` (1055×718), filled by one iframe of Tencent's news and events hub

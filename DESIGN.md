@@ -634,7 +634,9 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   the side and the party chips go between the first figure and the second: a full line loses its
   end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing anywhere on the teammate's row, the line included, shows the player's
   card at once (no system tooltip delay); the client's own controls in the row (its buttons, the
-  trade and swap icons) keep their hover and their click, and show no card. The card is 300px, in
+  trade and swap icons) keep their hover and their click, and show no card. On its way into the
+  card the pointer may cross the next teammates' rows: a row crossed heading for the card shows its
+  own card only once the pointer rests on it (150 ms) or turns away. The card is 300px, in
   the panels' frame beside the row, on its left where the right has no room, never taking the
   pointer. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the

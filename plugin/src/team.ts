@@ -51,10 +51,9 @@ export const MARK_ATTRIBUTE = "data-winer-mark";
  *  the lobby takes it off every element. */
 export const HISTORY_ATTRIBUTE = "data-winer-history";
 /** What in a party row is the client's own to act on: its buttons, and what it makes one (the trade
- *  and swap icons among them). The pointer on one shows no card, and a press that starts on one is
- *  the client's (`card.ts`, `history.ts`). Beyond the details column (docs/platform-notes.md) the
- *  row is not measured: these are the forms such a control takes. None of them is winer's line. */
-export const ROW_CONTROLS = [
+ *  and swap icons among them), read by `onRowControl`. Beyond the details column
+ *  (docs/platform-notes.md) the row is not measured: these are the forms such a control takes. */
+const ROW_CONTROLS = [
   "button",
   "a",
   "input",
@@ -76,6 +75,24 @@ export const ROW_CONTROLS = [
   "lol-uikit-radio-input",
   "lol-uikit-framed-dropdown",
 ].join(", ");
+/** What in a party row is the player's or winer's, never one of the client's controls: the details
+ *  column, the name, winer's line. */
+const ROW_CONTENT = `${DETAILS_SELECTOR}, ${NAME_SELECTOR}, .${INLINE_CLASS}`;
+
+/** Whether `part` of the party `row` is on one of the client's own controls in it: the pointer there
+ *  shows no card, and a click there, or one whose press started there, is the client's (`card.ts`,
+ *  `history.ts`). That is the nearest thing around `part` inside the row that `ROW_CONTROLS` finds,
+ *  or whose tag names a button (the client's custom elements, which no selector finds by a part of
+ *  their name), unless it holds the details column, the name or winer's line: a container whose
+ *  class mentions a trade or a button is the row, not one of its controls. */
+export function onRowControl(part: Element, row: Element): boolean {
+  for (let node: Element | null = part; node && node !== row; node = node.parentElement) {
+    if (node.matches(ROW_CONTENT)) return false;
+    if (node.matches(ROW_CONTROLS) || node.localName.includes("button"))
+      return node.querySelector(ROW_CONTENT) === null;
+  }
+  return false;
+}
 
 function summaryOf(seat: Seat): PlayerSummary | null {
   return seat.stats.state === "ready" ? seat.stats : null;
@@ -628,8 +645,10 @@ function attribute(element: Element, name: string, value: string): void {
   else element.removeAttribute(name);
 }
 
-/** A party row without winer's line: no card, and no history to open. */
+/** A party row without a seat to show, as when its player left the view: no line, no card, and no
+ *  history to open. */
 function forgetRow(row: Element): void {
+  row.querySelectorAll(`.${INLINE_CLASS}`).forEach((line) => line.remove());
   clearCard(row);
   attribute(row, HISTORY_ATTRIBUTE, "");
 }

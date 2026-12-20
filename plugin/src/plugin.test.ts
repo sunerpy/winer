@@ -11,11 +11,11 @@ import { Controller } from "./index";
 import { hidePenguToasts, quietPengu } from "./pengu";
 import { PluginState } from "./state";
 import {
-  ROW_CONTROLS,
   ROW_SELECTOR,
   clearRows,
   decorateRows,
   lineKey,
+  onRowControl,
   panelRows,
   seatCard,
 } from "./team";
@@ -230,7 +230,7 @@ describe("team", () => {
       [true, null],
       [false, null],
     ]);
-    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
     const shown = () =>
       [...document.querySelectorAll<HTMLElement>(".winer-card")].filter((one) => !one.hidden)
         .length;
@@ -250,9 +250,10 @@ describe("team", () => {
     card.check(again, 10, 10);
     expect(shown()).toBe(1);
 
-    // A seat that leaves the view takes its row's card and click with it.
+    // A seat that leaves the view takes its row's line, card and click with it.
     decorateRows(document, view([{ ...ready, cellId: 3 }]), "zh-CN");
     expect(marks()[1]).toEqual([false, null]);
+    expect(rows()[1]?.querySelector(".winer-inline"), "no line of a player who left").toBeNull();
 
     clearRows(document);
     card.sync();

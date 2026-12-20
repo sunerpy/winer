@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GRACE_MS, HoverCard, setCard } from "./card";
+import { GRACE_MS, HoverCard, SWITCH_MS, setCard } from "./card";
 import { h } from "./dom";
-import { ROW_CONTROLS } from "./team";
+import { onRowControl } from "./team";
 
 /** A champ-select row with winer's line in it, as `decorateRows` leaves it. */
 function row(): { row: HTMLElement; line: HTMLElement } {
@@ -12,14 +12,19 @@ function row(): { row: HTMLElement; line: HTMLElement } {
   return { row: host, line };
 }
 
-/** A party row as the 16.19 client draws it (docs/platform-notes.md), winer's line at the end of its
- *  details column, and beside the column what the client may make its own controls: a trade
- *  button, its spells made a button, a swap icon. `part` finds what is in it. */
-function clientRow(): { row: HTMLElement; part: (selector: string) => HTMLElement } {
+/** A party row whose details column is drawn as the 16.19 client draws it (docs/platform-notes.md),
+ *  winer's line at its end. Beside the column, controls in the forms `ROW_CONTROLS` guesses, none
+ *  of them measured on the client: a trade button, its spells made a button, a swap icon, and a
+ *  custom element of the client's whose tag names a button, one the list does not name. The
+ *  container around them all has the class `container`. `part` finds what is in the row. */
+function clientRow(container = "summoner-container expanded"): {
+  row: HTMLElement;
+  part: (selector: string) => HTMLElement;
+} {
   const party = h("div", { class: "party visible" });
   party.innerHTML = `
     <div class="summoner-wrapper visible left"><div class="summoner-object left">
-      <div class="summoner-container-wrapper"><div class="summoner-container expanded">
+      <div class="summoner-container-wrapper"><div class="${container}">
         <div class="champion-icon"></div>
         <div class="player-details">
           <div class="summoner-name"><span class="name-text"><div class="player-name-wrapper">Ann</div></span></div>
@@ -28,6 +33,7 @@ function clientRow(): { row: HTMLElement; part: (selector: string) => HTMLElemen
         <button class="trade">⇄</button>
         <div class="summoner-spells" role="button"><img class="spell" alt=""></div>
         <div class="pick-order-swap-icon"><span class="glyph"></span></div>
+        <lol-uikit-flat-button-tertiary class="reroll"><span class="label">↻</span></lol-uikit-flat-button-tertiary>
       </div></div>
     </div></div>`;
   document.body.append(party);
@@ -471,7 +477,7 @@ describe("hover card", () => {
     vi.useFakeTimers();
     const { row: whole, part } = clientRow();
     setCard(whole, "k", () => h("p", {}, "Ann#1"), whole);
-    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
 
     for (const target of [
       part(".player-name-wrapper"),
@@ -484,7 +490,12 @@ describe("hover card", () => {
       card.check(target, 10, 10);
       expect(shown(), `on ${target.className}`).toEqual(["Ann#1"]);
     }
-    for (const target of [part(".trade"), part(".spell"), part(".pick-order-swap-icon .glyph")]) {
+    for (const target of [
+      part(".trade"),
+      part(".spell"),
+      part(".pick-order-swap-icon .glyph"),
+      part(".reroll .label"),
+    ]) {
       card.hide();
       card.check(target, 200, 10);
       expect(shown(), `the client's own: ${target.className}`).toEqual([]);
@@ -503,7 +514,7 @@ describe("hover card", () => {
     vi.useFakeTimers();
     const { row: whole, part } = clientRow();
     setCard(whole, "k", () => h("p", {}, "Ann#1"), whole);
-    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
     const stop = card.start();
 
     card.check(part(".player-name-wrapper"), 10, 10);
@@ -533,7 +544,7 @@ describe("hover card", () => {
       configurable: true,
       value: () => [overlay, ...under, document.body],
     });
-    const card = new HoverCard(document, () => true, { controls: ROW_CONTROLS });
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
 
     under = [part(".trade"), part(".summoner-container"), whole];
     card.check(overlay, 200, 10);
@@ -541,6 +552,108 @@ describe("hover card", () => {
     under = [part(".champion-icon"), part(".summoner-container"), whole];
     card.check(overlay, 40, 10);
     expect(shown()).toEqual(["Ann#1"]);
+  });
+
+  it("takes no container of the name or the line for one of the client's controls, whatever its class mentions", () => {
+    for (const container of [
+      "summoner-container trade-enabled",
+      "summoner-container show-swap-button",
+      "summoner-container dropdown-open",
+    ]) {
+      document.body.replaceChildren();
+      const { row: whole, part } = clientRow(container);
+      setCard(whole, "k", () => h("p", {}, "Ann#1"), whole);
+      const card = new HoverCard(document, () => true, { onControl: onRowControl });
+      for (const target of [
+        part(".player-name-wrapper"),
+        part(".winer-pill"),
+        part(".champion-icon"),
+        part(".summoner-container"),
+      ]) {
+        card.hide();
+        card.check(target, 10, 10);
+        expect(shown(), `${container}: on ${target.className}`).toEqual(["Ann#1"]);
+      }
+      card.hide();
+      card.check(part(".trade"), 200, 10);
+      expect(shown(), `${container}: the trade button is still the client's`).toEqual([]);
+    }
+  });
+
+  it("after a press on the row, shows no card while the pointer stays on the row, over its controls too", () => {
+    const { row: whole, part } = clientRow();
+    setCard(whole, "k", () => h("p", {}, "Ann#1"), whole);
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
+    const stop = card.start();
+
+    card.check(part(".player-name-wrapper"), 10, 10);
+    part(".player-name-wrapper").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    for (const target of [
+      part(".trade"),
+      part(".spell"),
+      part(".champion-icon"),
+      part(".player-name-wrapper"),
+    ]) {
+      card.check(target, 20, 10);
+      expect(shown(), `over ${target.className}: what the press opened is there`).toEqual([]);
+    }
+    card.check(document.body, 900, 600);
+    card.check(part(".champion-icon"), 40, 10);
+    expect(shown(), "the pointer left the row and came back").toEqual(["Ann#1"]);
+    stop();
+  });
+
+  it("keeps a card while the pointer crosses the next row on its way into it", () => {
+    vi.useFakeTimers();
+    const a = clientRow();
+    const b = clientRow();
+    setCard(a.row, "a", () => h("p", {}, "Ann#1"), a.row);
+    setCard(b.row, "b", () => h("p", {}, "Bo#2"), b.row);
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
+
+    // Ann's row at y 180–258, Bo's below it; Ann's card beside hers (x 338–638, y 180–380), as
+    // "sits beside its row" places it.
+    card.check(a.part(".player-name-wrapper"), 100, 200);
+    const drawn = host();
+    if (drawn) vi.spyOn(drawn, "getBoundingClientRect").mockReturnValue(box(338, 180, 300, 200));
+    // Down and to the right, towards the card's foot: over Bo's champion, then his row's empty part.
+    card.check(b.part(".champion-icon"), 180, 262);
+    card.check(b.part(".summoner-container"), 270, 330);
+    expect(shown(), "on its way into Ann's card").toEqual(["Ann#1"]);
+    vi.advanceTimersByTime(SWITCH_MS - 1);
+    // Over the card's face, which lets the pointer through to the client.
+    card.check(document.body, 345, 365);
+    vi.advanceTimersByTime(GRACE_MS * 3);
+    expect(shown(), "the pointer reached the card").toEqual(["Ann#1"]);
+  });
+
+  it("shows the next row's card at once when the pointer goes onto it away from the card, or once it rests there", () => {
+    vi.useFakeTimers();
+    const a = clientRow();
+    const b = clientRow();
+    setCard(a.row, "a", () => h("p", {}, "Ann#1"), a.row);
+    setCard(b.row, "b", () => h("p", {}, "Bo#2"), b.row);
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
+
+    card.check(a.part(".player-name-wrapper"), 100, 200);
+    const drawn = host();
+    if (drawn) vi.spyOn(drawn, "getBoundingClientRect").mockReturnValue(box(338, 180, 300, 200));
+    card.check(b.part(".player-name-wrapper"), 100, 280);
+    expect(shown(), "straight down onto Bo's row").toEqual(["Bo#2"]);
+
+    const again = new HoverCard(document, () => true, { onControl: onRowControl });
+    card.hide();
+    again.check(a.part(".player-name-wrapper"), 100, 200);
+    const next = [...document.querySelectorAll<HTMLElement>(".winer-card")].find(
+      (one) => !one.hidden,
+    );
+    if (next) vi.spyOn(next, "getBoundingClientRect").mockReturnValue(box(338, 180, 300, 200));
+    again.check(b.part(".champion-icon"), 180, 262);
+    expect(shown(), "on its way into Ann's card").toEqual(["Ann#1"]);
+    vi.advanceTimersByTime(SWITCH_MS - 1);
+    expect(shown()).toEqual(["Ann#1"]);
+    vi.advanceTimersByTime(1);
+    expect(shown(), "the pointer rests on Bo's row").toEqual(["Bo#2"]);
   });
 
   it("is nothing over a line without a card", () => {
