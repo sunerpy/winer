@@ -18,7 +18,6 @@ export function useAsync<T>(
     loading: enabled,
   });
   const [nonce, setNonce] = useState(0);
-  const request = useRef(0);
   const latest = useRef(load);
   // Declared before the loading effect, so it has run by the time that one reads it.
   useEffect(() => {
@@ -26,20 +25,24 @@ export function useAsync<T>(
   });
 
   useEffect(() => {
-    const id = ++request.current;
     if (!enabled) {
       setState({ loading: false });
       return;
     }
+    // A dependency change, reload or unmount retires this request, even if no new one starts.
+    let active = true;
     setState((previous) => ({ data: previous.data, loading: true }));
     latest
       .current()
       .then((data) => {
-        if (request.current === id) setState({ data, loading: false });
+        if (active) setState({ data, loading: false });
       })
       .catch((error: unknown) => {
-        if (request.current === id) setState({ error, loading: false });
+        if (active) setState({ error, loading: false });
       });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller's deps decide when to load
   }, [...deps, enabled, nonce]);
 
