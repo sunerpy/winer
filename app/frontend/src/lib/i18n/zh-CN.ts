@@ -197,6 +197,7 @@ export const zhCN = {
   "live.board": "对局分析",
   "live.boardHint": "每位玩家左边是近期概况，右边是最近的对局；点玩家看完整战绩。",
   "live.boardPairHint": "两队并排，同一行的两人放在一起比；点玩家看完整战绩。",
+  "live.settings": "对局页设置",
   // How the board orders each team's seats, and moving them by hand (pages/live/Teams.tsx).
   "live.order.lanes": "双方每人都有分路，按上单、打野、中单、下路、辅助排列，同一行就是对位。",
   "live.order.client": "按客户端里的顺序排列；双方每人都有分路时才按分路排。",
@@ -750,6 +751,7 @@ export const zhCN = {
     "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
   "wegame.risk":
     "这是实验功能。打开后，winer 会用你在 winer 里登录的 WeGame 账号，调用 WeGame 网页版的接口，查询对局中玩家的英雄场次数据。这些接口不是公开接口，腾讯可能随时修改或限制；《腾讯游戏许可及服务协议》不允许未经授权的第三方工具接入腾讯的系统，使用本功能带来的账号风险由你自己承担。winer 不保存你的 QQ 或微信密码，登录信息只留在本机的独立浏览器数据里，从 WeGame 最后一次续期起保留 30 天，点「退出登录」或关掉这个功能即删除（文件正被占用时在下次启动 winer 时删除，在那之前也不会再被使用）。",
+  "wegame.riskToggle": "风险说明",
   "wegame.switchHint": "默认关闭",
   "wegame.confirmText": "打开前请确认：你已读过上面的说明，并自己承担使用这个功能带来的账号风险。",
   "wegame.confirm": "我已了解风险，打开",

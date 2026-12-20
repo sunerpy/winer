@@ -1,14 +1,18 @@
 // The Live page's own settings, under the board and outside the connection check, so they can be
-// changed (and jumped to) with no client: 对局详情, both teams above the game while its shortcut is
-// held; 赛后战报, the user's team and the share card in a window of its own as each game ends; and
-// WeGame 生涯数据, the experimental career numbers beside each player's champion.
+// changed (and jumped to) with no client, folded under one bar (对局页设置): 对局详情, both teams
+// above the game while its shortcut is held; 赛后战报, the user's team and the share card in a
+// window of its own as each game ends; and WeGame 生涯数据, the experimental career numbers beside
+// each player's champion.
 import type { PostGameSettings, Settings, WegameStatus } from "@winer/shared";
-import { LogIn, LogOut, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronRight, LogIn, LogOut, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { errorMessage } from "../../lib/backend";
+import { cx } from "../../lib/cx";
 import { type Translate, useLanguage, useT } from "../../lib/i18n";
+import { useObservable } from "../../lib/observable";
 import { useLive, useSettings, useStore } from "../../lib/store";
+import { UNFOLD_EVENT } from "../../shell/spotlight";
 import { Badge, Button, Lamp, type LampTone, Panel, Row, Segmented, Toggle, toast } from "../../ui";
 import { DetailsHotkeyRows } from "../settings/HotkeyRow";
 
@@ -18,6 +22,56 @@ function useSave() {
     void store
       .updateSettings(change)
       .catch((error: unknown) => toast(errorMessage(error), "danger"));
+}
+
+/** 对局页设置: the page's three settings panels under one 40px bar, folded until the bar is clicked
+ *  (in memory for the run, `AppStore.liveSettingsOpen`). Folded, the panels stay drawn but hidden,
+ *  so every row's `data-setting` is in the page: a jump to one opens the fold first
+ *  (`shell/spotlight.ts`, `UNFOLD_EVENT`). */
+export function LiveSettings() {
+  const t = useT();
+  const store = useStore();
+  const open = useObservable(store.liveSettingsOpen);
+  const body = useId();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return undefined;
+    const unfold = () => store.liveSettingsOpen.set(true);
+    element.addEventListener(UNFOLD_EVENT, unfold);
+    return () => element.removeEventListener(UNFOLD_EVENT, unfold);
+  }, [store]);
+  return (
+    // Not a landmark: the bar names what it folds, and the board's regions stay the page's only ones.
+    <div ref={root} data-fold={open ? "open" : "closed"} className="mt-4 flex flex-col gap-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={body}
+        onClick={() => store.liveSettingsOpen.set(!open)}
+        className="flex h-10 w-full min-w-0 items-center gap-2 rounded-10 bg-surface px-3.5 text-left transition-shadow duration-150 hairline hover:shadow-[0_0_0_1px_var(--border-strong)]"
+      >
+        <ChevronRight
+          size={14}
+          strokeWidth={2}
+          aria-hidden
+          className={cx(
+            "shrink-0 text-fg-subtle transition-transform duration-150",
+            open && "rotate-90",
+          )}
+        />
+        <span className="shrink-0 text-[13px] font-medium text-fg">{t("live.settings")}</span>
+        <span className="min-w-0 truncate text-[12px] text-fg-subtle">
+          {[t("details.title"), t("postGameReport.title"), t("wegame.title")].join(" · ")}
+        </span>
+      </button>
+      <div id={body} hidden={!open} className="flex flex-col gap-3">
+        <DetailsPanel />
+        <PostGamePanel />
+        <WegamePanel />
+      </div>
+    </div>
+  );
 }
 
 /** 对局 › 对局详情: its shortcut, how it shows the panel once one is set, and the rights a game
@@ -147,7 +201,8 @@ function wegameStatus(
 }
 
 /** 对局 › WeGame 生涯数据, experimental: what it shows and what it risks (the plan's words, which the
- *  owner may change); the switch, on only once the risk is confirmed; then the login's status,
+ *  owner may change), the risk folded into one 风险说明 line that opens it, open by itself while the
+ *  switch asks to confirm it; the switch, on only once the risk is confirmed; then the login's status,
  *  登录 WeGame (or 重新登录) and 退出登录. Turning it off logs out first and says whether the login's
  *  data is gone. */
 export function WegamePanel() {
@@ -158,6 +213,8 @@ export function WegamePanel() {
   const on = useSettings().experimental.wegame;
   const status = useLive((snapshot) => snapshot.wegame);
   const [confirming, setConfirming] = useState(false);
+  const [riskOpen, setRiskOpen] = useState(false);
+  const riskId = useId();
   const [loggingIn, setLoggingIn] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const setOn = (wegame: boolean) =>
@@ -177,8 +234,11 @@ export function WegamePanel() {
     toast(t(removed ? "wegame.loggedOutRemoved" : "wegame.loggedOutHeld"), removed ? "ok" : "info");
   };
   const turn = (next: boolean) => {
-    if (next) setConfirming(true);
-    else if (confirming) setConfirming(false);
+    if (next) {
+      // What is confirmed is the risk: it shows while the switch asks.
+      setConfirming(true);
+      setRiskOpen(true);
+    } else if (confirming) setConfirming(false);
     else
       void run(setLoggingOut, async () => {
         try {
@@ -196,9 +256,24 @@ export function WegamePanel() {
     >
       <div className="flex flex-col gap-1.5 border-b border-border pb-3 text-[12px] leading-5 text-fg-muted">
         <p>{t("wegame.about")}</p>
-        <p className="flex items-start gap-1.5 text-warning">
-          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="mt-1 shrink-0" />
-          <span>{t("wegame.risk")}</span>
+        <button
+          type="button"
+          aria-expanded={riskOpen}
+          aria-controls={riskId}
+          onClick={() => setRiskOpen((value) => !value)}
+          className="inline-flex items-center gap-1.5 self-start rounded-4 text-warning hover:brightness-110"
+        >
+          <TriangleAlert size={13} strokeWidth={2} aria-hidden className="shrink-0" />
+          {t("wegame.riskToggle")}
+          <ChevronDown
+            size={12}
+            strokeWidth={2}
+            aria-hidden
+            className={cx("transition-transform duration-150", riskOpen && "rotate-180")}
+          />
+        </button>
+        <p id={riskId} hidden={!riskOpen} className="pl-[19px] text-warning">
+          {t("wegame.risk")}
         </p>
       </div>
       <Row

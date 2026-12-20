@@ -17,7 +17,7 @@ import { useShell } from "../shell/navigation";
 import { Badge, Button, Card, EmptyState, Lamp, Panel, toast } from "../ui";
 import { ConnectionGate, PageBody } from "./common";
 import { BuildLookup, ChampSelectBuild, GameBuild } from "./live/BuildPanel";
-import { DetailsPanel, PostGamePanel, WegamePanel } from "./live/LiveSettings";
+import { LiveSettings } from "./live/LiveSettings";
 import { MarkedBanner } from "./live/MarkedBanner";
 import { PhraseMenu } from "./live/PhraseMenu";
 import { Suggestions } from "./live/Suggestions";
@@ -484,7 +484,7 @@ function LiveContent() {
 
 /** The game, champ select or the party while the client is connected; under it, with or without
  *  one, the page's own settings (match details, the post-game report, WeGame's career numbers),
- *  which a jump can reach at any time. */
+ *  folded under 对局页设置, which a jump opens and reaches at any time. */
 export function LivePage() {
   const t = useT();
   return (
@@ -492,11 +492,7 @@ export function LivePage() {
       <ConnectionGate offline={t("live.offline")}>
         <LiveContent />
       </ConnectionGate>
-      <div className="mt-4 flex flex-col gap-3">
-        <DetailsPanel />
-        <PostGamePanel />
-        <WegamePanel />
-      </div>
+      <LiveSettings />
     </PageBody>
   );
 }

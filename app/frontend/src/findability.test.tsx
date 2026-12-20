@@ -208,6 +208,24 @@ describe("the settings search (Ctrl K)", () => {
     expect(await screen.findByRole("dialog", { name: zhCN["search.open"] })).toBeInTheDocument();
   });
 
+  it("opens 对局页设置 before it lands on a row folded inside it", async () => {
+    const { backend } = await demo();
+    const { user } = await renderApp(backend);
+    await search(user, zhCN["postGameReport.switch"]);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["live.title"]);
+    const row = await lit("general.postGame");
+    expect(row).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${zhCN["live.settings"]}`) }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() =>
+      expect(
+        within(row).getByRole("switch", { name: zhCN["postGameReport.switch"] }),
+      ).toHaveFocus(),
+    );
+  });
+
   it("finds settings by their words across pages, read-only, and jumps with Enter to the lit row", async () => {
     const { backend } = await demo();
     const call = vi.spyOn(backend, "call");

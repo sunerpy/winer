@@ -204,6 +204,7 @@ export const en: Record<MessageKey, string> = {
     "Each player's recent form on the left and latest games on the right; a player opens their history.",
   "live.boardPairHint":
     "Both teams side by side, the two players on a row set against each other; a player opens their history.",
+  "live.settings": "Live game settings",
   "live.order.lanes":
     "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support and each row is a lane matchup.",
   "live.order.client": "In the client's order; lane order needs every player's lane on both teams.",
@@ -784,6 +785,7 @@ export const en: Record<MessageKey, string> = {
     "In champ select (your team) and in the game (all ten), each player's career games and win rate with their champion as WeGame counts them (ARAM not counted). You log in to WeGame in winer with QQ or WeChat on your phone; a game makes 30 lookups at most, and the answers stay in memory.",
   "wegame.risk":
     "This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer to call WeGame's web API and read the champion games of the players in your games. The API is not public, and Tencent may change or limit it at any time; the Tencent Games licence and service agreement does not allow third-party tools to connect to Tencent's systems without authorisation, and any risk to your account from this feature is yours. winer does not keep your QQ or WeChat password; the login stays in a browser folder of its own on this PC, for 30 days from WeGame's last renewal of it, and goes when you log out or turn this off (when its files are in use, at winer's next start, and it is not used again before that).",
+  "wegame.riskToggle": "Risks",
   "wegame.switchHint": "Off by default",
   "wegame.confirmText":
     "Before turning it on: you have read the above, and take on any risk to your account from this feature.",

@@ -162,11 +162,15 @@ describe("新功能介绍 by itself", () => {
     const dialog = await screen.findByRole("dialog", { name: TITLE });
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.next"] }));
     await user.click(within(dialog).getByRole("button", { name: zhCN["whatsNew.go"] }));
-    // Match details' shortcut lives on the Live page now, under the board.
+    // Match details' shortcut lives on the Live page now, under the board, folded in 对局页设置:
+    // the jump opens it first.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["live.title"]);
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     const row = await screen.findByRole("group", { name: zhCN["details.hotkey"] });
     await waitFor(() => expect(row).toHaveAttribute("data-spotlit", "on"));
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${zhCN["live.settings"]}`) }),
+    ).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByRole("button", { name: /项新功能/ })).toBeVisible();
   });
 

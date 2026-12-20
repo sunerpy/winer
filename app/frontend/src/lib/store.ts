@@ -149,6 +149,8 @@ export class AppStore {
   readonly marksChanged = new Observable<number>(0);
   /** 玩家标记: the game whose banner on the Live page the user closed, for that game only. */
   readonly marksBannerClosed = new Observable<number | null>(null);
+  /** Live: whether 对局页设置 is open, in memory only: a page switch keeps it, a new run folds it. */
+  readonly liveSettingsOpen = new Observable<boolean>(false);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;

@@ -173,8 +173,10 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   section (the dialog closes for a page's row). A row drawn only under a condition lands on its
   parent row with an `info` toast saying when it shows; one with nothing drawn to land on (战绩
   without a history, which draws no toolbar) leaves the page as it opened and says so; the Tools page
-  without a client opens alone and says its settings need one. The Live page's two settings panels
-  are drawn outside its connection check, so a jump always lands. A link's tooltip is 前往 and the
+  without a client opens alone and says its settings need one. The Live page's settings panels
+  are drawn outside its connection check, so a jump always lands; folded under 对局页设置, they are
+  drawn but hidden, and the light (`shell/spotlight.ts`) has a target inside a `data-fold="closed"`
+  section open it first (`UNFOLD_EVENT`), then lights it once drawn. A link's tooltip is 前往 and the
   place; on the Live page, …，会离开对局页 unless the place is on the Live page itself or in the
   settings dialog, which opens over it.
 - **The dialog's rail.** Above the sections a 32px `inset` search box (搜索设置 and `Ctrl` `K`) opens
@@ -707,13 +709,21 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   that writes to the client (应用符文, 应用召唤师技能, 写入装备方案) says what came of it on a line of
   its own; a source that did not answer is an ErrorNote with a retry, never an empty grid.
 - **The Live page's settings.** Under the page's content (the board, or the idle page's empty state
-  and build lookup), 16px below it, 12px apart, and outside the connection check, so they can be
-  changed and jumped to with no client: a 对局详情 Panel (its shortcut row, how it shows once one is
+  and build lookup), 16px below it, and outside the connection check, so they can be changed and
+  jumped to with no client, folded under one bar, 对局页设置: a 40px button the page's width on
+  `surface`, hairline, radius 10, 14px each side (the overview's summary's frame), a 14px
+  ChevronRight in `fg-subtle` (turned 90° while open), 对局页设置 in 13px medium `fg`, then in 12px
+  `fg-subtle` what it holds, 对局详情 · 赛后战报 · WeGame 生涯数据, cut where it does not fit;
+  `aria-expanded` and `aria-controls`. Folded by default; open or folded is kept in memory for the
+  run (`AppStore.liveSettingsOpen`): a page switch keeps it, a new run folds it, and nothing is
+  saved. Open, the panels follow 12px apart: a 对局详情 Panel (its shortcut row, how it shows once one is
   set, and the rights note while winer is not elevated), a 赛后战报 Panel (its switch, on by default,
   and while it is on 自动收起 as a small Segmented of 10 / 15 / 30 / 60 秒) and a WeGame 生涯数据 Panel with a `warning` 实验性
-  Badge (what it does, its `warning` risk line, the switch that asks first, then the login's state
-  as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game they sit below
-  the board, to be scrolled to; they never cover it.
+  Badge (what it does; its risk as one 12px `warning` line, a 13px TriangleAlert, 风险说明 and a 12px
+  ChevronDown, a button with `aria-expanded` that shows the whole risk under it, and that opens by
+  itself while the switch asks to confirm; the switch that asks first, then the login's state
+  as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game the bar sits below
+  the board, to be scrolled to; nothing of it covers the board.
 
 ### Player marks
 

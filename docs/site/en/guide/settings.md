@@ -175,8 +175,8 @@ goes back to **All**, the **Quick chat** page opens the right tab, and the dialo
 section; a setting on a page closes the dialog first. **Hide custom games** and the three share
 image defaults in **History › More** need the popover open: winer goes back to the game list, leaves
 a game opened in the single column and opens **More**; while you look at someone else's history, it
-stays theirs. Match details and WeGame career figures, at the bottom of the **Live game** page, can
-be reached with no client. A row that shows only under a condition (such as **Wait after champ
+stays theirs. Match details, the post-game report and WeGame career figures, in **Live game settings** at the
+bottom of the **Live game** page, can be reached with no client; a jump there opens the folded bar first. A row that shows only under a condition (such as **Wait after champ
 select opens**, which needs **Send after a delay**) lands on the row above it, with a word on when
 it shows; with no row to land on (no **More** with no client and no history seen yet, say) only the
 page opens, and says so. The **Tools** page shows its settings once the client is connected;

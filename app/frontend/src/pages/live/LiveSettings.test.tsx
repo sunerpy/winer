@@ -1,6 +1,7 @@
-// The Live page's own settings, under the board and outside the connection check: 对局详情's
-// shortcut and how it shows, and WeGame 生涯数据, experimental, on only once its risk is confirmed.
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+// The Live page's own settings, under the board and outside the connection check, folded under
+// 对局页设置: 对局详情's shortcut and how it shows, 赛后战报, and WeGame 生涯数据, experimental, on only
+// once its risk is confirmed.
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -8,23 +9,90 @@ import { demoBackend } from "../../lib/demo";
 import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, StoreContext } from "../../lib/store";
 import { Toaster } from "../../ui";
+import { UNFOLD_EVENT } from "../../shell/spotlight";
 import { LivePage } from "../Live";
 
-/** The Live page with no client connected: the board's place says so, the settings are there. */
-async function openLive() {
+/** The Live page with no client connected: the board's place says so, the settings are there,
+ *  unfolded with their bar's click unless `folded`. `shown` swaps the page for another and back,
+ *  as a page switch does. */
+async function openLive({ folded = false }: { folded?: boolean } = {}) {
   const backend = demoBackend();
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
   await store.start();
   store.live.set({ ...store.live.get(), connection: { status: "searching" } });
-  const { container } = render(
+  const tree = (shown: boolean) => (
     <StoreContext value={store}>
-      <LivePage />
+      {shown ? <LivePage /> : <p>elsewhere</p>}
       <Toaster closeLabel="关闭" />
-    </StoreContext>,
+    </StoreContext>
   );
-  return { call, store, page: container };
+  const { container, rerender } = render(tree(true));
+  if (!folded) fireEvent.click(bar());
+  return { call, store, page: container, shown: (shown: boolean) => rerender(tree(shown)) };
 }
+
+/** 对局页设置's bar: the one button that folds the page's settings. */
+const bar = () => screen.getByRole("button", { name: new RegExp(`^${zhCN["live.settings"]}`) });
+
+describe("对局页设置", () => {
+  it("folds the page's three settings panels under one bar, closed by default", async () => {
+    const user = userEvent.setup();
+    const { page } = await openLive({ folded: true });
+    expect(bar()).toHaveAttribute("aria-expanded", "false");
+    // The bar says what it holds.
+    for (const key of ["details.title", "postGameReport.title", "wegame.title"] as const)
+      expect(bar()).toHaveTextContent(zhCN[key]);
+    // Folded, the rows are kept in the page (so a jump finds them) but not shown.
+    for (const id of ["general.detailsHotkey", "general.postGame", "experimental.wegame"]) {
+      const row = page.querySelector(`[data-setting="${id}"]`);
+      expect(row, id).not.toBeNull();
+      expect(row, id).not.toBeVisible();
+    }
+    expect(screen.queryByRole("switch", { name: zhCN["postGameReport.switch"] })).toBeNull();
+    const body = document.getElementById(bar().getAttribute("aria-controls") ?? "");
+    expect(body).not.toBeNull();
+
+    await user.click(bar());
+    expect(bar()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("switch", { name: zhCN["postGameReport.switch"] })).toBeVisible();
+    expect(
+      within(page).getByRole("heading", { level: 2, name: zhCN["wegame.title"] }),
+    ).toBeVisible();
+    await user.click(bar());
+    expect(bar()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("switch", { name: zhCN["postGameReport.switch"] })).toBeNull();
+  });
+
+  it("stays open across a page switch for this run only", async () => {
+    const user = userEvent.setup();
+    const { store, shown } = await openLive({ folded: true });
+    await user.click(bar());
+    shown(false);
+    expect(
+      screen.queryByRole("button", { name: new RegExp(`^${zhCN["live.settings"]}`) }),
+    ).toBeNull();
+    shown(true);
+    expect(bar(), "kept in memory for the run").toHaveAttribute("aria-expanded", "true");
+    // Nothing is saved: a new run (a new store) starts folded.
+    expect(store.settings.get()).not.toHaveProperty("live");
+    const next = new AppStore(demoBackend());
+    expect(next.liveSettingsOpen.get()).toBe(false);
+  });
+
+  it("opens for what asks to land inside it (the spotlight's unfold)", async () => {
+    const { page } = await openLive({ folded: true });
+    const row = page.querySelector(`[data-setting="general.postGame"]`) as HTMLElement;
+    const fold = row.closest("[data-fold]") as HTMLElement;
+    expect(fold).toHaveAttribute("data-fold", "closed");
+    act(() => {
+      fold.dispatchEvent(new Event(UNFOLD_EVENT));
+    });
+    expect(fold).toHaveAttribute("data-fold", "open");
+    expect(bar()).toHaveAttribute("aria-expanded", "true");
+    expect(row).toBeVisible();
+  });
+});
 
 describe("对局's own settings", () => {
   it("are drawn without a client, under what says one is needed", async () => {
@@ -103,16 +171,28 @@ describe("对局 › 对局详情", () => {
 });
 
 describe("对局 › WeGame 生涯数据", () => {
-  it("is off, says what it risks, and comes on only once that is confirmed", async () => {
+  it("is off, says what it risks in one line that opens it, and comes on only once that is confirmed", async () => {
     const user = userEvent.setup();
     const { call, store, page } = await openLive();
+    // The risk is one warning line, a button that shows the whole text.
+    const risk = within(page).getByRole("button", { name: zhCN["wegame.riskToggle"] });
+    expect(risk).toHaveAttribute("aria-expanded", "false");
+    expect(risk).toHaveClass("text-warning");
+    expect(within(page).getByText(zhCN["wegame.risk"])).not.toBeVisible();
+    await user.click(risk);
+    expect(risk).toHaveAttribute("aria-expanded", "true");
     expect(within(page).getByText(zhCN["wegame.risk"])).toBeVisible();
+    await user.click(risk);
+    expect(within(page).getByText(zhCN["wegame.risk"])).not.toBeVisible();
     const toggle = within(page).getByRole("switch", { name: zhCN["wegame.title"] });
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(within(page).queryByText(zhCN["wegame.status"]), "no login while off").toBeNull();
 
+    // Asked to confirm, the risk it confirms is shown by itself.
     await user.click(toggle);
     expect(within(page).getByText(zhCN["wegame.confirmText"])).toBeVisible();
+    expect(within(page).getByText(zhCN["wegame.risk"])).toBeVisible();
+    expect(risk).toHaveAttribute("aria-expanded", "true");
     expect(call).not.toHaveBeenCalledWith("set_settings", expect.anything());
     await user.click(within(page).getByRole("button", { name: zhCN["common.cancel"] }));
     expect(within(page).queryByText(zhCN["wegame.confirmText"])).toBeNull();
