@@ -19,6 +19,7 @@ import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "../../lib/store";
 import { ShellContext } from "../../shell/navigation";
 import { LivePage } from "../Live";
+import { BOARD_LAYOUT_KEY, type BoardLayout } from "./boardLayout";
 
 function summary(puuid: string, gameName: string): PlayerSummary {
   return {
@@ -129,7 +130,11 @@ function game(gameId: number, marks: MarkedPlayer[]): GameView {
   };
 }
 
-async function livePage(snapshot: Partial<Snapshot>) {
+/** The Live page over `snapshot`, the board in the layout the user last chose (`layout`; none
+ *  chosen, 单排, otherwise). */
+async function livePage(snapshot: Partial<Snapshot>, layout?: BoardLayout) {
+  if (layout) localStorage.setItem(BOARD_LAYOUT_KEY, layout);
+  onTestFinished(() => localStorage.removeItem(BOARD_LAYOUT_KEY));
   const backend = demoBackend();
   const call = vi.spyOn(backend, "call");
   const store = new AppStore(backend);
@@ -186,11 +191,14 @@ const seatOf = (name: string) =>
 
 describe("marks on the Live board", () => {
   it("offers the bookmark on every known seat but the user's, the hidden one's too, and stripes those the alert names", async () => {
-    await livePage({
-      phase: "ChampSelect",
-      champSelect: champSelect(9, [marked("ace", "ace", 2), marked("hidden", "weak", 3)]),
-    });
-    // Side by side: each seat a card.
+    await livePage(
+      {
+        phase: "ChampSelect",
+        champSelect: champSelect(9, [marked("ace", "ace", 2), marked("hidden", "weak", 3)]),
+      },
+      "pair",
+    );
+    // Side by side (并排对比 chosen): each seat a card.
     expect(within(seatOf("ace#1")).getByRole("button", { name: "修改对 ace#1 的标记" })).toBe(
       within(seatOf("ace#1")).getByRole("button", { name: /的标记$/ }),
     );
@@ -283,13 +291,19 @@ describe("the banner of the players you marked", () => {
   });
 
   it("names the enemies too in the game once their switch has put them in, and stripes them", async () => {
-    await livePage({
+    const { user } = await livePage({
       phase: "InProgress",
       game: game(9, [marked("ace", "ace", 2), marked("enemy", "toxic", 1, false)]),
     });
     const banner = screen.getByRole("region", { name: zhCN["marks.banner"] });
     expect(banner).toHaveTextContent("本局有 2 位你标记过的玩家：队友 1 · 对面 1");
     expect(banner).toHaveTextContent("对面 1 楼enemy#1喷子");
+    // 单排: the enemies behind the board's team switch.
+    await user.click(
+      within(screen.getByRole("radiogroup", { name: zhCN["live.board"] })).getByRole("radio", {
+        name: /^敌方/,
+      }),
+    );
     expect(seatOf("enemy#1")).toHaveAttribute("data-marked", "toxic");
     // Every known player of the game can be marked, the enemies included.
     expect(
@@ -298,7 +312,7 @@ describe("the banner of the players you marked", () => {
   });
 
   it("shows nothing while the alert names no one: a mark of the enemies with their switch off keeps its badge only", async () => {
-    await livePage({ phase: "InProgress", game: game(9, []) });
+    await livePage({ phase: "InProgress", game: game(9, []) }, "pair");
     expect(screen.queryByRole("region", { name: zhCN["marks.banner"] })).toBeNull();
     expect(seatOf("enemy#1")).not.toHaveAttribute("data-marked");
     expect(within(seatOf("enemy#1")).getByText(zhCN["note.tag.toxic"])).toBeInTheDocument();

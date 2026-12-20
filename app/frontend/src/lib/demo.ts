@@ -813,11 +813,23 @@ function champSelect(): ChampSelectView {
 
 // Callout: a running game, with both teams' lines the shortcut can type into the game's chat.
 
+/** The red side's lanes with `lanes`, by champion: the order the board sorts them into. */
+const RED_LANES: Record<number, Seat["position"]> = {
+  157: "top",
+  121: "jungle",
+  238: "middle",
+  81: "bottom",
+  89: "utility",
+};
+/** …and the order the client lists them in then, out of lane order, so the board shows sorting. */
+const RED_LISTED = [238, 89, 157, 81, 121];
+
 /** The demo team in a ranked game on the blue side against five rated players on the red side,
  *  the enemy to watch, the one to go after and the team's own lines written as the core writes
- *  them: every player by champion. */
-export function demoGame(): GameView {
-  const enemies: Seat[] = (
+ *  them: every player by champion. With `lanes` (the browser preview's `?ingame`), the red side
+ *  has its lanes too, listed out of lane order, so the board can pair the rows up. */
+export function demoGame({ lanes = false }: { lanes?: boolean } = {}): GameView {
+  const rated: Seat[] = (
     [
       ["demo-r1", "红方上单", 157, 4, 3.4, "纯正牛马"],
       ["demo-r2", "红方打野", 121, 0, 7.6, "峡谷通天代"],
@@ -833,7 +845,7 @@ export function demoGame(): GameView {
       championId,
       ...pickOf(championId, stats, index + 2),
       intent: false,
-      position: null,
+      position: lanes ? (RED_LANES[championId] ?? null) : null,
       spells: [4, 14],
       isSelf: false,
       premade: null,
@@ -844,6 +856,9 @@ export function demoGame(): GameView {
       rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
     };
   });
+  const enemies = lanes
+    ? RED_LISTED.flatMap((id) => rated.filter((seat) => seat.championId === id))
+    : rated;
   return {
     gameId: 2,
     queueId: 420,
@@ -1280,6 +1295,7 @@ const DEMO_ONBOARDING: DemoOnboarding = {
 
 export function demoBackend({
   inGame = false,
+  lanes = false,
   postGame,
   idle = false,
   setups = false,
@@ -1288,6 +1304,8 @@ export function demoBackend({
   onboarding: onboardingStart,
 }: {
   inGame?: boolean;
+  /** In the game, every seat of both teams with its lane (`demoGame`'s `lanes`; `?ingame`). */
+  lanes?: boolean;
   /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
   postGame?: { result: "win" | "loss"; fromClient?: boolean };
   /** The client idle rather than in champ select: where the onboarding prompts may show. */
@@ -1414,7 +1432,7 @@ export function demoBackend({
             ? "None"
             : "ChampSelect",
     champSelect: offline || inGame || postGame || idle ? null : champSelect(),
-    game: !offline && inGame ? demoGame() : null,
+    game: !offline && inGame ? demoGame({ lanes }) : null,
     friends: offline ? null : friends(),
     // The client shows no lobby during champ select.
     lobby: null,

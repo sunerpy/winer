@@ -35,10 +35,12 @@ jungle tempo, carries games; Kept feeding when behind), as an English user would
 
 `side-by-side` is 对局 › 对局分析 with both teams side by side in lane order and the order line under the title, the
 page scrolled until the board's top sits at CSS 53, cropped CSS 224–1280 × 40–635, WebP quality 30. The demo's Live
-page is an ARAM champ select with one team, so the capture used a local change that was not committed: `main.tsx`
-passed `inGame: true` to `demoBackend` for a `?qagame` query, and `demoGame` in `lib/demo.ts` gave every seat its
-lane (blue 86 top, 64 jungle, 103 middle, 222 bottom, 412 utility; red 157 top, 121 jungle, 238 middle, 81 bottom, 89
-utility) with the red seats listed out of lane order, so the picture shows the board sorting them.
+page is an ARAM champ select with one team; to retake it, open the demo with `?ingame` (dev only, `main.tsx`): the
+demo's game, in which `demoGame({ lanes: true })` in `lib/demo.ts` gives every seat its lane (blue 86 top, 64 jungle,
+103 middle, 222 bottom, 412 utility; red 157 top, 121 jungle, 238 middle, 81 bottom, 89 utility) and lists the red
+seats out of lane order, so the picture shows the board sorting them. The board opens on 单排 since its layout became
+the user's choice: pick 并排对比 in its header first (the choice is remembered in the browser's `localStorage`). The
+0.0.29 capture was taken before that, with a local change that did the same for a `?qagame` query.
 
 `pills.webp` is the client's own champ select, the one picture here that is not the demo window: the owner's
 screenshot of a Hextech ARAM champ select with winer 0.0.28's plugin (2000 × 1126, given for this on 2026-12-19, 「可以用截图打码」).

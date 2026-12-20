@@ -23,6 +23,7 @@ import type { Backend, CommandName } from "./lib/backend";
 import { demoBackend, demoGame, demoLobby, demoPostGame } from "./lib/demo";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "./lib/store";
 import { LivePage } from "./pages/Live";
+import { BOARD_LAYOUT_KEY } from "./pages/live/boardLayout";
 import { ShellContext } from "./shell/navigation";
 import { shares } from "./shell/prompts";
 import { translate } from "./lib/i18n";
@@ -314,8 +315,14 @@ describe("App", () => {
         </ShellContext>
       </StoreContext>,
     );
-    // Both teams side by side (jsdom measures no width: the board is taken as wide), the user's
-    // first though the client lists it second.
+    // 单排 first, for everyone: the user's team shown, though the client lists it second.
+    const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
+    expect(within(teams).getByRole("radio", { name: "我方 · 红色方" })).toBeChecked();
+    // 并排对比 chosen (jsdom measures no width: the board is taken as wide), both teams side by
+    // side, the user's first.
+    const layout = screen.getByRole("radiogroup", { name: zhCN["live.layout"] });
+    await user.click(within(layout).getByRole("radio", { name: zhCN["live.layoutPair"] }));
+    onTestFinished(() => localStorage.removeItem(BOARD_LAYOUT_KEY));
     expect(screen.queryByRole("radiogroup", { name: zhCN["live.board"] })).toBeNull();
     const [left, right] = screen.getAllByRole("region");
     expect(left).toHaveAccessibleName("我方 · 红色方");

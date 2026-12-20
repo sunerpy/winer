@@ -205,6 +205,11 @@ export const en: Record<MessageKey, string> = {
   "live.boardPairHint":
     "Both teams side by side, the two players on a row set against each other; a player opens their history.",
   "live.settings": "Live game settings",
+  "live.layout": "Board layout",
+  "live.layoutSingle": "One team",
+  "live.layoutPair": "Side by side",
+  "live.layoutNarrow":
+    "The board is too narrow for two columns: widen the window or fold the sidebar to see both teams side by side",
   "live.order.lanes":
     "Every player on both teams has a lane, so each team runs top, jungle, mid, bottom, support and each row is a lane matchup.",
   "live.order.client": "In the client's order; lane order needs every player's lane on both teams.",

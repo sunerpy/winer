@@ -198,6 +198,10 @@ export const zhCN = {
   "live.boardHint": "每位玩家左边是近期概况，右边是最近的对局；点玩家看完整战绩。",
   "live.boardPairHint": "两队并排，同一行的两人放在一起比；点玩家看完整战绩。",
   "live.settings": "对局页设置",
+  "live.layout": "看板布局",
+  "live.layoutSingle": "单排",
+  "live.layoutPair": "并排对比",
+  "live.layoutNarrow": "看板不够宽，放不下两列：拉宽窗口或收起侧栏后可以并排对比",
   // How the board orders each team's seats, and moving them by hand (pages/live/Teams.tsx).
   "live.order.lanes": "双方每人都有分路，按上单、打野、中单、下路、辅助排列，同一行就是对位。",
   "live.order.client": "按客户端里的顺序排列；双方每人都有分路时才按分路排。",

@@ -1,8 +1,9 @@
-// The 对局 page's board with both teams side by side: the default order (lanes where every seat of
-// both teams has one, else the client's), moving seats by the keyboard and the pointer for one game
-// only, the narrow fallback to one team at a time, and ranked champ select's hidden enemies.
+// The 对局 page's board: 单排 (one team at a time) by default, 并排对比 (both teams side by side) by
+// the user's choice, kept across runs; the default order (lanes where every seat of both teams has
+// one, else the client's), moving seats by the keyboard and the pointer for one game only, the
+// narrow fallback to one team at a time, and ranked champ select's hidden enemies.
 import type { ChampSelectView, GameView, Position, Seat, Snapshot } from "@winer/shared";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -11,6 +12,7 @@ import { zhCN } from "../../lib/i18n/zh-CN";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "../../lib/store";
 import { ShellContext } from "../../shell/navigation";
 import { LivePage } from "../Live";
+import { BOARD_LAYOUT_KEY, type BoardLayout } from "./boardLayout";
 import { defaultOrder, inOrder, laneOrder, moved } from "./seatOrder";
 
 function seat(puuid: string, position: Position | null = null, isSelf = false): Seat {
@@ -68,9 +70,12 @@ function champSelect(gameId: number, mine: Seat[], theirs: Seat[]): ChampSelectV
   };
 }
 
-/** The Live page over a store holding `snapshot`; `live` changes what the client shows, `page`
- *  swaps the page for another and back, as a page switch does. */
-async function livePage(snapshot: Partial<Snapshot>) {
+/** The Live page over a store holding `snapshot`, the board's layout as the user last chose it
+ *  (`layout`; none chosen otherwise); `live` changes what the client shows, `page` swaps the page
+ *  for another and back, as a page switch does. */
+async function livePage(snapshot: Partial<Snapshot>, layout?: BoardLayout | string) {
+  if (layout !== undefined) localStorage.setItem(BOARD_LAYOUT_KEY, layout);
+  onTestFinished(() => localStorage.removeItem(BOARD_LAYOUT_KEY));
   const store = new AppStore(demoBackend());
   store.settings.set(await demoBackend().call("get_settings"));
   let rev = 1;
@@ -203,6 +208,16 @@ describe("the board's default order", () => {
     expect(laneOrder([mine, []])).toBe(false);
   });
 
+  it("gets every seat's lane in the preview's game (`?ingame`), the red side listed out of lane order", () => {
+    const view = demoGame({ lanes: true });
+    expect(laneOrder(view.teams)).toBe(true);
+    expect(view.teams[1]?.map((entry) => entry.championId)).toEqual([238, 89, 157, 81, 121]);
+    const [blue, red] = defaultOrder(view.teams);
+    expect(blue?.map((entry) => entry.seat.championId)).toEqual([86, 64, 103, 222, 412]);
+    expect(red?.map((entry) => entry.seat.championId)).toEqual([157, 121, 238, 81, 89]);
+    expect(laneOrder(demoGame().teams), "the match details panel's game, as before").toBe(false);
+  });
+
   it("puts an order by hand over the default, the seats it does not name after it", () => {
     const [entries] = defaultOrder([team("me", [null, null, null])]);
     const keys = entries!.map((entry) => entry.key);
@@ -215,14 +230,17 @@ describe("the board's default order", () => {
   });
 
   it("shows lane matchups on a row and says so, else the client's order", async () => {
-    await livePage({
-      phase: "InProgress",
-      game: game(
-        2,
-        team("me", SHUFFLED, 0),
-        team("them", ["bottom", "top", "jungle", "utility", "middle"]),
-      ),
-    });
+    await livePage(
+      {
+        phase: "InProgress",
+        game: game(
+          2,
+          team("me", SHUFFLED, 0),
+          team("them", ["bottom", "top", "jungle", "utility", "middle"]),
+        ),
+      },
+      "pair",
+    );
     const [left, right] = columns();
     expect(names(left)).toEqual(["me-3", "me-5", "me-1", "me-4", "me-2"]);
     expect(names(right)).toEqual(["them-2", "them-3", "them-5", "them-1", "them-4"]);
@@ -230,10 +248,17 @@ describe("the board's default order", () => {
   });
 
   it("keeps the client's order where a seat has no lane", async () => {
-    await livePage({
-      phase: "InProgress",
-      game: game(2, team("me", SHUFFLED, 0), team("them", [null, "top", "jungle", null, "middle"])),
-    });
+    await livePage(
+      {
+        phase: "InProgress",
+        game: game(
+          2,
+          team("me", SHUFFLED, 0),
+          team("them", [null, "top", "jungle", null, "middle"]),
+        ),
+      },
+      "pair",
+    );
     const [left] = columns();
     expect(names(left)).toEqual(["me-1", "me-2", "me-3", "me-4", "me-5"]);
     expect(screen.getByText(zhCN["live.order.client"])).toBeInTheDocument();
@@ -245,7 +270,7 @@ describe("moving a seat", () => {
     game(gameId, team("me", [null, null, null, null, null], 0), team("them", [null, null, null]));
 
   it("by the keyboard: picked up, moved, put down, said aloud; Alt moves at once; Esc puts back", async () => {
-    const { user } = await livePage({ phase: "InProgress", game: view(2) });
+    const { user } = await livePage({ phase: "InProgress", game: view(2) }, "pair");
     const [left, right] = columns();
     handle("me-2").focus();
     await user.keyboard(" ");
@@ -283,7 +308,7 @@ describe("moving a seat", () => {
   });
 
   it("by the pointer: the seat takes the place of each seat whose middle it passes", async () => {
-    await livePage({ phase: "InProgress", game: view(2) });
+    await livePage({ phase: "InProgress", game: view(2) }, "pair");
     const [, right] = columns();
     // jsdom lays nothing out: each row is 100px tall, one under the other.
     const rows = () =>
@@ -321,7 +346,7 @@ describe("moving a seat", () => {
     ["side by side", 720],
   ])("raises the seat being moved, %s: `raised` in place of `surface`", async (_, width) => {
     boardWidth(width);
-    const { user } = await livePage({ phase: "InProgress", game: view(2) });
+    const { user } = await livePage({ phase: "InProgress", game: view(2) }, "pair");
     const row = () => handle("me-2").closest("li");
     expect(row()).toHaveClass("bg-surface");
     handle("me-2").focus();
@@ -336,7 +361,7 @@ describe("moving a seat", () => {
   });
 
   it("keeps the order across a page switch in the same game, and drops it for the next", async () => {
-    const { user, live, page } = await livePage({ phase: "InProgress", game: view(2) });
+    const { user, live, page } = await livePage({ phase: "InProgress", game: view(2) }, "pair");
     handle("me-1").focus();
     await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
     expect(names(columns()[0])).toEqual(["me-2", "me-1", "me-3", "me-4", "me-5"]);
@@ -361,10 +386,13 @@ describe("moving a seat", () => {
 
   it("keeps the order from champ select into its game, and forgets it outside a game", async () => {
     const mine = team("me", [null, null, null, null, null], 0);
-    const { user, live } = await livePage({
-      phase: "ChampSelect",
-      champSelect: champSelect(9, mine, team("them", [null, null, null, null, null])),
-    });
+    const { user, live } = await livePage(
+      {
+        phase: "ChampSelect",
+        champSelect: champSelect(9, mine, team("them", [null, null, null, null, null])),
+      },
+      "pair",
+    );
     handle("me-1").focus();
     await user.keyboard("{Alt>}{ArrowDown}{ArrowDown}{/Alt}");
     expect(names(columns()[0])).toEqual(["me-2", "me-3", "me-1", "me-4", "me-5"]);
@@ -386,10 +414,13 @@ describe("moving a seat", () => {
 
   it("keeps each teammate's quick phrase on the user's team, by their place in champ select", async () => {
     const mine = team("me", [null, null, null, null, null], 0);
-    const { user } = await livePage({
-      phase: "ChampSelect",
-      champSelect: champSelect(9, mine, team("them", [null, null, null, null, null])),
-    });
+    const { user } = await livePage(
+      {
+        phase: "ChampSelect",
+        champSelect: champSelect(9, mine, team("them", [null, null, null, null, null])),
+      },
+      "pair",
+    );
     const [left, right] = columns();
     expect(within(left).getAllByRole("button", { name: /发快捷语$/ })).toHaveLength(4);
     expect(within(right).queryByRole("button", { name: /发快捷语$/ })).toBeNull();
@@ -401,13 +432,120 @@ describe("moving a seat", () => {
   });
 });
 
-describe("the board's width", () => {
+describe("the board's layout: 单排 or 并排对比", () => {
+  const both = () => game(2, team("me", [null, null], 0), team("them", [null, null]));
+  const layout = () => screen.queryByRole("radiogroup", { name: zhCN["live.layout"] });
+  const option = (name: string) => within(layout() as HTMLElement).getByRole("radio", { name });
+  const teamSwitch = () => screen.queryByRole("radiogroup", { name: zhCN["live.board"] });
+
+  it("opens on 单排 for everyone: one team behind the team switch, the layout at the header's end", async () => {
+    boardWidth(900);
+    const { user } = await livePage({ phase: "InProgress", game: both() });
+    expect(option(zhCN["live.layoutSingle"])).toBeChecked();
+    expect(option(zhCN["live.layoutPair"])).toBeEnabled();
+    expect(teamSwitch()).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "我方 · 蓝色方" })).toBeNull();
+    expect(screen.getByRole("button", { name: "查看 me-1#1 的战绩" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "查看 them-1#1 的战绩" })).toBeNull();
+    expect(screen.getByText(zhCN["live.boardHint"])).toBeInTheDocument();
+    // The team switch, then the layout last, so the layout keeps its place as the switch goes.
+    expect(
+      (teamSwitch() as HTMLElement).compareDocumentPosition(layout() as HTMLElement) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Seats move here too, and the lane order's line says how they are sorted.
+    expect(screen.getByText(zhCN["live.order.client"])).toBeInTheDocument();
+    handle("me-1").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(said()).toBe("me-1#1 移到第 2 位，共 2 位");
+  });
+
+  it("puts both teams side by side once 并排对比 is chosen, and keeps the choice for the next run", async () => {
+    boardWidth(900);
+    const { user } = await livePage({ phase: "InProgress", game: both() });
+    await user.click(option(zhCN["live.layoutPair"]));
+    const [left, right] = columns();
+    expect(left).toHaveAccessibleName("我方 · 蓝色方");
+    expect(right).toHaveAccessibleName("敌方 · 红色方");
+    expect(teamSwitch(), "both teams shown: nothing to switch").toBeNull();
+    expect(option(zhCN["live.layoutPair"])).toBeChecked();
+    expect(screen.getByText(zhCN["live.boardPairHint"])).toBeInTheDocument();
+    expect(localStorage.getItem(BOARD_LAYOUT_KEY)).toBe("pair");
+    // Seats move in this layout as well.
+    handle("them-1").focus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(names(right)).toEqual(["them-2", "them-1"]);
+
+    // A new run (the page drawn again from nothing) opens on the choice.
+    cleanup();
+    const next = await livePage({ phase: "InProgress", game: both() });
+    expect(columns()).toHaveLength(2);
+    expect(option(zhCN["live.layoutPair"])).toBeChecked();
+    await next.user.click(option(zhCN["live.layoutSingle"]));
+    expect(teamSwitch()).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "我方 · 蓝色方" })).toBeNull();
+    expect(localStorage.getItem(BOARD_LAYOUT_KEY)).toBe("single");
+  });
+
+  it("disables 并排对比 where two columns do not fit, says why, and shows one team", async () => {
+    const resize = boardWidth(719);
+    await livePage({ phase: "InProgress", game: both() }, "pair");
+    const pair = option(zhCN["live.layoutPair"]);
+    expect(pair).toBeDisabled();
+    expect(pair).toHaveAttribute("title", zhCN["live.layoutNarrow"]);
+    expect(option(zhCN["live.layoutSingle"]), "what the board shows").toBeChecked();
+    expect(teamSwitch()).toBeInTheDocument();
+    expect(screen.getByText(zhCN["live.boardHint"])).toBeInTheDocument();
+    // Wide again, the choice comes back: it was never changed.
+    resize(800);
+    expect(option(zhCN["live.layoutPair"])).toBeEnabled();
+    expect(option(zhCN["live.layoutPair"])).toBeChecked();
+    expect(columns()).toHaveLength(2);
+    expect(localStorage.getItem(BOARD_LAYOUT_KEY)).toBe("pair");
+  });
+
+  it("hides the layout with one team: before the enemy shows, in ARAM's champ select, on a map without sides", async () => {
+    boardWidth(900);
+    await livePage({
+      phase: "ChampSelect",
+      champSelect: champSelect(5, team("me", [null, null], 0), []),
+    });
+    expect(layout(), "no enemy seat yet").toBeNull();
+    cleanup();
+    await livePage({
+      phase: "ChampSelect",
+      champSelect: {
+        ...champSelect(6, team("me", [null, null], 0), []),
+        queueId: 450,
+        benchEnabled: true,
+        bench: [1, 2],
+      },
+    });
+    expect(layout(), "ARAM's champ select shows one team").toBeNull();
+    cleanup();
+    await livePage({ phase: "InProgress", game: { ...both(), sides: false } }, "pair");
+    expect(layout(), "Arena's teams are not two sides").toBeNull();
+    expect(teamSwitch()).toBeInTheDocument();
+  });
+
+  it("reads a layout it does not know as 单排", async () => {
+    boardWidth(900);
+    await livePage({ phase: "InProgress", game: both() }, "grid");
+    expect(option(zhCN["live.layoutSingle"])).toBeChecked();
+    expect(teamSwitch()).toBeInTheDocument();
+  });
+});
+
+describe("the board's width, with 并排对比 chosen", () => {
   it("shows one team at a time below 720px, and both side by side from it", async () => {
     boardWidth(719);
-    const narrow = await livePage({
-      phase: "InProgress",
-      game: game(2, team("me", [null, null], 0), team("them", [null, null])),
-    });
+    const narrow = await livePage(
+      {
+        phase: "InProgress",
+        game: game(2, team("me", [null, null], 0), team("them", [null, null])),
+      },
+      "pair",
+    );
     const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
     expect(within(teams).getByRole("radio", { name: "我方 · 蓝色方" })).toBeChecked();
     expect(screen.queryByRole("region", { name: "我方 · 蓝色方" })).toBeNull();
@@ -432,10 +570,13 @@ describe("the board's width", () => {
 
   it("goes back to two columns only past 732px, so the page's scroll bar cannot flip it", async () => {
     const resize = boardWidth(725);
-    await livePage({
-      phase: "InProgress",
-      game: game(2, team("me", [null, null], 0), team("them", [null, null])),
-    });
+    await livePage(
+      {
+        phase: "InProgress",
+        game: game(2, team("me", [null, null], 0), team("them", [null, null])),
+      },
+      "pair",
+    );
     const sideBySide = () =>
       screen.queryByRole("radiogroup", { name: zhCN["live.board"] }) === null;
     expect(sideBySide()).toBe(true);
@@ -458,10 +599,13 @@ describe("the board's width", () => {
 
   it("gives a spectator's columns their side's dot, the side named once", async () => {
     const narrow = boardWidth(719);
-    const watched = await livePage({
-      phase: "InProgress",
-      game: game(2, team("a", [null, null]), team("b", [null, null])),
-    });
+    const watched = await livePage(
+      {
+        phase: "InProgress",
+        game: game(2, team("a", [null, null]), team("b", [null, null])),
+      },
+      "pair",
+    );
     const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
     expect(
       within(teams)
@@ -500,13 +644,16 @@ describe("ranked champ select's enemies", () => {
 
   it("shows what is known of them, and never a way to their history", async () => {
     const view = champSelect(5, team("me", ["top", "jungle"], 0), []);
-    await livePage({
-      phase: "ChampSelect",
-      champSelect: {
-        ...view,
-        theirTeam: [hidden(5, 0, null), hidden(6, 1, "jungle")],
+    await livePage(
+      {
+        phase: "ChampSelect",
+        champSelect: {
+          ...view,
+          theirTeam: [hidden(5, 0, null), hidden(6, 1, "jungle")],
+        },
       },
-    });
+      "pair",
+    );
     const [left, right] = columns();
     expect(left).toHaveAccessibleName("我方 · 蓝色方");
     expect(right).toHaveAccessibleName("敌方 · 红色方");

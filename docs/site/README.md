@@ -29,8 +29,9 @@ client (`pnpm dev`) so no real player appears: the light theme for light, Hextec
 
 The 0.0.28 set was taken at a 1440 × 900 viewport (DPR 1), WebP quality 80, the theme switched in 设置 › 外观
 between the two captures of a pair. `live` is the Live page during a game with both teams side by side: the
-demo shows a game there only with a local change that is not committed, the one
-`app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side` (`?qagame`, every seat's lane). For
+demo shows that game with `?ingame` (dev only, every seat of both teams with its lane), then 并排对比 chosen in the
+board's header, which opens on 单排, as `app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side`; the
+0.0.28 set used a local change that did the same for `?qagame`. For
 `share`, the copy also had `pages/history/share/render.ts` report no missing image: a browser tab has no
 client behind it, so the dialog would otherwise add its two "icons not read" lines, which a real window never
 shows; the card's images stay text tiles, as before.

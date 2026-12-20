@@ -561,18 +561,26 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
   summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
   as a label or a tooltip; ranked wins and losses say they are the queue's.
-- **Team board.** Champ select and the running game show the teams in a Panel (对局分析). On a map
-  of two sides with both teams known, from 720px of board width (`pages/live/Teams.tsx`,
+- **Team board.** Champ select and the running game show the teams in a Panel (对局分析), laid out
+  as the user chooses: at the header's end, after the team switch, a small Segmented 看板布局 of
+  单排 · 并排对比 (`pages/live/boardLayout.ts`). 单排, the default for everyone, upgrades
+  included, shows one team at a time, the local player's first, behind a Segmented of the teams;
+  并排对比 puts them side by side. The choice is a view preference kept on this PC as 战绩's 每页
+  is (`localStorage` `winer.live.boardLayout`), not a setting: nothing in settings.json, nothing
+  in the search. The layout is drawn only on a map of two sides with both teams known; with one
+  team (no enemy seat yet, ARAM's champ select, a map without two sides such as Arena) there is
+  nothing to choose. 并排对比 needs 720px of board width (`pages/live/Teams.tsx`,
   `SIDE_BY_SIDE`, measured: below it a card with the quick-phrase button wraps its champion line;
   once narrower, back to two columns only from 732px, past the main view's 10px scroll bar, which
-  the taller two columns can bring and take away, so the board never flips between the two),
-  they sit side by side in two equal columns 12px apart, each under a 12px `fg-muted` heading with
+  the taller two columns can bring and take away, so the board never flips between the two):
+  narrower, it is disabled with 看板不够宽，放不下两列… as its tooltip, the board shows one team
+  and 单排 reads as checked, the choice kept for when the board is wide again. Side by side the
+  teams sit in two equal columns 12px apart, each under a 12px `fg-muted` heading with
   its side's dot: the user's team left, the enemy right; a spectator's blue left, red right. The
-  columns share their rows (CSS subgrid), so the two seats on a row line up as a pair. Narrower,
-  and on maps without two sides, one team at a time, the local player's first, a Segmented
-  switching where both are known; with no enemy seat yet, the user's team alone with its heading
-  on the right.
-  Under the scope line, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
+  columns share their rows (CSS subgrid), so the two seats on a row line up as a pair. The line
+  after the eyebrow follows the layout (`live.boardHint` one team at a time, `live.boardPairHint`
+  side by side); with no enemy seat yet, the user's team alone with its heading on the right.
+  Under the scope line, in either layout, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
   排列 where every seat of both teams has a lane (a row is then the lane matchup), else 按客户端里的
   顺序 (champ select's cells, the game's list); after a change 按你调整后的顺序 with 恢复默认顺序 as
   a link button. Each seat leads with a 20px-wide `GripVertical` handle (14px, `fg-subtle`,
