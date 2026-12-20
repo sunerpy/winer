@@ -1,12 +1,32 @@
-import type { ChampSelectView, PlayerSummary, Seat, Settings, Snapshot } from "@winer/shared";
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type {
+  Accent,
+  ChampSelectView,
+  PlayerSummary,
+  Seat,
+  Settings,
+  Snapshot,
+  Theme,
+} from "@winer/shared";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { benchChampion, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { backoff, parseBootstrap } from "./bridge";
+import { HoverCard } from "./card";
 import { Controller } from "./index";
 import { hidePenguToasts, quietPengu } from "./pengu";
 import { PluginState } from "./state";
-import { ROW_SELECTOR, clearRows, decorateRows, lineKey, panelRows, seatCard } from "./team";
+import {
+  ROW_SELECTOR,
+  clearRows,
+  decorateRows,
+  lineKey,
+  onRowControl,
+  panelRows,
+  seatCard,
+} from "./team";
 
 function summary(wins: number, games: number, streak: number): PlayerSummary {
   return {
@@ -151,6 +171,26 @@ function subLines(card: HTMLElement | null, index: number): string[] | null {
   return [...sub.querySelectorAll(":scope > span")].map((part) => part.textContent ?? "");
 }
 
+/** The stylesheet the client gets (index.ts inlines it), read as rules: selector → declarations
+ *  (vitest hands CSS imports over empty, so the file itself is read). `declared` gives what each
+ *  rule naming `selector` on its own sets `property` to. */
+function stylesheet() {
+  const css = readFileSync(join(import.meta.dirname, "style.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({
+    selector: (selector ?? "").replace(/\s+/g, " ").trim(),
+    body: body ?? "",
+  }));
+  const declared = (selector: string, property: string) =>
+    rules
+      .filter((rule) => rule.selector.split(",").some((one) => one.trim() === selector))
+      .map((rule) => new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+)`).exec(rule.body)?.[1]?.trim())
+      .filter(Boolean);
+  return { rules, declared };
+}
+
 function tiles(card: HTMLElement | null): string[][] {
   return [...(card?.querySelectorAll(".winer-card-tile") ?? [])].map((tile) =>
     [...tile.children].map((part) => part.textContent ?? ""),
@@ -177,6 +217,74 @@ describe("team", () => {
 
     clearRows(document);
     expect(document.querySelectorAll(".winer-inline")).toHaveLength(0);
+  });
+
+  it("gives each teammate's whole row their card and click, and takes them away with the line", () => {
+    document.body.replaceChildren(partyRows(3));
+    const ready = seat({ state: "ready", ...summary(12, 20, 3) });
+    const hidden: Seat = { ...ready, puuid: null, cellId: 4 };
+    decorateRows(document, view([{ ...ready, cellId: 3 }, hidden]), "zh-CN");
+    const rows = () => [...document.querySelectorAll<HTMLElement>(".summoner-wrapper")];
+    const marks = () =>
+      rows().map((row) => [
+        row.hasAttribute("data-winer-card"),
+        row.getAttribute("data-winer-history"),
+      ]);
+    expect(
+      marks(),
+      "a hidden player's row has the card, not the click; a row with no seat, neither",
+    ).toEqual([
+      [true, "p"],
+      [true, null],
+      [false, null],
+    ]);
+    const card = new HoverCard(document, () => true, { onControl: onRowControl });
+    const shown = () =>
+      [...document.querySelectorAll<HTMLElement>(".winer-card")].filter((one) => !one.hidden)
+        .length;
+    card.check(rows()[0]?.querySelector(".player-name-wrapper") ?? null, 10, 10);
+    expect(shown()).toBe(1);
+
+    // The client draws the first row again: the card goes with the old one, the new one has it.
+    const old = rows()[0];
+    const again = document.createElement("div");
+    again.className = "summoner-wrapper visible left";
+    again.innerHTML = '<div class="player-name-wrapper"></div>';
+    old?.replaceWith(again);
+    decorateRows(document, view([{ ...ready, cellId: 3 }, hidden]), "zh-CN");
+    card.sync();
+    expect(shown(), "the row it was beside is gone").toBe(0);
+    expect(marks()[0]).toEqual([true, "p"]);
+    card.check(again, 10, 10);
+    expect(shown()).toBe(1);
+
+    // A seat that leaves the view takes its row's line, card and click with it.
+    decorateRows(document, view([{ ...ready, cellId: 3 }]), "zh-CN");
+    expect(marks()[1]).toEqual([false, null]);
+    expect(rows()[1]?.querySelector(".winer-inline"), "no line of a player who left").toBeNull();
+
+    clearRows(document);
+    card.sync();
+    expect(document.querySelectorAll("[data-winer-card], [data-winer-history]")).toHaveLength(0);
+    expect(shown(), "cleared with the lines").toBe(0);
+    card.check(again, 10, 10);
+    expect(shown()).toBe(0);
+  });
+
+  it("shows a pointer over a row only where a click on it opens the history", () => {
+    const { rules, declared } = stylesheet();
+    expect(declared(".summoner-wrapper[data-winer-history]", "cursor")).toEqual(["pointer"]);
+    const elsewhere = rules.filter(
+      (rule) =>
+        /\.summoner-wrapper(?!\[data-winer-history\])/.test(rule.selector) &&
+        /(?:^|;)\s*cursor:/.test(rule.body),
+    );
+    expect(elsewhere, "nor on a row a hidden player's card is on").toEqual([]);
+    // The line keeps the pointer over its text in a row with a card, a hidden player's too, whose
+    // line names nobody.
+    expect(
+      declared(":where(.summoner-wrapper[data-winer-card]) .winer-inline", "pointer-events"),
+    ).toEqual(["auto"]);
   });
 
   it("leads a rated line with the tier's own name", () => {
@@ -227,6 +335,38 @@ describe("team", () => {
     expect(lineKey(graded, "zh-CN"), "a new title rewrites the line").not.toBe(
       lineKey({ ...graded, rating: { ...rating, title: null } }, "zh-CN"),
     );
+  });
+
+  it("draws every chip of the line alike: a 14px pill, a tint and its colour on the text, 4px apart", () => {
+    const { rules, declared } = stylesheet();
+    const tint = /^rgba\(\d+, \d+, \d+, 0?\.\d+\)$/;
+    // The tier in each tone: a tint like the figures', the tone in its text, never a solid fill.
+    for (const tone of [
+      "",
+      ".winer-pill--best",
+      ".winer-pill--good",
+      ".winer-pill--weak",
+      ".winer-pill--worst",
+    ]) {
+      const selector = `.winer-pill--tier${tone}`;
+      const [background] = declared(selector, "background");
+      expect(background, selector).toMatch(tint);
+      expect(declared(selector, "color"), selector).toHaveLength(1);
+    }
+    // The side and the party in the same shape as the figures, the side in the map's colours.
+    for (const chip of [".winer-side", ".winer-group"]) {
+      expect(declared(chip, "height"), chip).toEqual(["14px"]);
+      expect(declared(chip, "border-radius"), chip).toEqual(["7px"]);
+      expect(declared(chip, "font-size"), chip).toEqual(["10.5px"]);
+    }
+    expect(declared(".winer-side--blue", "background")[0]).toMatch(tint);
+    expect(declared(".winer-side--red", "background")[0]).toMatch(tint);
+    expect(declared(".winer-group", "background")[0]).toMatch(tint);
+    // One rhythm between every chip of the champ-select line.
+    const gap = rules.find((rule) =>
+      rule.selector.includes(".player-details > .winer-inline > .winer-line > :is("),
+    );
+    expect(gap?.body).toMatch(/margin-left:\s*4px/);
   });
 
   it("names the side on the local player's line only, loading or not", () => {
@@ -342,7 +482,10 @@ describe("team", () => {
     ]);
     for (const line of lines) {
       expect(line.getAttribute("title"), "no system tooltip: the card shows at once").toBeNull();
-      expect(line.hasAttribute("data-winer-card")).toBe(true);
+      expect(
+        line.closest(".summoner-wrapper")?.hasAttribute("data-winer-card"),
+        "the card is the whole row's",
+      ).toBe(true);
     }
     const card = seatCard(picked, "zh-CN", null, now);
     expect(card?.querySelector(".winer-card-name")?.textContent).toBe("Ann#1");
@@ -540,6 +683,10 @@ describe("team", () => {
       ["熟练度", "9级", "6.1万"],
     ]);
     const pickTile = card?.querySelectorAll(".winer-card-tile")[2];
+    expect(
+      card?.querySelector(".winer-card-meter"),
+      "one game never draws a win-rate bar",
+    ).toBeNull();
     expect(pickTile?.querySelector(".winer-card-figure")?.className, "a count: no tone").toBe(
       "winer-card-figure",
     );
@@ -557,6 +704,11 @@ describe("team", () => {
 
     // From five games on, the rate, coloured as before; with none, the same scope.
     const often: Seat = { ...me, pick: { ...me.pick!, games: 8, wins: 5 } };
+    expect(
+      seatCard(often, "zh-CN", null, now)
+        ?.querySelector<HTMLElement>(".winer-card-meter")
+        ?.style.getPropertyValue("--winer-rate"),
+    ).toBe("63%");
     expect(tiles(seatCard(often, "zh-CN", null, now))[2]).toEqual([
       "本英雄",
       "63%",
@@ -742,6 +894,187 @@ describe("bench", () => {
   it("is a no-op without a bench", () => {
     document.body.innerHTML = "<main></main>";
     expect(liftBenchCooldown(document)).toBe(0);
+  });
+});
+
+describe("client appearance", () => {
+  const root = document.documentElement;
+  const settings = (theme: Theme, clientTheme: Theme | null = null, accent: Accent = "default") =>
+    ({
+      appearance: { theme, clientTheme, accent },
+      plugin: { teamPanel: true, historyInClient: true },
+      general: { language: "zh-CN" },
+    }) as Settings;
+
+  function controller(options: Settings): Controller {
+    const player = seat({ state: "ready", ...summary(12, 20, 3) });
+    const ctrl = new Controller(document);
+    ctrl.state.connection(true);
+    ctrl.state.hello(
+      {
+        rev: 1,
+        phase: "ChampSelect",
+        connection: { status: "searching" },
+        me: null,
+        game: null,
+        champSelect: view([player]),
+        friends: null,
+        lobby: null,
+        wegame: null,
+      },
+      options,
+    );
+    ctrl.render();
+    return ctrl;
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    for (const key of [
+      "winerOwner",
+      "winerBeat",
+      "winerConnected",
+      "winerTheme",
+      "winerAccent",
+      "winerTeamPanel",
+      "theme",
+    ])
+      delete root.dataset[key];
+    root.style.removeProperty("--winer-team-bottom");
+  });
+
+  it("follows desktop changes in place, with a separate client choice and a return to Hextech", () => {
+    root.dataset.theme = "host";
+    document.body.replaceChildren(partyRows(1));
+    const ctrl = controller(settings("moon"));
+    expect(root.dataset.winerTheme).toBe("moon");
+    expect(root.dataset.winerAccent).toBe("default");
+    const line = document.querySelector(".winer-inline");
+    ctrl.card.check(line, 0, 0);
+    const card = document.querySelector(".winer-card-body");
+    expect(card).not.toBeNull();
+    const apply = (data: Settings) => {
+      ctrl.state.event({ type: "settings", data });
+      ctrl.render();
+    };
+    apply(settings("sakura", null, "pink"));
+    expect(root.dataset.winerTheme).toBe("sakura");
+    expect(root.dataset.winerAccent).toBe("pink");
+    apply(settings("moon", "aurora", "green"));
+    expect(root.dataset.winerTheme).toBe("aurora");
+    apply(settings("light", "aurora", "blue"));
+    expect(root.dataset.winerTheme).toBe("aurora");
+    expect(root.dataset.winerAccent).toBe("blue");
+    expect(document.querySelector(".winer-inline")).toBe(line);
+    expect(document.querySelector(".winer-card-body")).toBe(card);
+    apply(settings("neon", "hextech", "pink"));
+    expect(root.dataset.winerTheme).toBeUndefined();
+    expect(root.dataset.winerAccent).toBeUndefined();
+    expect(root.dataset.theme).toBe("host");
+    expect(line?.textContent).toBe("近20场 60%KDA 6.0");
+  });
+
+  it("only lets the drawing context change the theme and clears it on disconnection", () => {
+    const live = controller(settings("mist"));
+    const other = controller(settings("arcade"));
+    expect(root.dataset.winerTheme).toBe("mist");
+    live.state.connection(false);
+    live.render();
+    expect(root.dataset.winerTheme).toBeUndefined();
+    expect(root.dataset.winerAccent).toBeUndefined();
+    other.render();
+    live.render();
+    expect(root.dataset.winerTheme).toBe("arcade");
+    expect(document.querySelector('[data-winer-panel="team"]')).not.toBeNull();
+  });
+
+  it("repositions a card after its theme changes its height without closing or replacing it", () => {
+    document.body.replaceChildren(partyRows(1));
+    const ctrl = controller(settings("hextech"));
+    const line = document.querySelector(".winer-inline");
+    const row = document.querySelector(".summoner-wrapper")!;
+    row.getBoundingClientRect = () => new DOMRect(0, window.innerHeight - 300, 300, 78);
+    ctrl.card.check(line, 0, 0);
+    const card = document.querySelector<HTMLElement>(".winer-card")!;
+    expect(card.style.top).toBe(`${window.innerHeight - 300}px`);
+    Object.defineProperty(card, "offsetHeight", { value: 260 });
+    ctrl.state.event({ type: "settings", data: settings("mist") });
+    ctrl.render();
+    expect(card.hidden).toBe(false);
+    expect(card.style.top, "the themed card leaves the skin picker clear").toBe(
+      `${window.innerHeight - 260 - 188}px`,
+    );
+  });
+
+  it("keeps the original palette for earlier settings and the original desktop choices", () => {
+    const ctrl = controller(settings("ember"));
+    expect(root.dataset.winerTheme).toBe("ember");
+    const { appearance: _, ...old } = settings("light");
+    const legacy: Theme[] = ["system", "light", "dark", "graphite", "hextech"];
+    for (const data of [old as Settings, ...legacy.map((theme) => settings(theme))]) {
+      ctrl.state.event({ type: "settings", data });
+      ctrl.render();
+      expect(root.dataset.winerTheme).toBeUndefined();
+      expect(root.dataset.winerAccent).toBeUndefined();
+    }
+  });
+
+  it("keeps the tinted row pills and readable side, group and tier chips across theme changes", () => {
+    const sheet = document.createElement("style");
+    sheet.textContent = ["style.css", "appearance.css"]
+      .map((name) => readFileSync(join(import.meta.dirname, name), "utf8"))
+      .join("\n");
+    document.head.append(sheet);
+    try {
+      const party = partyRows(1);
+      party.querySelector(".player-name-wrapper")?.classList.add("player-details");
+      document.body.replaceChildren(party);
+      const ctrl = controller(settings("moon"));
+      const me = {
+        ...seat({ state: "ready", ...summary(16, 20, 0) }, 103, {
+          score: 7,
+          tier: 0,
+          tiers: 5,
+          label: "峡谷通天代",
+          grade: null,
+          title: null,
+          quip: null,
+        }),
+        isSelf: true,
+        premade: 1,
+      };
+      const row = party.querySelector(".summoner-wrapper")!;
+      ctrl.state.hello(
+        { ...ctrl.state.snapshot!, champSelect: { ...view([me]), side: "blue" } },
+        settings("moon"),
+      );
+      ctrl.render();
+      ctrl.card.check(row, 20, 10);
+      const chips = [...row.querySelectorAll(".winer-line > *")];
+      expect(chips).toHaveLength(5);
+      const card = document.querySelector(".winer-card-chips")!;
+      const color = (selector: string) => getComputedStyle(card.querySelector(selector)!).color;
+      const darkColors = [".winer-pill--tier", ".winer-side--blue", ".winer-group"].map(color);
+      for (const theme of ["moon", "mist", "sakura"] as const) {
+        ctrl.state.event({ type: "settings", data: settings(theme) });
+        ctrl.render();
+        expect(card.isConnected).toBe(true);
+        for (const [i, chip] of chips.entries()) {
+          const css = getComputedStyle(chip);
+          expect(css.borderRadius).toBe("7px");
+          expect(css.height).toBe("14px");
+          expect(css.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+          if (i > 0) expect(css.marginLeft).toBe("4px");
+        }
+        if (theme !== "moon") {
+          [".winer-pill--tier", ".winer-side--blue", ".winer-group"].forEach((selector, index) => {
+            expect(color(selector), selector).not.toBe(darkColors[index]);
+          });
+        }
+      }
+    } finally {
+      sheet.remove();
+    }
   });
 });
 

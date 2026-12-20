@@ -1,8 +1,17 @@
 // The Pengu Loader entry. Pengu v1.1 imports this module in the client page and calls `init`, then
 // `load`; a page reload creates two contexts, one of which may never get `load`. Every context
 // connects to the desktop app, but only one at a time draws, chosen by a heartbeat on <html>.
-import type { ChampSelectView, Language, LobbyView, Settings, Snapshot } from "@winer/shared";
+import type {
+  Appearance,
+  ChampSelectView,
+  Language,
+  LobbyView,
+  Settings,
+  Snapshot,
+  Theme,
+} from "@winer/shared";
 
+import appearance from "./appearance.css?inline";
 import { BENCH_STYLE, hijackBenchItems, interceptBenchClicks, liftBenchCooldown } from "./bench";
 import { Bridge, type HistoryResult } from "./bridge";
 import { HoverCard } from "./card";
@@ -32,7 +41,7 @@ import {
 import { quietPengu } from "./pengu";
 import { PluginState } from "./state";
 import style from "./style.css?inline";
-import { ROW_SELECTOR, clearRows, decorateRows, panelRows } from "./team";
+import { ROW_SELECTOR, clearRows, decorateRows, onRowControl, panelRows } from "./team";
 
 declare const WINER_PLUGIN_VERSION: string;
 
@@ -47,6 +56,38 @@ const HOME_REPORTS: Record<Exclude<HomeState, "off">, string> = {
 };
 /** A context whose heartbeat is older than this has died; another one takes over. */
 const OWNER_TIMEOUT_MS = 5000;
+
+// The original desktop choices have always used Hextech inside the client. A newer or older
+// desktop can speak to this bundle, so only opt in to themes the stylesheet actually implements.
+const CLIENT_THEMES: ReadonlySet<Theme> = new Set([
+  "moon",
+  "gold",
+  "neon",
+  "sakura",
+  "ink",
+  "aurora",
+  "mist",
+  "ember",
+  "arcade",
+]);
+
+/** Only the drawing context writes these attributes. Changing them restyles even a pinned card
+ *  without replacing its content, a focused button or a pending request. */
+function applyClientAppearance(root: HTMLElement, appearance: Appearance | undefined): boolean {
+  const choice = appearance?.clientTheme ?? appearance?.theme;
+  const theme = choice && CLIENT_THEMES.has(choice) ? choice : undefined;
+  const accent = theme ? appearance?.accent : undefined;
+  const changed = root.dataset.winerTheme !== theme;
+  if (changed) {
+    if (theme) root.dataset.winerTheme = theme;
+    else delete root.dataset.winerTheme;
+  }
+  if (root.dataset.winerAccent !== accent) {
+    if (accent) root.dataset.winerAccent = accent;
+    else delete root.dataset.winerAccent;
+  }
+  return changed;
+}
 
 export class Controller {
   readonly context = crypto.randomUUID();
@@ -72,7 +113,7 @@ export class Controller {
   readonly history: HistoryPanel;
   // The runes panel in champ select.
   readonly loadout: LoadoutPanel;
-  /** A player's card beside their line in champ select, while the pointer is on it. */
+  /** A player's card beside their row in champ select, while the pointer is on it. */
   readonly card: HoverCard;
 
   constructor(private readonly doc: Document = document) {
@@ -109,18 +150,21 @@ export class Controller {
     this.card = new HoverCard(
       this.doc,
       () => this.doc.documentElement.dataset.winerOwner === this.context,
-      { language: () => this.state.settings?.general.language ?? "zh-CN" },
+      {
+        language: () => this.state.settings?.general.language ?? "zh-CN",
+        onControl: onRowControl,
+      },
     );
   }
 
   start(): void {
     if (!this.doc.getElementById(STYLE_ID)) {
-      this.doc.head.append(h("style", { id: STYLE_ID }, style));
+      this.doc.head.append(h("style", { id: STYLE_ID }, style, appearance));
     }
     this.state.subscribe(() => this.schedule());
     interceptBenchClicks(this.doc, (championId) => this.swap(championId));
     interceptAvatarClicks(this.doc, (puuid, card) => this.pick(puuid, card));
-    interceptPlayerClicks(this.doc, (puuid, line) => this.pick(puuid, line));
+    interceptPlayerClicks(this.doc, (puuid, element) => this.pick(puuid, element));
     this.card.start();
     new MutationObserver(() => this.schedule()).observe(this.doc.documentElement, {
       childList: true,
@@ -165,9 +209,21 @@ export class Controller {
       this.card.close();
       return;
     }
+    // A dropped connection forgets the snapshot, but keeps the settings for the home page.
+    const changed = applyClientAppearance(
+      this.doc.documentElement,
+      this.state.snapshot ? this.state.settings?.appearance : undefined,
+    );
     this.#render();
-    // A card whose line went, or now shows something else, follows it.
+    // A card whose row went, or now shows something else, follows it.
     this.card.sync();
+    // The figures can stay the same while the new theme changes the size of their frame.
+    if (changed) {
+      this.card.reposition();
+      this.history.reposition();
+      const team = this.#panel?.host ?? this.#marks?.host;
+      if (team) this.#markTeamPanel(team);
+    }
   }
 
   #render(): void {

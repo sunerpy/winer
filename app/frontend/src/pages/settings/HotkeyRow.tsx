@@ -16,7 +16,7 @@ import { type Translate, useT } from "../../lib/i18n";
 import type { SettingId } from "../../lib/settingsIndex";
 import { useHotkeyStatus, useSettings, useStore } from "../../lib/store";
 import { Button, IconButton, Kbd, Lamp, Row, Segmented, toast } from "../../ui";
-import { GameRightsNote } from "../common";
+import { GameRightsNote, MoreHint } from "../common";
 import { AttentionLine } from "../related";
 
 export function Keycaps({ combo }: { combo: string }) {
@@ -57,6 +57,7 @@ export function stopRecording(): void {
 function ShortcutRow({
   label,
   hint,
+  more,
   combo,
   held,
   taken,
@@ -67,6 +68,8 @@ function ShortcutRow({
 }: {
   label: string;
   hint: ReactNode;
+  /** Beside the label: what the one-line hint leaves out (`MoreHint`). */
+  more?: ReactNode;
   combo: string | null;
   /** What the system said about `combo`; `null` until it has. */
   held: Held | null;
@@ -166,6 +169,7 @@ function ShortcutRow({
       spot={spot}
       setting={setting}
       label={label}
+      more={more}
       help={
         <>
           {hint}
@@ -492,6 +496,7 @@ export function DetailsHotkeyRows() {
         setting="general.detailsHotkey"
         label={t("details.hotkey")}
         hint={t("details.hotkeyHint")}
+        more={<MoreHint label={t("details.hotkey")} text={t("details.hotkeyMore")} />}
         combo={detailsHotkey}
         held={null}
         taken={[...windowAndCallout(settings, t).slice(0, 2), ...chatTaken(settings, t)]}

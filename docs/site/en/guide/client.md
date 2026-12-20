@@ -60,20 +60,25 @@ has already asked for those rights to connect to it, so the activation asks noth
   the teammates you marked; a teammate whose name ranked champ select hides is no different. The
   client never shows anyone of the other team. With "Highlight and alert in the client" off on the
   **Player marks** page, the client shows no mark and no note at all. The line has little room:
-  what does not fit is cut with "…", and the tier and the first figure always show. Point at the
-  line and the teammate's card shows beside it at once: name, mark, tier, title, side and party, rank and
+  what does not fit is cut with "…", and the tier and the first figure always show. Point anywhere
+  on the teammate's row in the team list (their name, their champion, the line or the space
+  between) and their card shows beside it at once: name, mark, tier, title, side and party, rank and
   ranked record, form score, four figures, and the tier's quip; it goes when the pointer leaves,
-  and has everything the line cut. The pointer can move from the line into the card (it waits
-  0.3 s before it goes), and the pin at its top right holds it. Unpinned, the card takes the pointer
+  and has everything the line cut. The client's own buttons in the row, such as the trade icon,
+  stay the client's: the pointer over one shows no card, and a click on one does what the client
+  does. The pointer can move from the row into the card (it waits
+  0.3 s before it goes; crossing the rows of the teammates below on the way does not swap it for
+  theirs), and the pin at its top right holds it. Unpinned, the card takes the pointer
   only on its pin and its foot: a press or the wheel over the rest of it reaches the client under
   it, and the card goes. A pinned card stays, shows every text whole, and does not go on a click
   elsewhere, a scroll, or a switch to another window for a screenshot. Press the pin again to let
-  it go, or ✕ to close it; it also closes as champ select ends or the teammate's line goes. One
+  it go, or ✕ to close it; it also closes as champ select ends or the teammate's row goes. One
   card is pinned at a time: pinning another replaces it, and a history card opens over it. Its
-  foot, Click for their full history, does what a click on the line does. Teammates whose names ranked champ select hides get the line
+  foot, Click for their full history, does what a click on the row does. Teammates whose names ranked champ select hides get the line
   and the card too. Where the client's team list cannot be found, a compact panel shows the same,
-  and pointing at a teammate in it shows the card as well. A click on the line, or on a teammate in
-  the panel, shows their history: see **Recent games inside the client** below. The card's four
+  and pointing at a teammate in it shows the card as well. A click on the row (but on the client's own
+  buttons in it; the pointer turns into a hand where a click opens the history), or on a teammate
+  in the panel, shows their history: see **Recent games inside the client** below. The card's four
   figures are:
   - **Last N win rate**: its label says how many games it counts ("Last 44 win rate"), and under
     it are the mode and the streak ("ARAM · 2W streak").

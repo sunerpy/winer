@@ -1,6 +1,6 @@
 // Teammates' form inside the client's champ select: a line of pills under each name in the client's
 // own party rows, or, when those rows cannot be found, a compact panel of the same facts; and each
-// player's card beside them while the pointer is on their line or row (`card.ts`). 玩家标记: a
+// player's card beside them while the pointer is anywhere on their row (`card.ts`). 玩家标记: a
 // teammate the user marked gets a stripe on their row in the mark's colour and the mark as the
 // line's first pill; the card says what the user wrote. Only the user's own team is drawn.
 import {
@@ -29,7 +29,7 @@ import {
   type Side,
 } from "@winer/shared";
 
-import { clearCard, setCard } from "./card";
+import { CARD_ATTRIBUTE, clearCard, setCard } from "./card";
 import { championIcon, h, profileIcon } from "./dom";
 import { premadeChip } from "./groups";
 import { text, textWith } from "./i18n";
@@ -46,6 +46,53 @@ const INLINE_CLASS = "winer-inline";
 const PUUID_ATTRIBUTE = "data-winer-puuid";
 /** On a party row: the mark of its player (玩家标记), which draws the row's stripe (`style.css`). */
 export const MARK_ATTRIBUTE = "data-winer-mark";
+/** On a party row: whose history a click on the row opens (`history.ts`), which shows a pointer
+ *  over it (`style.css`). Not the line's attribute: the lobby's cards carry that one, and clearing
+ *  the lobby takes it off every element. */
+export const HISTORY_ATTRIBUTE = "data-winer-history";
+/** What in a party row is the client's own to act on: its buttons, and what it makes one (the trade
+ *  and swap icons among them), read by `onRowControl`. Beyond the details column
+ *  (docs/platform-notes.md) the row is not measured: these are the forms such a control takes. */
+const ROW_CONTROLS = [
+  "button",
+  "a",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "[role='button']",
+  "[role='link']",
+  "[role='menuitem']",
+  "[role='checkbox']",
+  "[class*='button']",
+  "[class*='trade']",
+  "[class*='swap']",
+  "[class*='dropdown']",
+  "lol-uikit-flat-button",
+  "lol-uikit-flat-button-secondary",
+  "lol-uikit-close-button",
+  "lol-uikit-flat-checkbox",
+  "lol-uikit-radio-input",
+  "lol-uikit-framed-dropdown",
+].join(", ");
+/** What in a party row is the player's or winer's, never one of the client's controls: the details
+ *  column, the name, winer's line. */
+const ROW_CONTENT = `${DETAILS_SELECTOR}, ${NAME_SELECTOR}, .${INLINE_CLASS}`;
+
+/** Whether `part` of the party `row` is on one of the client's own controls in it: the pointer there
+ *  shows no card, and a click there, or one whose press started there, is the client's (`card.ts`,
+ *  `history.ts`). That is the nearest thing around `part` inside the row that `ROW_CONTROLS` finds,
+ *  or whose tag names a button (the client's custom elements, which no selector finds by a part of
+ *  their name), unless it holds the details column, the name or winer's line: a container whose
+ *  class mentions a trade or a button is the row, not one of its controls. */
+export function onRowControl(part: Element, row: Element): boolean {
+  for (let node: Element | null = part; node && node !== row; node = node.parentElement) {
+    if (node.matches(ROW_CONTENT)) return false;
+    if (node.matches(ROW_CONTROLS) || node.localName.includes("button"))
+      return node.querySelector(ROW_CONTENT) === null;
+  }
+  return false;
+}
 
 function summaryOf(seat: Seat): PlayerSummary | null {
   return seat.stats.state === "ready" ? seat.stats : null;
@@ -104,7 +151,7 @@ function shownRank(summary: PlayerSummary, record: RankedRecord | null | undefin
   return record ? record.rank : (summary.ranked.solo ?? summary.ranked.flex);
 }
 
-/** A figure of the line as a filled pill (DESIGN.md, In the client): neutral, a win rate's colour, or
+/** A figure of the line as a tinted pill (DESIGN.md, In the client): neutral, a win rate's colour, or
  *  gold for mastery. */
 type PillTone = "neutral" | "win" | "loss" | "gold";
 
@@ -118,7 +165,8 @@ function rateTone(ratio: number | null): PillTone {
   return tone === "winer-win" ? "win" : tone === "winer-loss" ? "loss" : "neutral";
 }
 
-/** The tier as a filled pill in its tone, its grade letter first where the scheme grades. */
+/** The tier as a tinted pill in its tone, ringed in it, its grade letter first where the scheme
+ *  grades. */
 function tierPill(rating: SeatRating | null): HTMLElement | null {
   if (!rating) return null;
   const grade = rating.grade === null ? undefined : GRADE_LETTERS[rating.grade];
@@ -272,12 +320,16 @@ function pickTile(pick: PickStats, family: Family, language: Language): HTMLElem
       sub(textWith(language, "cardPickFew", counts)),
     );
   const ratio = winRate(pick.wins, pick.games);
-  return tile(
+  const result = tile(
     label,
     percent(ratio),
     sub(textWith(language, "cardPickSome", counts)),
     rateClass(ratio),
   );
+  // The themed card's bar has the very same sample threshold and rounding as its label.
+  result.classList.add("winer-card-meter");
+  result.style.setProperty("--winer-rate", percent(ratio));
+  return result;
 }
 
 /** The rank line of the card: the record of the queue the game is ranked by where there is one
@@ -346,6 +398,9 @@ export function seatCard(
         textWith(language, "cardKdaSub", { n: form.games }),
       ),
     );
+    // These are the only two tiles the themed card sets side by side. Every other tile has
+    // room for the whole window, career source, mastery or explanation even when this pair is absent.
+    for (const stat of tiles) stat.classList.add("winer-card-stat");
   }
   const pick = seat.pick;
   if (pick && pick.window > 0) tiles.push(pickTile(pick, form.family, language));
@@ -356,8 +411,8 @@ export function seatCard(
     if (why) tiles.push(why);
   }
   const mastery = pick?.mastery;
-  if (mastery)
-    tiles.push(
+  if (mastery) {
+    const detail =
       mastery.points > 0
         ? tile(
             text(language, "cardMastery"),
@@ -366,8 +421,10 @@ export function seatCard(
               .filter(Boolean)
               .join(" · "),
           )
-        : tile(text(language, "cardMastery"), "0", text(language, "masteryHintNever")),
-    );
+        : tile(text(language, "cardMastery"), "0", text(language, "masteryHintNever"));
+    detail.classList.add("winer-card-mastery");
+    tiles.push(detail);
+  }
   return h(
     "div",
     { class: "winer-card-body" },
@@ -589,24 +646,41 @@ export function lineKey(seat: Seat, language: Language, side: Side | null = null
   ].join("|");
 }
 
+/** Sets `name` on `element` to `value`, or takes it off for none, only when that changes it:
+ *  every write is a DOM mutation. */
+function attribute(element: Element, name: string, value: string): void {
+  if ((element.getAttribute(name) ?? "") === value) return;
+  if (value) element.setAttribute(name, value);
+  else element.removeAttribute(name);
+}
+
+/** A party row without a seat to show, as when its player left the view: no line, no card, and no
+ *  history to open. */
+function forgetRow(row: Element): void {
+  row.querySelectorAll(`.${INLINE_CLASS}`).forEach((line) => line.remove());
+  clearCard(row);
+  attribute(row, HISTORY_ATTRIBUTE, "");
+}
+
 /** Writes one line under each party row's name. Returns how many rows it found. A line names its
- *  player (`data-winer-puuid`), so a click on it opens their history (`history.ts`). It goes at the
- *  end of the row's details column, which the style lets it show below (`style.css`): inside the
- *  name's box the client clips it away. A row without that column takes it after the name. */
+ *  player (`data-winer-puuid`), and so does its row (`data-winer-history`): a click anywhere on the
+ *  row but on the client's own controls in it opens their history (`history.ts`), and the pointer
+ *  anywhere there shows their card. The line goes at the end of the row's details column, which
+ *  the style lets it show below (`style.css`): inside the name's box the client clips it away. A row
+ *  without that column takes it after the name. */
 export function decorateRows(root: ParentNode, view: ChampSelectView, language: Language): number {
   const rows = [...root.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
   rows.forEach((row, index) => {
     const seat = view.myTeam[index];
     // 玩家标记: the row's stripe, written only when it changed. Attributes are not what the
     // observer that drives rendering watches.
-    const mark = seat?.note?.tag ?? "";
-    if ((row.getAttribute(MARK_ATTRIBUTE) ?? "") !== mark) {
-      if (mark) row.setAttribute(MARK_ATTRIBUTE, mark);
-      else row.removeAttribute(MARK_ATTRIBUTE);
-    }
+    attribute(row, MARK_ATTRIBUTE, seat?.note?.tag ?? "");
     const details = row.querySelector<HTMLElement>(DETAILS_SELECTOR);
     const anchor = row.querySelector<HTMLElement>(NAME_SELECTOR);
-    if (!seat || !(details || anchor)) return;
+    if (!seat || !(details || anchor)) {
+      forgetRow(row);
+      return;
+    }
     const line =
       row.querySelector<HTMLElement>(`.${INLINE_CLASS}`) ?? h("div", { class: INLINE_CLASS });
     // Moved only when it is not there yet, or the client redrew the column without it.
@@ -618,32 +692,37 @@ export function decorateRows(root: ParentNode, view: ChampSelectView, language: 
       line.dataset.key = key;
       line.replaceChildren(statsLine(seat, language, view.side));
     }
-    // The history panel. Written only when it changed, as the line is.
+    // The history panel, from the line and from the whole row. Written only when it changed, as
+    // the line is.
     const puuid = seat.puuid ?? "";
-    if ((line.getAttribute(PUUID_ATTRIBUTE) ?? "") !== puuid) {
-      if (puuid) line.setAttribute(PUUID_ATTRIBUTE, puuid);
-      else line.removeAttribute(PUUID_ATTRIBUTE);
-    }
+    attribute(line, PUUID_ATTRIBUTE, puuid);
+    attribute(row, HISTORY_ATTRIBUTE, puuid);
     // The card shows at once; a system tooltip, from a line an older plugin drew, would follow it.
     if (line.hasAttribute("title")) line.removeAttribute("title");
+    // The card is the whole row's, the line a part of it: one card, wherever on the row the
+    // pointer is.
     if (summaryOf(seat))
       setCard(
-        line,
+        row,
         cardKey(seat, language, view.side),
         () => seatCard(seat, language, view.side) ?? h("div"),
         row,
         seatId(seat),
       );
-    else clearCard(line);
+    else clearCard(row);
   });
   return rows.length;
 }
 
+/** Takes winer's lines out of the party rows, and with them the rows' stripes, cards and clicks. */
 export function clearRows(root: ParentNode): void {
   root.querySelectorAll(`.${INLINE_CLASS}`).forEach((line) => line.remove());
   root
     .querySelectorAll(`[${MARK_ATTRIBUTE}]`)
     .forEach((row) => row.removeAttribute(MARK_ATTRIBUTE));
+  root
+    .querySelectorAll(`[${HISTORY_ATTRIBUTE}], .summoner-wrapper[${CARD_ATTRIBUTE}]`)
+    .forEach(forgetRow);
 }
 
 /** The fallback panel's rows: icon, name, rank and form, last ten results. With `open`, a known

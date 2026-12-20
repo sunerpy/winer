@@ -23,6 +23,7 @@ import type { Backend, CommandName } from "./lib/backend";
 import { demoBackend, demoGame, demoLobby, demoPostGame } from "./lib/demo";
 import { AppStore, EMPTY_SNAPSHOT, StoreContext } from "./lib/store";
 import { LivePage } from "./pages/Live";
+import { BOARD_LAYOUT_KEY } from "./pages/live/boardLayout";
 import { ShellContext } from "./shell/navigation";
 import { shares } from "./shell/prompts";
 import { translate } from "./lib/i18n";
@@ -314,8 +315,14 @@ describe("App", () => {
         </ShellContext>
       </StoreContext>,
     );
-    // Both teams side by side (jsdom measures no width: the board is taken as wide), the user's
-    // first though the client lists it second.
+    // 单排 first, for everyone: the user's team shown, though the client lists it second.
+    const teams = screen.getByRole("radiogroup", { name: zhCN["live.board"] });
+    expect(within(teams).getByRole("radio", { name: "我方 · 红色方" })).toBeChecked();
+    // 并排对比 chosen (jsdom measures no width: the board is taken as wide), both teams side by
+    // side, the user's first.
+    const layout = screen.getByRole("radiogroup", { name: zhCN["live.layout"] });
+    await user.click(within(layout).getByRole("radio", { name: zhCN["live.layoutPair"] }));
+    onTestFinished(() => localStorage.removeItem(BOARD_LAYOUT_KEY));
     expect(screen.queryByRole("radiogroup", { name: zhCN["live.board"] })).toBeNull();
     const [left, right] = screen.getAllByRole("region");
     expect(left).toHaveAccessibleName("我方 · 红色方");
@@ -2816,7 +2823,7 @@ describe("history", () => {
     ).toHaveAttribute("aria-selected", "true");
   });
 
-  it("shows the signed-in player's ability card on the overview, under the two cards about them and the activity", async () => {
+  it("opens the overview on two columns, the recent games on the first screen and the ability card after them", async () => {
     const backend = demoBackend();
     const call = vi.spyOn(backend, "call");
     await renderApp(backend);
@@ -2828,16 +2835,41 @@ describe("history", () => {
     });
     const card = radar.closest("div.rounded-10") as HTMLElement;
     expect(within(card).getByText(zhCN["ability.title"])).toBeInTheDocument();
-    const follows = (first: Element, then: Element) =>
-      Boolean(first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING);
     const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
-    expect(follows(heading(zhCN["overview.form"]), card)).toBe(true);
-    // The summary's one line comes first, and 动态, the whole row's width, between the two cards
-    // and the ability card, as the design places them.
+    const panel = (name: string) => heading(name).closest("div.rounded-10") as HTMLElement;
+    await screen.findByRole("heading", { level: 2, name: zhCN["overview.recentMatches"] });
+    // Top to bottom: the summary's one line, 召唤师 | 近期状态, 动态 | 好友动态, 近期对局, then the
+    // ability card, the tallest, last.
     const summary = document.querySelector('[data-spot="overview.summary"]') as HTMLElement;
-    expect(follows(summary, heading(zhCN["overview.me"]))).toBe(true);
-    expect(follows(heading(zhCN["overview.form"]), heading(zhCN["overview.activity"]))).toBe(true);
-    expect(follows(heading(zhCN["overview.activity"]), card)).toBe(true);
+    const order = [
+      summary,
+      heading(zhCN["overview.me"]),
+      heading(zhCN["overview.form"]),
+      heading(zhCN["overview.activity"]),
+      heading(zhCN["social.friends"]),
+      heading(zhCN["overview.recentMatches"]),
+      card,
+    ];
+    for (const [index, element] of order.entries())
+      if (index > 0)
+        expect(
+          Boolean(
+            (order[index - 1]?.compareDocumentPosition(element) ?? 0) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+          `${index}: after the one before`,
+        ).toBe(true);
+    // Two rows on the same 5 | 7 lines from 900px of content, one column below; the ability card
+    // and the recent games the grid's width.
+    expect(panel(zhCN["overview.me"])).toHaveClass("col-span-12", "@[900px]:col-span-5");
+    expect(panel(zhCN["overview.activity"])).toHaveClass("col-span-12", "@[900px]:col-span-5");
+    expect(panel(zhCN["overview.form"])).toHaveClass("col-span-12", "@[900px]:col-span-7");
+    expect(panel(zhCN["social.friends"])).toHaveClass("col-span-12", "@[900px]:col-span-7");
+    expect(panel(zhCN["overview.recentMatches"])).toHaveClass("col-span-12");
+    expect(card).toHaveClass("col-span-12");
+    // 动态 and 好友动态 keep their row short: each body at most 232px, scrolling past it.
+    for (const name of [zhCN["overview.activity"], zhCN["social.friends"]])
+      expect(panel(name).querySelector(".max-h-\\[232px\\].overflow-y-auto"), name).not.toBeNull();
   });
 
   it("names what the overview's numbers count and leaves custom games out of its short list", async () => {
@@ -3194,15 +3226,25 @@ describe("comebacks", () => {
     for (const words of ["游戏进行中", "所有人", "每句一条消息", "gg"])
       expect(zhCN["postGame.hint"], words).toContain(words);
     expect(zhCN["postGame.hint"]).not.toContain("结算页的聊天");
-    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too.
-    expect(zhCN["postGame.hint"]).toContain("太长的一句分成几条");
-    expect(en["postGame.hint"]).toContain("a long one in several");
+    // A sentence too long for one message goes in several, and 每句间隔 keeps those apart too: the
+    // first in the panel's details, behind the question mark at the end of its line.
+    expect(zhCN["postGame.more"]).toContain("太长的一句分成几条");
+    expect(en["postGame.more"]).toContain("a long one in several");
+    await user.click(
+      within(panel).getByRole("button", {
+        name: translate("zh-CN", "common.moreAbout", { label: zhCN["postGame.title"] }),
+      }),
+    );
+    expect(await screen.findByText(zhCN["postGame.more"])).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(panel).toHaveTextContent(zhCN["postGame.intervalHint"]);
     expect(zhCN["postGame.intervalHint"]).toContain("一句分成的几条之间也一样");
     expect(en["postGame.intervalHint"]).toContain("between the pieces of a long sentence too");
-    // 在游戏里输入 is the consent for this typing too: its hint names it among what it types.
+    // 在游戏里输入 is the consent for this typing too: its one line of help, kept as a safety fact,
+    // names it among what it types.
     expect(document.body).toHaveTextContent(zhCN["comeback.inGameHint"]);
     expect(zhCN["comeback.inGameHint"]).toContain("快捷消息、随机语句和赛后喊话都是这样");
+    expect(zhCN["comeback.inGameHint"]).toContain("模拟按键");
     expect(en["comeback.inGameHint"]).toContain(
       "Quick messages, random lines and the after-game sentences alike",
     );

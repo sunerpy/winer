@@ -87,11 +87,19 @@ function memoryStore(): Store & { values: Map<string, unknown> } {
   };
 }
 
+function clickAction(host: Element | null, action: "saveMine" | "applyRunes") {
+  const button = host?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+  if (!button) throw new Error(`Missing loadout action: ${action}`);
+  button.click();
+}
+
 afterEach(() => {
   document.body.innerHTML = "";
   delete document.documentElement.dataset.winerOwner;
   delete document.documentElement.dataset.winerBeat;
   delete document.documentElement.dataset.winerConnected;
+  delete document.documentElement.dataset.winerTheme;
+  delete document.documentElement.dataset.winerAccent;
   delete document.documentElement.dataset.winerTeamPanel;
   document.documentElement.style.removeProperty("--winer-team-bottom");
   vi.useRealTimers();
@@ -705,12 +713,12 @@ describe("the runes panel on the page", () => {
       `.winer-panel[data-winer-panel="${LOADOUT_PANEL}"]`,
     );
     expect(host?.dataset.winerContext).toBe("c-1");
-    (host?.querySelector('[data-action="saveMine"]') as HTMLButtonElement).click();
+    clickAction(host, "saveMine");
     expect(requests).toEqual([[{ gameId: 9, championId: 103, revision: 4 }, { kind: "saveMine" }]]);
     expect(redraws).toBe(1);
     // One at a time: a second click while the first is under way asks nothing.
     panel.show(loadout(), "zh-CN");
-    (host?.querySelector('[data-action="applyRunes"]') as HTMLButtonElement).click();
+    clickAction(host, "applyRunes");
     expect(requests).toHaveLength(1);
 
     expect(
@@ -1029,6 +1037,40 @@ describe("the runes panel in the controller", () => {
   });
   const panel = () => document.querySelector(`.winer-panel[data-winer-panel="${LOADOUT_PANEL}"]`);
 
+  it("applies the new look without replacing a folded panel or losing its focus", () => {
+    const controller = new Controller(document);
+    const previous = settings(true);
+    controller.state.hello(snapshot("ChampSelect", loadout()), previous);
+    controller.render();
+    const head = panel()?.querySelector<HTMLButtonElement>(".winer-head");
+    head?.click();
+    head?.focus();
+    const appearance: Settings["appearance"] = {
+      theme: "moon",
+      clientTheme: "neon",
+      cover: "auto",
+      accent: "teal",
+      fontSize: 13,
+      density: "comfortable",
+      reduceMotion: false,
+    };
+    controller.state.event({ type: "settings", data: { ...previous, appearance } });
+    controller.render();
+    expect(document.documentElement.dataset.winerTheme).toBe("neon");
+    expect(document.activeElement).toBe(head);
+    expect(head?.getAttribute("aria-expanded")).toBe("false");
+    expect(panel()?.getAttribute("data-collapsed")).toBe("true");
+    controller.state.event({
+      type: "settings",
+      data: { ...previous, appearance, general: { ...previous.general, language: "en" } },
+    });
+    controller.render();
+    expect(head?.textContent).toContain("Runes and spells");
+    expect(document.activeElement).toBe(head);
+    expect(head?.getAttribute("aria-expanded")).toBe("false");
+    controller.loadout.hide();
+  });
+
   it("draws it in champ select while its option is on and the view has runes, and only then", () => {
     const controller = new Controller(document);
     controller.state.hello(snapshot("ChampSelect", loadout()), settings(true));
@@ -1104,7 +1146,7 @@ describe("the runes panel in the controller", () => {
     const sent = vi.spyOn(controller.bridge, "loadout").mockReturnValue(1);
     controller.state.hello(snapshot("ChampSelect", loadout()), settings(true));
     controller.render();
-    (panel()?.querySelector('[data-action="saveMine"]') as HTMLButtonElement).click();
+    clickAction(panel(), "saveMine");
     expect(sent).toHaveBeenCalledWith(
       { gameId: 9, championId: 103, revision: 4 },
       { kind: "saveMine" },
@@ -1113,7 +1155,7 @@ describe("the runes panel in the controller", () => {
     document.documentElement.dataset.winerOwner = "someone-else";
     controller.loadout.answer({ type: "loadoutResult", requestId: 1, done: null, error: null });
     controller.loadout.show(loadout({ revision: 5 }), "zh-CN");
-    (panel()?.querySelector('[data-action="saveMine"]') as HTMLButtonElement).click();
+    clickAction(panel(), "saveMine");
     expect(sent).toHaveBeenCalledTimes(1);
   });
 });

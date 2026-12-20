@@ -22,9 +22,17 @@ import {
 } from "@winer/shared";
 
 import type { HistoryResult } from "./bridge";
-import { championIcon, h, profileIcon } from "./dom";
+import { OVERLAY, championIcon, h, pointerTarget, profileIcon } from "./dom";
 import { text } from "./i18n";
-import { ROW_SELECTOR, rankChip, rateClass, standingChip, titleChip } from "./team";
+import {
+  HISTORY_ATTRIBUTE,
+  ROW_SELECTOR,
+  onRowControl,
+  rankChip,
+  rateClass,
+  standingChip,
+  titleChip,
+} from "./team";
 
 /** The panel's kind among the plugin's panels (`data-winer-panel`). */
 export const HISTORY_PANEL = "history";
@@ -35,8 +43,7 @@ const PANEL_BUTTONS = ".winer-panel button";
 const PUUID_ATTRIBUTE = "data-winer-puuid";
 /** winer's own player lines: the lobby's, under a member's tokens, and champ select's. */
 const PLAYER_LINES = ".winer-lobby, .winer-inline";
-/** Pengu Loader's root, measured lying over parts of the client page (docs/platform-notes.md). */
-const OVERLAY = "#pengu-root";
+const PLAYER_TARGETS = `${PLAYER_LINES}, ${ROW_SELECTOR}`;
 /** Longer than winer's own limit on one lookup (30 s): only an answer that got lost runs into it. */
 export const ANSWER_TIMEOUT_MS = 40_000;
 /** The panel's width in `style.css`, for placing it before it has been laid out. */
@@ -134,48 +141,61 @@ export function anchorOf(element: Element | null | undefined): Element | null {
   );
 }
 
-/** The element `selector` finds at a click: from its target, or, where Pengu's root took the click,
- *  under the click's point (as the bench's clicks are found, `bench.ts`). */
-function clicked(doc: Document, event: MouseEvent, selector: string): Element | null {
+/** Resolve the pointer once for the whole stack. A native control on top of winer's line
+ *  keeps the press even where Pengu took the event and the release is over the line. */
+function playerHit(doc: Document, event: MouseEvent) {
   const target = event.target instanceof Element ? event.target : null;
-  const direct = target?.closest(selector) ?? null;
-  if (direct || !target?.closest(OVERLAY) || typeof doc.elementsFromPoint !== "function") {
-    return direct;
-  }
-  for (const element of doc.elementsFromPoint(event.clientX, event.clientY)) {
-    const found = element.closest(selector);
-    if (found) return found;
-  }
-  return null;
+  const part = pointerTarget(doc, target, event.clientX, event.clientY, PLAYER_TARGETS);
+  const row = part?.closest(ROW_SELECTOR);
+  return { part, row, control: !!part && !!row && onRowControl(part, row) };
 }
 
-/** Hands clicks on winer's player lines to `pick` in the capture phase, with the player's puuid and
- *  the line; when `pick` takes one, nothing else sees it. Each context registers its own and only
- *  the drawing context's `pick` takes a click, so a line the page's other context drew still
- *  answers. A click Pengu's root took over a button of the history panel or the runes panel goes
- *  to that button. */
+/** Hands clicks on winer's player lines, and on champ select's party rows that name a player, to
+ *  `pick` in the capture phase, with the player's puuid and the line or row; when `pick` takes one,
+ *  nothing else sees it. A row's click is the client's where it is on one of the client's own
+ *  controls in the row (`onRowControl`), and so is a click whose press started on one, wherever it
+ *  is let go, on winer's line too (where Pengu's root took it, the click's point says where). Each context
+ *  registers its own and only the drawing context's `pick` takes a click, so a line the page's
+ *  other context drew still answers. A click Pengu's root took over a button of the history panel
+ *  or the runes panel goes to that button. */
 export function interceptPlayerClicks(
   doc: Document,
-  pick: (puuid: string, line: Element) => boolean,
+  pick: (puuid: string, element: Element) => boolean,
 ): () => void {
+  /** The last press started on one of the client's controls in a party row. */
+  let onControl = false;
+  const onPress = (event: PointerEvent) => {
+    onControl = playerHit(doc, event).control;
+  };
   const onClick = (event: MouseEvent) => {
-    const line = clicked(doc, event, PLAYER_LINES);
-    const puuid = line?.closest(`[${PUUID_ATTRIBUTE}]`)?.getAttribute(PUUID_ATTRIBUTE);
-    if (line && puuid) {
-      if (!pick(puuid, line)) return;
+    const pressedControl = onControl;
+    onControl = false;
+    const { part, row, control } = playerHit(doc, event);
+    if (pressedControl || control || !part) return;
+    const line = part.closest(PLAYER_LINES);
+    const puuid =
+      line?.closest(`[${PUUID_ATTRIBUTE}]`)?.getAttribute(PUUID_ATTRIBUTE) ??
+      row?.getAttribute(HISTORY_ATTRIBUTE);
+    const element = line ?? row;
+    if (element && puuid) {
+      if (!pick(puuid, element)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
     }
     if (!(event.target instanceof Element) || !event.target.closest(OVERLAY)) return;
-    const button = clicked(doc, event, PANEL_BUTTONS);
+    const button = part.closest(PANEL_BUTTONS);
     if (!(button instanceof HTMLElement)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     button.click();
   };
+  doc.addEventListener("pointerdown", onPress, { capture: true, passive: true });
   doc.addEventListener("click", onClick, true);
-  return () => doc.removeEventListener("click", onClick, true);
+  return () => {
+    doc.removeEventListener("pointerdown", onPress, { capture: true });
+    doc.removeEventListener("click", onClick, true);
+  };
 }
 
 /** `峡谷通天代 · 版本答案 · 钻石 II · 胜率 60% · KDA 3.2 · 战力 7.4 · 3 连胜` as chips: the clicked
@@ -520,7 +540,7 @@ export class HistoryPanel {
     const name = displayName(subject, this.#language);
     const shown = typeof name === "string" ? name : name.gameName;
     this.#host.setAttribute("aria-label", `${shown} · ${text(this.#language, "historyTitle")}`);
-    this.#place();
+    this.reposition();
   }
 
   #ask(request: number): void {
@@ -554,11 +574,11 @@ export class HistoryPanel {
     this.#body.replaceChildren(
       content(this.#shown, this.#language, Date.now(), () => this.#retry()),
     );
-    this.#place();
+    this.reposition();
   }
 
   /** Beside the anchor, inside the window; written only when it moved. */
-  #place(): void {
+  reposition(): void {
     const host = this.#host;
     if (!host) return;
     const view = this.doc.defaultView;

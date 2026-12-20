@@ -1,0 +1,356 @@
+/* Additional appearances use the same shell, focus order and window controls. */
+[data-showcase] .app-shell {
+  background:
+    radial-gradient(
+      ellipse at 54% -48%,
+      color-mix(in srgb, var(--accent) 19%, transparent),
+      transparent 68%
+    ),
+    var(--canvas);
+}
+[data-showcase] .app-nav {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--nav) 94%, var(--accent)),
+    var(--nav) 54%
+  );
+}
+[data-showcase] .nav-brand,
+[data-showcase] .app-workspace > header {
+  height: 52px;
+}
+[data-showcase] .nav-brand .nav-wordmark {
+  font: 750 22px/1.1 var(--font-display);
+  letter-spacing: -0.8px;
+}
+[data-showcase] .app-workspace > header {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+[data-showcase] .app-workspace > header h1 {
+  font: 700 17px/1.35 var(--font-display);
+}
+[data-showcase] .app-workspace > footer {
+  background: color-mix(in srgb, var(--nav) 72%, transparent);
+  font-family: var(--font-ui);
+}
+[data-showcase] .nav-tools {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+[data-showcase] .nav-pages ul {
+  gap: 5px;
+}
+[data-showcase] .nav-entry {
+  height: 41px;
+  border-radius: min(10px, var(--panel-radius));
+  position: relative;
+  font-size: 14px;
+}
+[data-showcase] .nav-entry[aria-current] {
+  color: var(--accent-text);
+  background: linear-gradient(100deg, var(--nav-active), var(--accent-soft));
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+[data-showcase] .nav-entry[aria-current]::before {
+  position: absolute;
+  content: "";
+  inset: 10px auto 10px 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+[data-showcase] .nav-entry[aria-current] svg {
+  color: inherit;
+}
+[data-theme="gold"] .nav-entry[aria-current] {
+  border-block: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  background: linear-gradient(to right, transparent, var(--accent-soft), transparent);
+  box-shadow: none;
+}
+[data-theme="gold"] .nav-entry[aria-current]::before {
+  width: 7px;
+  height: 7px;
+  inset: calc(50% - 4px) 7px auto auto;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+[data-theme="neon"] .nav-wordmark {
+  transform: skewX(-10deg);
+}
+[data-theme="neon"] .nav-entry[aria-current] {
+  color: var(--accent-fg);
+  background: linear-gradient(
+    105deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 62%, #ff94df)
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 92% 100%, 0 100%);
+}
+[data-theme="neon"] .nav-entry[aria-current]::before {
+  width: 23px;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(115deg, transparent 0 4px, #ffffff90 4px 8px);
+}
+[data-theme="arcade"] .nav-wordmark {
+  font-family: var(--font-readout);
+  text-shadow: 2px 2px #d4548b;
+}
+[data-theme="arcade"] .app-nav {
+  background:
+    linear-gradient(transparent 55%, var(--accent-soft)),
+    linear-gradient(var(--border) 1px, transparent 1px) 0 0/20px 20px,
+    linear-gradient(90deg, var(--border) 1px, transparent 1px) 0 0/20px 20px,
+    var(--nav);
+  background-blend-mode: normal, soft-light, soft-light;
+}
+[data-theme="arcade"] .nav-entry[aria-current],
+[data-theme="mist"] .nav-entry[aria-current] {
+  color: var(--accent-fg);
+  background: var(--accent);
+  box-shadow:
+    inset 0 -3px #100c2536,
+    inset 0 2px #ffffff23;
+}
+[data-theme="arcade"] .nav-entry[aria-current]::before,
+[data-theme="mist"] .nav-entry[aria-current]::before {
+  background: currentColor;
+  inset: calc(50% - 5px) 8px auto auto;
+  width: 8px;
+  height: 10px;
+  clip-path: polygon(
+    0 0,
+    40% 0,
+    40% 20%,
+    70% 20%,
+    70% 40%,
+    100% 40%,
+    100% 60%,
+    70% 60%,
+    70% 80%,
+    40% 80%,
+    40% 100%,
+    0 100%
+  );
+}
+[data-theme="mist"] .nav-entry[aria-current]::before {
+  clip-path: none;
+  border-radius: 0;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  top: calc(50% - 3px);
+}
+[data-theme="mist"] .nav-pages {
+  font-family: var(--font-display);
+}
+[data-theme="ink"] .nav-entry {
+  height: 36px;
+  font-size: 13px;
+}
+[data-theme="sakura"] .nav-entry[aria-current]::before {
+  display: none;
+}
+[data-theme="aurora"] .app-nav[data-collapsed="false"] {
+  padding-inline: 8px;
+}
+[data-theme="aurora"] .app-nav[data-collapsed="false"] .nav-brand {
+  flex-direction: column;
+  justify-content: center;
+  height: 78px;
+  gap: 4px;
+}
+[data-theme="aurora"] .app-nav[data-mac="true"][data-collapsed="false"] .nav-brand {
+  padding: 38px 0 0 !important;
+  height: 112px;
+}
+[data-theme="aurora"] .nav-brand :is(.nav-wordmark, span),
+[data-theme="aurora"] .nav-pages [role="group"] > div {
+  display: none;
+}
+[data-theme="aurora"] .nav-brand button {
+  margin: 0;
+}
+[data-theme="aurora"] .nav-pages {
+  margin-top: 0;
+  gap: 12px;
+}
+[data-theme="aurora"] .nav-pages ul {
+  gap: 2px;
+}
+[data-theme="aurora"] .app-nav[data-collapsed="false"] .nav-entry {
+  flex-direction: column;
+  justify-content: center;
+  height: 54px;
+  gap: 4px;
+  padding: 0 2px;
+  font-size: 11px;
+  border-radius: 12px;
+}
+[data-theme="aurora"] .app-nav[data-collapsed="false"] .nav-entry span {
+  flex: none;
+  max-width: 100%;
+}
+[data-theme="aurora"] .nav-entry[aria-current]::before {
+  display: none;
+}
+[data-theme="aurora"] .nav-tools [aria-haspopup="menu"] span {
+  display: none;
+}
+[data-theme="aurora"] .app-nav[data-collapsed="false"] .nav-tools [aria-haspopup="menu"] {
+  height: 34px;
+}
+
+/* Keep an actual draggable title strip, even when the tabs share its row.
+   A narrower effective viewport (including a bigger UI font) uses the normal sidebar. */
+html[data-theme="ember"] #root {
+  container-type: inline-size;
+  container-name: desktop;
+}
+@container desktop (min-width: 1100px) {
+  [data-theme="ember"] .app-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 58px minmax(0, 1fr) auto;
+  }
+  [data-theme="ember"] .app-nav {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 6px 0 18px;
+    gap: 14px;
+    background: var(--nav);
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-theme="ember"] .app-workspace {
+    display: contents;
+  }
+  [data-theme="ember"] .app-workspace > header {
+    height: 58px;
+    background: var(--nav);
+    border-color: var(--border);
+  }
+  [data-theme="ember"] .app-workspace > header > div:first-child {
+    padding-inline: 12px;
+  }
+  [data-theme="ember"] .app-workspace > header h1,
+  [data-theme="ember"] .app-workspace > header .mono {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-theme="ember"] .app-workspace > header [aria-keyshortcuts] span {
+    display: none;
+  }
+  [data-theme="ember"] .app-workspace > main,
+  [data-theme="ember"] .app-workspace > footer {
+    grid-column: 1/-1;
+  }
+  [data-theme="ember"] .nav-brand {
+    height: 100%;
+    flex: none;
+    min-width: 60px;
+    padding-right: 18px;
+  }
+  [data-theme="ember"] .nav-wordmark {
+    transform: skewX(-10deg);
+  }
+  [data-theme="ember"] .nav-tools {
+    padding: 0;
+    margin: 0;
+    border: none;
+    flex-direction: row;
+    gap: 2px;
+  }
+  [data-theme="ember"] .nav-tools button {
+    width: 34px;
+    justify-content: center;
+    padding: 0;
+  }
+  [data-theme="ember"] .nav-tools button span,
+  [data-theme="ember"] .nav-pages [role="group"] > div {
+    display: none;
+  }
+  [data-theme="ember"] .nav-pages {
+    margin: 0;
+    container-type: inline-size;
+    container-name: navrow;
+    flex-direction: row;
+    height: 100%;
+    gap: 0;
+    overflow: hidden;
+  }
+  [data-theme="ember"] .nav-pages [role="group"],
+  [data-theme="ember"] .nav-pages ul {
+    display: contents;
+  }
+  [data-theme="ember"] .nav-pages li {
+    display: flex;
+    height: 100%;
+    flex: auto;
+    min-width: 0;
+  }
+  [data-theme="ember"] .nav-pages .nav-entry {
+    height: 100%;
+    font-size: 13px;
+    justify-content: center;
+    padding-inline: 7px;
+  }
+  [data-theme="ember"] .nav-entry span {
+    text-align: center;
+    flex: 0 1 auto;
+  }
+  [data-theme="ember"] .nav-pages .nav-entry[aria-current] {
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(0deg, var(--accent-soft), transparent 92%);
+  }
+  [data-theme="ember"] .nav-pages .nav-entry[aria-current]::before {
+    inset: auto 5px 0;
+    width: auto;
+    height: 3px;
+    border-radius: 2px;
+  }
+  [data-theme="ember"] .app-nav[data-collapsed="false"] .nav-pages svg {
+    display: none;
+  }
+  [data-theme="ember"] .app-nav[data-collapsed="true"] > button {
+    margin: 0;
+    flex: none;
+  }
+  [data-theme="ember"] .app-nav[data-mac="true"][data-collapsed="true"] .nav-brand {
+    width: 64px;
+  }
+}
+@container navrow (max-width: 535px) {
+  [data-theme="ember"] .nav-pages .nav-entry span {
+    display: none;
+  }
+  [data-theme="ember"] .app-nav[data-collapsed="false"] .nav-pages svg {
+    display: block;
+  }
+}
+
+@media (min-height: 735px) {
+  :root:is([data-theme="sakura"], [data-theme="mist"]) .app-nav[data-collapsed="false"]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: auto 0 102px;
+    height: min(145px, calc(100% - 660px));
+    opacity: 0.7;
+    background: left bottom / contain no-repeat url("../assets/covers/sakura-branch.svg");
+  }
+  :root[data-theme="mist"] .app-nav[data-collapsed="false"]::before {
+    background-image: url("../assets/covers/mist-branch.svg");
+  }
+}

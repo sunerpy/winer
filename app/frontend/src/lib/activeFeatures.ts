@@ -1,7 +1,7 @@
 // What winer does on its own right now: every automation and in-client feature switched on, every
 // shortcut set and everything that reaches the network, each with where it is set, this run's last
 // result, and, where another setting keeps it from working, why and what fixes it. The overview's
-// summary, the status bar's readout, the search's 需要处理 and 正在生效, and the lines on the rows
+// summary, the search's 需要处理 and 正在生效, and the lines on the rows
 // themselves that say what keeps them from working all read this one judgement (the shell holds
 // it for all of them, `ActiveFeaturesProvider`). Results come from the notices kept in memory (the
 // last 30 of this run): nothing is written down.
@@ -692,7 +692,7 @@ export function needingAttention(features: readonly Feature[]): Feature[] {
   return features.filter((feature) => feature.on && feature.block !== null && !feature.block.setup);
 }
 
-/** What the summary, the status bar and the search's 正在生效 count as in effect: the rows on that
+/** What the summary and the search's 正在生效 count as in effect: the rows on that
  *  nothing keeps from working. A blocked one is counted among those needing attention instead (a
  *  shortcut only once the system refuses it); one whose own setup is unfinished in neither. */
 export function working(features: readonly Feature[]): Feature[] {
@@ -744,7 +744,7 @@ function useJudgement(enabled: boolean): Feature[] | null {
 
 const Shared = createContext<Feature[] | null>(null);
 
-/** Holds the one judgement for everything under it: the shell's pages, status bar and search. */
+/** Holds the one judgement for everything under it: the shell's pages and the search. */
 export function ActiveFeaturesProvider({ children }: { children: ReactNode }) {
   const features = useJudgement(true);
   return createElement(Shared, { value: features }, children);

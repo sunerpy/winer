@@ -2,10 +2,10 @@
 // dialog (`lib/settingsIndex.ts`). Results are read-only: a label, where it lives and its current
 // value; Enter or a click goes there and lights the row up, so the switch is always changed in its
 // own row, beside its risk line. Empty, it lists what needs attention, what is in effect (the
-// overview's and the status bar's N, each with its parameters) and what reaches the network, both
-// from `lib/activeFeatures.ts`, then what just happened (the last three notices, each to its fix or
-// its source). The overview's summary and the status bar open it on the first of what needs
-// attention or of what is in effect. It sits over the settings dialog when that is open; the shell
+// overview's N, each with its parameters) and what reaches the network, both from
+// `lib/activeFeatures.ts`, then what just happened (the last three notices, each to its fix or its
+// source). The overview's summary opens it on the first of what needs attention or of what is in
+// effect. It sits over the settings dialog when that is open; the shell
 // closes the dialog for a result on a page.
 import type { Settings } from "@winer/shared";
 import {
@@ -237,7 +237,11 @@ function SearchPanel({
       target: feature.id,
       label: <span className="truncate">{feature.label}</span>,
       sub: targetPath(feature.id, t, false),
-      value: feature.meta ? <span className="truncate">{feature.meta}</span> : null,
+      value: feature.meta ? (
+        <span className="truncate" title={feature.meta}>
+          {feature.meta}
+        </span>
+      ) : null,
     }));
     // 联网: whom what is on asks, not counted among those in effect.
     const network: Option[] = inEffect(features)
@@ -247,7 +251,11 @@ function SearchPanel({
         target: feature.id,
         label: <span className="truncate">{feature.label}</span>,
         sub: targetPath(feature.id, t, false),
-        value: <span className="mono text-[11.5px] text-fg-subtle">{feature.host}</span>,
+        value: (
+          <span className="mono truncate text-[11.5px] text-fg-subtle" title={feature.host}>
+            {feature.host}
+          </span>
+        ),
       }));
     const group = (
       key: string,
@@ -357,7 +365,7 @@ function SearchPanel({
           id={listId}
           role="listbox"
           aria-label={t("search.results")}
-          className="max-h-[min(440px,calc(100vh-220px))] overflow-y-auto px-2 pt-1.5 pb-2"
+          className="max-h-[min(440px,calc(100vh/var(--window-zoom)-220px))] overflow-y-auto px-2 pt-1.5 pb-2"
         >
           {groups.map((group) => (
             <div key={group.key} role="group" aria-label={group.title}>
@@ -389,22 +397,31 @@ function SearchPanel({
                       chosen && "bg-accent-soft shadow-[inset_3px_0_0_var(--accent)]",
                     )}
                   >
-                    <div className="min-w-0 flex-1">
+                    {/* The label's side keeps the room: a long value gives way, capped and
+                        cut, so a name is never squeezed to its first character. */}
+                    <div data-part="label" className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-center gap-2 text-[14px] whitespace-nowrap text-fg">
-                        {option.label}
+                        {typeof option.label === "string" ? (
+                          <span className="truncate">{option.label}</span>
+                        ) : (
+                          option.label
+                        )}
                       </div>
-                      <div className="mt-px truncate text-[11.5px] text-fg-subtle">
+                      <div data-part="path" className="mt-px truncate text-[11.5px] text-fg-subtle">
                         {option.sub}
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2 text-[12px] text-fg-muted">
+                    <div
+                      data-part="value"
+                      className="flex max-w-[45%] min-w-0 items-center justify-end gap-2 text-[12px] text-fg-muted"
+                    >
                       {option.value}
                       {chosen && (
                         <CornerDownLeft
                           size={14}
                           strokeWidth={2}
                           aria-hidden
-                          className="text-fg-subtle"
+                          className="shrink-0 text-fg-subtle"
                         />
                       )}
                     </div>

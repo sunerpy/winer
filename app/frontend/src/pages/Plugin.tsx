@@ -8,7 +8,7 @@ import { useT } from "../lib/i18n";
 import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { Badge, Button, Card, Input, Lamp, Panel, Row, Skeleton, Toggle, toast } from "../ui";
-import { PageBody, useRelaunch } from "./common";
+import { MoreHint, PageBody, useRelaunch } from "./common";
 import { RelatedLine } from "./related";
 
 /** Only an administrator can link the loader into the client: why, and the restart that does it. */
@@ -344,6 +344,7 @@ function FeaturesPanel({
           </span>
         }
         help={t("plugin.penguIfeoHint")}
+        more={<MoreHint label={t("plugin.penguIfeo")} text={t("plugin.penguIfeoMore")} />}
       >
         <Toggle
           checked={plugin.penguIfeo}

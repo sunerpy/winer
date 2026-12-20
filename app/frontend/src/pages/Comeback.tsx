@@ -50,7 +50,7 @@ import {
   toast,
 } from "../ui";
 import type { ComebackTab } from "../shell/navigation";
-import { GameRightsNote, PageBody } from "./common";
+import { GameRightsNote, LeadLine, MoreHint, PageBody } from "./common";
 import { AttentionLine, RelatedLine } from "./related";
 import { LibraryEditor } from "./LibraryEditor";
 import { PhrasesTab } from "./Phrases";
@@ -217,7 +217,7 @@ function PostGamePanel() {
       data-setting="comeback.postGame.lines"
       right={<Count n={lines.length} max={POST_GAME_LIMIT} />}
     >
-      <p className="text-[12px] leading-4 text-fg-muted">{t("postGame.hint")}</p>
+      <LeadLine text={t("postGame.hint")} label={t("postGame.title")} more={t("postGame.more")} />
       <RelatedLine lead="related.postGameInGame" target="comeback.inGame" className="mt-1 pb-2" />
       <TextList
         items={lines}
@@ -325,6 +325,7 @@ function GamePanel() {
         spot="comeback.inGame"
         setting="comeback.inGame"
         label={t("comeback.inGame")}
+        more={<MoreHint label={t("comeback.inGame")} text={t("comeback.inGameMore")} />}
         help={
           <>
             {t("comeback.inGameHint")}

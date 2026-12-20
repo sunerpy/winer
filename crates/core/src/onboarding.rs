@@ -825,6 +825,45 @@ mod tests {
     }
 
     #[test]
+    fn an_update_from_0027_or_seen_0029_introduces_0030_alone_once() {
+        let manifests = [manifest("0.0.30", true), manifest("0.0.29", true)];
+        let due = WhatsNewDue {
+            versions: vec!["0.0.30".to_owned()],
+            since: None,
+            earlier: false,
+        };
+        for from in ["0.0.27", "0.0.29"] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("onboarding.json");
+            // 0.0.27 left no onboarding record. A 0.0.29 user has seen its own introduction.
+            if from == "0.0.29" {
+                OnboardingStore::open(&path, false).mark_seen(from);
+            }
+            let read = || OnboardingStore::open(&path, false).view("0.0.30", &manifests, NOW);
+            assert_eq!(read().whats_new, due, "from {from}");
+            // Checking what is due before the window is ready does not consume the prompt.
+            let store = OnboardingStore::open(&path, false);
+            assert_eq!(store.view("0.0.30", &manifests, NOW).whats_new, due);
+            store.mark_seen("0.0.30");
+            assert_eq!(read().whats_new, WhatsNewDue::default(), "from {from}");
+        }
+    }
+
+    #[test]
+    fn a_fresh_0030_install_skips_the_introduction_even_after_a_restart() {
+        let manifests = [manifest("0.0.30", true), manifest("0.0.29", true)];
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("onboarding.json");
+        for fresh in [true, false] {
+            let store = OnboardingStore::open(&path, fresh);
+            let view = store.view("0.0.30", &manifests, NOW);
+            assert_eq!(view.whats_new, WhatsNewDue::default());
+            assert!(view.welcome);
+            assert_eq!(store.get().last_seen_version.as_deref(), Some("0.0.30"));
+        }
+    }
+
+    #[test]
     fn an_unreadable_running_version_shows_nothing() {
         let manifests = [manifest("0.0.28", true)];
         assert!(

@@ -19,7 +19,7 @@ export function Card({
   return (
     <div
       className={cx(
-        "min-w-0 rounded-10 bg-surface hairline",
+        "winer-card min-w-0 rounded-10 bg-surface hairline",
         padding === "md" && "p-[var(--card-pad)]",
         padding === "sm" && "p-3",
         interactive && "transition-colors duration-150 hover:border-border-strong",
@@ -55,7 +55,7 @@ export function Panel({
     <Card className={cx("flex flex-col", className)} {...rest}>
       <header className="mb-3 flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="eyebrow whitespace-nowrap">{eyebrow}</h2>
+          <h2 className="eyebrow max-w-full shrink-0">{eyebrow}</h2>
           {title !== undefined && (
             <>
               <span className="eyebrow" aria-hidden>
@@ -80,6 +80,7 @@ export function Panel({
 export function Row({
   label,
   help,
+  more,
   children,
   htmlFor,
   className,
@@ -89,6 +90,8 @@ export function Row({
 }: {
   label: ReactNode;
   help?: ReactNode;
+  /** Beside the label: the question mark (`Hint`) holding what the one-line help leaves out. */
+  more?: ReactNode;
   children?: ReactNode;
   htmlFor?: string;
   className?: string;
@@ -113,9 +116,18 @@ export function Row({
       )}
     >
       <div className="min-w-0 flex-1">
-        <label id={labelId} htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
-          {label}
-        </label>
+        {more === undefined ? (
+          <label id={labelId} htmlFor={htmlFor} className="block text-[14px] font-medium text-fg">
+            {label}
+          </label>
+        ) : (
+          <div className="flex min-w-0 items-center gap-1">
+            <label id={labelId} htmlFor={htmlFor} className="text-[14px] font-medium text-fg">
+              {label}
+            </label>
+            {more}
+          </div>
+        )}
         {help !== undefined && <p className="mt-0.5 text-[12px] leading-4 text-fg-muted">{help}</p>}
       </div>
       <div className="flex max-w-[60%] min-w-0 shrink-0 items-center justify-end gap-2">

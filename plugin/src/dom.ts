@@ -2,6 +2,24 @@
 // inside someone else's page.
 type Child = Node | string | number | null | undefined | false;
 
+/** Pengu's root can take the pointer above the client. Resolve the topmost relevant target
+ * once, before looking for a particular control or line. A panel covering a player must
+ * block their row even if the part of the panel under the pointer is not itself a button. */
+export const OVERLAY = "#pengu-root";
+export function pointerTarget(
+  doc: Document,
+  target: Element | null,
+  x: number,
+  y: number,
+  selector: string,
+): Element | null {
+  if (!target?.closest(OVERLAY) || typeof doc.elementsFromPoint !== "function") return target;
+  for (const part of doc.elementsFromPoint(x, y)) {
+    if (part.closest(".winer-card, .winer-panel") || part.closest(selector)) return part;
+  }
+  return null;
+}
+
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   attributes: Record<string, string | undefined> = {},

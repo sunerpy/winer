@@ -168,6 +168,7 @@ function MatchListItem({
     <div
       id={id}
       role="option"
+      data-outcome={result.tone}
       aria-selected={selected}
       // In 多选 whether it is picked, apart from the game in focus; a remake cannot be.
       aria-checked={pick && !line.remake ? pick.picked : undefined}

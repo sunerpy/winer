@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./themes.css";
+@import "./covers.css";
+@import "./chrome.css";
+@import "./history.css";
 
 @layer base {
   html,
@@ -12,11 +16,40 @@
   html {
     font-family: var(--font-ui);
     font-size: 16px;
-    zoom: var(--ui-zoom);
+    --page-limit: 1280px;
+    --window-zoom: calc(var(--ui-zoom) * var(--screen-scale, 1));
+    zoom: var(--window-zoom);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     font-feature-settings: "kern", "liga", "calt";
+  }
+  /* Scale the main window on spacious monitors only. The settings knob still
+     multiplies this scale. Details and the post-game window size themselves. */
+  @media (min-width: 1600px) {
+    html:has(.app-shell) {
+      --page-limit: 1536px;
+    }
+  }
+  @media (min-width: 1800px) and (min-height: 980px) {
+    html:has(.app-shell) {
+      --screen-scale: 1.1;
+    }
+  }
+  @media (min-width: 2240px) and (min-height: 1200px) {
+    html:has(.app-shell) {
+      --screen-scale: 1.25;
+    }
+  }
+  @media (min-width: 2880px) and (min-height: 1350px) {
+    html:has(.app-shell) {
+      --screen-scale: 1.35;
+    }
+  }
+  @media (min-width: 3360px) and (min-height: 1800px) {
+    html:has(.app-shell) {
+      --screen-scale: 1.65;
+    }
   }
   body {
     margin: 0;

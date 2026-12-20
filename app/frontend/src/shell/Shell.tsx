@@ -31,7 +31,7 @@ import { ToolsPage } from "../pages/Tools";
 import { useRelaunch } from "../pages/common";
 import { SettingsDialog } from "../pages/settings/SettingsDialog";
 import { UpdateDialog } from "../pages/settings/UpdateDialog";
-import { Kbd, Lamp, Toaster, toast } from "../ui";
+import { IconButton, Lamp, Toaster, toast } from "../ui";
 import type { Target } from "../whats-new/releases";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
@@ -117,26 +117,17 @@ function UpdateBadge({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** The title bar's way into the settings search, beside the window controls. */
+/** The title bar's way into the settings search, beside the window controls: an icon, the
+ *  shortcut in its name and its tooltip. */
 function SearchButton({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={t("search.open")}
+    <IconButton
+      icon={Search}
+      label={t("search.openButton")}
       aria-keyshortcuts="Control+K"
-      className="inline-flex h-7 items-center gap-1.5 rounded-6 bg-inset pr-1.5 pl-2 text-[12px] text-fg-muted transition-colors duration-150 hairline hover:border-border-strong hover:text-fg"
-    >
-      <Search size={14} strokeWidth={2} aria-hidden />
-      <span className="hidden lg:inline" aria-hidden>
-        {t("search.open")}
-      </span>
-      <span className="ml-1 inline-flex items-center gap-1" aria-hidden>
-        <Kbd>Ctrl</Kbd>
-        <Kbd>K</Kbd>
-      </span>
-    </button>
+      onClick={onOpen}
+    />
   );
 }
 
@@ -194,7 +185,7 @@ export function Shell() {
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  // The group the search opens on: the overview's summary's and the status bar's.
+  // The group the search opens on: the overview's summary's.
   const [searchFocus, setSearchFocus] = useState<SearchFocus | undefined>();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const main = useRef<HTMLElement>(null);
@@ -400,7 +391,7 @@ export function Shell() {
   return (
     <ShellContext value={shell}>
       <ActiveFeaturesProvider>
-        <div className="flex h-full min-h-0 bg-canvas text-fg">
+        <div className="app-shell flex h-full min-h-0 bg-canvas text-fg">
           <Sidebar
             page={route.page}
             onNavigate={(page) => setRoute({ page })}
@@ -409,7 +400,7 @@ export function Shell() {
             onToggleCollapsed={toggleCollapsed}
             trafficLights={chrome.platform === "macos"}
           />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="app-workspace flex min-w-0 flex-1 flex-col">
             <TitleBar
               title={t(TITLES[route.page])}
               readout={<Readout />}

@@ -127,16 +127,22 @@ pub struct Appearance {
     /// Base font size in px, 12–16.
     pub font_size: u8,
     pub reduce_motion: bool,
+    // The desktop card's artwork. Auto uses the theme's own cover.
+    pub cover: Cover,
+    // The in-client panels follow the desktop theme unless explicitly overridden.
+    pub client_theme: Option<Theme>,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            theme: Theme::Hextech,
+            theme: Theme::default(),
             accent: Accent::Default,
             density: Density::Comfortable,
             font_size: 13,
             reduce_motion: false,
+            cover: Cover::Auto,
+            client_theme: None,
         }
     }
 }
@@ -150,8 +156,34 @@ pub enum Theme {
     Dark,
     Graphite,
     /// Navy and gold, after the client itself.
-    #[default]
     Hextech,
+    #[default]
+    Moon,
+    Gold,
+    Neon,
+    Sakura,
+    Ink,
+    Aurora,
+    Mist,
+    Ember,
+    Arcade,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Cover {
+    #[default]
+    Auto,
+    Moon,
+    Gold,
+    Neon,
+    Sakura,
+    Ember,
+    Classic,
+    Aurora,
+    Mist,
+    Arcade,
+    None,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1662,13 +1694,44 @@ pub struct SettingsStore {
     current: Mutex<Settings>,
 }
 
+// Disk metadata only. Neither the window nor the plugin can reset the migration by
+// sending back a Settings value, and a fresh install's first save is already marked.
+const MOON_THEME_APPLIED: &str = "_moonThemeApplied";
+
+fn write_settings(path: &Path, mut document: serde_json::Value) -> io::Result<()> {
+    document[MOON_THEME_APPLIED] = true.into();
+    write_atomic(path, &serde_json::to_vec_pretty(&document)?)
+}
+
+/// Validate the file as usual before changing anything. Patch the original JSON, not a
+/// normalized Settings, so an upgrade leaves even unknown fields and old templates intact.
+fn read_settings(path: &Path, bytes: &[u8]) -> Result<Settings, serde_json::Error> {
+    let mut settings: Settings = serde_json::from_slice(bytes)?;
+    if let Ok(mut document) = serde_json::from_slice::<serde_json::Value>(bytes)
+        && document.is_object()
+        && document[MOON_THEME_APPLIED] != true
+        && document
+            .get("appearance")
+            .is_none_or(serde_json::Value::is_object)
+    {
+        settings.appearance.theme = Theme::Moon;
+        document["appearance"]["theme"] = serde_json::to_value(Theme::Moon)?;
+        // Persist the theme and marker together even if this run makes no edits.
+        // A failed write leaves the original file for a retry on the next launch.
+        if let Err(error) = write_settings(path, document) {
+            tracing::warn!(%error, "could not save the Moonlight theme upgrade");
+        }
+    }
+    Ok(settings)
+}
+
 impl SettingsStore {
     /// Reads `path`, falling back to defaults when it is missing. A file that does not parse is
     /// moved aside rather than overwritten, so a bad edit is never silently lost.
     pub fn open(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
         let settings = match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice::<Settings>(&bytes).unwrap_or_else(|error| {
+            Ok(bytes) => read_settings(&path, &bytes).unwrap_or_else(|error| {
                 let aside = path.with_extension("json.invalid");
                 tracing::warn!(%error, aside = %aside.display(), "settings file is invalid, using defaults");
                 let _ = fs::rename(&path, aside);
@@ -1693,10 +1756,7 @@ impl SettingsStore {
     pub fn set(&self, settings: Settings) -> io::Result<Settings> {
         let settings = settings.normalized();
         let mut current = self.current.lock().expect("settings lock");
-        write_atomic(
-            &self.path,
-            &serde_json::to_vec_pretty(&settings).expect("settings serialize"),
-        )?;
+        write_settings(&self.path, serde_json::to_value(&settings)?)?;
         *current = settings.clone();
         Ok(settings)
     }
@@ -1741,6 +1801,165 @@ mod tests {
         changed.appearance.theme = Theme::Light;
         store.set(changed.clone()).unwrap();
         assert_eq!(SettingsStore::open(&path).get(), changed);
+    }
+
+    #[test]
+    fn appearance_from_an_older_file_keeps_the_palette_and_follows_it_in_the_client() {
+        let old: Settings = serde_json::from_str(
+            r#"{"appearance":{"theme":"graphite","accent":"teal","density":"compact","fontSize":15,"reduceMotion":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(old.appearance).unwrap(),
+            serde_json::json!({
+                "theme": "graphite", "accent": "teal", "cover": "auto", "clientTheme": null,
+                "density": "compact", "fontSize": 15, "reduceMotion": true
+            })
+        );
+        let hextech: Settings =
+            serde_json::from_str(r#"{"appearance":{"theme":"hextech"}}"#).unwrap();
+        assert_eq!(hextech.appearance.theme, Theme::Hextech);
+    }
+
+    #[test]
+    fn fresh_install_opens_in_moonlight_but_does_not_replace_saved_themes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let store = SettingsStore::open(&path);
+        let mut settings = store.get();
+        assert!(!path.exists(), "reading defaults must not write a new file");
+        assert_eq!(settings.appearance.theme, Theme::Moon);
+        assert_eq!(settings.appearance.client_theme, None);
+        assert_eq!(settings.appearance.cover, Cover::Auto);
+        settings.appearance.theme = Theme::Hextech;
+        store.set(settings.clone()).unwrap();
+        assert_eq!(SettingsStore::open(&path).get(), settings);
+    }
+
+    #[test]
+    fn moon_upgrade_overrides_each_unmarked_theme_once_including_an_existing_moon() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        for theme in [
+            "system", "light", "dark", "graphite", "hextech", "moon", "gold", "neon", "sakura",
+            "ink", "aurora", "mist", "ember", "arcade",
+        ] {
+            let input = serde_json::json!({
+                "appearance": {
+                    "theme": theme, "accent": "orange", "clientTheme": "mist",
+                    "cover": "classic", "fontSize": 15, "density": "compact", "reduceMotion": true
+                },
+                "general": { "language": "en", "closeToTray": false },
+                "automation": { "accept": { "enabled": true } }
+            });
+            fs::write(&path, input.to_string()).unwrap();
+            let mut expected: Settings = serde_json::from_value(input).unwrap();
+            expected.appearance.theme = Theme::Moon;
+            assert_eq!(SettingsStore::open(&path).get(), expected, "{theme}");
+
+            // Closing without touching a setting still commits the upgrade to disk.
+            let upgraded = fs::read(&path).unwrap();
+            let written: serde_json::Value = serde_json::from_slice(&upgraded).unwrap();
+            assert_eq!(written["appearance"]["theme"], "moon");
+            assert_eq!(written["_moonThemeApplied"], true);
+            let next = SettingsStore::open(&path);
+            assert_eq!(next.get(), expected);
+            assert_eq!(fs::read(&path).unwrap(), upgraded);
+
+            expected.appearance.theme = Theme::Graphite;
+            next.set(expected.clone()).unwrap();
+            let reopened = SettingsStore::open(&path);
+            assert_eq!(reopened.get(), expected);
+            expected.general.close_to_tray = true;
+            reopened.set(expected.clone()).unwrap();
+            assert_eq!(SettingsStore::open(&path).get(), expected);
+        }
+    }
+
+    #[test]
+    fn moon_upgrade_changes_only_the_theme_and_disk_marker_in_a_legacy_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        for mut input in [
+            serde_json::json!({"general": {"closeToTray": false}}),
+            serde_json::json!({"appearance": {"accent": "teal"}}),
+            serde_json::json!({
+                "appearance": {"theme": "dark", "fontSize": 99, "extra": [1, "two"]},
+                "automation": {"callout": {"template": ZH_0_0_2}},
+                "unknown": {"kept": true}
+            }),
+        ] {
+            fs::write(&path, input.to_string()).unwrap();
+            let settings = SettingsStore::open(&path).get();
+            assert_eq!(settings.appearance.theme, Theme::Moon);
+            if input.get("unknown").is_some() {
+                assert_eq!(settings.appearance.font_size, 16);
+                assert!(settings.automation.callout.template.is_empty());
+            }
+            input["appearance"]["theme"] = "moon".into();
+            input["_moonThemeApplied"] = true.into();
+            let written: serde_json::Value =
+                serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            assert_eq!(written, input);
+            assert!(
+                serde_json::to_value(settings)
+                    .unwrap()
+                    .get("_moonThemeApplied")
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn moon_upgrade_ignores_invalid_files_and_retries_an_atomic_write_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let bad = br#"{"appearance":{"theme":"dark"},"general":{"closeToTray":"broken"}}"#;
+        fs::write(&path, bad).unwrap();
+        assert_eq!(SettingsStore::open(&path).get(), Settings::default());
+        assert!(!path.exists());
+        assert_eq!(fs::read(path.with_extension("json.invalid")).unwrap(), bad);
+
+        let old = br#"{"appearance":{"theme":"graphite","accent":"teal"}}"#;
+        fs::write(&path, old).unwrap();
+        fs::create_dir(path.with_extension("tmp")).unwrap();
+        let loaded = SettingsStore::open(&path).get();
+        assert_eq!(loaded.appearance.theme, Theme::Moon);
+        assert_eq!(loaded.appearance.accent, Accent::Teal);
+        assert_eq!(fs::read(&path).unwrap(), old);
+        fs::remove_dir(path.with_extension("tmp")).unwrap();
+        assert_eq!(SettingsStore::open(&path).get(), loaded);
+        let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["appearance"]["theme"], "moon");
+        assert_eq!(written["_moonThemeApplied"], true);
+    }
+
+    #[test]
+    fn appearance_round_trips_the_cover_and_client_theme_independently() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let store = SettingsStore::open(&path);
+        let mut settings = store.get();
+        for (theme, cover) in [
+            ("moon", "gold"),
+            ("gold", "neon"),
+            ("neon", "sakura"),
+            ("sakura", "ember"),
+            ("ink", "classic"),
+            ("aurora", "mist"),
+            ("mist", "arcade"),
+            ("ember", "none"),
+            ("arcade", "aurora"),
+            ("system", "moon"),
+        ] {
+            let input = serde_json::json!({"theme":theme,"clientTheme":"ink","cover":cover});
+            settings.appearance = serde_json::from_value(input.clone()).unwrap();
+            store.set(settings.clone()).unwrap();
+            let saved = serde_json::to_value(SettingsStore::open(&path).get().appearance).unwrap();
+            for field in ["theme", "clientTheme", "cover"] {
+                assert_eq!(saved[field], input[field]);
+            }
+        }
     }
 
     #[test]

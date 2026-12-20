@@ -1,8 +1,8 @@
 // Finding settings, in the whole window against the demo client: every registered setting marked
 // on its page (and every mark registered), the Ctrl K search, the jump and its light (战绩 › 更多's
 // popover opened for its rows), the links in the activity feed and the toasts, the overview's
-// summary and the status bar's readout, and the lines on a row that say what keeps a feature from
-// working.
+// summary (the one count in the window) and the title bar's search icon, and the lines on a row
+// that say what keeps a feature from working.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -13,7 +13,8 @@ import { App } from "./App";
 import type { Backend } from "./lib/backend";
 import { demoBackend } from "./lib/demo";
 import { translate } from "./lib/i18n";
-import { zhCN } from "./lib/i18n/zh-CN";
+import { en } from "./lib/i18n/en";
+import { type MessageKey, zhCN } from "./lib/i18n/zh-CN";
 import { SETTINGS } from "./lib/settingsIndex";
 
 /** The demo client with its settings changed first and the core's events in the test's hand. */
@@ -189,7 +190,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 112 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 114 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -198,9 +199,32 @@ describe("the settings search (Ctrl K)", () => {
     expect(await screen.findByRole("dialog", { name: zhCN["search.open"] })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(screen.queryByRole("dialog", { name: zhCN["search.open"] })).toBeNull();
-    // The title bar's button opens the same search.
-    await user.click(screen.getByRole("button", { name: zhCN["search.open"] }));
+    // The title bar's icon opens the same search: the shortcut is in its name and its tooltip.
+    const icon = screen.getByRole("button", { name: zhCN["search.openButton"] });
+    expect(icon).toHaveAttribute("title", zhCN["search.openButton"]);
+    expect(icon).toHaveAttribute("aria-keyshortcuts", "Control+K");
+    expect(zhCN["search.openButton"]).toContain("Ctrl K");
+    expect(icon, "an icon, no words beside it").toHaveTextContent("");
+    await user.click(icon);
     expect(await screen.findByRole("dialog", { name: zhCN["search.open"] })).toBeInTheDocument();
+  });
+
+  it("opens 对局页设置 before it lands on a row folded inside it", async () => {
+    const { backend } = await demo();
+    const { user } = await renderApp(backend);
+    await search(user, zhCN["postGameReport.switch"]);
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["live.title"]);
+    const row = await lit("general.postGame");
+    expect(row).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: new RegExp(`^${zhCN["live.settings"]}`) }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() =>
+      expect(
+        within(row).getByRole("switch", { name: zhCN["postGameReport.switch"] }),
+      ).toHaveFocus(),
+    );
   });
 
   it("finds settings by their words across pages, read-only, and jumps with Enter to the lit row", async () => {
@@ -360,6 +384,24 @@ describe("the settings search (Ctrl K)", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true, code: "KeyK" });
     expect(screen.queryByRole("dialog", { name: zhCN["search.open"] })).toBeNull();
     expect(within(row).getByRole("status")).toHaveTextContent("Ctrl");
+  });
+
+  it("returns Ctrl K and the global shortcuts when folding the Live settings during recording", async () => {
+    const { backend } = await demo();
+    const call = vi.spyOn(backend, "call");
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.live"] }));
+    const fold = screen.getByRole("button", { name: zhCN["live.settings"] });
+    await user.click(fold);
+    const row = setting("general.detailsHotkey") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: zhCN["social.hotkeyRecord"] }));
+    expect(call).toHaveBeenCalledWith("suspend_hotkey", { suspended: true });
+    await user.click(fold);
+    expect(row).not.toBeVisible();
+    expect(call).toHaveBeenCalledWith("suspend_hotkey", { suspended: false });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true, code: "KeyK" });
+    expect(await screen.findByRole("combobox", { name: zhCN["search.open"] })).toHaveFocus();
+    expect((await backend.call("get_settings")).general.detailsHotkey).toBeNull();
   });
 
   it("puts back the mode filter and the tab that hide a row", async () => {
@@ -585,27 +627,28 @@ describe("where a notice came from", () => {
   });
 });
 
-describe("the overview's summary and the status bar", () => {
+describe("the overview's summary", () => {
   /** The overview's one line. */
   const summary = () => document.querySelector<HTMLElement>('[data-spot="overview.summary"]');
   /** The N of 「N 项生效」 in `text`, or 0 without one. */
   const inEffect = (text: string | null | undefined) =>
     Number(/(\d+) 项生效/.exec(text ?? "")?.[1] ?? 0);
 
-  it("counts what is in effect and what needs attention alike in both, and opens the search on the first to fix", async () => {
+  it("counts what is in effect and what needs attention, alone in the window, and opens the search on the first to fix", async () => {
     const { backend } = await demo((settings) => ({
       ...settings,
       builds: { ...settings.builds, enabled: false },
       automation: { ...settings.automation, itemSets: true },
     }));
-    const { user } = await renderApp(backend);
+    const { user, nav } = await renderApp(backend);
     await waitFor(() => expect(summary()).toHaveTextContent("1 项需处理"));
     const line = summary() as HTMLElement;
     expect(line).toHaveTextContent(/^\d+ 项生效·1 项需处理查看$/);
     expect(within(line).queryByRole("switch"), "no switch on the overview").toBeNull();
+    // The status bar says it no more: one count on the screen.
     const status = screen.getByRole("contentinfo");
-    expect(status).toHaveTextContent(/\d+ 项生效·1 项需处理/);
-    expect(inEffect(status.textContent)).toBe(inEffect(line.textContent));
+    expect(status).not.toHaveTextContent("项生效");
+    expect(status).not.toHaveTextContent("需处理");
     expect(inEffect(line.textContent)).toBeGreaterThan(0);
 
     await user.click(line);
@@ -643,9 +686,11 @@ describe("the overview's summary and the status bar", () => {
     expect(setting("action.clearItemSets")).toHaveTextContent(zhCN["loadout.itemSetsNote"]);
 
     await user.click(within(builds).getByRole("switch", { name: zhCN["loadout.builds"] }));
-    await waitFor(() => expect(status).not.toHaveTextContent("需处理"));
-    expect(itemSets.querySelector("[data-attention]")).toBeNull();
+    await waitFor(() => expect(itemSets.querySelector("[data-attention]")).toBeNull());
     expect(builds.querySelector("[data-attention]")).toBeNull();
+    // Back on the overview, the one count has nothing to fix any more.
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.overview"] }));
+    await waitFor(() => expect(summary()).not.toHaveTextContent("需处理"));
   });
 
   it("opens the search on 正在生效 while nothing needs attention, each with its parameters, and what goes online beside it", async () => {
@@ -673,9 +718,11 @@ describe("the overview's summary and the status bar", () => {
     await user.keyboard("{Enter}");
     await lit("automation.accept");
 
-    // The status bar's readout opens the same, from any page.
+    // From any other page the title bar's search opens the same list; the status bar holds no
+    // count to open it from.
     await user.click(within(nav).getByRole("button", { name: zhCN["nav.history"] }));
-    await user.click(await screen.findByRole("button", { name: /项生效/ }));
+    expect(screen.queryByRole("button", { name: /项生效/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: zhCN["search.openButton"] }));
     const again = await screen.findByRole("dialog", { name: zhCN["search.open"] });
     expect(
       within(within(again).getByRole("group", { name: zhCN["search.active"] })).getAllByRole(
@@ -683,6 +730,42 @@ describe("the overview's summary and the status bar", () => {
       )[0],
     ).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["history.title"]);
+  });
+
+  it("lets a long value give way to the label: the value is capped and cut, the label and its path cut too", async () => {
+    const { backend } = await demo();
+    const { user } = await renderApp(backend);
+    await waitFor(() => expect(summary()).toHaveTextContent(/^\d+ 项生效查看$/));
+    await search(user, "");
+    const dialog = await screen.findByRole("dialog", { name: zhCN["search.open"] });
+    const active = within(dialog).getByRole("group", { name: zhCN["search.active"] });
+    // 客户端增强's value names its six in-client features: the longest of the list.
+    const plugin = within(active).getByRole("option", {
+      name: new RegExp(`^${zhCN["nav.plugin"]}`),
+    });
+    const value = plugin.querySelector<HTMLElement>("[data-part='value']");
+    expect(value).toHaveTextContent(/项客户端内功能/);
+    // jsdom lays nothing out: the classes are the layout. The value shrinks, up to a cap…
+    expect(value).toHaveClass("min-w-0");
+    expect(value).not.toHaveClass("shrink-0");
+    expect(value?.className).toMatch(/max-w-\[\d+%\]/);
+    // …its words are cut with an ellipsis and read whole on hover…
+    const words = within(value as HTMLElement).getByText(/项客户端内功能/);
+    expect(words).toHaveClass("truncate");
+    expect(words).toHaveAttribute("title", words.textContent);
+    // …and the side that keeps the room is the label's: its name and its path cut, never squeezed
+    // to a character by a value that does not give way.
+    const label = plugin.querySelector<HTMLElement>("[data-part='label']");
+    expect(label).toHaveClass("min-w-0", "flex-1");
+    expect(within(label as HTMLElement).getByText(zhCN["nav.plugin"])).toHaveClass("truncate");
+    expect(label?.querySelector("[data-part='path']")).toHaveClass("truncate");
+    // 联网's hosts give way the same, on one line.
+    const online = within(dialog).getByRole("group", { name: zhCN["search.network"] });
+    const hosts = within(within(online).getByRole("option", { name: /^配装推荐/ })).getByText(
+      /OP\.GG/,
+    );
+    expect(hosts).toHaveClass("truncate");
+    expect(hosts).toHaveAttribute("title", hosts.textContent);
   });
 
   it("lists a feature that something keeps from working under 需要处理 alone", async () => {
@@ -740,7 +823,7 @@ describe("the overview's summary and the status bar", () => {
       quiet.general.autoUpdate = true;
       return quiet;
     });
-    const { user } = await renderApp(backend);
+    const { user, nav } = await renderApp(backend);
     await waitFor(() => expect(summary()).toHaveTextContent(zhCN["summary.none"]));
     expect(summary()).toHaveTextContent(zhCN["summary.goAutomation"]);
     expect(screen.getByRole("contentinfo")).not.toHaveTextContent("项生效");
@@ -751,7 +834,9 @@ describe("the overview's summary and the status bar", () => {
         name: zhCN["auto.accept"],
       }),
     );
-    await waitFor(() => expect(screen.getByRole("contentinfo")).toHaveTextContent("1 项生效"));
+    expect(screen.getByRole("contentinfo")).not.toHaveTextContent("项生效");
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.overview"] }));
+    await waitFor(() => expect(summary()).toHaveTextContent(/^1 项生效查看$/));
   });
 
   it("says what is on waits for the client while none is connected", async () => {
@@ -794,7 +879,7 @@ describe("the overview's summary and the status bar", () => {
     await search(user, "");
     expect(reads).toHaveBeenCalledTimes(1);
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("contentinfo")).not.toHaveTextContent("需处理");
+    expect(summary()).not.toHaveTextContent("需处理");
 
     // The shell's set-up on connecting found the link needs the rights.
     const current = await backend.call("get_plugin_status");
@@ -803,8 +888,8 @@ describe("the overview's summary and the status bar", () => {
         handler({ ...current, active: false, needsElevation: true, setupError: "denied" }),
       );
     });
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("1 项需处理");
     expect(summary()).toHaveTextContent("1 项需处理");
+    expect(screen.getByRole("contentinfo")).not.toHaveTextContent("需处理");
     await search(user, "");
     expect(
       within(screen.getByRole("group", { name: zhCN["search.attention"] })).getByRole("option", {
@@ -1039,5 +1124,68 @@ describe("a jump to 战绩 › 更多", () => {
     await jump(user);
     const after = screen.getByRole("group", { name: zhCN["history.alsoIn"] });
     expect(within(after).getByRole("button", { name: zhCN["history.region.hn1"] })).toBeVisible();
+  });
+});
+
+describe("the help under a row", () => {
+  /** The ten longest help lines of 0.0.29, each now one line, with its details in `<key>More`
+   *  (`postGame.more` for `postGame.hint`). */
+  const SHORTENED: [help: MessageKey, more: MessageKey][] = [
+    ["loadout.ruleHint", "loadout.ruleMore"],
+    ["comeback.inGameHint", "comeback.inGameMore"],
+    ["callout.inGameHint", "callout.inGameMore"],
+    ["loadout.recommendedHint", "loadout.recommendedMore"],
+    ["auto.templateHint", "auto.templateMore"],
+    ["callout.linesHint", "callout.linesMore"],
+    ["postGame.hint", "postGame.more"],
+    ["details.hotkeyHint", "details.hotkeyMore"],
+    ["phrase.listHint", "phrase.listMore"],
+    ["plugin.penguIfeoHint", "plugin.penguIfeoMore"],
+  ];
+
+  it("keeps the ten longest to one line, both languages, their details kept for the question mark", () => {
+    for (const [help, more] of SHORTENED) {
+      // One line of a row's help at the window's default width, 868px of 12px text (measured at
+      // 1240px): about 70 Chinese characters (840px), or 150 English ones (about 840px).
+      expect(zhCN[help].length, help).toBeLessThanOrEqual(70);
+      expect(en[help].length, help).toBeLessThanOrEqual(150);
+      expect(zhCN[more].trim(), more).not.toBe("");
+      expect(en[more].trim(), more).not.toBe("");
+    }
+  });
+
+  it("opens a row's details from the question mark beside its label, and the search still finds their words", async () => {
+    const { backend } = await demo();
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.automation"] }));
+    await waitFor(() => expect(setting("automation.loadout")).not.toBeNull());
+    const row = setting("automation.loadout") as HTMLElement;
+    expect(row).toHaveTextContent(zhCN["loadout.ruleHint"]);
+    expect(row).not.toHaveTextContent(zhCN["loadout.ruleMore"]);
+    const more = within(row).getByRole("button", {
+      name: translate("zh-CN", "common.moreAbout", { label: zhCN["loadout.rule"] }),
+    });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText(zhCN["loadout.ruleMore"])).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText(zhCN["loadout.ruleMore"])).toBeNull();
+    // A jump's focus goes to the row's own control, never to the question mark before it.
+    await search(user, zhCN["loadout.rule"]);
+    await user.keyboard("{Enter}");
+    const landed = await lit("automation.loadout");
+    await waitFor(() =>
+      expect(within(landed).getByRole("switch", { name: zhCN["loadout.rule"] })).toHaveFocus(),
+    );
+
+    // 无边框 is only in 对局详情快捷键's details: the search reads them as it reads the help.
+    expect(zhCN["details.hotkeyHint"]).not.toContain("无边框");
+    expect(zhCN["details.hotkeyMore"]).toContain("无边框");
+    await search(user, "无边框");
+    const dialog = screen.getByRole("dialog", { name: zhCN["search.open"] });
+    expect(
+      within(dialog).getByRole("option", { name: new RegExp(`^${zhCN["details.hotkey"]}`) }),
+    ).toBeInTheDocument();
   });
 });

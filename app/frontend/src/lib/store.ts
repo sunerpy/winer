@@ -149,6 +149,8 @@ export class AppStore {
   readonly marksChanged = new Observable<number>(0);
   /** 玩家标记: the game whose banner on the Live page the user closed, for that game only. */
   readonly marksBannerClosed = new Observable<number | null>(null);
+  /** Live: whether 对局页设置 is open, in memory only: a page switch keeps it, a new run folds it. */
+  readonly liveSettingsOpen = new Observable<boolean>(false);
   /** The read whose answer is still wanted; a reset makes an answer already on its way stale. */
   #augmentDetailsRead: Promise<void> | null = null;
   #noticeId = 0;
@@ -271,13 +273,15 @@ export class AppStore {
    *  A refusal puts back what the core holds, unless a newer edit is still waiting. */
   saveSettings(next: Settings): Promise<void> {
     this.#confirmed ??= this.settings.get();
-    this.settings.set(next);
     this.#pending += 1;
     const saved = this.#queue.then(() => this.backend.call("set_settings", { settings: next }));
     this.#queue = saved.then(
       () => undefined,
       () => undefined,
     );
+    // Publish only after the queue contains this edit. A synchronous listener can
+    // then wait for the core to see the same settings as the window.
+    this.settings.set(next);
     return saved.then(
       (settings) => {
         this.#pending -= 1;
@@ -289,6 +293,12 @@ export class AppStore {
         throw error;
       },
     );
+  }
+
+  /** Settles once saves already queued have succeeded or rolled back. Only
+   * readbacks that depend on the core's copy of the settings need to wait. */
+  get settingsSettled(): Promise<void> {
+    return this.#queue;
   }
 
   /** Applies `change` to the newest settings, so two quick edits cannot overwrite each other. */

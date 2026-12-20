@@ -213,13 +213,13 @@ export function WhatsNewDialog({
         >
           {entry?.kind === "highlight" && (
             <>
-              <div className="aspect-[552/311] w-full max-w-[552px] shrink-0 overflow-hidden rounded-10 bg-inset hairline">
+              <div className="aspect-[552/311] h-[311px] min-h-[180px] max-w-full self-center overflow-hidden rounded-10 bg-inset hairline">
                 <img
                   src={imageOf(entry.highlight, language)}
                   alt={t(entry.highlight.title)}
                   width={552}
                   height={311}
-                  className="block size-full object-cover"
+                  className="block size-full object-contain"
                 />
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-2">

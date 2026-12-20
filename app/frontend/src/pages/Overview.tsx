@@ -1,5 +1,6 @@
 import { averageLine, duration, riotId, type FriendView } from "@winer/shared";
 import {
+  Activity,
   ArrowRight,
   Bot,
   ChevronRight,
@@ -10,9 +11,10 @@ import {
   ShieldAlert,
   Swords,
   TriangleAlert,
+  Users,
   X,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { FormLabel } from "../game/FormRules";
 import { GroupBadge, groupStripe } from "../game/groups";
@@ -20,6 +22,7 @@ import { MatchRow, MatchRowSkeleton } from "../game/MatchRow";
 import { ChampionIcon, ProfileIcon } from "../game/icons";
 import { FormLine, KdaValue, RankBadge, ResultStrip, StreakBadge, WinRate } from "../game/stats";
 import { needingAttention, useActiveFeatures, working } from "../lib/activeFeatures";
+import { isShowcaseTheme } from "../lib/appearance";
 import { errorMessage } from "../lib/backend";
 import { cx } from "../lib/cx";
 import { useCached } from "../lib/historyCache";
@@ -44,12 +47,16 @@ import {
   IconButton,
   Lamp,
   Panel,
+  Segmented,
   Skeleton,
   toast,
 } from "../ui";
+import { FormReadout, MainChampions, PlayerCard, RecentGame } from "./OverviewCards";
 import { AbilityCard } from "./ability/AbilityCard";
 import { ConnectionBanner, PageBody, useRelaunch } from "./common";
 import { historyFailure } from "./history/failure";
+import { modeTest, modeWord } from "./history/filters";
+import "./overview.css";
 
 function MeCard() {
   const t = useT();
@@ -68,7 +75,10 @@ function MeCard() {
     );
   }
   return (
-    <Panel eyebrow={t("overview.me")} className="col-span-12 @[900px]:col-span-5">
+    <Panel
+      eyebrow={t("overview.me")}
+      className="overview-classic-me col-span-12 @[900px]:col-span-5"
+    >
       <div className="flex items-center gap-4">
         <ProfileIcon id={me.iconId} size={56} />
         <div className="min-w-0">
@@ -110,7 +120,7 @@ function MeCard() {
   );
 }
 
-function FormCard() {
+function FormCard({ showcase = false }: { showcase?: boolean }) {
   const t = useT();
   const store = useStore();
   const puuid = useLive((snapshot) => snapshot.me?.puuid);
@@ -122,88 +132,106 @@ function FormCard() {
     { refresh: true, deps: [puuid], enabled: Boolean(puuid) },
   );
   const form = summary.data?.recent;
-  // What the numbers count, for the rule beside them.
+  // The card and its rule use the same rating settings as the history strip.
+  const settings = useSettings();
+  const { tiers, customTiers } = settings.automation.callout;
+  const { language, titles } = settings.general;
   const standing = useAsync(
-    () => store.backend.call("get_player_standing", { puuid: puuid ?? "" }),
-    [puuid],
+    async () => {
+      await store.settingsSettled;
+      return store.backend.call("get_player_standing", { puuid: puuid ?? "" });
+    },
+    [puuid, tiers, customTiers.join("\n"), language, titles, summary.data],
     Boolean(puuid) && summary.data !== undefined,
   );
 
   return (
-    <Panel
-      eyebrow={t("overview.form")}
-      title={
-        form && form.games > 0 ? (
-          <FormLabel form={form} scope={standing.data?.scope ?? null} />
-        ) : undefined
-      }
-      right={form && <StreakBadge streak={form.streak} />}
-      className="col-span-12 @[900px]:col-span-7"
-    >
-      {!form ? (
-        summary.loading || !puuid ? (
-          <div className="flex flex-col gap-3">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-4 w-64" />
-            <Skeleton className="h-8 w-full" />
-          </div>
-        ) : summary.error ? (
-          <ErrorNote
-            {...historyFailure(summary.error, t)}
-            retryLabel={t("common.retry")}
-            onRetry={summary.reload}
-          />
-        ) : (
+    <>
+      {showcase && <PlayerCard standing={standing.data} />}
+      <Panel
+        role={showcase ? "region" : undefined}
+        aria-label={showcase ? t("overview.form") : undefined}
+        eyebrow={t("overview.form")}
+        title={
+          form && form.games > 0 ? (
+            <FormLabel form={form} scope={standing.data?.scope ?? null} />
+          ) : undefined
+        }
+        right={form && <StreakBadge streak={form.streak} />}
+        className={showcase ? "overview-form" : "col-span-12 @[900px]:col-span-7"}
+      >
+        {!form ? (
+          summary.loading || !puuid ? (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-4 w-64" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : summary.error ? (
+            <ErrorNote
+              {...historyFailure(summary.error, t)}
+              retryLabel={t("common.retry")}
+              onRetry={summary.reload}
+            />
+          ) : (
+            <EmptyState compact title={t("overview.formEmpty")} />
+          )
+        ) : form.games === 0 ? (
           <EmptyState compact title={t("overview.formEmpty")} />
-        )
-      ) : form.games === 0 ? (
-        <EmptyState compact title={t("overview.formEmpty")} />
-      ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+        ) : showcase ? (
+          <FormReadout form={form} standing={standing.data} />
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+              <div>
+                <p className="text-[11px] text-fg-subtle">{t("common.winRate")}</p>
+                <WinRate wins={form.wins} games={form.games} className="text-[28px] leading-8" />
+              </div>
+              <div>
+                <p className="text-[11px] text-fg-subtle">KDA</p>
+                <p className="flex items-baseline gap-2">
+                  <KdaValue
+                    kills={form.kills}
+                    deaths={form.deaths}
+                    assists={form.assists}
+                    className="text-[20px] leading-8"
+                  />
+                  <span className="mono text-[12px] text-fg-muted">{averageLine(form)}</span>
+                </p>
+              </div>
+              <div className="ml-auto">
+                <FormLine form={form} />
+              </div>
+            </div>
+            <ResultStrip matches={form.matches} limit={50} dense className="[&>span]:h-5" />
             <div>
-              <p className="text-[11px] text-fg-subtle">{t("common.winRate")}</p>
-              <WinRate wins={form.wins} games={form.games} className="text-[28px] leading-8" />
-            </div>
-            <div>
-              <p className="text-[11px] text-fg-subtle">KDA</p>
-              <p className="flex items-baseline gap-2">
-                <KdaValue
-                  kills={form.kills}
-                  deaths={form.deaths}
-                  assists={form.assists}
-                  className="text-[20px] leading-8"
-                />
-                <span className="mono text-[12px] text-fg-muted">{averageLine(form)}</span>
-              </p>
-            </div>
-            <div className="ml-auto">
-              <FormLine form={form} />
-            </div>
-          </div>
-          <ResultStrip matches={form.matches} limit={50} dense className="[&>span]:h-5" />
-          <div>
-            <p className="mb-2 text-[11px] text-fg-subtle">{t("overview.mostPlayed")}</p>
-            <ul className="flex flex-wrap gap-3">
-              {form.champions.map((champion) => (
-                <li
-                  key={champion.championId}
-                  className="flex items-center gap-2 rounded-6 bg-inset py-1 pr-3 pl-1 hairline"
-                >
-                  <ChampionIcon id={champion.championId} size={28} />
-                  <span className="flex flex-col leading-4">
-                    <span className="mono text-[12px] text-fg">
-                      {t("common.games", { n: champion.games })}
+              <p className="mb-2 text-[11px] text-fg-subtle">{t("overview.mostPlayed")}</p>
+              <ul className="flex flex-wrap gap-3">
+                {form.champions.map((champion) => (
+                  <li
+                    key={champion.championId}
+                    className="flex items-center gap-2 rounded-6 bg-inset py-1 pr-3 pl-1 hairline"
+                  >
+                    <ChampionIcon id={champion.championId} size={28} />
+                    <span className="flex flex-col leading-4">
+                      <span className="mono text-[12px] text-fg">
+                        {t("common.games", { n: champion.games })}
+                      </span>
+                      <WinRate
+                        wins={champion.wins}
+                        games={champion.games}
+                        className="text-[11px]"
+                      />
                     </span>
-                    <WinRate wins={champion.wins} games={champion.games} className="text-[11px]" />
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-        </div>
-      )}
-    </Panel>
+        )}
+      </Panel>
+      {showcase && <MainChampions form={form} loading={summary.loading || !puuid} />}
+    </>
   );
 }
 
@@ -304,24 +332,25 @@ function WelcomeCard() {
   );
 }
 
-/** 能力评价: the signed-in player's newest games of one mode against winer's own sample, a row of
- *  its own under the two cards about them. Another account starts it over. */
-function AbilityPanel() {
+/** A compact radar beside the illustrated dashboard, or the full comparison after
+ *  recent games in the classic overview. Signing into another account starts it over. */
+function AbilityPanel({ showcase = false }: { showcase?: boolean }) {
   const puuid = useLive((snapshot) => snapshot.me?.puuid);
   return (
     <AbilityCard
       key={puuid ?? ""}
       puuid={puuid}
       isMe
-      className="col-span-12"
+      className={showcase ? "overview-ability" : "col-span-12"}
+      compact={showcase}
       spot="overview.ability"
     />
   );
 }
 
 /** The overview's one line about what winer does on its own: how many features are in effect and
- *  how many need attention, counted as the status bar counts them (`working`,
- *  `needingAttention`). The whole line is one button, with no switch in it: it opens the search on
+ *  how many need attention (`working`, `needingAttention`), the window's only count of them. The
+ *  whole line is one button, with no switch in it: it opens the search on
  *  the first of what needs attention, else of what is in effect; with nothing on, it goes to 自动化. */
 function SummaryRow() {
   const t = useT();
@@ -375,8 +404,9 @@ function SummaryRow() {
 }
 
 /** 动态: what winer did this run, each line with where it was set, or for a failure a setting
- *  fixes, the way to that setting (or the restart itself). */
-function ActivityCard() {
+ *  fixes, the way to that setting (or the restart itself). Under 召唤师, on its 5 of 12 columns
+ *  from 900px, beside 好友动态; the whole width without a client. */
+function ActivityCard({ wide = false }: { wide?: boolean }) {
   const t = useT();
   const catalog = useCatalog();
   const language = useLanguage();
@@ -386,13 +416,18 @@ function ActivityCard() {
   const relaunch = useRelaunch();
   return (
     <Panel
-      eyebrow={t("overview.activity")}
+      eyebrow={
+        <>
+          <Activity className="overview-feed-icon" aria-hidden size={16} />
+          {t("overview.activity")}
+        </>
+      }
       right={<span className="text-[11px] text-fg-subtle">{t("overview.activityScope")}</span>}
-      className="col-span-12"
+      className={wide ? "col-span-12" : "col-span-12 @[900px]:col-span-5"}
       bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {notices.length === 0 ? (
-        <EmptyState compact title={t("overview.activityEmpty")} />
+        <EmptyState className="overview-empty" compact title={t("overview.activityEmpty")} />
       ) : (
         <ol className="flex flex-col">
           {notices.map((notice) => {
@@ -527,6 +562,8 @@ function FriendRow({ friend, now }: { friend: FriendView; now: number }) {
   );
 }
 
+/** 好友动态: under 近期状态, on its 7 of 12 columns from 900px, beside 动态; its body as tall as 动态's
+ *  at most, scrolling past it, so the row stays short however many friends play. */
 function FriendsCard() {
   const t = useT();
   const friends = useLive((snapshot) => snapshot.friends);
@@ -534,9 +571,15 @@ function FriendsCard() {
   const now = useNow(1000, shown.length > 0);
   return (
     <Panel
-      eyebrow={t("social.friends")}
+      eyebrow={
+        <>
+          <Users className="overview-feed-icon" aria-hidden size={16} />
+          {t("social.friends")}
+        </>
+      }
       title={shown.length > 0 ? t("social.friendsPlaying", { n: shown.length }) : undefined}
-      className="col-span-12"
+      className="col-span-12 @[900px]:col-span-7"
+      bodyClassName="max-h-[232px] overflow-y-auto"
     >
       {friends === null ? (
         <div aria-busy className="grid grid-cols-2 gap-1.5">
@@ -546,10 +589,12 @@ function FriendsCard() {
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <EmptyState compact title={t("social.friendsEmpty")} />
+        <EmptyState className="overview-empty" compact title={t("social.friendsEmpty")} />
       ) : (
         <div className="@container">
-          <ul className="grid grid-cols-1 gap-1.5 @[640px]:grid-cols-2 @[960px]:grid-cols-3">
+          {/* Two a line from 520px, so beside 动态 (about 545px at the default width) four
+              friends take two lines and the row stays as short as 0.0.27's. */}
+          <ul className="grid grid-cols-1 gap-1.5 @[520px]:grid-cols-2 @[960px]:grid-cols-3">
             {shown.map((friend) => (
               <FriendRow key={friend.puuid} friend={friend} now={now} />
             ))}
@@ -563,7 +608,9 @@ function FriendsCard() {
   );
 }
 
-function RecentMatches() {
+const RECENT_MODES = ["all", "ranked", "aram"] as const;
+function RecentMatches({ showcase = false }: { showcase?: boolean }) {
+  const [mode, setMode] = useState<(typeof RECENT_MODES)[number]>("all");
   const t = useT();
   const store = useStore();
   const { navigate } = useShell();
@@ -575,22 +622,42 @@ function RecentMatches() {
     [puuid],
     Boolean(puuid),
   );
-  const games = (page.data?.games ?? [])
-    .filter((game) => !(hideCustom && game.kind === "custom"))
-    .slice(0, 5);
+  const listed = (page.data?.games ?? []).filter((game) => !(hideCustom && game.kind === "custom"));
+  const games = listed.filter(modeTest(mode)).slice(0, 5);
   const now = Date.now();
   return (
     <Panel
+      role={showcase ? "region" : undefined}
+      aria-label={showcase ? t("overview.recentMatches") : undefined}
       eyebrow={t("overview.recentMatches")}
+      title={
+        showcase && listed.length ? (
+          <span title={t("overview.modeScope", { n: listed.length })}>
+            <Segmented
+              size="sm"
+              label={t("overview.modeScope", { n: listed.length })}
+              options={RECENT_MODES.map((value) => ({ value, label: modeWord(value, t) }))}
+              value={mode}
+              onChange={setMode}
+            />
+          </span>
+        ) : undefined
+      }
       right={
         <Button variant="link" size="sm" onClick={() => navigate({ page: "history" })}>
           {t("overview.allMatches")}
           <ArrowRight size={13} strokeWidth={2} aria-hidden />
         </Button>
       }
-      className="col-span-12"
+      className={showcase ? "overview-recent" : "col-span-12"}
     >
-      {games.length > 0 ? (
+      {games.length > 0 && showcase ? (
+        <div className="overview-games">
+          {games.map((game) => (
+            <RecentGame key={game.gameId} game={game} now={now} />
+          ))}
+        </div>
+      ) : games.length > 0 ? (
         // The history's rows, edge to edge in the panel with a hairline between them.
         <div className="-mx-(--card-pad) flex flex-col divide-y divide-border border-t border-border">
           {games.map((game) => (
@@ -620,7 +687,11 @@ function RecentMatches() {
         <EmptyState
           compact
           title={
-            page.data && page.data.games.length > 0 ? t("history.emptyHidden") : t("history.empty")
+            listed.length
+              ? t("history.emptyFilter")
+              : page.data && page.data.games.length > 0
+                ? t("history.emptyHidden")
+                : t("history.empty")
           }
         />
       )}
@@ -633,41 +704,61 @@ export function OverviewPage() {
   const { navigate } = useShell();
   const connected = useLive((snapshot) => snapshot.connection.status === "connected");
   const live = useLive((snapshot) => snapshot.champSelect !== null || snapshot.game !== null);
+  const showcase = isShowcaseTheme(useSettings().appearance.theme);
+  const puuid = useLive((snapshot) => snapshot.me?.puuid);
+  const phase = useLive((snapshot) => snapshot.phase);
+  const open = live ? (
+    <Button variant="accent" size="sm" icon={Swords} onClick={() => navigate({ page: "live" })}>
+      {t("overview.open")}
+    </Button>
+  ) : undefined;
+  if (showcase && connected) {
+    return (
+      <PageBody className="overview-showcase flex flex-col gap-3">
+        <WelcomeCard />
+        <div className="overview-toolbar">
+          <SummaryRow />
+          {open && (
+            <>
+              <span className="text-[12px] text-fg-muted">{t(`phase.${phase}`)}</span>
+              {open}
+            </>
+          )}
+        </div>
+        <div key={puuid ?? ""} className="overview-dashboard">
+          <FormCard showcase />
+          <RecentMatches showcase />
+          <AbilityPanel showcase />
+        </div>
+        <div className="overview-feed grid grid-cols-12 gap-3">
+          <ActivityCard />
+          <FriendsCard />
+        </div>
+      </PageBody>
+    );
+  }
   return (
     <PageBody className="flex flex-col gap-3">
       {/* The title and status bars already say "connected"; the banner speaks only when there is
           something to do: find the client, or jump into the game in progress. */}
-      {(!connected || live) && (
-        <ConnectionBanner
-          actions={
-            live ? (
-              <Button
-                variant="accent"
-                size="sm"
-                icon={Swords}
-                onClick={() => navigate({ page: "live" })}
-              >
-                {t("overview.open")}
-              </Button>
-            ) : undefined
-          }
-        />
-      )}
+      {(!connected || live) && <ConnectionBanner actions={open} />}
       <WelcomeCard />
       {connected ? (
+        // 0.0.27's two columns: 召唤师 | 近期状态, then 动态 | 好友动态 on the same 5 | 7 lines, then
+        // the recent games on the first screen; the ability card, the tallest, after them.
         <div className="grid grid-cols-12 gap-3">
           <SummaryRow />
           <MeCard />
           <FormCard />
           <ActivityCard />
-          <AbilityPanel />
           <FriendsCard />
           <RecentMatches />
+          <AbilityPanel />
         </div>
       ) : (
         <div className="grid grid-cols-12 gap-3">
           <SummaryRow />
-          <ActivityCard />
+          <ActivityCard wide />
           <Card className="col-span-12">
             <EmptyState compact title={t("connection.searchingHint")} />
           </Card>

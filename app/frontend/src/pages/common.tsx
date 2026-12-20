@@ -8,11 +8,51 @@ import { cx } from "../lib/cx";
 import { type MessageKey, useT } from "../lib/i18n";
 import { useLive, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
-import { Button, EmptyState, Lamp, toast } from "../ui";
+import { Button, EmptyState, Hint, Lamp, toast } from "../ui";
+
+/** What a setting's one-line help leaves out, behind the question mark beside its label (or at the
+ *  end of a panel's lead line): named 「{label}：详细说明」, titled by `label`. */
+export function MoreHint({
+  label,
+  text,
+  className,
+}: {
+  label: string;
+  text: string;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <Hint label={t("common.moreAbout", { label })} title={label} className={className}>
+      <p>{text}</p>
+    </Hint>
+  );
+}
+
+/** A panel's lead line with its details behind the question mark at its end. */
+export function LeadLine({
+  text,
+  label,
+  more,
+  className,
+}: {
+  text: string;
+  label: string;
+  more: string;
+  className?: string;
+}) {
+  return (
+    <p className={cx("flex items-center gap-1 text-[12px] leading-4 text-fg-muted", className)}>
+      <span className="min-w-0">{text}</span>
+      {/* 20px glyph in a 16px line: its margin keeps the line's height. */}
+      <MoreHint label={label} text={more} className="-my-0.5" />
+    </p>
+  );
+}
 
 export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx("@container mx-auto w-full max-w-[1280px] px-6 pt-5 pb-8", className)}>
+    <div className={cx("@container mx-auto w-full max-w-(--page-limit) px-6 pt-5 pb-8", className)}>
       {children}
     </div>
   );

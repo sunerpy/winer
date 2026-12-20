@@ -71,7 +71,7 @@
   --shadow-win: 0 24px 64px -16px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
 }
 
-/* Navy and gold, after the client: the default. */
+/* The original Hextech palette and the fixed palette for shared images. */
 [data-theme="hextech"] {
   color-scheme: dark;
   --canvas: #0a1017;

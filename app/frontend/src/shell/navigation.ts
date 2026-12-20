@@ -60,6 +60,8 @@ export type Route = (
       /** A game to select on arrival, its page turned to (the overview's recent games, the way
        *  back from a teammate). Not read for when it is not among the games read. */
       gameId?: number;
+      /** Overview's most-played champion: keep the list narrowed even before its game arrives. */
+      championId?: number;
       /** Opened from a scoreboard: the history to go back to. Only that way in sets it. */
       from?: HistoryOrigin;
       /** A jump to one of 更多's rows (`ShellApi.reveal`): the list shown again and the popover
@@ -130,7 +132,7 @@ export interface ShellApi {
    *  A whole page just opens. */
   reveal: (target: JumpTarget) => void;
   /** Opens the settings search (Ctrl K); with `focus`, its first result of 需要处理 or of 正在生效
-   *  selected (the overview's summary and the status bar's readout). */
+   *  selected (the overview's summary). */
   openSearch: (focus?: SearchFocus) => void;
 }
 

@@ -15,14 +15,14 @@ a sentence what will happen there.
 ## What is in effect
 
 The overview's first line says how many features are in effect and how many need attention, such as
-"6 in effect · 2 to fix"; the readout at the right of the status bar is the same count. A feature
+"6 in effect · 2 to fix", the one place in the window that counts them. A feature
 counts once at most, in effect or needing attention: one that is on but blocked by another setting
 only needs attention. One that is on with its own setup unfinished (an empty champion order, no mode
 chosen) counts in neither and says so in grey on its row, such as auto-pick left on by someone who
 only plays ARAM. With no client the line reads "6 on, in effect once the client connects"; with
 nothing in effect, "No automation or enhancement is in effect", and a click opens the Automation
 page. A click on
-the line or on the status bar's readout opens the `Ctrl` + `K`
+the line opens the `Ctrl` + `K`
 [search](/en/guide/settings#searching-the-settings) on **Needs attention**, then **In effect** (each
 with its modes or parameters, a click going to its row), and at the end **Online**, where builds,
 augment descriptions and update checks connect to, not counted among those in effect. To see the

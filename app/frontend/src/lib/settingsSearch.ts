@@ -117,7 +117,9 @@ function match(entry: SettingEntry, query: string, t: Translate): SettingMatch |
       rank: RANK.section,
       pathRanges: [{ start: inPath, end: inPath + query.length }],
     };
-  if (entry.help && normalize(t(entry.help)).includes(query)) return { ...base, rank: RANK.help };
+  // The help, and what its question mark holds beyond it.
+  if ([entry.help, entry.more].some((key) => key && normalize(t(key)).includes(query)))
+    return { ...base, rank: RANK.help };
   return null;
 }
 

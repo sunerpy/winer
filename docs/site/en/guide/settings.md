@@ -159,7 +159,7 @@ column, gives each page's count; a click closes the dialog and opens that page.
 
 ### Searching the settings
 
-`Ctrl` + `K` anywhere in the window, **Search settings** at the right of the title bar, or the
+`Ctrl` + `K` anywhere in the window, the magnifier at the right of the title bar (**Search settings**), or the
 search box at the top of the dialog's left column all open the same search. It covers every
 setting on the pages and in the dialog, and a few one-off actions (restarting the client's
 interface, clearing the cache, checking for updates, restarting as administrator and others,
@@ -175,8 +175,8 @@ goes back to **All**, the **Quick chat** page opens the right tab, and the dialo
 section; a setting on a page closes the dialog first. **Hide custom games** and the three share
 image defaults in **History › More** need the popover open: winer goes back to the game list, leaves
 a game opened in the single column and opens **More**; while you look at someone else's history, it
-stays theirs. Match details and WeGame career figures, at the bottom of the **Live game** page, can
-be reached with no client. A row that shows only under a condition (such as **Wait after champ
+stays theirs. Match details, the post-game report and WeGame career figures, in **Live game settings** at the
+bottom of the **Live game** page, can be reached with no client; a jump there opens the folded bar first. A row that shows only under a condition (such as **Wait after champ
 select opens**, which needs **Send after a delay**) lands on the row above it, with a word on when
 it shows; with no row to land on (no **More** with no client and no history seen yet, say) only the
 page opens, and says so. The **Tools** page shows its settings once the client is connected;
@@ -188,15 +188,21 @@ the row that fixes it), **In effect** (what is on and not blocked, with its mode
 the right, going to its row), **Online** (where what is on connects to, such as "Tencent 101 · OP.GG
 · ARAM.GG" for builds and "GitHub" for update checks, not counted among those in effect), **Just
 happened** (the last three notices, each going to the setting behind it, or for a failure to the
-row that fixes it) and **Try**, a few words to search for. The overview's summary line and the status bar's readout
-open this search too, on the first of Needs attention or of In effect. To see every shortcut at
+row that fixes it) and **Try**, a few words to search for. The overview's summary line
+opens this search too, on the first of Needs attention or of In effect. To see every shortcut at
 once, search for "shortcut": each gives its combination or "Off". The search runs locally and
 fetches nothing; it does not look up players, which the **History** page's search box does.
 
 ### Appearance
 
-- **Theme**: System, Light, Dark, Graphite and Hextech, the client's own navy and gold.
-- **Accent**, **Density** (comfortable or compact), **Font size** and **Reduce motion**.
+Choose a preview in **Settings › Appearance** or switch themes from the navigation bar without leaving the current page.
+
+- **Theme** starts on Moonlight. The first upgrade from an older version switches the desktop theme to Moonlight once. Your accent, cover and separate client theme stay the same. Later launches and updates keep your selection. System follows the computer's light or dark mode. Other choices include Light, Dark, Graphite, Hextech, Gilded, Neon, Sakura, Ink, Aurora, Jade Mist, Ember and Arcade.
+- With enough room, **Aurora** puts the player card on the left and **Ember** moves navigation to the top. Wider match rows show the champion, damage, CS and kill participation as space allows. On ultrawide windows the nine new themes arrange the profile, games and ability chart in three columns.
+- **Accent** follows the theme or uses one of seven colours. Results, team sides and MVP keep their own colours.
+- **Profile cover** applies to Overview and History. With **Follow theme**, champion themes prefer the current game's champion artwork in History when the client has it. A specific cover stays selected across themes. **No cover** hides it. This setting leaves your League profile unchanged.
+- **Client theme** defaults to **Follow desktop**. You can also choose Hextech or any of the nine new themes for winer's in-client panels alone. When following Light, Dark, Graphite or System, the panels use Hextech.
+- You can also adjust **Density** (comfortable or compact), **Font size** and **Reduce motion**.
 
 ### General
 

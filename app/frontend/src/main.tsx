@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App, type View } from "./App";
-import { applyAppearanceHint } from "./lib/appearance";
+import { applyAppearanceHint, THEMES } from "./lib/appearance";
 import { type Backend, tauriBackend } from "./lib/backend";
 import { installContextMenuPolicy } from "./lib/contextMenu";
 import "./styles/app.css";
@@ -13,7 +13,9 @@ applyAppearanceHint();
 /** The match details panel's window loads this page with `?details` (app/src-tauri/src/details.rs),
  *  the post-game report's with `?postgame` (app/src-tauri/src/postgame.rs); so can a browser tab
  *  under `pnpm dev`, which then shows the demo's game, or its report: a win, or a loss with
- *  `&loss`, scored from the client's own copy with `&client`. */
+ *  `&loss`, scored from the client's own copy with `&client`. `?ingame` (dev only) puts the main
+ *  window's demo in that game, every seat of both teams with its lane, so the Live page's board
+ *  can be tried in both layouts. */
 const params = new URLSearchParams(window.location.search);
 const view: View = params.has("details") ? "details" : params.has("postgame") ? "postgame" : "main";
 
@@ -23,8 +25,11 @@ async function backend(): Promise<Backend> {
   if (import.meta.env.DEV && !isTauri()) {
     const { demoBackend, demoOnboardingFrom } = await import("./lib/demo");
     const onboarding = demoOnboardingFrom(window.location.search);
+    const lanes = view === "main" && params.has("ingame");
     return demoBackend({
-      inGame: view === "details",
+      inGame: view === "details" || lanes,
+      lanes,
+      theme: THEMES.find((theme) => theme === params.get("theme")) ?? "moon",
       postGame:
         view === "postgame"
           ? { result: params.has("loss") ? "loss" : "win", fromClient: params.has("client") }

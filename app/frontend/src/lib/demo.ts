@@ -49,6 +49,7 @@ import type {
   UpdateStatus,
 } from "@winer/shared";
 
+import { RELEASES } from "../whats-new/releases";
 import type { ArgsOf, Backend, CommandName, Commands } from "./backend";
 import { typedLines } from "./callout";
 import { QUICK_LIMIT, fillPhrase, phrasesOf, seatLabel } from "./comeback";
@@ -813,11 +814,23 @@ function champSelect(): ChampSelectView {
 
 // Callout: a running game, with both teams' lines the shortcut can type into the game's chat.
 
+/** The red side's lanes with `lanes`, by champion: the order the board sorts them into. */
+const RED_LANES: Record<number, Seat["position"]> = {
+  157: "top",
+  121: "jungle",
+  238: "middle",
+  81: "bottom",
+  89: "utility",
+};
+/** …and the order the client lists them in then, out of lane order, so the board shows sorting. */
+const RED_LISTED = [238, 89, 157, 81, 121];
+
 /** The demo team in a ranked game on the blue side against five rated players on the red side,
  *  the enemy to watch, the one to go after and the team's own lines written as the core writes
- *  them: every player by champion. */
-export function demoGame(): GameView {
-  const enemies: Seat[] = (
+ *  them: every player by champion. With `lanes` (the browser preview's `?ingame`), the red side
+ *  has its lanes too, listed out of lane order, so the board can pair the rows up. */
+export function demoGame({ lanes = false }: { lanes?: boolean } = {}): GameView {
+  const rated: Seat[] = (
     [
       ["demo-r1", "红方上单", 157, 4, 3.4, "纯正牛马"],
       ["demo-r2", "红方打野", 121, 0, 7.6, "峡谷通天代"],
@@ -833,7 +846,7 @@ export function demoGame(): GameView {
       championId,
       ...pickOf(championId, stats, index + 2),
       intent: false,
-      position: null,
+      position: lanes ? (RED_LANES[championId] ?? null) : null,
       spells: [4, 14],
       isSelf: false,
       premade: null,
@@ -844,6 +857,9 @@ export function demoGame(): GameView {
       rating: { score, tier, tiers: 5, label, grade: null, title: null, quip: null },
     };
   });
+  const enemies = lanes
+    ? RED_LISTED.flatMap((id) => rated.filter((seat) => seat.championId === id))
+    : rated;
   return {
     gameId: 2,
     queueId: 420,
@@ -1075,6 +1091,8 @@ export function demoLobby(): LobbyView {
 export const DEFAULT_SETTINGS: Settings = {
   appearance: {
     theme: "hextech",
+    cover: "auto",
+    clientTheme: null,
     accent: "default",
     density: "comfortable",
     fontSize: 13,
@@ -1249,14 +1267,16 @@ export interface DemoOnboarding {
   wechatFollowed: boolean;
 }
 
-/** The browser preview's onboarding, from its address: `?whatsnew` (0.0.29's introduction),
+/** The browser preview's onboarding, from its address: `?whatsnew` (the latest introduction),
  *  `?welcome` (a new install's 开始使用 card), `?star=firstSuccess|longUse|shared`, `?wechat` (the
  *  WeChat card, idle a minute after the start). */
 export function demoOnboardingFrom(search: string): Partial<DemoOnboarding> {
   const params = new URLSearchParams(search);
   const star = params.get("star");
   return {
-    ...(params.has("whatsnew") ? { whatsNew: ["0.0.29"] } : {}),
+    ...(params.has("whatsnew")
+      ? { whatsNew: RELEASES.slice(0, 1).map((release) => release.version) }
+      : {}),
     ...(params.has("welcome") ? { welcome: true, games: 0 } : {}),
     ...(star === "firstSuccess" || star === "longUse" || star === "shared"
       ? { starMoments: [star] }
@@ -1279,7 +1299,9 @@ const DEMO_ONBOARDING: DemoOnboarding = {
 };
 
 export function demoBackend({
+  theme = DEFAULT_SETTINGS.appearance.theme,
   inGame = false,
+  lanes = false,
   postGame,
   idle = false,
   setups = false,
@@ -1287,7 +1309,11 @@ export function demoBackend({
   kept: keptHistory = offline,
   onboarding: onboardingStart,
 }: {
+  /** Default fixture is an existing Hextech profile. The browser can preview a fresh install or a named theme. */
+  theme?: Settings["appearance"]["theme"];
   inGame?: boolean;
+  /** In the game, every seat of both teams with its lane (`demoGame`'s `lanes`; `?ingame`). */
+  lanes?: boolean;
   /** At a game's end, its post-game report the one `demoPostGame` makes (`?postgame`). */
   postGame?: { result: "win" | "loss"; fromClient?: boolean };
   /** The client idle rather than in champ select: where the onboarding prompts may show. */
@@ -1315,7 +1341,10 @@ export function demoBackend({
     starMoments: onboarding.starOpened ? [] : onboarding.starMoments,
     wechat: onboarding.wechat && !onboarding.wechatFollowed,
   });
-  let settings = DEFAULT_SETTINGS;
+  let settings: Settings = {
+    ...DEFAULT_SETTINGS,
+    appearance: { ...DEFAULT_SETTINGS.appearance, theme },
+  };
   // Browser-only sample identities; these never represent a real server lookup.
   const regionalPlayers = new Map<string, PlayerSummary>();
   const samplePlayer = (puuid: string, platformId?: string) =>
@@ -1414,7 +1443,7 @@ export function demoBackend({
             ? "None"
             : "ChampSelect",
     champSelect: offline || inGame || postGame || idle ? null : champSelect(),
-    game: !offline && inGame ? demoGame() : null,
+    game: !offline && inGame ? demoGame({ lanes }) : null,
     friends: offline ? null : friends(),
     // The client shows no lobby during champ select.
     lobby: null,
@@ -1705,7 +1734,7 @@ export function demoBackend({
       return plugin;
     },
     get_app_info: () => ({
-      version: "0.2.0",
+      version: onboardingStart?.whatsNew?.[0] ?? "0.2.0",
       elevated: true,
       logDir: "C:\\Users\\demo\\AppData\\Local\\app.winer.desktop\\logs",
       settingsPath: "settings.json",

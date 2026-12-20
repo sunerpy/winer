@@ -1,36 +1,64 @@
-// A player's card beside their line while the pointer is on it: champ select's lines under the
-// teammates' names and the rows of its fallback panel (`team.ts`). Shown at once, unlike the system
-// tooltip a `title` gives, which waits about a second; a click on the line (the history card,
-// `history.ts`) works as before.
+// A player's card beside their row while the pointer is on it: champ select's party rows, the line
+// under each teammate's name included, and the rows of its fallback panel (`team.ts`). Shown at
+// once, unlike the system tooltip a `title` gives, which waits about a second; a click on the row
+// (the history card, `history.ts`) works as before.
 
 import type { Language } from "@winer/shared";
 
+import { pointerTarget } from "./dom";
 import { text } from "./i18n";
 
 /** On an element with a card: its card is registered (`setCard`). */
 export const CARD_ATTRIBUTE = "data-winer-card";
-/** Pengu Loader's root, measured lying over parts of the client page (docs/platform-notes.md). */
-const OVERLAY = "#pengu-root";
+const CARD_SELECTOR = `[${CARD_ATTRIBUTE}]`;
 /** The card's width in `style.css`, and about its height, for placing it before it is laid out. */
 const WIDTH = 300;
 const ESTIMATED_HEIGHT = 200;
 /** Between the card and what it sits beside, and between the card and the window's edges. */
 const GAP = 8;
 const MARGIN = 8;
-/** How long a card stays once the pointer has left its line and the card, so that the pointer can
- *  cross from the line into it. */
+/** The new cards use full-width rows for the details. Leave the skin name and the action bar
+ *  beneath it clear in a 1280×720 select, as far as the position of the row allows. */
+const PICKER_SPACE = 188;
+/** How long a card stays once the pointer has left its row and the card, so that the pointer can
+ *  cross from the row into it. */
 export const GRACE_MS = 300;
+/** How long a card stays while the pointer, on its way into it, is on another element with a card
+ *  (the next teammate's row, crossed on the way down to the card's foot): the other's card shows
+ *  once the pointer rests there that long, or at once when it moves on away from the card. */
+export const SWITCH_MS = 150;
+/** Room above and below the card's near edge that still counts as the pointer heading into it. */
+const AIM_SLACK = 24;
+/** How many of the pointer's latest points are kept: the oldest says where it heads, as a menu
+ *  reads a pointer's aim, so that one step straight down on the way does not count. */
+const TRAIL = 3;
 
-/** What the card's owner gives it: the language of its controls. */
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Whether `p` is strictly inside the triangle `a`, `b`, `c`: never at `a` itself. */
+function inside(p: Point, a: Point, b: Point, c: Point): boolean {
+  const side = (u: Point, v: Point) => (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+  const [one, two, three] = [side(a, b), side(b, c), side(c, a)];
+  return (one > 0 && two > 0 && three > 0) || (one < 0 && two < 0 && three < 0);
+}
+
+/** What the card's owner gives it: the language of its controls, and whether a part of an element
+ *  with a card is on what is the page's own to act on in it (champ select's rows, `onRowControl` in
+ *  `team.ts`): the pointer there shows no card, its own hover being the page's, and a press there
+ *  is not one on the element. Without it, every part of the element is the element's. */
 export interface CardOptions {
   language?: () => Language;
+  onControl?: (part: Element, element: Element) => boolean;
 }
 
 interface Card {
   /** What the card shows, so an unchanged card is not drawn again. */
   key: string;
   build: () => HTMLElement;
-  /** What the card goes beside: the line's whole row. */
+  /** What the card goes beside: the player's whole row. */
   anchor: Element;
   /** Whose card it is, across the element being drawn again (a seat's cell): a pinned card
    *  follows it. */
@@ -67,6 +95,12 @@ const PIN_PATHS = [
   "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
 ];
 
+/** An element with a card, and whether the pointer is on one of the page's controls in it. */
+interface Holder {
+  element: Element;
+  control: boolean;
+}
+
 /** A card held on screen by its pin: the element whose card it is, and what it showed. */
 interface Pinned {
   host: HTMLElement;
@@ -75,13 +109,13 @@ interface Pinned {
 }
 
 /** The cards on the page, drawn by the context that draws: the one following the pointer, and one
- *  the user pinned. The pointer can go from a line into its card (within [`GRACE_MS`]), whose pin
- *  holds it until it is unpinned or closed, its player's line goes, or another context draws; held,
+ *  the user pinned. The pointer can go from a row into its card (within [`GRACE_MS`]), whose pin
+ *  holds it until it is unpinned or closed, its player's row goes, or another context draws; held,
  *  it stays through presses elsewhere, scrolling (it follows its row) and the window losing the
  *  focus, as it does for a screenshot. Its texts are then shown whole (`style.css`). Unpinned, only
  *  its pin and its foot take the pointer, so that a press or the wheel over the rest of it reaches
  *  the client; it is kept while the pointer is within it. Pinned, it takes the pointer, below
- *  winer's panels (a history its foot or its line opens draws over it). */
+ *  winer's panels (a history its foot or its row opens draws over it). */
 export class HoverCard {
   #host: HTMLElement | null = null;
   /** The element whose card shows, and what it showed. */
@@ -94,6 +128,11 @@ export class HoverCard {
    *  in the same place) until the pointer leaves it. */
   #pressed: Element | null = null;
   #pointer: { target: Element | null; x: number; y: number } | null = null;
+  /** The pointer's latest points, oldest first, and where it was looked at last. */
+  #trail: Point[] = [];
+  #last: { target: Element | null; x: number; y: number } | null = null;
+  /** The look again once the pointer rests on another element on its way into the card. */
+  #switching = 0;
 
   constructor(
     private readonly doc: Document,
@@ -124,11 +163,11 @@ export class HoverCard {
     // A press opens the history card, or acts on the client: the card makes way, unless the press
     // is on a card.
     const press = (event: PointerEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      const [x, y] = [event.clientX, event.clientY];
-      if (this.#hit(this.#host, target, x, y)) return;
-      if (this.#hit(this.#pinned?.host ?? null, target, x, y)) return;
-      this.#pressed = this.#under(target, x, y);
+      const target = this.#target(event);
+      if (this.#hit(this.#host, target)) return;
+      if (this.#hit(this.#pinned?.host ?? null, target)) return;
+      const found = target && this.#holder(target);
+      this.#pressed = found && !found.control ? found.element : null;
       this.hide();
     };
     const scroll = () => {
@@ -158,16 +197,29 @@ export class HoverCard {
   }
 
   /** The pointer is over `target`, at `x`, `y`: shows the card of the element there; keeps the one
-   *  shown while the pointer is on it, or on its way to it; else lets it go after [`GRACE_MS`]. */
+   *  shown while the pointer is on it, or on its way to it (over another element with a card too,
+   *  for [`SWITCH_MS`] at a time); else lets it go after [`GRACE_MS`]. */
   check(target: Element | null, x: number, y: number): void {
+    this.#look(target, x, y, true);
+  }
+
+  /** As `check`; without `aim`, the pointer's way is not read: it rested where it is. */
+  #look(target: Element | null, x: number, y: number, aim: boolean): void {
+    this.#holdSwitch();
+    const from = this.#trail[0];
+    this.#trail = [...this.#trail, { x, y }].slice(-TRAIL);
+    this.#last = { target, x, y };
     if (!this.draws()) {
       this.hide();
       this.#closePinned();
       return;
     }
-    const element = this.#under(target, x, y);
-    if (element !== this.#pressed) this.#pressed = null;
-    else if (element) {
+    const part = pointerTarget(this.doc, target, x, y, CARD_SELECTOR);
+    const found = part && this.#holder(part);
+    const element = found && !found.control ? found.element : null;
+    // The pressed element's card makes way wherever on it the pointer is, its controls included.
+    if (found?.element !== this.#pressed) this.#pressed = null;
+    else if (found) {
       this.hide();
       return;
     }
@@ -176,12 +228,23 @@ export class HoverCard {
       this.hide();
       return;
     }
+    if (element && aim && element !== this.#shown && from && this.#heading(from, { x, y })) {
+      // Crossing another element on the way into the card shown: that one stays.
+      this.#stay();
+      this.#switching =
+        this.doc.defaultView?.setTimeout(() => {
+          this.#switching = 0;
+          const last = this.#last;
+          if (last) this.#look(last.target, last.x, last.y, false);
+        }, SWITCH_MS) ?? 0;
+      return;
+    }
     if (element) {
       this.#stay();
       this.#show(element);
       return;
     }
-    if (this.#over(this.#host, target, x, y)) {
+    if (this.#over(this.#host, part, x, y)) {
       this.#stay();
       return;
     }
@@ -208,9 +271,17 @@ export class HoverCard {
     this.#closePinned();
   }
 
+  /** A theme change can resize both cards even when neither needs new content. */
+  reposition(): void {
+    this.#placePinned();
+    const card = this.#shown ? cards.get(this.#shown) : undefined;
+    if (this.#host && card) this.#place(this.#host, card.anchor);
+  }
+
   /** Hides the card following the pointer; a pinned one stays. */
   hide(): void {
     this.#stay();
+    this.#holdSwitch();
     this.#shown = null;
     this.#key = "";
     if (this.#host && !this.#host.hidden) this.#host.hidden = true;
@@ -220,6 +291,30 @@ export class HoverCard {
     if (!this.#leaving) return;
     this.doc.defaultView?.clearTimeout(this.#leaving);
     this.#leaving = 0;
+  }
+
+  /** Drops the look again a crossing waits for. */
+  #holdSwitch(): void {
+    if (!this.#switching) return;
+    this.doc.defaultView?.clearTimeout(this.#switching);
+    this.#switching = 0;
+  }
+
+  /** Whether the pointer, from `from` to `to`, heads into the card shown: `to` is inside the
+   *  triangle between `from` and the card's near edge, [`AIM_SLACK`] beyond its corners. */
+  #heading(from: Point, to: Point): boolean {
+    const host = this.#host;
+    if (!this.#shown || !host || host.hidden || !host.isConnected) return false;
+    const box = host.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return false;
+    const edge = from.x < box.left ? box.left : from.x > box.right ? box.right : null;
+    if (edge === null) return false;
+    return inside(
+      to,
+      from,
+      { x: edge, y: box.top - AIM_SLACK },
+      { x: edge, y: box.bottom + AIM_SLACK },
+    );
   }
 
   #leave(): void {
@@ -235,56 +330,37 @@ export class HoverCard {
     }, GRACE_MS);
   }
 
-  /** Whether a press at `x`, `y`, on `target`, lands on `host`, shown: on it, or where Pengu's root
-   *  took the pointer, on it under the root. Unpinned, only its pin and its foot take a press. */
-  #hit(host: HTMLElement | null, target: Element | null, x: number, y: number): boolean {
-    if (!host || host.hidden || !host.isConnected) return false;
-    if (target && host.contains(target)) return true;
-    return this.#at(target, x, y).some((element) => host.contains(element));
+  #target(event: MouseEvent): Element | null {
+    const target = event.target instanceof Element ? event.target : null;
+    return pointerTarget(this.doc, target, event.clientX, event.clientY, CARD_SELECTOR);
+  }
+
+  #hit(host: HTMLElement | null, target: Element | null): boolean {
+    return !!host && !host.hidden && host.isConnected && host.contains(target);
   }
 
   /** Whether the pointer at `x`, `y` is over `host`, shown: on what of it takes the pointer, or
    *  within its box, where its face lets the pointer through to the client. */
   #over(host: HTMLElement | null, target: Element | null, x: number, y: number): boolean {
-    if (this.#hit(host, target, x, y)) return true;
+    if (this.#hit(host, target)) return true;
     if (!host || host.hidden || !host.isConnected) return false;
     const box = host.getBoundingClientRect();
     return box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }
 
-  /** The elements at `x`, `y` where Pengu's root took the pointer from them; none otherwise. */
-  #at(target: Element | null, x: number, y: number): Element[] {
-    if (!target?.closest(OVERLAY) || typeof this.doc.elementsFromPoint !== "function") return [];
-    return this.doc.elementsFromPoint(x, y);
-  }
-
-  /** The element with a card under the pointer: from the pointer's target, or, where Pengu's root
-   *  took the pointer, at its point (as the clicks on the lines are found, `history.ts`). */
-  #under(target: Element | null, x: number, y: number): Element | null {
-    const direct = target?.closest(`[${CARD_ATTRIBUTE}]`) ?? null;
-    if (direct && cards.has(direct)) return direct;
-    for (const element of this.#at(target, x, y)) {
-      const found = element.closest(`[${CARD_ATTRIBUTE}]`);
-      if (found && cards.has(found)) return found;
-    }
-    return null;
+  /** The element with a card that `part` is in, and whether `part` is on one of the page's controls
+   *  inside it (`CardOptions.onControl`). */
+  #holder(part: Element): Holder | null {
+    const element = part.closest(CARD_SELECTOR);
+    if (!element || !cards.has(element)) return null;
+    return { element, control: this.options.onControl?.(part, element) ?? false };
   }
 
   /** A click on a card: its pin, its close, or its foot, which opens the player's history. */
   #click(event: MouseEvent): void {
-    const target = event.target instanceof Element ? event.target : null;
-    const hosts = [this.#host, this.#pinned?.host ?? null].filter(
-      (host): host is HTMLElement => host !== null && !host.hidden,
-    );
-    const found = (selector: string): HTMLElement | null => {
-      const direct = target?.closest<HTMLElement>(selector) ?? null;
-      if (direct && hosts.some((host) => host.contains(direct))) return direct;
-      for (const element of this.#at(target, event.clientX, event.clientY)) {
-        const under = element.closest<HTMLElement>(selector);
-        if (under && hosts.some((host) => host.contains(under))) return under;
-      }
-      return null;
-    };
+    const target = this.#target(event);
+    if (!this.#hit(this.#host, target) && !this.#hit(this.#pinned?.host ?? null, target)) return;
+    const found = (selector: string) => target?.closest<HTMLElement>(selector) ?? null;
     const control = found("[data-winer-card-action]");
     const foot = control ? null : found(".winer-card-foot");
     if (!control && !foot) return;
@@ -293,7 +369,7 @@ export class HoverCard {
     const host = (control ?? foot)?.closest<HTMLElement>(".winer-card") ?? null;
     const pinned = host !== null && host === this.#pinned?.host;
     if (foot) {
-      // As a click on the card's own line or row: that opens the player's history.
+      // As a click on the card's own row: that opens the player's history.
       const element = pinned ? this.#pinned?.element : this.#shown;
       if (!pinned) {
         this.hide();
@@ -361,7 +437,7 @@ export class HoverCard {
     if (!pinned) return;
     const id = cards.get(pinned.element)?.id;
     if (!pinned.element.isConnected && id !== undefined) {
-      const again = [...this.doc.querySelectorAll(`[${CARD_ATTRIBUTE}]`)].find(
+      const again = [...this.doc.querySelectorAll(CARD_SELECTOR)].find(
         (element) => element.isConnected && cards.get(element)?.id === id,
       );
       if (again) pinned.element = again;
@@ -466,7 +542,10 @@ export class HoverCard {
     let left = rect.right + GAP;
     if (left + width > room.width - MARGIN) left = rect.left - GAP - width;
     left = Math.max(MARGIN, Math.min(left, room.width - MARGIN - width));
-    const top = Math.max(MARGIN, Math.min(rect.top, room.height - MARGIN - height));
+    const bottom = this.doc.documentElement.dataset.winerTheme
+      ? Math.min(room.height - MARGIN, Math.max(rect.bottom, room.height - PICKER_SPACE))
+      : room.height - MARGIN;
+    const top = Math.max(MARGIN, Math.min(rect.top, bottom - height));
     host.style.left = `${Math.round(left)}px`;
     host.style.top = `${Math.round(top)}px`;
   }

@@ -113,6 +113,27 @@ describe("AbilityCard", () => {
     expect(screen.queryByRole("radio", { name: /^全部/ })).toBeNull();
   });
 
+  it("fills its third column from 880px with the damage mix over the sample's footnote", async () => {
+    await renderCard(backendWith().backend);
+    await screen.findByRole("img", { name: /^能力图/ });
+    const mix = screen.getByText(/^物理 \d+% · 魔法 \d+% · 真实 \d+%$/)
+      .parentElement as HTMLElement;
+    const footnote = screen.getByText(/^样本平均 · 联盟四区/);
+    // One grid holds the radar, the table, the mix and the footnote (jsdom lays nothing out: the
+    // classes are the layout): from 880px the third column takes the rest of the card's width…
+    const grid = mix.parentElement as HTMLElement;
+    expect(footnote.parentElement).toBe(grid);
+    expect(grid.className).toContain("@[880px]:grid-cols-[minmax(0,390px)_auto_minmax(0,1fr)]");
+    // …with the mix on its first row and the footnote under it, so the right holds no empty block…
+    expect(mix).toHaveClass("@[880px]:col-start-3", "@[880px]:row-start-1");
+    expect(footnote).toHaveClass("@[880px]:col-start-3", "@[880px]:row-start-2");
+    // …while narrower the footnote spans the card under a hairline, as before.
+    expect(footnote).toHaveClass("col-span-full", "border-t", "@[880px]:border-t-0");
+    // Spanning the card, its line's width must not widen the table's column (an `auto` track) and
+    // shrink the radar's beside it: measured in the browser, a 742px card drew a 280px radar.
+    expect(footnote).toHaveClass("[contain:inline-size]");
+  });
+
   it("asks the core for the opening tab, then for the tab chosen", async () => {
     const { backend, asked } = backendWith((args) => answer(args.mode ?? "hextech", args.role));
     const { user } = await renderCard(backend);

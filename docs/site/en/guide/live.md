@@ -2,6 +2,13 @@
 
 The **Live game** page lists your party in a lobby, analyses both teams in champ select and while the game runs, with the [build](#builds) of your champion, and empties once the client is back on its home screen, leaving the champion lookup.
 
+At the bottom of this page, one bar, **Live game settings**, holds three panels:
+[Match details](#match-details), [Post-game report](#post-game-report) and
+[WeGame career figures](#wegame-career-figures). It is folded by default; a click opens it and another
+folds it. It stays open for the rest of the run when you switch pages and back, and is folded again
+after winer restarts. It can be changed with no client. A jump to one of its settings from the
+search, What's new or a link elsewhere opens it first, then lights the row.
+
 ## Game analysis
 
 One row per player:
@@ -35,17 +42,21 @@ One row per player:
 
 Choose a name to open that player's history.
 
-- **Side by side**: on maps with a blue and a red side (Summoner's Rift, Howling Abyss), once both
-  teams are known your team is on the left and the enemy on the right, the two players on a row set
-  against each other; a spectator gets the blue side on the left and the red on the right. Side by
-  side, each player is a card: champion, name, party and note tags, tier and title, rank, recent win
-  rate, KDA and streak, then the champion's games and mastery, then a line of the latest games (as
-  many as fit, 3 at least); the tier's quip moves to the tooltip. Where the board is
-  narrower than 720 pixels (the narrowest window with the sidebar open, say), it goes back to one
-  team at a time, with the switch at the top right. Arena and other modes without sides also show
-  one team at a time.
+- **One team or side by side**: at the right end of the Game analysis header you choose **One team**
+  or **Side by side**; One team is the default: one team at a time, with a switch beside it for your
+  team and the enemy's. On maps with a blue and a red side (Summoner's Rift, Howling Abyss), once both
+  teams are known, **Side by side** puts your team on the left and the enemy on the right, the two
+  players on a row set against each other; a spectator gets the blue side on the left and the red on
+  the right. Side by side, each player is a card: champion, name, party and note tags, tier and
+  title, rank, recent win rate, KDA and streak, then the champion's games and mastery, then a line of
+  the latest games (as many as fit, 3 at least); the tier's quip moves to the tooltip. The choice is
+  kept on this PC for the next time winer opens. Where the board is narrower than 720 pixels (the
+  narrowest window with the sidebar open, say), **Side by side** is greyed out, its tooltip says
+  why, and the board shows one team; wider again, it goes back to both. Before the enemy shows, in
+  ARAM's champ select, and in Arena and other modes without sides there is one team to show, and no
+  choice.
 - **Default order**: when every player on both teams has a lane (as ranked champ select and the game
-  usually give), each team runs top, jungle, mid, bottom, support, so each row is a lane matchup; if
+  usually give), each team runs top, jungle, mid, bottom, support, so side by side each row is a lane matchup; if
   anyone has none, both teams keep the client's order (the seats in champ select, the client's list in
   the game). The line under the board's title says which order it is.
 - **Reordering**: drag a card by the handle at its left to move it within its team, or use the
@@ -80,8 +91,8 @@ Choose a name to open that player's history.
 ## Match details
 
 In a game, hold the match details shortcut to show both teams above the game; let go and the panel
-is gone, as WeGame's own match details worked. Its settings are in the **Match details** panel at the
-bottom of this page, which can be changed with no client:
+is gone, as WeGame's own match details worked. Its settings are in the **Match details** panel of
+**Live game settings** at the bottom of this page, which can be changed with no client:
 
 - **Match details shortcut**: none by default. **Use Ctrl+\`** sets `Ctrl` + `` ` `` in one click, or
   **Set a shortcut** records another combination; it cannot be another shortcut's.
@@ -118,8 +129,8 @@ The panel and its rules:
 
 After each matchmade game, as the client reaches its end screen, winer shows a small window at the
 bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share card
-a click away. Its settings are in the **Post-game report** panel near the bottom of this page
-(between **Match details** and **WeGame career figures**), which can be changed with no client:
+a click away. Its settings are in the **Post-game report** panel of **Live game settings** near
+the bottom of this page (between **Match details** and **WeGame career figures**), which can be changed with no client:
 
 - **Show the post-game report after each game**: on by default.
 - **Hide after**: **10 s**, **15 s** (the default), **30 s** or **60 s**, shown while the switch
@@ -177,8 +188,8 @@ How the window behaves:
 
 ## WeGame career figures
 
-Turned on in the **WeGame career figures** panel at the bottom of this page (marked
-**Experimental**), which can be changed with no client.
+Turned on in the **WeGame career figures** panel of **Live game settings** at the bottom of this
+page (marked **Experimental**), which can be changed with no client.
 
 Off by default. On, in champ select for your team, and in the game for all
 ten, each player's career games and win rate with their champion as WeGame counts them, such as
@@ -187,7 +198,8 @@ there, so a champion played mostly in ARAM shows far fewer games than 掌盟's �
 In the client's champ select, WeGame's career takes the place of the champion's recent games where
 there is one, and those move into the card; the match details panel gets a WeGame career column.
 
-Turning it on first shows what it risks, and it comes on once you confirm:
+Its risks are folded into one orange **Risks** line, a click away from the whole text; turning the
+switch on opens it by itself, and the feature comes on once you confirm:
 
 > This is an experimental feature. Turned on, winer uses the WeGame account you log in with in winer
 > to call WeGame's web API and read the champion games of the players in your games. The API is not

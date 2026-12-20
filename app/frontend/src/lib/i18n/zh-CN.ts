@@ -63,6 +63,7 @@ export const zhCN = {
   "common.bot": "电脑",
   "common.loading": "正在加载",
   "common.retry": "重试",
+  "common.moreAbout": "{label}：详细说明",
   "common.cancel": "取消",
   "common.close": "关闭",
   "common.save": "保存",
@@ -77,6 +78,8 @@ export const zhCN = {
   "common.noData": "暂无数据",
 
   "overview.title": "概览",
+  "overview.abilityMore": "模式与明细",
+  "overview.modeScope": "筛选最近读取的 {n} 场",
   "overview.me": "召唤师",
   "overview.form": "近期状态",
   "overview.formEmpty": "最近还没有对局记录。",
@@ -136,8 +139,9 @@ export const zhCN = {
   "auto.previewHint": "用你自己的近期战绩演示每个档位，发出去的格式和这里一样。",
   "auto.previewOffline": "连接客户端后显示预览。",
   "auto.template": "每行内容",
-  "auto.templateHint":
-    "每位队友一行，可用 {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}；{seat} 是选人界面里我方从上往下的位置（1L 到 5L），{emoji} 是档位的表情。留空用所选样式的默认格式。",
+  "auto.templateHint": "每位队友一行；留空用所选样式的默认格式。",
+  "auto.templateMore":
+    "可用 {emoji} {standing} {seat} {name} {champion} {games} {winRate} {kda} {score} {title} {quip}；{seat} 是选人界面里我方从上往下的位置（1L 到 5L），{emoji} 是档位的表情。",
   "auto.reset": "恢复默认",
   "auto.section.bench": "备选席",
   "auto.benchClient": "在客户端里点换",
@@ -197,8 +201,14 @@ export const zhCN = {
   "live.board": "对局分析",
   "live.boardHint": "每位玩家左边是近期概况，右边是最近的对局；点玩家看完整战绩。",
   "live.boardPairHint": "两队并排，同一行的两人放在一起比；点玩家看完整战绩。",
+  "live.settings": "对局页设置",
+  "live.layout": "看板布局",
+  "live.layoutSingle": "单排",
+  "live.layoutPair": "并排对比",
+  "live.layoutNarrow": "看板不够宽，放不下两列：拉宽窗口或收起侧栏后可以并排对比",
   // How the board orders each team's seats, and moving them by hand (pages/live/Teams.tsx).
   "live.order.lanes": "双方每人都有分路，按上单、打野、中单、下路、辅助排列，同一行就是对位。",
+  "live.order.lanesSingle": "双方每人都有分路，按上单、打野、中单、下路、辅助排列。",
   "live.order.client": "按客户端里的顺序排列；双方每人都有分路时才按分路排。",
   "live.order.hand": "按你调整后的顺序排列，只在这一局有效。",
   "live.order.drag": "拖动左边的把手可以调整顺序，只在这一局有效。",
@@ -640,7 +650,9 @@ export const zhCN = {
     "可能是 Pengu Loader 1.2（测试版）。winer 仍链接自带的 loader，两者可能同时加载；在用 1.2 的话，可以打开下方的实验开关。",
   "plugin.penguIfeo": "兼容 Pengu Loader 1.2",
   "plugin.penguIfeoHint":
-    "Pengu Loader 1.2 还是测试版，改用注册表 IFEO 接管客户端启动。打开后，检测到这种接管时 winer 不再链接自带的 loader，也不往配置的目录写东西，只维护客户端里原有的链接；客户端内插件这时可能不可用。默认关闭。",
+    "Pengu Loader 1.2 接管客户端启动时打开：winer 让路，不再链接自带的 loader；客户端内插件可能不可用。默认关闭。",
+  "plugin.penguIfeoMore":
+    "Pengu Loader 1.2 还是测试版，改用注册表 IFEO 接管客户端启动。打开后，检测到这种接管时 winer 不再链接自带的 loader，也不往配置的目录写东西，只维护客户端里原有的链接；客户端内插件这时可能不可用。",
   "plugin.loaderFailed": "没有装好：{error}",
   "plugin.loaderFailedHint": "这是 Windows 给出的原因；winer 每次连上客户端都会再试一次。",
   "plugin.loaderNeedsAdmin": "需要管理员权限才能激活",
@@ -750,6 +762,7 @@ export const zhCN = {
     "选人（己方）和对局（十人）中，在每位玩家所选英雄旁显示 WeGame 统计的生涯场次和胜率（不含大乱斗）。需要在 winer 里用手机 QQ 或微信扫码登录 WeGame；每局最多查询 30 次，结果只留在内存里。",
   "wegame.risk":
     "这是实验功能。打开后，winer 会用你在 winer 里登录的 WeGame 账号，调用 WeGame 网页版的接口，查询对局中玩家的英雄场次数据。这些接口不是公开接口，腾讯可能随时修改或限制；《腾讯游戏许可及服务协议》不允许未经授权的第三方工具接入腾讯的系统，使用本功能带来的账号风险由你自己承担。winer 不保存你的 QQ 或微信密码，登录信息只留在本机的独立浏览器数据里，从 WeGame 最后一次续期起保留 30 天，点「退出登录」或关掉这个功能即删除（文件正被占用时在下次启动 winer 时删除，在那之前也不会再被使用）。",
+  "wegame.riskToggle": "风险说明",
   "wegame.switchHint": "默认关闭",
   "wegame.confirmText": "打开前请确认：你已读过上面的说明，并自己承担使用这个功能带来的账号风险。",
   "wegame.confirm": "我已了解风险，打开",
@@ -782,6 +795,31 @@ export const zhCN = {
   "settings.theme.dark": "暗黑",
   "settings.theme.graphite": "石墨",
   "settings.theme.hextech": "海克斯",
+  "settings.theme.moon": "月辉",
+  "settings.theme.gold": "鎏金",
+  "settings.theme.neon": "霓虹",
+  "settings.theme.sakura": "春樱",
+  "settings.theme.ink": "墨影",
+  "settings.theme.aurora": "极光",
+  "settings.theme.mist": "青岚",
+  "settings.theme.ember": "赤焰",
+  "settings.theme.arcade": "街机",
+  "settings.clientTheme": "客户端主题",
+  "settings.clientTheme.follow": "跟随桌面",
+  "settings.clientThemeHint": "仅改变 winer 在客户端内的显示。跟随原有主题时使用海克斯。",
+  "settings.cover": "名片封面",
+  "settings.coverHint": "用于概览和战绩。指定封面后，切换主题会保留它。",
+  "settings.cover.auto": "跟随主题",
+  "settings.cover.moon": "净雪之月",
+  "settings.cover.gold": "联盟不朽",
+  "settings.cover.neon": "K/DA ALL OUT",
+  "settings.cover.sakura": "灵魂莲华",
+  "settings.cover.ember": "焰尾妖狐",
+  "settings.cover.classic": "经典阿狸",
+  "settings.cover.aurora": "北境极光",
+  "settings.cover.mist": "青绿山水",
+  "settings.cover.arcade": "像素落日",
+  "settings.cover.none": "无封面",
   "settings.accent": "强调色",
   "settings.accent.default": "主题默认",
   "settings.accent.gold": "金",
@@ -1315,10 +1353,14 @@ export const zhCN = {
   "loadout.section": "符文与召唤师技能",
   "loadout.rule": "自动应用我的方案",
   "loadout.ruleHint":
-    "锁定英雄后（大乱斗里每换一次英雄），这个英雄在这个模式（排位和匹配再按分路）存了「我的方案」，就换上它的符文和召唤师技能，方案里存了出装的，同时写入装备方案。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。默认开启。",
+    "锁定英雄后，换上你为这个英雄在这个模式存的「我的方案」：符文和召唤师技能，方案里存了出装的同时写入装备方案。默认开启。",
+  "loadout.ruleMore":
+    "大乱斗里每换一次英雄就换一次；排位和匹配的方案再按分路分开。你自己改过的符文或召唤师技能算在当时在手的英雄上（亮出意向、预选或已锁定，锁定前改的也算），还没有英雄在手时改的算在第一个归你的英雄上。给这个英雄配置时，客户端里还是你改的样子就不动；大乱斗里换走再换回、已经不是你改的样子时，换回你为它改过的。winer 在英雄选择开始后才连上客户端时，已经锁定的英雄不配置。",
   "loadout.recommended": "没有我的方案时用推荐",
   "loadout.recommendedHint":
-    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能，方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或 自动化 › 配装推荐 里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。要先打开上面的「自动应用我的方案」。默认关闭，关闭时只换你自己的方案。",
+    "这个英雄在这个模式没有你保存的方案时，换上推荐的符文和召唤师技能；要先打开上面的「自动应用我的方案」。默认关闭。",
+  "loadout.recommendedMore":
+    "方案里没存的那一半也用推荐。排位和匹配的推荐来自腾讯 101（或 自动化 › 配装推荐 里选的 OP.GG），极地大乱斗来自 OP.GG，海克斯大乱斗用客户端自己的推荐页；其他模式没有推荐。关闭时只换你自己的方案。",
   "loadout.presets": "我的方案 {n} 套",
   "loadout.presetsHint":
     "在对局页或客户端右下角的符文面板里点「保存为我的方案」，按英雄和模式分开保存（排位和匹配再按分路），出装一起保存，只保存在这台电脑上。点「管理」逐套查看、修改和删除。",
@@ -1474,7 +1516,9 @@ export const zhCN = {
   // Match details (对局详情): both teams above the game while its shortcut is held.
   "details.hotkey": "对局详情快捷键",
   "details.hotkeyHint":
-    "游戏中按下这个快捷键，在游戏画面上方显示双方十人的段位、排位战绩、近期战绩、所选英雄的场次和熟练度，怎么收起见下面的显示方式。只在游戏窗口位于最前面时生效，平时不占用这个组合键。全屏模式下也会尝试显示；如果弹出时游戏退出了全屏或最小化，之后就不再在全屏游戏上弹出，把游戏改成无边框模式即可。",
+    "游戏中按下这个快捷键，在游戏画面上方显示双方十人的段位和战绩；只在游戏窗口位于最前面时生效。",
+  "details.hotkeyMore":
+    "显示每人的段位、排位战绩、近期战绩、所选英雄的场次和熟练度，怎么收起见下面的显示方式。平时不占用这个组合键。全屏模式下也会尝试显示；如果弹出时游戏退出了全屏或最小化，之后就不再在全屏游戏上弹出，把游戏改成无边框模式即可。",
   "details.rightsNote":
     "从 WeGame 启动的游戏以管理员身份运行：winer 不是管理员时听不到游戏里的按键，对局详情不会出现。",
   "details.useSuggested": "使用 {combo}",
@@ -1533,14 +1577,17 @@ export const zhCN = {
   "callout.gameSection": "游戏中喊话",
   "callout.inGame": "游戏内发送",
   "callout.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "winer 用模拟按键在游戏里替你输入：按 Enter 打开队伍聊天，输入一行，再按 Enter 发送，逐行进行。",
+  "callout.inGameMore":
+    "游戏的聊天没有接口，所以只能这样输入。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "callout.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款，使用风险由你自行承担。默认关闭。",
   "callout.watch": "提防的敌人",
   "callout.target": "可以针对的敌人",
   "callout.ally": "我方每行",
-  "callout.linesHint":
-    "游戏里按英雄称呼每个人，读不到英雄时改用名称。对面只写两位：评级在中游以上、最高的一位写进「提防」这一行，中游以下、最低的一位写进「针对」这一行，没有这样的人就不写；我方和选人时一样，每位队友一行。占位符与每行内容相同，{champion} 是这位玩家正在玩的英雄，{seat} 是他在本队列表里的位置。留空用默认。",
+  "callout.linesHint": "游戏里按英雄称呼每个人；对面最多写两位，我方每位队友一行。留空用默认。",
+  "callout.linesMore":
+    "读不到英雄时改用名称。对面：评级在中游以上、最高的一位写进「提防」这一行，中游以下、最低的一位写进「针对」这一行，没有这样的人就不写；我方和选人时一样，每位队友一行。占位符与每行内容相同，{champion} 是这位玩家正在玩的英雄，{seat} 是他在本队列表里的位置。",
   "callout.gameTeams": "游戏中输入哪一方",
   "callout.gameTeamsHint":
     "默认只输入对面。每输入一行要占用键盘一秒左右，所以每按一次最多输入 {n} 行：选「双方」时先输入对面，再按档位从高到低输入我方，超出的不输入。",
@@ -1609,7 +1656,9 @@ export const zhCN = {
   "comeback.quickHotkeyHint": "按下就发这一条。默认不设置。",
   "postGame.title": "赛后喊话",
   "postGame.hint":
-    "游戏进行中按一下下面的快捷键，winer 替你在游戏聊天里把这些句子发给所有人：按顺序每句一条消息（太长的一句分成几条），前面加上 /all，比如对局快结束时说一句 gg。不在游戏里（大厅、英雄选择、结算页）按它什么也不发；不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
+    "游戏进行中按下面的快捷键，winer 在游戏聊天里把这些句子发给所有人，每句一条消息，比如对局快结束时说一句 gg。",
+  "postGame.more":
+    "按顺序发送，每句前面加上 /all，太长的一句分成几条。不在游戏里（大厅、英雄选择、结算页）按它什么也不发；不受 3 秒发送间隔的限制。最多 6 句，每句最多 200 字；winer 不自带任何句子。",
   "postGame.empty": "还没有赛后喊话",
   "postGame.emptyHint": "写几句对局快结束时想对所有人说的话，再给它设一个快捷键。",
   "postGame.line": "第 {n} 句",
@@ -1660,7 +1709,9 @@ export const zhCN = {
   "comeback.gameSection": "游戏内发送",
   "comeback.inGame": "在游戏里输入",
   "comeback.inGameHint":
-    "游戏的聊天没有接口，winer 用模拟按键代你输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。快捷消息、随机语句和赛后喊话都是这样。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
+    "winer 用模拟按键在游戏聊天里替你输入。快捷消息、随机语句和赛后喊话都是这样。",
+  "comeback.inGameMore":
+    "游戏的聊天没有接口，所以只能这样输入：按 Enter 打开聊天，输入这一句，再按 Enter 发送，太长的一句分成几条。按下快捷键就开始输入，还按着的 Ctrl、Alt、Shift、Win 先替你抬起；之后在游戏里要用这几个键的组合（比如 Ctrl+Q 加点），先松开再重新按下。只在游戏窗口已经在前台时输入，窗口一被切走就停下；按快捷键前先关上聊天框。",
   "comeback.inGameRisk":
     "向游戏模拟按键属于第三方输入，可能违反游戏的服务条款；辱骂性的聊天会被举报。两者都可能让账号被禁言或封禁，使用风险由你自行承担。默认关闭。",
   // 自定义发送间隔 (custom spacing), experimental: the user's own spacing, shorter than 3 seconds.
@@ -1737,8 +1788,9 @@ export const zhCN = {
   // The Phrases page (快捷语): champ select's quick phrases and what goes out around a trade.
   "phrase.title": "选人快捷语",
   "phrase.list": "快捷语",
-  "phrase.listHint":
-    "在对局页的英雄选择里，点队友这一行右端的按钮，单独给他发一句，比如想和他换英雄时。可用 {seat}（他在本队列表里的位置，如 5L）、{champion}（他选的英雄）和 {name}（他的名字）；读不到的值连同所在的括号一起省去。最多 20 句。",
+  "phrase.listHint": "在对局页的英雄选择里，点队友这一行右端的按钮，单独给他发一句。最多 20 句。",
+  "phrase.listMore":
+    "比如想和他换英雄时。可用 {seat}（他在本队列表里的位置，如 5L）、{champion}（他选的英雄）和 {name}（他的名字）；读不到的值连同所在的括号一起省去。",
   "phrase.default": "默认",
   "phrase.defaultHint": "还没有自己的快捷语时用这一句；添加之后只用你自己写的。",
   "phrase.item": "第 {n} 句快捷语",
@@ -1978,6 +2030,28 @@ export const zhCN = {
   "whatsNew.done": "完成",
   "whatsNew.remaining": "还有 {n} 项新功能",
   "whatsNew.remainingHide": "收起新功能提示",
+  "wn.0030.themes.rail": "九套新主题",
+  "wn.0030.themes.title": "从月辉开始，试试九套新主题",
+  "wn.0030.themes.line":
+    "首次升级时，桌面主题会切换到「月辉」一次。你可以在「设置 › 外观」换回原来的主题，之后会保留你的选择。",
+  "wn.0030.overview.rail": "宽屏概览",
+  "wn.0030.overview.title": "在概览里看清最近几场的表现",
+  "wn.0030.overview.line":
+    "最近对局移到了上方。宽屏下，英雄、装备、伤害、补刀和参团率排在同一行，超宽屏还能同时看三栏。",
+  "wn.0030.client.rail": "队友资料卡",
+  "wn.0030.client.title": "选人时，鼠标移到队友那一行就能看资料",
+  "wn.0030.client.line":
+    "点击这一行可查看队友最近十场战绩。资料卡、战绩和配装面板可跟随桌面主题，也可以在「设置 › 外观」单独换肤。",
+  "wn.0030.live.rail": "对局布局",
+  "wn.0030.live.title": "一次看一队，或并排对比双方",
+  "wn.0030.live.line":
+    "对局分析默认显示一队。选中「并排对比」后，缩窄窗口会暂时显示一队，拉宽就会自动恢复并排。",
+  "wn.0030.cover.title": "自选名片封面和强调色",
+  "wn.0030.cover.line": "在「设置 › 外观」里，给喜欢的主题搭配封面和颜色。",
+  "wn.0030.liveSettings.title": "对局相关的设置放在一起了",
+  "wn.0030.liveSettings.line": "展开「对局页设置」，就能调整对局详情、赛后战报和 WeGame 生涯数据。",
+  "wn.0030.search.title": "搜到设置，直接跳转",
+  "wn.0030.search.line": "按 Ctrl K 搜索设置，选中结果后会自动展开对应区域并点亮选项。",
   "wn.0029.pills.rail": "选人标签和信息卡",
   "wn.0029.pills.title": "客户端选人界面：彩色标签和信息卡",
   "wn.0029.pills.line":
@@ -1993,11 +2067,11 @@ export const zhCN = {
   "wn.0029.sideBySide.rail": "两队并排对比",
   "wn.0029.sideBySide.title": "两队并排对比：同一行就是对位",
   "wn.0029.sideBySide.line":
-    "选人和游戏中能看到敌方时，对局 页的对局分析把我方放在左边、敌方放在右边；双方每人都有分路时按上单、打野、中单、下路、辅助排列，同一行就是对位。拖动卡片左边的把手可以调整顺序，只在这一局有效；窗口太窄时，或斗魂竞技场这类没有红蓝方的模式，仍是一次看一队。",
+    "选人和游戏中能看到敌方时，在 对局 页对局分析的标题栏选「并排对比」，就把我方放在左边、敌方放在右边；双方每人都有分路时按上单、打野、中单、下路、辅助排列，同一行就是对位。拖动卡片左边的把手可以调整顺序，只在这一局有效；窗口太窄时，或斗魂竞技场这类没有红蓝方的模式，仍是一次看一队。",
   "wn.0029.findability.rail": "设置归位和搜索",
   "wn.0029.findability.title": "设置按功能归位，Ctrl K 搜索全部设置",
   "wn.0029.findability.line":
-    "每个功能的设置都在它自己的页面：配装推荐和数据源在 自动化，分享图默认在 战绩 › 更多，对局详情和 WeGame 生涯数据在 对局 页。开着却不起作用的设置，在那一行写明原因；概览和状态栏显示几项生效、几项需处理，概览上不再有开关。",
+    "每个功能的设置都在它自己的页面：配装推荐和数据源在 自动化，分享图默认在 战绩 › 更多，对局详情和 WeGame 生涯数据在 对局 页。开着却不起作用的设置，在那一行写明原因；概览显示几项生效、几项需处理，概览上不再有开关。",
   "wn.0029.postGame.rail": "赛后喊话",
   "wn.0029.postGame.title": "赛后喊话：游戏里按一个快捷键，逐句发给所有人",
   "wn.0029.postGame.line":
@@ -2077,6 +2151,8 @@ export const zhCN = {
   // Finding settings: the Ctrl K search, 正在生效, where a notice came from and the lines that
   // tie one setting to another (lib/settingsIndex.ts, lib/activeFeatures.ts, shell/noticeSource.ts).
   "search.open": "搜索设置",
+  "search.openButton": "搜索设置（Ctrl K）",
+  "search.inSettings": "搜索设置",
   "search.placeholder": "搜索设置，例如 喊话、快捷键、托盘、隐身",
   "search.results": "搜索结果",
   "search.recent": "刚刚发生",
@@ -2129,7 +2205,9 @@ export const zhCN = {
   "search.syn.quick": "快捷消息 喊话 发送",
   "search.syn.lines": "骂人 嘴臭 反击 语录 喷 回嘴",
   "search.syn.spacing": "刷屏 间隔 频率 冷却",
-  "search.syn.theme": "皮肤 深色 暗色 亮色 夜间 颜色",
+  "search.syn.theme": "皮肤 深色 暗色 亮色 夜间 颜色 月辉 鎏金 霓虹 春樱 墨影 极光 青岚 赤焰 街机",
+  "search.syn.cover":
+    "背景 原画 壁纸 阿狸 净雪之月 联盟不朽 灵魂莲华 焰尾妖狐 北境极光 青绿山水 像素落日",
   "search.syn.language": "语言 中文 英文 english",
   "search.syn.tray": "托盘 最小化 后台 关闭窗口",
   "search.syn.builds": "出装 配装 推荐 装备 符文",
@@ -2196,7 +2274,6 @@ export const zhCN = {
   "overview.activityScope": "本次运行最近 30 条",
   "status.active": "{n} 项生效",
   "status.attention": "{n} 项需处理",
-  "status.activeTitle": "查看开着的功能和需要处理的设置",
   "status.search": "Ctrl K 搜索设置",
   "summary.none": "没有在生效的自动化和增强功能",
   "summary.waiting": "{n} 项已打开，连上客户端后生效",

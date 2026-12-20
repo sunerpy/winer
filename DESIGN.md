@@ -2,14 +2,12 @@
 
 The desktop window is a task tool people keep open beside the client for hours: dense, calm,
 legible at a glance. Its visual language is a neutral system (hairline cards, mono readouts, status
-lamps, one accent) with one addition that gives winer its own identity — the **Hextech** theme,
-navy and gold after the League client itself — and the game's own imagery (champion, item and
-profile icons) as the only pictures on screen.
+lamps, one accent) with Moonlight for new installations and the first upgrade to these themes. Later changes persist. Optional themes vary the shell, profile, typography and data surfaces. The only decorative pictures are bundled covers. Game data still supplies the live portraits and equipment.
 
-Every value below is a token in `app/frontend/src/styles/tokens.css`. A literal colour, radius or
+The base tokens are in `app/frontend/src/styles/tokens.css`. Additional palettes and artwork are in `themes.css` and `covers.css` in the same folder. A literal colour, radius or
 shadow in a component is a defect. The in-client plugin reuses the palette by value (it renders
 inside the client's Chromium 108, where `color-mix()` and `oklch()` do not exist), so a token change
-here is mirrored in `plugin/src/style.css`.
+here is mirrored in `plugin/src/style.css` and `plugin/src/appearance.css`.
 
 ## Mark
 
@@ -29,23 +27,45 @@ share cards and in the client.
 
 ## Themes
 
-`data-theme` on `<html>` selects one of four palettes; `data-mode` (`light` | `dark`) is derived
+`data-theme` on `<html>` selects one of thirteen palettes; `data-mode` (`light` | `dark`) is derived
 from it and selects the accent's text tone. `System` follows the OS between Light and Dark.
 
-| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 (default) |
-| --------------- | ---------- | --------- | ------------- | ------------------------ |
-| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017                  |
-| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923                  |
-| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230                  |
-| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939                  |
-| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142                  |
-| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157                  |
-| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6                  |
-| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3                  |
-| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190                  |
-| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f                  |
-| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a                  |
-| default accent  | blue       | blue      | blue          | gold                     |
+| token           | Light 明亮 | Dark 暗黑 | Graphite 石墨 | Hextech 海克斯 |
+| --------------- | ---------- | --------- | ------------- | -------------- |
+| `canvas`        | #f2f3f6    | #0c0d11   | #22252b       | #0a1017        |
+| `surface`       | #ffffff    | #14161b   | #2a2e35       | #101923        |
+| `inset`         | #f7f8fa    | #1c1f26   | #333840       | #162230        |
+| `inset2`        | #eef0f3    | #22252d   | #3a4048       | #1b2939        |
+| `border`        | #e1e4ea    | #2a2e37   | #414750       | #223142        |
+| `border-strong` | #d2d7df    | #363b45   | #4c535d       | #2e4157        |
+| `fg`            | #1b1d22    | #f1f2f4   | #eceef1       | #ece6d6        |
+| `fg-muted`      | #5f6570    | #9aa1ac   | #a5acb6       | #9ba7b3        |
+| `fg-subtle`     | #7d838d    | #737a86   | #868e99       | #748190        |
+| `nav`           | #eceef2    | #111317   | #262a30       | #0d151f        |
+| `nav-active`    | #e1e5eb    | #22252d   | #363b43       | #19263a        |
+| default accent  | blue       | blue      | blue          | gold           |
+
+### Optional desktop themes
+
+The system option and the four original palettes keep their saved names. Moonlight starts with its own cover and accent. Nine additional options share the real game data, commands, keyboard shortcuts, status indicators and scroll owners. Each has a default accent and an optional profile and history cover. Explicit accents persist across theme changes. The brand mark, MVP, outcomes, rank and side colours keep their meanings.
+
+| Key    | Name | Ground  | Default accent | Layout and detail                                  |
+| ------ | ---- | ------- | -------------- | -------------------------------------------------- |
+| moon   | 月辉 | #090f1b | #9ec9ff        | Midnight blue, soft corners                        |
+| gold   | 鎏金 | #0f100f | #ebca89        | Champagne trim, serif headings                     |
+| neon   | 霓虹 | #0d0b19 | #c49aff        | Violet light, angled selection                     |
+| sakura | 春樱 | #faf4f6 | #a83263        | Blush white, round controls                        |
+| ink    | 墨影 | #101213 | #77dcc5        | Low-glare, compact readouts                        |
+| aurora | 极光 | #071620 | #6bf1d6        | Short rail, portrait card, arctic skyline          |
+| mist   | 青岚 | #f2f1e7 | #146351        | Paper, pine ink, serif headings                    |
+| ember  | 赤焰 | #130f10 | #ff9376        | Wide top navigation, score panel beside the player |
+| arcade | 街机 | #100e26 | #ffdb71        | Pixel skyline, block details, 6×8 numerals         |
+
+The first time winer reads a valid settings file without the disk-only `_moonThemeApplied` marker, it sets `appearance.theme` to `moon` and writes the marker in the same atomic replacement. Accent, cover, the client override, other preferences and unrecognized fields survive this upgrade. A fresh install writes the marker at the first save. Subsequent launches respect the saved theme.
+
+`appearance.cover` defaults to `auto`. Ink and the original palettes use no cover on auto. Other themes select their own art. A specific cover or `none` stays selected across theme changes. With an automatic hero cover, the selected match prefers the champion’s base splash from the client, using the same cached skin catalogue as the share card. The resolved `data-cover` gives each image a focal point and a contrasting text ground. Selecting a cover does not change the player's in-game profile. The nine local artworks comprise six Ahri splashes and three original landscapes.
+
+`appearance.clientTheme` follows the desktop when null. The original palettes retain the client's Hextech style. A player can keep Hextech or select one of the nine looks independently. Only winer's contributions to the client use these tokens. The client's own interface and skin stay untouched.
 
 Surfaces are three levels apart (canvas recessed, surface raised, inset sunk), so a wall of cards
 still separates without shadows. Borders are opaque: a translucent border vanishes exactly at a
@@ -101,7 +121,7 @@ an emblem stroke next to the tier's name, never as text.
 └─────────┴──────────────────────────────────────────────┘
 ```
 
-- Shell primitive: `fixed-sidenav-shell`. The sidebar is full height, 224px or a 56px icon rail;
+- Shell primitive: `fixed-sidenav-shell`. The original sidebar is full height, 224px or a 56px icon rail;
   its 40px brand row and the title bar form one continuous `data-tauri-drag-region="deep"` strip,
   with the window controls (44×40) at its right end on Windows. On macOS the brand row clears the
   traffic lights (80px).
@@ -111,8 +131,7 @@ an emblem stroke next to the tier's name, never as text.
   width it fills the page body's height and its two panes, the game list and the selected game,
   scroll on their own (the player strip and the filter bar stay put); below 932px it is one column
   and the page scrolls as everywhere else.
-- Page body: `max-w-[1280px]` centred, cards in a 12-column grid that collapses to one column below
-  1100px of content width (container queries, not viewport queries).
+- Page bodies are centred with a 1280px limit, raised to 1536px from a 1600px viewport. Illustrated overviews can use up to 2192px with 24–48px gutters. The main window scales text and controls together on larger screens, multiplying the selected font scale. The dialogs use this same combined scale for their available height. The independent game windows keep their own sizing.
 - Window minimum 1000×660, so there is no mobile layout to maintain.
 
 ## Navigation
@@ -136,8 +155,8 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
 `data-setting="<id>"` on its page and every such mark is registered (a test renders every page, with
 战绩's 更多 open, to check both ways).
 
-- **搜索设置 (Ctrl K).** The title bar's right end holds a 28px `inset` button with a hairline: a 14px
-  Search, 搜索设置 (from 1024px of window) and `Ctrl` `K` caps. It, Ctrl K anywhere (not while a
+- **搜索设置 (Ctrl K).** The title bar's right end holds a 28px IconButton: a 16px Search in `fg-muted`,
+  no fill and no hairline, named and titled 搜索设置（Ctrl K）, `aria-keyshortcuts` Control+K. It, Ctrl K anywhere (not while a
   shortcut is being recorded, whose recorder takes the keys first) and the settings dialog's rail
   open one panel: 640px wide, 64px from the top, `raised`, radius 14, `shadow-win`, over a scrim and
   over the settings dialog. A 52px field (a 16px Search, the query at 15px, an `Esc` cap), the
@@ -146,7 +165,9 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   with the page's glyph; a result is a 14px label (the matched characters in `accent-text`
   semibold), an 操作 or 快捷键 Badge where it is one, the path in 11.5px `fg-subtle` with its help
   after a dot, and at the right its value: 开 (accent Badge) or 关 (neutral), `N 个` in mono, the
-  combination as `Kbd` caps or 未设置. The selected one is `accent-soft` with a 3px accent inset edge
+  combination as `Kbd` caps or 未设置. The value takes at most 45% of the row and gives way first: a
+  long one (正在生效's parameters) is cut with an ellipsis, its whole text the tooltip, and the label
+  and the path each truncate in the rest, so a name is never squeezed to its first character. The selected one is `accent-soft` with a 3px accent inset edge
   and a ↵ glyph. An option is read by its whole content (label, path, value), so the rows of one
   label (every rule's 适用模式) read apart. Results are read-only: no switch, so a risk line is
   always read in its own row.
@@ -156,8 +177,8 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   (what the overview's summary counts: on and not blocked, its parameters at the right read from the
   feature itself, never its switch's value), 联网 (不计入 at the head's right: what is on and reaches
   the network, the host in mono at the right), 刚刚发生 (the last three notices, each to its fix or its
-  source) and 试试搜索 as pills; the first two heads carry their counts. Opened from the summary or the
-  status bar, the first of 需要处理 is chosen, or of 正在生效 with nothing to fix. The shortcuts have no
+  source) and 试试搜索 as pills; the first two heads carry their counts. Opened from the overview's
+  summary, the first of 需要处理 is chosen, or of 正在生效 with nothing to fix. The shortcuts have no
   group: searching 快捷键 lists all eight, each with its combination or 未设置. ← and → stay in
   the field: a dialog under the panel hears neither. Nothing found: 没有叫这个的设置；画面、按键这类客户端自己的设置要在客户端里改.
   No players, no pinyin, nothing fetched.
@@ -171,8 +192,10 @@ synonyms) and one notice map (`shell/noticeSource.ts`). Every row the registry n
   section (the dialog closes for a page's row). A row drawn only under a condition lands on its
   parent row with an `info` toast saying when it shows; one with nothing drawn to land on (战绩
   without a history, which draws no toolbar) leaves the page as it opened and says so; the Tools page
-  without a client opens alone and says its settings need one. The Live page's two settings panels
-  are drawn outside its connection check, so a jump always lands. A link's tooltip is 前往 and the
+  without a client opens alone and says its settings need one. The Live page's settings panels
+  are drawn outside its connection check, so a jump always lands; folded under 对局页设置, they are
+  drawn but hidden, and the light (`shell/spotlight.ts`) has a target inside a `data-fold="closed"`
+  section open it first (`UNFOLD_EVENT`), then lights it once drawn. A link's tooltip is 前往 and the
   place; on the Live page, …，会离开对局页 unless the place is on the Live page itself or in the
   settings dialog, which opens over it.
 - **The dialog's rail.** Above the sections a 32px `inset` search box (搜索设置 and `Ctrl` `K`) opens
@@ -308,7 +331,7 @@ Primitives (`app/frontend/src/ui`), each with its states:
 | CommitInput  | an Input that saves on blur or Enter, never per key                                                                                                                                                 | commits only when the text changed while focused; a saved value comes back normalized                                                  |
 | Dialog       | sized frame `min(absolute, viewport)` (xs 400, sm 460, lg 820×600), lifted surface, corner ✕, an optional mono readout before it                                                                    | focus trapped (edges only), Esc and scrim close, focus restored by the shell; `bare`: no header bar, the ✕ floats in the corner        |
 | Popover      | a layer of its own (portal, fixed), anchored to its trigger                                                                                                                                         | prefers a side, flips when that side has no room, never leaves the window; closes on an outside pointer or Esc                         |
-| Hint         | a 20px help glyph (14px circle-help) beside a figure; a Popover with the rule                                                                                                                       | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
+| Hint         | a 20px help glyph (14px circle-help) beside a figure, beside a setting's label (`Row`'s `more`) or at the end of a panel's lead line; a Popover with the rule or the setting's details              | the glyph's name is the question, also its tooltip; the panel takes the focus when it opens and gives it back on Esc                   |
 | Toast        | bottom-right stack, auto-dismiss 4s (7s danger); optional bold title, own glyph, a source link (11.5px path, `fg-subtle`; a fix in `accent-text`), a row of 28px actions, a longer stay, 372px wide | ok · danger · info; the pointer over it holds its time; an action or the link dismisses it; never takes the focus                      |
 | Pager        | ‹ · page numbers · ›, mono 12px, the current page in `accent-soft`                                                                                                                                  | the first, the last known and two either side of the current; a trailing … while more pages may follow; ‹ and › disable at the ends    |
 | EmptyState   | glyph, title, one sentence saying what to do, optional action                                                                                                                                       |                                                                                                                                        |
@@ -521,7 +544,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   match found, champ select or a game, in which it never shows.
 - **Ability card (能力评价).** A Panel of one player's newest games of one mode, the games of one
   role against winer's own sample of that role in the mode: on the Overview the signed-in player's, a
-  full-width row under 召唤师 and 近期状态; on 战绩 the 能力 view, the player shown. Its title says 近 N
+  full-width row after 近期对局 on the classic palettes, a compact radar with 模式与明细
+  opening the full card on the nine new themes. On 战绩 the 能力 view shows the player being inspected. Its title says 近 N
   局 · the mode. The mode tabs are a small Segmented (匹配 · 快速模式 · 单双排 · 灵活组排 · 大乱斗 ·
   海克斯大乱斗), opening on the tab of the player's newest game; a tab reads its games when chosen.
   Under them the role chips, pill radios with the tab's count in 11px mono, the six roles in a
@@ -538,11 +562,14 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   (输出, 承伤占本方 as a percentage, 控制时长（秒）, 助攻, 死亡, 金钱 under 每分钟), the player's figure
   in mono with ↑ `win` or ↓ `loss` past a twentieth of the average (never on 承伤占本方 and
   控制时长), the average in `fg-subtle`; and 伤害构成, an 8px bar of `damage-physical`,
-  `damage-magic` and `damage-true` with the shares written out and the sample's under them. By the
-  card's width: stacked below 600px, the table over the mix beside the radar from 600px, three
-  columns 48px apart from 880px. A footnote under a hairline opens with 样本平均 · region · day ·
-  games, then says the sample is winer's own, never the whole server's, the scale, the drawing
-  toward the average under fifty games and the five-game rule. A tab loading shows a skeleton of
+  `damage-magic` and `damage-true` with the shares written out and the sample's under them. A
+  footnote opens with 样本平均 · region · day · games, then says the sample is winer's own, never the
+  whole server's, the scale, the drawing toward the average under fifty games and the five-game
+  rule. One grid lays them out by the card's width: stacked below 600px; from 600px the table over
+  the mix beside the radar, the footnote under a hairline across the card (`contain: inline-size`,
+  so its line never widens the table's column and narrows the radar); from 880px three
+  columns 48px apart (390px · the table · the rest), the third holding the mix over the footnote,
+  which has no hairline there, so the card's right keeps no empty block. A tab loading shows a skeleton of
   the radar and the table, the last card faded while another role of the same tab is read; a
   failure is an ErrorNote with 重试, the tab's chips and count staying; no counted game of the mode,
   no role to read, fewer than five of the role, no sample for the mode and a region without a
@@ -557,19 +584,28 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   and 我的战绩 before it, and an arrow back to the game they were opened from at the left end. A
   summary of form anywhere (the overview's 近期状态, a team board's 近 N 场) names the same scope,
   as a label or a tooltip; ranked wins and losses say they are the queue's.
-- **Team board.** Champ select and the running game show the teams in a Panel (对局分析). On a map
-  of two sides with both teams known, from 720px of board width (`pages/live/Teams.tsx`,
+- **Team board.** Champ select and the running game show the teams in a Panel (对局分析), laid out
+  as the user chooses: at the header's end, after the team switch, a small Segmented 看板布局 of
+  单排 · 并排对比 (`pages/live/boardLayout.ts`). 单排, the default for everyone, upgrades
+  included, shows one team at a time, the local player's first, behind a Segmented of the teams;
+  并排对比 puts them side by side. The choice is a view preference kept on this PC as 战绩's 每页
+  is (`localStorage` `winer.live.boardLayout`), not a setting: nothing in settings.json, nothing
+  in the search. The layout is drawn only on a map of two sides with both teams known; with one
+  team (no enemy seat yet, ARAM's champ select, a map without two sides such as Arena) there is
+  nothing to choose. 并排对比 needs 720px of board width (`pages/live/Teams.tsx`,
   `SIDE_BY_SIDE`, measured: below it a card with the quick-phrase button wraps its champion line;
   once narrower, back to two columns only from 732px, past the main view's 10px scroll bar, which
-  the taller two columns can bring and take away, so the board never flips between the two),
-  they sit side by side in two equal columns 12px apart, each under a 12px `fg-muted` heading with
+  the taller two columns can bring and take away, so the board never flips between the two):
+  narrower, it is disabled with 看板不够宽，放不下两列… as its tooltip, the board shows one team
+  and 单排 reads as checked, the choice kept for when the board is wide again. Side by side the
+  teams sit in two equal columns 12px apart, each under a 12px `fg-muted` heading with
   its side's dot: the user's team left, the enemy right; a spectator's blue left, red right. The
-  columns share their rows (CSS subgrid), so the two seats on a row line up as a pair. Narrower,
-  and on maps without two sides, one team at a time, the local player's first, a Segmented
-  switching where both are known; with no enemy seat yet, the user's team alone with its heading
-  on the right.
-  Under the scope line, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
-  排列 where every seat of both teams has a lane (a row is then the lane matchup), else 按客户端里的
+  columns share their rows (CSS subgrid), so the two seats on a row line up as a pair. The line
+  after the eyebrow follows the layout (`live.boardHint` one team at a time, `live.boardPairHint`
+  side by side); with no enemy seat yet, the user's team alone with its heading on the right.
+  Under the scope line, in either layout, one 11.5px `fg-subtle` line says the order: 按上单、打野、中单、下路、辅助
+  排列 where every seat of both teams has a lane, side by side with 同一行就是对位 after it (a row is then
+  the lane matchup; one team at a time has no row to pair, `live.order.lanesSingle`), else 按客户端里的
   顺序 (champ select's cells, the game's list); after a change 按你调整后的顺序 with 恢复默认顺序 as
   a link button. Each seat leads with a 20px-wide `GripVertical` handle (14px, `fg-subtle`,
   `cursor-grab`), a button: held with the pointer, the seat follows it within its own column; from
@@ -594,24 +630,34 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
 - **Lobby.** While the client shows the lobby, the live page lists the party as the team board's
   rows: profile icon, name, 你 / 房主 badges and the lanes asked for, rank and recent form, the
   form score in mono, and the latest games as tiles on the right. A row opens the member's history.
-- **Friends.** The overview's 好友动态 lists the friends in champ select or in a game, an inset row
+- **Friends.** The overview's 好友动态 (beside 动态, its body at most 232px and scrolling; two rows a
+  line from 520px of the card, three from 960px) lists the friends in champ select or in a game, an inset row
   each: profile icon, name, mode · state, an eye where the game can be spectated and the elapsed
   time in mono, ticking by the second. Friends in one game or party carry their group's stripe and
   a neutral badge led by its colour, with the number. A row opens the friend's history. In the
   client, a friend in a game gets the same `mode · time` line under their name in Hextech gold,
   and a group the same stripe; the lobby's members get one line of form above their banner.
-- **Champ select's lines in the client.** Each teammate's line under their name is a row of filled
-  pills, 14px high and 10.5px bold, at most 220px: the tier filled in its tone (best `#e3bd66` on
-  navy, good green, middle slate, weak amber, worst `#b8372f`, every pair ≥ 5:1), then the recent
-  win rate and KDA, or once a champion is on the seat its games and win rate (`本英雄 8场 63%`) and
-  the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past ±5 points of half.
-  Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game reads 100% or 0%.
-  Pills sit 3px apart with 4px padding, so the tier, `本英雄 21场 71%` and
-  `熟练 32级` fit (215px). A mark (玩家标记) leads the line, before the tier; a note of text alone,
+- **Champ select's lines in the client.** Each teammate's line under their name is a row of pills,
+  14px high and 10.5px bold, at most 220px, every one a tint with its colour in the text (one
+  shape, one recipe; 0.0.29's solid tier fills stood out over the splash art): the tier in its
+  tone (best `rgba(227,189,102,.2)` / `#f1d58f`, good green, middle slate, weak amber, worst
+  `rgba(240,115,106,.2)` / `#ff8f86`, the figures' own pairs, each text ≥ 6.5:1 over
+  `#0a1017` and ≥ 5.2:1 over a lighter `#1e2328` row) with a 1px inset ring of the tone at 45%, which keeps it the tier beside the mastery's gold;
+  Sakura and Jade Mist use dark text on their light strips for the same information, including the tier, side and party.
+  Next come the recent win rate and KDA, or once a champion is on the seat its games and win rate
+  (`本英雄 8场 63%`) and the mastery level (`熟练 32级`, gold). A win rate's pill is green or red past
+  ±5 points of half. Under 5 games the pill has the count alone (`本英雄 1场`), neutral: one game
+  reads 100% or 0%. The side (a tint of the map's blue or red, the colour lighter in the text) and
+  the party (neutral, its group's square first) are pills of the same shape. Every chip sits 4px
+  from the next with 4px padding, so the tier, `本英雄 21场 71%` and `熟练 32级` fit (217px); the
+  number of chips is unchanged, since each says something the others do not. A mark (玩家标记) leads the line, before the tier; a note of text alone,
   the side and the party chips go between the first figure and the second: a full line loses its
-  end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing at the line shows the player's card at once (no system tooltip
-  delay): a 300px card in the panels' frame beside the row, on its left where the right has no
-  room, never taking the pointer. Its head is the champion's icon, the Riot ID (the tag in
+  end to an ellipsis, never the mark, the tier or the first figure, and the card shows everything. Pointing anywhere on the teammate's row, the line included, shows the player's
+  card at once (no system tooltip delay); the client's own controls in the row (its buttons, the
+  trade and swap icons) keep their hover and their click, and show no card. On its way into the
+  card the pointer may cross the next teammates' rows: a row crossed heading for the card shows its
+  own card only once the pointer rests on it (150 ms) or turns away. The card is 300px, in
+  the panels' frame beside the row, on its left where the right has no room. The pointer can enter a card to pin it without activating the player behind it. Its head is the champion's icon, the Riot ID (the tag in
   `fg-subtle`), the tier pill, title, note, side and party chips, and the rank and record with the
   form score in `fg-muted`; then up to four tiles on `inset` (label, a mono figure 18px, what it is
   of): the window's win rate, the label giving the count and the line under it the mode and the
@@ -621,8 +667,10 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   only between the window and the games; mastery. Then the quip and the note's text in
   `fg-muted` (a mark's line reads 你标记过： in `fg-subtle`, the mark's pill, the text); 点击查看完整战绩 at the foot when a click opens the history. The fallback panel's rows
   show the same card.
-- **History in the client.** A click on a lobby member (their line or picture) or a champ-select
-  teammate's line opens a 320px card beside them over the client page, in the plugin's panel
+- **History in the client.** A click on a lobby member (their line or picture) or anywhere on a
+  champ-select teammate's row but the client's own controls in it (a press that starts on one of
+  those stays the client's; the row shows a pointer only where a click opens the history) opens a
+  320px card beside them over the client page, in the plugin's panel
   frame: profile icon, Riot ID (the tag in `fg-muted`), the line's summary as chips (tier, title,
   rank, win rate, KDA, form score, streak), then the latest ten games as rows tinted `win-soft` /
   `loss-soft` with a 3px edge of the result's colour: champion, 胜 / 负 in that colour, queue, age
@@ -641,8 +689,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   switch, disabled while that is off: on, each champ select starts unfolded; off, folded.
 - **Sides.** On a map of two sides a team carries its side: the board's switch says 我方 · 红色方,
   a lone team a `side-blue` or `side-red` dot and its name. The callout's first line names the side
-  (【蓝色方】) before the opening line. In the client the local player's line starts with the same
-  chip, in the map's colours.
+  (【蓝色方】) before the opening line. In the client the local player's line carries it as a pill
+  tinted in the map's colours.
 - **Modes.** Every automation rule is scoped to kinds of game (排位, 匹配, 极地大乱斗, 海克斯大乱斗,
   斗魂竞技场, 其他模式), and only to those it can act in at all: no picks or bans in the two ARAMs,
   a bench only there. Under each switch a row of pill toggles (`aria-pressed`, `accent-soft` when
@@ -654,8 +702,8 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   `neutral`, weak → `warning`, worst → `loss`; three tiers use best, middle and worst. The label is
   the user's word for the tier, led by the grade's letter in mono where the scheme grades (峡谷八档);
   the score is its tooltip. The tier's quip is a third, `fg-subtle` line of the player's cell. The
-  plugin draws the same chip, the same colours by value, at the start of each party row's line, the
-  score and the quip as its tooltip.
+  plugin draws the tier at the start of each party row's line as a tinted pill in the same tones
+  (see Champ select's lines in the client).
 - **Feats.** What a line did that a badge names, computed by the core from the whole game
   (`view::Feat`): its best multikill (双杀, 三杀, 四杀, 五杀), 超神 (eight kills without dying), 一血,
   逃兵 (the server marked the player away), and the game's leads (杀人最多, 输出最高, 推塔最多, 助攻最多,
@@ -705,13 +753,21 @@ while the client is not connected), `ProfileIcon` (circle), `AssetIcon` (items, 
   that writes to the client (应用符文, 应用召唤师技能, 写入装备方案) says what came of it on a line of
   its own; a source that did not answer is an ErrorNote with a retry, never an empty grid.
 - **The Live page's settings.** Under the page's content (the board, or the idle page's empty state
-  and build lookup), 16px below it, 12px apart, and outside the connection check, so they can be
-  changed and jumped to with no client: a 对局详情 Panel (its shortcut row, how it shows once one is
+  and build lookup), 16px below it, and outside the connection check, so they can be changed and
+  jumped to with no client, folded under one bar, 对局页设置: a 40px button the page's width on
+  `surface`, hairline, radius 10, 14px each side (the overview's summary's frame), a 14px
+  ChevronRight in `fg-subtle` (turned 90° while open), 对局页设置 in 13px medium `fg`, then in 12px
+  `fg-subtle` what it holds, 对局详情 · 赛后战报 · WeGame 生涯数据, cut where it does not fit;
+  `aria-expanded` and `aria-controls`. Folded by default; open or folded is kept in memory for the
+  run (`AppStore.liveSettingsOpen`): a page switch keeps it, a new run folds it, and nothing is
+  saved. Open, the panels follow 12px apart: a 对局详情 Panel (its shortcut row, how it shows once one is
   set, and the rights note while winer is not elevated), a 赛后战报 Panel (its switch, on by default,
   and while it is on 自动收起 as a small Segmented of 10 / 15 / 30 / 60 秒) and a WeGame 生涯数据 Panel with a `warning` 实验性
-  Badge (what it does, its `warning` risk line, the switch that asks first, then the login's state
-  as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game they sit below
-  the board, to be scrolled to; they never cover it.
+  Badge (what it does; its risk as one 12px `warning` line, a 13px TriangleAlert, 风险说明 and a 12px
+  ChevronDown, a button with `aria-expanded` that shows the whole risk under it, and that opens by
+  itself while the switch asks to confirm; the switch that asks first, then the login's state
+  as a lamp and a line with 登录 WeGame, 重新登录 or 退出登录). In champ select and the game the bar sits below
+  the board, to be scrolled to; nothing of it covers the board.
 
 ### Player marks
 
@@ -782,19 +838,29 @@ players, a file on this PC, never in a chat line, a share card or the statistics
   are 没有在生效的自动化和增强功能 and whose end says 去自动化 ›. A click opens the search on 需要处理's
   first line (on 正在生效's with nothing to fix), or with nothing on goes to 自动化. The loader's state
   is read once for every reader and again when the shell has set it up on a connection.
-- **动态.** The grid's width under 召唤师 and 近期状态 and above the ability card, its body at most 232px
+- **The nine new themes.** When connected, the summary shares a toolbar with the game shortcut.
+  The player card, form, recent games, most played and compact radar come first. Aurora places the
+  player card beside them and Ember uses a top navigation bar in wide windows. Below this group,
+  动态 and 好友动态 follow the same 5 to 7 split and scrolling limits as on the classic palettes.
+  The full ability dialog and 战绩 share the responsive chart, table, damage mix and sample note.
+  From 1240px of overview content the artwork, charts and match rows gain space according to the available height. From 1824px the player card occupies its own column. Wide match rows show the champion, damage and CS beside items from 820px, adding kill participation from 920px. Both idle feeds share a compact row. An unranked queue uses a neutral shield and its label.
+- **The classic grid.** Connected: the summary, 召唤师 (5 of 12 columns) | 近期状态 (7), then on the same
+  lines 动态 (5) | 好友动态 (7), then 近期对局 and the ability card the grid's width; one column below
+  900px of content. 0.0.27's two columns without its switches (each feature's settings live on its
+  page), so 近期对局 starts on the first screen (644px down in the demo at 1280 × 800 with the
+  sidebar open and the champ-select banner, 0.0.27's 620px; 0.0.29 had it at about 1430px). Without a client: the summary, 动态 the grid's width, the searching note.
+- **动态.** Beside 好友动态, its body at most 232px
   and scrolling. Each line: the 11px mono time (56px), the notice's words (12.5px, `danger` for a
   failure), and under them its source as an 11.5px `fg-subtle` path with a chevron, `accent-text`
   on hover; a failure a setting would have prevented says 去设置 / 去添加 / 去打开 / 去查看 · its path in
   `accent-text` semibold instead, or offers 以管理员身份重启. A failure of timing names its source
   only. A failed automation names itself: 自动换心愿英雄没有成功：{the core's message}. 本次运行最近 30 条 at
   the right of the header.
-- **The status bar's readout.** Right of the connection, while anything is in effect or needs
-  attention: a 20px quiet button, an 11px Zap and N 项生效, then · and in `warning` with a triangle M
-  项需处理, counted by the same two functions as the summary, so the two never disagree;
-  a click opens the search as the summary does, and its tooltip is 查看开着的功能和需要处理的设置. Then,
-  from xl, Ctrl K 搜索设置 · and the page shortcuts, which give way first with an ellipsis, so the
-  readout stays whole at the 1000px minimum in either language.
+- **The status bar.** The connection and the phase, then at the right, from xl, Ctrl K 搜索设置 · and
+  the page shortcuts, which give way with an ellipsis. It counts nothing: the summary is the
+  window's one count of what is in effect and what needs attention (0.0.29's second readout here
+  said the same number twice on the overview), and the title bar's search icon opens the search
+  from every page.
 
 ### Onboarding
 
@@ -871,7 +937,12 @@ Icons: one family, Lucide (24-unit grid, stroke 2), rendered at 14 / 16 / 20.
 
 zh-CN is the source language; en follows key-for-key (a compile-time check). Labels are short and
 specific (自动接受对局, not 开启功能). Empty and error states say what to do next. Numbers carry their
-unit in `fg-subtle` (`56 LP`, `1,240 ms`).
+unit in `fg-subtle` (`56 LP`, `1,240 ms`). A setting's help is one line at the window's default
+width (about 70 Chinese characters, 150 English ones): what it does and its default. What else there is goes word
+for word into `<key>More` behind the question mark beside the row's label (`MoreHint`, named
+「{label}：详细说明」, titled by the label; at the end of the line for a panel's lead, `LeadLine`),
+which the search reads as it reads the help. A safety fact stays in the line itself: that winer
+types into the game with synthesized key presses and what it types, the rights a game needs.
 
 ## Motion
 

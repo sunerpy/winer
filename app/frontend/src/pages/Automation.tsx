@@ -34,7 +34,7 @@ import {
 } from "../ui";
 import { BuildsPanel } from "./automation/BuildSettings";
 import { ItemSetsPanel, LoadoutPanel } from "./automation/LoadoutRules";
-import { GameRightsNote, PageBody } from "./common";
+import { GameRightsNote, LeadLine, MoreHint, PageBody } from "./common";
 import { AttentionLine, RelatedLine, useAttention } from "./related";
 import { CalloutHotkeyRow } from "./settings/HotkeyRow";
 
@@ -236,6 +236,7 @@ function GameCallout({
       <Row
         setting="automation.callout.inGame"
         label={t("callout.inGame")}
+        more={<MoreHint label={t("callout.inGame")} text={t("callout.inGameMore")} />}
         help={
           <>
             {t("callout.inGameHint")}
@@ -325,7 +326,11 @@ function GameCallout({
             </Button>
           </div>
         </div>
-        <p className="text-[12px] leading-4 text-fg-muted">{t("callout.linesHint")}</p>
+        <LeadLine
+          text={t("callout.linesHint")}
+          label={t("callout.gameSection")}
+          more={t("callout.linesMore")}
+        />
       </div>
       <CalloutPreview
         rule={rule}
@@ -484,7 +489,11 @@ function CalloutPanel({
             {t("auto.reset")}
           </Button>
         </div>
-        <p className="text-[12px] leading-4 text-fg-muted">{t("auto.templateHint")}</p>
+        <LeadLine
+          text={t("auto.templateHint")}
+          label={t("auto.template")}
+          more={t("auto.templateMore")}
+        />
       </div>
       <CalloutPreview rule={rule} />
       <GameCallout rule={rule} onChange={onChange} />

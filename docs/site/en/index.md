@@ -41,7 +41,7 @@ home:
       - name: In the game
         items:
           - title: Game analysis
-            body: Every player on both teams in champ select and in game, with rank (and its ranked record in Summoner's Rift games), recent win rate (in the mode being played), their games and mastery with their champion, KDA and every recent game, sides and parties; once the enemy shows, both teams side by side, lane against lane, in an order you can drag.
+            body: Every player on both teams in champ select and in game, with rank (and its ranked record in Summoner's Rift games), recent win rate (in the mode being played), their games and mastery with their champion, KDA and every recent game, sides and parties; once the enemy shows, both teams side by side if you choose, lane against lane, in an order you can drag.
             status: available
             link: /en/guide/live
           - title: Tiers and roast titles
@@ -126,8 +126,8 @@ home:
             body: Switch between online, away and invisible, edit your status message, restart a stuck client interface.
             status: available
             link: /en/guide/settings#tools
-          - title: Five themes
-            body: Light, Dark, Graphite, Hextech and System, eight accents, the tray and start with Windows.
+          - title: Personalize the look
+            body: Choose from thirteen themes, pick an accent and a profile cover, or style the in-client panels separately.
             status: available
             link: /en/guide/settings#settings
 

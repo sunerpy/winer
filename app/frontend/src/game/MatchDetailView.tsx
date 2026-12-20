@@ -426,7 +426,7 @@ function PlayerRow({
             <span className="text-[11px] text-fg-subtle">{percent(player.damageShare)}</span>
           )}
         </span>
-        <span aria-hidden className="mt-1 block h-1 rounded-pill bg-inset2">
+        <span aria-hidden className="score-damage mt-1 block h-1 rounded-pill bg-inset2">
           <span
             className={cx("block h-full rounded-pill", highlight ? "bg-accent" : "bg-fg-subtle/45")}
             style={{ width: `${maxDamage > 0 ? (player.damage / maxDamage) * 100 : 0}%` }}
@@ -584,7 +584,10 @@ function TeamTable({
 }) {
   const t = useT();
   return (
-    <section className="flex min-w-0 flex-col gap-1.5">
+    <section
+      className="score-team flex min-w-0 flex-col gap-1.5"
+      data-side={sided ? team.teamId : undefined}
+    >
       <header className="flex h-5 items-center gap-2 text-[13px] leading-none">
         {sided && (
           <>

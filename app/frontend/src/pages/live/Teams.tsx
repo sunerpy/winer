@@ -1,8 +1,10 @@
-// The 对局 page's analysis board (对局分析). Both teams side by side where the board has room for two
-// readable columns, the seats on one row a pair: the user's team on the left and the enemy on the
-// right, a spectator's blue side left and red right. Narrower, or with other than two teams, one
-// team at a time behind a switch, as before. Either way each team's seats move by their handle,
-// with the pointer or the keyboard, for this game only (`seatOrder.ts`).
+// The 对局 page's analysis board (对局分析), laid out as the user chooses (`boardLayout.ts`): 单排, one
+// team at a time behind a switch (the default), or 并排对比, both teams side by side, the seats on
+// one row a pair: the user's team on the left and the enemy on the right, a spectator's blue side
+// left and red right. 并排对比 needs a board with room for two readable columns and two sides with
+// players on both; narrower it is disabled and the board shows one team, and with one team there is
+// no layout to choose. Either way each team's seats move by their handle, with the pointer or the
+// keyboard, for this game only (`seatOrder.ts`).
 import { riotId, type MarkedPlayer, type NoteTag, type Seat, type Side } from "@winer/shared";
 import { GripVertical, RotateCcw } from "lucide-react";
 import {
@@ -24,6 +26,7 @@ import { useT } from "../../lib/i18n";
 import { useCatalog } from "../../lib/store";
 import { useShell } from "../../shell/navigation";
 import { Button, Panel, Segmented } from "../../ui";
+import { type BoardLayout, readBoardLayout, saveBoardLayout } from "./boardLayout";
 import { type Placed, moved, useSeatOrder } from "./seatOrder";
 
 /** Board width from which the two teams sit side by side: two columns of 354px and the 12px gap.
@@ -88,8 +91,9 @@ interface Lift {
   before: readonly string[] | undefined;
 }
 
-/** The analysis board of game `gameId`: where the teams are the map's two sides (`versus`), both
- *  side by side where they fit, else one team at a time, the local player's first (`initial`). */
+/** The analysis board of game `gameId`: one team at a time, the local player's first (`initial`),
+ *  or where the teams are the map's two sides (`versus`) and the user chose 并排对比, both side by
+ *  side while they fit. */
 export function Teams({
   teams,
   initial = 0,
@@ -112,6 +116,7 @@ export function Teams({
   const catalog = useCatalog();
   const { navigate } = useShell();
   const [shown, setShown] = useState(initial);
+  const [layout, setLayout] = useState<BoardLayout>(readBoardLayout);
   const frame = useRef<HTMLDivElement>(null);
   const wide = useWide(frame);
   const order = useSeatOrder(gameId, teams);
@@ -137,7 +142,7 @@ export function Teams({
   if (!team) return null;
   // Two sides' players to set against each other; else the board is as it always was.
   const pair = versus && teams.length === 2 && teams.every((tab) => tab.seats.length > 0);
-  const sideBySide = pair && wide;
+  const sideBySide = pair && wide && layout === "pair";
   const columns = [initial, 1 - initial];
 
   // Every player is read within the kind of game being played; the board says which once.
@@ -318,22 +323,49 @@ export function Teams({
         teams.length === 1 ? undefined : t(sideBySide ? "live.boardPairHint" : "live.boardHint")
       }
       right={
-        sideBySide ? undefined : teams.length > 1 ? (
-          <Segmented
-            size="sm"
-            label={t("live.board")}
-            value={String(shown)}
-            options={teams.map((tab, index) => ({ value: String(index), label: title(tab) }))}
-            onChange={(value) => setShown(Number(value))}
-          />
-        ) : (
-          <span className="flex items-center gap-1.5 text-[12px] font-medium text-fg-muted">
-            {team.side && (
-              <span aria-hidden className={cx("size-2 rounded-full", SIDE_DOT[team.side])} />
-            )}
-            {title(team)}
-          </span>
-        )
+        <>
+          {sideBySide ? null : teams.length > 1 ? (
+            <Segmented
+              size="sm"
+              label={t("live.board")}
+              value={String(shown)}
+              options={teams.map((tab, index) => ({ value: String(index), label: title(tab) }))}
+              onChange={(value) => setShown(Number(value))}
+            />
+          ) : (
+            <span className="flex items-center gap-1.5 text-[12px] font-medium text-fg-muted">
+              {team.side && (
+                <span aria-hidden className={cx("size-2 rounded-full", SIDE_DOT[team.side])} />
+              )}
+              {title(team)}
+            </span>
+          )}
+          {/* The layout last, so it keeps its place as the team switch comes and goes; checked as
+              the board shows it, the choice itself kept while too narrow. */}
+          {pair && (
+            <Segmented<BoardLayout>
+              size="sm"
+              label={t("live.layout")}
+              value={sideBySide ? "pair" : "single"}
+              options={[
+                { value: "single", label: t("live.layoutSingle") },
+                {
+                  value: "pair",
+                  label: t("live.layoutPair"),
+                  disabled: !wide,
+                  title: wide ? undefined : t("live.layoutNarrow"),
+                },
+              ]}
+              // What the board shows already is no change: while too narrow, an arrow key or a
+              // click on 单排, the one option left, keeps 并排对比 for when it is wide again.
+              onChange={(next) => {
+                if (next === (sideBySide ? "pair" : "single")) return;
+                setLayout(next);
+                saveBoardLayout(next);
+              }}
+            />
+          )}
+        </>
       }
     >
       <div ref={frame} tabIndex={-1} className="min-w-0 outline-none">
@@ -362,7 +394,16 @@ export function Teams({
               </>
             ) : (
               <>
-                <span>{t(order.lanes ? "live.order.lanes" : "live.order.client")}</span>
+                {/* A row is a lane matchup only where the two teams share it. */}
+                <span>
+                  {t(
+                    !order.lanes
+                      ? "live.order.client"
+                      : sideBySide
+                        ? "live.order.lanes"
+                        : "live.order.lanesSingle",
+                  )}
+                </span>
                 <span>{t("live.order.drag")}</span>
               </>
             )}
