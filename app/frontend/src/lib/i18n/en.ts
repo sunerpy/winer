@@ -2114,11 +2114,11 @@ export const en: Record<MessageKey, string> = {
   "wn.0029.sideBySide.rail": "Side by side",
   "wn.0029.sideBySide.title": "Both teams side by side: each row is a lane matchup",
   "wn.0029.sideBySide.line":
-    "Once the enemy shows, in champ select or in game, Game analysis on the Live game page puts your team on the left and the enemy on the right; when every player has a lane, both teams run top, jungle, mid, bottom, support, so each row is a matchup. Drag a card by its handle to reorder it, for this game only; a narrow window, or a mode without sides such as Arena, shows one team at a time.",
+    "Once the enemy shows, in champ select or in game, choose Side by side in the Game analysis header on the Live game page to put your team on the left and the enemy on the right; when every player has a lane, both teams run top, jungle, mid, bottom, support, so each row is a matchup. Drag a card by its handle to reorder it, for this game only; a narrow window, or a mode without sides such as Arena, shows one team at a time.",
   "wn.0029.findability.rail": "Settings by feature",
   "wn.0029.findability.title": "Each feature's settings on its own page, Ctrl K to search them all",
   "wn.0029.findability.line":
-    "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview and status bar count what works and what needs you, and the overview holds no switches.",
+    "Builds and their sources are set in Automation, share image defaults in History › More, match details and WeGame career figures on Live game. A setting that is on but cannot work says why on its row; the overview counts what works and what needs you, and holds no switches.",
   "wn.0029.postGame.rail": "After the game",
   "wn.0029.postGame.title": "After the game: one shortcut in the game types your lines to everyone",
   "wn.0029.postGame.line":
