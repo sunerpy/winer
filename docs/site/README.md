@@ -25,8 +25,8 @@ build time by firlab's `winer/src/.vitepress/theme/data/home-schema.ts`: `facts`
 ## Screenshots
 
 `public/screens/*.webp`. Every capture except `live` is real: the owner's own client and winer
-window on 0.0.30, in the default Moonlight theme. Every player name, Riot ID, `#tag`, friend-list name
-and chat line that carries a name is covered with an opaque bar, never blurred or pixelated; champions,
+window on 0.0.30, in the default Moonlight theme. Every player name, Riot ID, `#tag`, friend-list name,
+the name on a chat line and the game ID is covered with an opaque bar, never blurred or pixelated; champions,
 winer's pills and figures stay. One file serves both site themes: a home shot names the same path for
 `light` and `dark`. WebP quality 82, at most 1920 px wide; a page's `width` and `height` are the
 file's own.

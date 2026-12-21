@@ -8,7 +8,7 @@ first line says how many features are in effect and how many need attention, a c
 ones (see [What is in effect](/en/guide/automation#what-is-in-effect)). In the default Moonlight theme,
 and in Gilded, Neon, Sakura, Ink, Aurora, Jade Mist, Ember and Arcade, the summoner is followed by
 **Recent form**, **Recent games** and the **Abilities** card, with **Activity** and **Friends** at the
-bottom; in Light, Dark, Graphite and Hextech, under the summoner and recent form are **Activity** on
+bottom; in Light, Dark, Graphite, Hextech and System, under the summoner and recent form are **Activity** on
 the left and **Friends** on the right, then **Recent games**, and last the **Abilities** card. That
 card is a radar of each mode and role against winer's own sample of the same mode and role (Tencent
 shards; see [How rating works](/en/rating#the-ability-card)).

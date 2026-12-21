@@ -96,17 +96,17 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
       <p align="center">战绩：左边对局列表，右边本局表现和记分板</p>
     </td>
     <td width="50%">
-      <img src="./docs/site/public/screens/overview.webp" alt="概览（月辉主题）：资料横幅，近期状态里的胜率、KDA、近期战力和每一局的胜负，近期对局，能力评价的雷达图，常用英雄，以及最下面的动态和好友动态" />
-      <p align="center">概览：近期状态、近期对局和能力评价</p>
+      <img src="./docs/site/public/screens/overview.webp" alt="概览（月辉主题）：资料横幅，近期状态里的胜率、KDA、近期战力和每一局的胜负，最近对局，能力评价的雷达图，常用英雄，以及最下面的动态和好友动态" />
+      <p align="center">概览：近期状态、最近对局和能力评价</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <img src="./docs/site/public/screens/pick-card.webp" alt="海克斯大乱斗的选人界面：左边队伍栏里每人名字下方一行 winer 的标签（档位、WeGame 生涯场次和胜率）；鼠标停在一名玩家的栏位上，旁边弹出他的信息卡：档位、称号、红蓝方、段位、战力，近 46 场胜率和 KDA，本英雄场次、WeGame 生涯和熟练度，以及这一档的毒舌评语；右边是 winer 的符文与召唤师技能面板：当前配置、我的方案、客户端推荐的召唤师技能、强化符文评级和推荐出装" />
-      <p align="center">选人：鼠标停在栏位上弹出信息卡，右下角是符文面板</p>
+      <p align="center">选人：玩家的信息卡，右边是符文面板</p>
     </td>
     <td width="50%">
-      <img src="./docs/site/public/screens/pick-recent.webp" alt="选人界面里点了一名玩家：客户端里弹出 winer 的卡片，上方是段位、胜率、KDA 和战力，下面是最近 10 局，每局写着英雄、胜负、模式、距今多久、时长和击杀/死亡/助攻，底部是在 winer 中查看完整战绩；右边是符文与召唤师技能面板" />
+      <img src="./docs/site/public/screens/pick-recent.webp" alt="选人界面里点了一名玩家：客户端里弹出 winer 的卡片，上方是段位、胜率、KDA 和战力，下面是最近 10 局，每局有英雄头像、胜负、模式、距今多久、时长和击杀/死亡/助攻，底部是在 winer 中查看完整战绩；右边是符文与召唤师技能面板" />
       <p align="center">选人：点一名玩家，在客户端里看最近 10 局</p>
     </td>
   </tr>
@@ -135,7 +135,7 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
   </tr>
 </table>
 
-截图来自真实的客户端和 winer 窗口（0.0.30，月辉主题），玩家名字、编号、好友列表和带名字的聊天都已遮住；最上面的对局分析图暂时是演示数据。
+截图来自真实的客户端和 winer 窗口（0.0.30，月辉主题），玩家名字、#编号、好友列表和聊天里的名字、对局编号都已遮住；最上面的对局分析图暂时是演示数据。
 
 ## 安装
 

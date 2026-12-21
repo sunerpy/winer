@@ -148,7 +148,7 @@ home:
       dark: /screens/history.webp
       width: 1920
       height: 1035
-      alt: The History page in the Moonlight theme, with the profile strip and the filter bar on top; on the left the paged game list, each game with its result, MVP or SVP, mode, time, role, kills/deaths/assists, score and grade; on the right the selected Hextech ARAM game, an MVP as Caitlyn, where This game shows the grade crest, title, quip and six figures with their places in the game, followed by both sides compared and the scoreboard. Player names are covered.
+      alt: The History page in the Moonlight theme, with the profile strip and the filter bar on top; on the left the paged game list, each game with its result, MVP or SVP, mode, time, role, kills/deaths/assists, score and grade; on the right the selected Hextech ARAM game, an MVP as Caitlyn, where This game shows the grade crest, title, quip and six figures with their places in the game, followed by both sides compared and the scoreboard. Player names and the game ID are covered.
     share:
       light: /screens/share-card.webp
       dark: /screens/share-card.webp
@@ -160,7 +160,7 @@ home:
       dark: /screens/rating.webp
       width: 1126
       height: 823
-      alt: Settings › Rating, with the seven rating schemes and the roast titles switch.
+      alt: Settings › Rating, with the seven rating schemes (Rift five, Rift grades, Horse universe, Five horses, Three horses, Rift food chain and Custom) and the roast titles switch.
 
   privacy:
     title: What each feature connects to
