@@ -286,6 +286,8 @@ Callout** sends the team a message a line instead, with a small gap between them
 P1 Rift Demigod | 60% | KDA 4.1 | form 7.4 | Light in the Dark
 ```
 
+<ScreenFigure src="/screens/pick-tags.webp" width="1600" height="901" alt="Teammates still picking: a line of winer's pills under each name with the tier, the win rate over the last 50 games, the KDA, WeGame career or a possible premade; the callout winer sent from 1L to 5L in the chat at the bottom left (as winer writes it in Chinese); the runes panel on the right with no setup saved. Player names are covered." caption="Pills under each name, and the callout in the chat." />
+
 - **Send to team**: posts it to the team chat of champ select, where your teammates see it.
 - **Only me**: shows it in your own chat only, to look before sending.
 - **Automatically**: turn on **Send in champ select automatically** in **Automation › Callout** and

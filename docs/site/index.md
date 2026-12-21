@@ -144,23 +144,23 @@ home:
 
   shots:
     history:
-      light: /screens/history-light.webp
-      dark: /screens/history-dark.webp
-      width: 1440
-      height: 900
-      alt: 战绩页：上方是资料条和筛选栏；左边是分页的对局列表，每局写着胜负、MVP 或 SVP、模式、时间、成就、击杀/死亡/助攻、评分和评级；右边是选中的一局，有本局表现里的评级徽章、称号、评语和六项数据的全场排名，双方对比，以及记分板。
+      light: /screens/history.webp
+      dark: /screens/history.webp
+      width: 1920
+      height: 1035
+      alt: 战绩页（月辉主题）：上方是资料条和筛选栏；左边是分页的对局列表，每局写着胜负、MVP 或 SVP、模式、时间、职责、击杀/死亡/助攻、评分和评级；右边是选中的一局海克斯大乱斗，凯特琳拿了 MVP：本局表现里的评级徽章、称号、评语和六项数据的全场排名，双方对比，以及记分板。玩家名字和对局编号已经遮住。
     share:
-      light: /screens/share-light.webp
-      dark: /screens/share-dark.webp
-      width: 1440
-      height: 900
-      alt: 分享这一局：左边是全场卡的预览，开头是本人的评级徽章、称号和评语，接着是本局表现、双方对比和两队每个人；右边是个人和全场两种卡片、显示我的名字和显示其他玩家名字两个开关、要复制的文字，以及复制、保存按钮。
+      light: /screens/share-card.webp
+      dark: /screens/share-card.webp
+      width: 1080
+      height: 1920
+      alt: 保存下来的全场卡：开头是本人的评级徽章、称号和评语，接着是本局表现、双方对比和两队每个人的英雄、称号、击杀/死亡/助攻、评分、伤害和经济。这张卡关掉了显示名字，所以只印英雄名。
     rating:
-      light: /screens/rating-light.webp
-      dark: /screens/rating-dark.webp
-      width: 1440
-      height: 900
-      alt: 设置里的评级：七种评级方案、毒舌称号开关和评价依据。
+      light: /screens/rating.webp
+      dark: /screens/rating.webp
+      width: 1126
+      height: 823
+      alt: 设置 › 评级：七种评级方案（峡谷五档、峡谷八档、马系宇宙、赛马五档、赛马三档、峡谷食物链和自定义）和毒舌称号开关。
 
   privacy:
     title: 各项功能的连接

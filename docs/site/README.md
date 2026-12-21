@@ -24,17 +24,26 @@ build time by firlab's `winer/src/.vitepress/theme/data/home-schema.ts`: `facts`
 
 ## Screenshots
 
-`public/screens/*.webp`, 1440 × 900, one light and one dark capture of each, taken from the demo
-client (`pnpm dev`) so no real player appears: the light theme for light, Hextech for dark.
+`public/screens/*.webp`. Every capture except `live` is real: the owner's own client and winer
+window on 0.0.30, in the default Moonlight theme. Every player name, Riot ID, `#tag`, friend-list name,
+the name on a chat line and the game ID is covered with an opaque bar, never blurred or pixelated; champions,
+winer's pills and figures stay. One file serves both site themes: a home shot names the same path for
+`light` and `dark`. WebP quality 82, at most 1920 px wide; a page's `width` and `height` are the
+file's own.
 
-The 0.0.28 set was taken at a 1440 × 900 viewport (DPR 1), WebP quality 80, the theme switched in 设置 › 外观
-between the two captures of a pair. `live` is the Live page during a game with both teams side by side: the
-demo shows that game with `?ingame` (dev only, every seat of both teams with its lane), then 并排对比 chosen in the
-board's header, which opens on 单排, as `app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side`; the
-0.0.28 set used a local change that did the same for `?qagame`. For
-`share`, the copy also had `pages/history/share/render.ts` report no missing image: a browser tab has no
-client behind it, so the dialog would otherwise add its two "icons not read" lines, which a real window never
-shows; the card's images stay text tiles, as before.
+- `history`, `overview`: the History page with an MVP game selected, and the overview (1920 × 1035).
+- `share-card`: a saved full-game card with names turned off (1080 × 1920).
+- `rating`: Settings › Rating, cropped to the dialog's border (1126 × 823).
+- `pick-card`, `pick-recent`, `pick-tags`: champ select with a player's card and the runes panel, the
+  card's last 10 games, and the pills with the callout in the chat (1600 × 901).
+- `lobby-members`: a lobby with the Lobby panel (1600 × 901).
+
+`live-light.webp` and `live-dark.webp` are still demo captures, until a real game with both teams side
+by side is captured. They were taken from the demo client (`pnpm dev`) at a 1440 × 900 viewport (DPR 1),
+WebP quality 80, the light theme for light and Hextech for dark: the Live page during a game with both
+teams side by side, which the demo shows with `?ingame` (dev only, every seat of both teams with its
+lane), then 并排对比 chosen in the board's header, which opens on 单排, as
+`app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side`.
 
 ## Publishing
 

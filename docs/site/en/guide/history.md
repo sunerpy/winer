@@ -58,6 +58,8 @@ selected game on the right, each scrolling on its own. A narrow window has one c
 game puts it in the list's place, and **Back to the list** above it, or `Esc`, returns to the list
 where you left it.
 
+<ScreenFigure src="/screens/history.webp" width="1920" height="1035" alt="The History page: the paged game list on the left, and on the right the selected Hextech ARAM game, an MVP as Caitlyn, with This game, both sides compared and the scoreboard. Player names and the game ID are covered." caption="The game list on the left, the selected game on the right." />
+
 One game in the list is always selected, the newest when the page opens. Choosing a game under the
 overview's **Recent games** opens the History page with that game selected, on the page it is on;
 with one column, the game itself opens. Beside the selected game, the list works from the keyboard: `↑` / `↓` select the

@@ -48,6 +48,8 @@ has already asked for those rights to connect to it, so the activation asks noth
 
 ## What you see in the client
 
+<ScreenFigure src="/screens/pick-card.webp" width="1600" height="901" alt="Champ select in Hextech ARAM: in the team list on the left, a line of winer's pills under each name (tier, WeGame career games and win rate); one player's card, pinned: tier, title, side, rank and form score, win rate and KDA over the last 46 games, games on this champion, WeGame career and mastery, and the tier's quip; on the right winer's runes and summoner spells panel: the current setup, My setup, the client's recommended spells, the augment tiers and recommended items. Player names are covered." caption="A player's card, pinned; the runes panel is on the right." />
+
 - **Teammate panel in champ select**: a line of coloured pills under each teammate's name in champ
   select: tier, recent win rate ("Last 48 60%") and KDA. Once a teammate picks or hovers a champion,
   the last two give way to that champion's: their games and win rate with it in the recent games
@@ -146,6 +148,10 @@ has already asked for those rights to connect to it, so the activation asks noth
 - **Hide home-page promotions**: hides the esports pop-up and puts a short note in place of the
   news and events on the client's home page. **Show for now** on the note brings them back until the
   client restarts; with the option off, the home page shows as usual.
+
+<ScreenFigure src="/screens/pick-recent.webp" width="1600" height="901" alt="A player clicked in champ select: winer's card opens in the client with rank, win rate, KDA and form score on top and the last 10 games below, each with champion, result, mode, how long ago, length and kills/deaths/assists, and Full history in winer at the bottom; the runes panel on the right. Player names, in the team list and on chat lines, are covered." caption="A click on a player shows their last 10 games inside the client." />
+
+<ScreenFigure src="/screens/lobby-members.webp" width="1600" height="901" alt="A lobby: win rate, KDA and form score on the member's banner, and winer's Lobby panel at the client's top right with the same for each member. Player names, in the lobby and in the friend list, are covered." caption="A lobby: each member's form on their banner, and the Lobby panel at the top right." />
 
 Each but the bench clicks (switched in **Automation › Bench**) has its own switch under
 **In-client › In-client features** and takes effect at once.

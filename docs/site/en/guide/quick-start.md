@@ -5,10 +5,15 @@
 Sign in to the League client first, then open winer. The status bar at the bottom of the window
 shows **Connected** and the region, and the overview shows your summoner, rank and recent form. Its
 first line says how many features are in effect and how many need attention, a click away from which
-ones (see [What is in effect](/en/guide/automation#what-is-in-effect)); under the summoner and recent
-form are **Activity** on the left and **Friends** on the right, then **Recent games**, and last the
-**Abilities** card: a radar of each mode and role against winer's own sample of the same mode and
-role (Tencent shards; see [How rating works](/en/rating#the-ability-card)).
+ones (see [What is in effect](/en/guide/automation#what-is-in-effect)). In the default Moonlight theme,
+and in Gilded, Neon, Sakura, Ink, Aurora, Jade Mist, Ember and Arcade, the summoner is followed by
+**Recent form**, **Recent games** and the **Abilities** card, with **Activity** and **Friends** at the
+bottom; in Light, Dark, Graphite, Hextech and System, under the summoner and recent form are **Activity** on
+the left and **Friends** on the right, then **Recent games**, and last the **Abilities** card. That
+card is a radar of each mode and role against winer's own sample of the same mode and role (Tencent
+shards; see [How rating works](/en/rating#the-ability-card)).
+
+<ScreenFigure src="/screens/overview.webp" width="1920" height="1035" alt="The overview in the Moonlight theme: the profile banner; recent form with win rate, KDA, form score and every game's result; recent games; the abilities radar; most played champions; and Activity and Friends at the bottom. Names are covered." caption="The overview in the default Moonlight theme." />
 
 The Tencent client is started with administrator rights by WeGame, and a program without them cannot
 read it. winer notices and asks to restart as administrator: choose **Yes** in the User Account
