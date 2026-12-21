@@ -91,31 +91,51 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 <table>
   <tr>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="./docs/site/public/screens/history-dark.webp" />
-        <img src="./docs/site/public/screens/history-light.webp" alt="战绩页：左边是分页的对局列表，右边是选中的一局，有本局表现、双方对比和记分板" />
-      </picture>
+    <td width="50%">
+      <img src="./docs/site/public/screens/history.webp" alt="战绩页：左边是分页的对局列表，右边是选中的一局海克斯大乱斗，凯特琳拿了 MVP：本局表现、双方对比和记分板" />
       <p align="center">战绩：左边对局列表，右边本局表现和记分板</p>
     </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="./docs/site/public/screens/share-dark.webp" />
-        <img src="./docs/site/public/screens/share-light.webp" alt="分享这一局：左边是全场卡的预览，右边是卡片选择、名字开关、要复制的文字和复制、保存按钮" />
-      </picture>
-      <p align="center">分享：个人、全场、近期战绩三种卡片</p>
+    <td width="50%">
+      <img src="./docs/site/public/screens/overview.webp" alt="概览（月辉主题）：资料横幅，近期状态里的胜率、KDA、近期战力和每一局的胜负，近期对局，能力评价的雷达图，常用英雄，以及最下面的动态和好友动态" />
+      <p align="center">概览：近期状态、近期对局和能力评价</p>
     </td>
-    <td width="33%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="./docs/site/public/screens/rating-dark.webp" />
-        <img src="./docs/site/public/screens/rating-light.webp" alt="设置里的评级方案：峡谷五档、峡谷八档、马系和自定义档位" />
-      </picture>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/site/public/screens/pick-card.webp" alt="海克斯大乱斗的选人界面：左边队伍栏里每人名字下方一行 winer 的标签（档位、WeGame 生涯场次和胜率）；鼠标停在一名玩家的栏位上，旁边弹出他的信息卡：档位、称号、红蓝方、段位、战力，近 46 场胜率和 KDA，本英雄场次、WeGame 生涯和熟练度，以及这一档的毒舌评语；右边是 winer 的符文与召唤师技能面板：当前配置、我的方案、客户端推荐的召唤师技能、强化符文评级和推荐出装" />
+      <p align="center">选人：鼠标停在栏位上弹出信息卡，右下角是符文面板</p>
+    </td>
+    <td width="50%">
+      <img src="./docs/site/public/screens/pick-recent.webp" alt="选人界面里点了一名玩家：客户端里弹出 winer 的卡片，上方是段位、胜率、KDA 和战力，下面是最近 10 局，每局写着英雄、胜负、模式、距今多久、时长和击杀/死亡/助攻，底部是在 winer 中查看完整战绩；右边是符文与召唤师技能面板" />
+      <p align="center">选人：点一名玩家，在客户端里看最近 10 局</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/site/public/screens/pick-tags.webp" alt="队友还在选英雄时：每人名字下方一行 winer 的标签，写着档位、近 50 场胜率、KDA、WeGame 生涯或疑似开黑；左下的聊天里是 winer 按 1L 到 5L 发出的战力喊话；右边的符文面板没有保存方案，写着锁定后用推荐" />
+      <p align="center">选人：名字下方的档位和战绩标签，聊天里是战力喊话</p>
+    </td>
+    <td width="50%">
+      <img src="./docs/site/public/screens/lobby-members.webp" alt="组队房间：成员横幅上写着胜率、KDA 和战力；客户端右上角是 winer 的房间成员面板，列出每位成员的同样内容" />
+      <p align="center">组队房间：成员的近期表现和房间成员面板</p>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="30%">
+      <img src="./docs/site/public/screens/share-card.webp" alt="保存下来的全场卡：本人的评级徽章、称号和评语，本局表现、双方对比和两队每个人，没有印玩家名字" />
+      <p align="center">分享：保存下来的全场卡</p>
+    </td>
+    <td width="70%">
+      <img src="./docs/site/public/screens/rating.webp" alt="设置 › 评级：七种评级方案和毒舌称号开关" />
       <p align="center">评级：峡谷五档、峡谷八档、马系或自己写的档位</p>
     </td>
   </tr>
 </table>
 
-截图来自演示数据，不含真实玩家。
+截图来自真实的客户端和 winer 窗口（0.0.30，月辉主题），玩家名字、编号、好友列表和带名字的聊天都已遮住；最上面的对局分析图暂时是演示数据。
 
 ## 安装
 
