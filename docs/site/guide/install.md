@@ -5,14 +5,15 @@
 
 ## 一行命令
 
-在 PowerShell 里运行以下命令。默认先从 Cloudflare 下载，连接失败时会自动尝试 GitHub。
+在 PowerShell 里运行以下命令。默认先从 `download.firlab.app`（FirLab 的下载域名，由 Cloudflare R2 提供）下载，
+连接失败时会自动改用 GitHub。
 
 ```powershell
 try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
-脚本会下载最新版本的安装包，按同一个版本里的 `SHA256SUMS` 校验 SHA-256，校验通过后才静默安装；不通过就停下，
-什么都不装。
+脚本会下载最新版本的安装包，按同一来源、同一版本里的 `SHA256SUMS` 校验 SHA-256，校验通过后才静默安装；不通过
+就停下，什么都不装。
 
 若要直接使用 GitHub，请在新开的 PowerShell 窗口中运行以下命令。该选择在当前窗口内生效，不影响应用内的下载源。
 
@@ -51,11 +52,13 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 
 ## 更新
 
-在 **设置 › 关于 › 下载源** 中选择更新方式。默认的 **自动（Cloudflare 优先）** 先通过 Cloudflare 检查版本。
-网络或服务异常时改用 GitHub。若下载中断，winer 会从 GitHub 重新下载同一版本。选择 **GitHub** 可让
-检查和下载都直接使用 GitHub。签名校验失败会停止更新。切换来源不影响已经验签、等待重启的安装包。
+在 **设置 › 关于 › 下载源** 中选择更新从哪里下载。默认的 **自动（Cloudflare 优先）** 先从 `download.firlab.app`
+检查版本、下载安装包。检查失败时改问 GitHub；下载中断或安装包签名校验未通过时，从 GitHub 重新下载同一版本一次。
+选择 **GitHub** 后，检查和下载都只用 GitHub。两处的安装包都按 winer 内置的公钥校验签名，仍不通过就停止更新，不会
+安装。切换来源不影响已经验签、等待重启的安装包。
 
-旧版本首次升级到支持下载源选择的版本时仍通过 GitHub 获取更新。无法连接时，可以在此页下载安装包手动升级。
+0.0.30 及更早的版本没有这项设置：它们从 GitHub 读取版本清单，再按清单从 `download.firlab.app` 下载安装包。无法
+连接时，可以在本页下载安装包手动升级。
 
 winer 启动 20 秒后检查一次更新，运行期间每 6 小时再检查一次。发现新版本就在后台下载并校验签名，窗口标题栏右侧显示
 下载进度；下载完成后显示 **重启以更新**，点一下 winer 就会静默安装并重新打开。不点时，新版本一直等到你点它为止，

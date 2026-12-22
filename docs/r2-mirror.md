@@ -1,13 +1,72 @@
-# winer 发布镜像运维
+# winer 的 R2 分发
 
-GitHub Release 是发布源。只有 `release.yml` 成功公开正式版后，才调用 `mirror-r2.yml` 同步到 Cloudflare R2。镜像失败会让同步作业报错，GitHub 上已公开的版本仍可安装。补发只重读公开资产，不重新打包、签名或修改发布。
+仓库变量 `WINER_R2_BUCKET` 设置后，正式版的 `latest.json` 把安装包指向 `https://download.firlab.app/winer/vX.Y.Z/`
+（FirLab 的下载域名，由 Cloudflare R2 提供）。GitHub 上已发布的 Release 不可变，它的 `latest.json` 在草稿阶段就定稿，
+所以 R2 上的文件必须在公开发布之前写好、核对好。0.0.30 及更早的已安装副本也读这份清单：它们从 GitHub 读取版本清单，
+再从 `download.firlab.app` 下载安装包（tauri-plugin-updater 2.10.1 下载清单里写的地址，用内置公钥校验签名，不比较
+主机名）。
 
-## 启用
+变量为空时，清单仍指向 GitHub，`preflight` 给出警告，R2 相关的作业全部跳过。
 
-1. 准备专用 R2 存储桶，绑定自定义域名 `download.firlab.app`，确认 HTTPS 可用。该域名对外提供只读下载，桶里只放公开文件。关闭不使用的开发域名。不要在下载域名上重写正文或将错误响应改成 HTML 成功页。
-2. 给此桶单独创建一对 [R2 S3 访问凭据](https://developers.cloudflare.com/r2/api/tokens/)，权限选 **Object Read & Write**，范围只选这个桶。不要使用通用 Cloudflare API 令牌、全账户权限、个人 AWS 配置或发布签名凭据。此工作流只读写对象，不负责建桶、改 DNS 或清缓存。
-3. 在 GitHub Actions 设置三个独立的仓库 Secrets，分别为 `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID` 和 `R2_SECRET_ACCESS_KEY`。仓库变量 `WINER_R2_BUCKET` 填纯桶名。最后再设置该变量，留空时自动同步会跳过，手动运行会明确报错。轮换凭据时先验证新凭据能完成同版补发，再撤销旧凭据。
-4. 在桶的 [CORS 策略](https://developers.cloudflare.com/r2/buckets/cors/) 中允许文档站读取。CORS 控制浏览器跨域读取，不能代替写权限控制。
+## 发布顺序
+
+`release.yml` 在同一次运行里依次执行：
+
+1. **preflight**：「Resolve the installer origin」读 `WINER_R2_BUCKET` 和是否预发布，输出 `download_origin`。变量为空时
+   为 `github` 并警告；不是合法桶名时失败；预发布为 `github`；其余为 `r2`。
+2. **bundle**：不变，不接触任何 R2 凭据。
+3. **updater**：`tauri-release.py updater-json --url-base <来源>/vX.Y.Z --with-sha256` 生成 `latest.json`。r2 模式下两个
+   平台的 URL 都是 `https://download.firlab.app/winer/vX.Y.Z/winer_X.Y.Z_x64-setup.exe`，顶层 `sha256` 是安装包的摘要。
+   `mirror_r2.py check-manifest` 在生成 `SHA256SUMS` 和构建证明之前检查清单，错的清单不会进入证明。随后照旧生成
+   `SHA256SUMS`、构建证明、上传到草稿并核对；五个文件作为 artifact `release-files` 保留 3 天。
+4. **r2-stage**（只在 r2 模式运行，环境 `release`）：第一步检查桶名和三个凭据是否存在，缺任何一个就在写入之前失败。
+   然后在不带凭据的步骤里确认标签仍指向发布提交，核对五个文件的集合、`SHA256SUMS` 的每一行、清单指向 R2 且 `sha256`
+   等于安装包摘要、更新签名和 `SHA256SUMS` 的构建证明。只有最后一步带凭据：只写 `winer/vX.Y.Z/` 下的五个对象，
+   `Cache-Control: no-store, max-age=0`；新对象带 `If-None-Match: *`，已有对象只在 GitHub 的 REST 标签接口仍返回 404
+   （草稿）时用 `If-Match` 覆盖；每个对象写完都读回比对。这一步从不写 `winer/latest.json` 和 `winer/install.ps1`。
+5. **publish-release**：r2 模式下必须等 r2-stage 成功。`mirror_r2.py gate` 不需要凭据，由清单内容驱动：清单指向 R2 时，
+   经公网逐个读取五个版本目录 URL（不跟随重定向，限制大小），字节与 `SHA256SUMS` 一致才继续；清单指向 GitHub 时不发
+   请求，GitHub 上的资产由下一步核对；混合来源或其他主机一律失败。之后才翻转草稿、标为最新版。
+6. **r2-promote**：调用 `mirror-r2.yml`。它从已发布的 GitHub Release 下载五个资产并核对 GitHub 摘要、`SHA256SUMS`、
+   构建证明和签名，然后在唯一带凭据的步骤里依次把版本目录用同样的字节改写为 `public, max-age=31536000, immutable`，
+   写 `winer/install.ps1`，最后写 `winer/latest.json`（已发布 `latest.json` 的逐字节副本）。写稳定入口前都确认 GitHub
+   最新版仍是这个标签、发布 ID 未变，且 R2 上没有更高的版本。
+
+r2-stage 或 gate 失败时草稿保持未发布，`releases/latest` 仍是上一版，任何已安装的副本都读不到新清单。r2-promote 失败时
+运行变红，GitHub 上的发布已经完整，0.0.30 及更早的副本从已经核对过的版本目录更新；新版本选「自动」的副本仍读 R2 上
+旧的稳定清单，在补发之前认为已是最新。
+
+## 开关和凭据
+
+- `WINER_R2_BUCKET`（仓库变量，值为 `winer-releases`）是开关，最后设置。
+- `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY` 是环境 `release`（只允许 `main`）的 secret，不是仓库
+  secret。它们只进 r2-stage 的「Stage this version's directory on R2」和 `mirror-r2.yml` 的「Make the version immutable
+  and move the stable URLs if still current」两个步骤，`mirror_r2.py` 调用 `gh` 等子进程时会从环境里去掉它们。
+  `test_mirror_r2.py` 检查这一点，也检查没有任何工作流使用 `secrets: inherit`。可复用工作流里的环境 secret 由被调用的
+  作业声明 `environment` 来取得，调用方仍要按名字传入（[GitHub 文档](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)）。
+- 设置、修改或移除变量和这三个 secret 都由仓库所有者决定。不要在日志、笔记、提交或对话里打印它们的值。
+
+当前令牌：
+
+- 名称 `winer-release-r2-20261222`，Cloudflare 账户令牌（Account API token，在 R2 › Account Details › API Tokens 管理）。
+- 权限 **Object Read & Write**，只作用于桶 `winer-releases`。读权限用于读回核对和条件写入。
+- 到期时间 **2027-03-22T00:00:00Z**（90 天）。不设 IP 过滤：GitHub 托管的 runner 没有固定出口地址。
+- S3 凭据由令牌得出：Access Key ID 是令牌 ID，Secret Access Key 是令牌值的 SHA-256 十六进制。
+
+令牌到期后 r2-stage 失败，草稿保持未发布，不会发出坏版本。到期前两周轮换：
+
+1. 在 Cloudflare 控制台按同样的权限、范围和 90 天有效期新建令牌，名称带上日期。
+2. 用 `gh secret set R2_ACCESS_KEY_ID --env release --repo sunerpy/winer` 和 `R2_SECRET_ACCESS_KEY` 写入新值（从标准输入
+   读，不放进命令行）。账户 ID 不变。
+3. 运行 `gh workflow run mirror-r2.yml --repo sunerpy/winer --ref main -f tag_name=<当前最新版>`。同字节的对象不会再写，
+   这一步证明新凭据能认证和读取；写权限在下一次 r2-stage 才得到证明。
+4. 在控制台撤销旧令牌，并更新本文和 `AGENTS.md` 里的令牌名称和到期时间。
+
+## 桶和域名
+
+- 桶 `winer-releases` 绑定自定义域名 `download.firlab.app`，关闭 r2.dev。桶里只放公开文件。下载域名上不要重写正文，
+  不要把错误响应改成 HTML 成功页，不要缓存 404。
+- CORS 只允许 `https://firlab.app` 的 GET 和 HEAD，供 FirLab 下载页读取 `winer/latest.json`：
 
 ```json
 [
@@ -18,33 +77,62 @@ GitHub Release 是发布源。只有 `release.yml` 成功公开正式版后，�
 ]
 ```
 
-为 `/winer/latest.json` 和 `/winer/install.ps1` 配置 **Bypass cache**。源对象写入 `Cache-Control: no-store, max-age=0`。版本目录内的文件可长期缓存，源对象写入 `public, max-age=31536000, immutable`。不要缓存 404。首次切换域名、调整 CORS 或修正错误的缓存规则后，对受影响的 URL 做一次缓存清理，再从公网核查。
+- 缓存必须遵守源站的 `Cache-Control`：暂存时是 `no-store`，发布后是 `immutable`。不要给 `/winer/v*` 配置覆盖源站
+  缓存头的规则（例如 Cache Everything）：重建草稿时边缘可能留下旧字节，客户端验签失败，而且验签失败不会回退。
+  `winer/latest.json` 和 `winer/install.ps1` 写入时带 `no-store`。
+- **永远不要删除版本目录**，也不要设置会让 `winer/` 下对象过期的生命周期规则：已发布的 `latest.json` 不可变，会一直
+  指向它们。
 
-## 内容与验证
+## 信任
 
-在受保护的 `main` 上运行。工作流只从工作流提交取校验工具与应用配置，GitHub 权限限于读取内容和构建证明，R2 凭据只传给最后一步。自动同步还会校验标签解引用后的提交与发布提交一致。
+应用内更新用 winer 内置的 minisign 公钥校验安装包签名，R2 或 GitHub 上的字节被替换都只会验签失败、什么都不装。
+一行安装命令不同：在 `auto` 下，`install.ps1`、`SHA256SUMS` 和安装包都来自 R2，所以经 HTTPS 提供的这个桶就是它的信任
+锚，和 `github` 模式下 GitHub 的地位相同。能写这个桶的人可以替换 `winer/install.ps1`，因此令牌只授权一个桶、只放在
+只允许 `main` 的环境里、只进两个步骤、90 天到期，并且可以在控制台随时撤销。
 
-- 版本目录示例为 `https://download.firlab.app/winer/v0.0.30/`。保留 `winer_0.0.30_x64-setup.exe`、`winer_0.0.30_x64-setup.exe.sig`、`install.ps1`、`latest.json`、`SHA256SUMS` 五个原件。逐件核对 GitHub 的文件名、上传状态、大小和 SHA-256。校验 `SHA256SUMS` 的 release.yml 构建证明，并按发布脚本的固定顺序验证其余四件的摘要。最后使用 Tauri 配置中的公钥和 minisign 验证安装包。
-- 稳定入口 `https://download.firlab.app/winer/latest.json` 从原清单派生，保留版本、日期、说明和签名，仅把 `windows-x86_64` 和 `windows-x86_64-nsis` 的两个 URL 指向该版本目录下同一个安装包，顶层增加安装包的 `sha256`。这份派生 JSON 不在原版校验清单和 GitHub 构建证明的覆盖范围内。更新签名保护的是安装包字节，原始清单仍然指向 GitHub。
-- `https://download.firlab.app/winer/install.ps1` 是最新版脚本的原样副本。**v0.0.30 及以前的脚本只归档**，首次同步 v0.0.30 时该稳定脚本入口可以不存在。后续正式版必须含镜像地址和 `WINER_DOWNLOAD_SOURCE` 才会更新稳定入口。
+FirLab 下载页（firlab 仓库的 `download.ts`）读取 R2 上的 `winer/latest.json`，要求有 `sha256` 字段且安装包 URL 等于 R2
+路径，否则改链 GitHub。修改清单格式时要同步修改那边。
 
-每个版本文件写完都从 R2 读回验证。已存在且相同的文件可复用，允许只修正相同字节的响应头，内容不同时立即中止。工作流对自动同步和手动补发共用一个并发组，写入使用 [R2 条件请求](https://developers.cloudflare.com/r2/api/s3/api/) 防止另一个写入者的结果被覆盖。ETag 仅用于并发控制，文件完整性以实际字节校验。
+## 重跑和补发
 
-## 补发与排障
+- r2-stage 或 gate 失败：修好原因后，在 3 天的 artifact 保留期内运行 `gh run rerun <run-id> --failed --repo sunerpy/winer`，
+  字节不变，不重新构建。超过保留期就重建草稿：`gh workflow run release.yml --repo sunerpy/winer --ref main -f tag_name=vX.Y.Z`，
+  它产生新的字节，r2-stage 因为该标签在 REST 接口仍返回 404 而用 `If-Match` 覆盖上次暂存的对象。
+- r2-promote 失败：`gh workflow run mirror-r2.yml --repo sunerpy/winer --ref main -f tag_name=vX.Y.Z`，可以重复运行。
+  两次写入不是同一个事务：中途失败时，新的 `install.ps1` 可能配着旧的 `latest.json`，这个脚本运行时读 `latest.json`，
+  仍只会安装旧版本。遇到 412 时先核对 GitHub 最新版，不要去掉写入前提强行覆盖。
+- 补发历史版本（例如 v0.0.30）也用 `mirror-r2.yml`：它只写版本目录，不回退稳定入口。指向 GitHub 的旧清单在 R2 的
+  稳定入口里改写为 R2 地址并补上 `sha256`；指向 R2 的清单原样复制。0.0.30 及以前的 `install.ps1` 只归档，不写入稳定
+  入口。
 
-在 Actions 选择 **Mirror published release to R2**，从 `main` 运行，输入已发布的正式版标签。也可以运行以下命令。
+## 回退
 
-```bash
-gh workflow run mirror-r2.yml --repo sunerpy/winer --ref main -f tag_name=v0.0.30
-```
+1. 删除仓库变量 `WINER_R2_BUCKET`（`gh variable delete WINER_R2_BUCKET --repo sunerpy/winer`，由所有者决定）。三个 secret
+   可以保留。下一次发布或重建的草稿重新指向 GitHub，r2-stage 和 r2-promote 跳过。
+2. 在 R2 控制台删除两个稳定入口 `winer/latest.json` 和 `winer/install.ps1`。不删的话，新版本选「自动」的副本会一直读到
+   R2 上旧的清单并认为已是最新。删除后这两个地址返回 404，客户端、一行安装命令和 FirLab 下载页都改用 GitHub。
+3. 不要删除版本目录。已经发布、指向 R2 的清单不可变，只要其中一个仍是 GitHub 的最新版，0.0.30 及更早的副本就从
+   R2 下载。要让它们立刻不再依赖 R2，关掉开关后再发一个版本。
+4. 需要立即切断写权限时，在控制台撤销令牌。
 
-原来的 **Release** 手动入口只用于重建草稿。补发不依赖上一轮的临时构建产物。旧标签只补版本目录，不回退最新入口。写稳定脚本前和发布清单前都检查 GitHub 最新版的标签与发布 ID，并拒绝覆盖镜像里更高的版本。稳定清单最后写入，两次写入并非同一事务。若中途失败，已验证的版本文件或新脚本可能已经存在，修复原因后重跑最新正式版即可。遇到 412 时先核对 GitHub 最新版，禁止移除写入前提强行覆盖。
+`download.firlab.app` 故障期间，0.0.30 及更早的副本仍能从 GitHub 读到新版本，但下载安装包失败，直到 R2 恢复或一个指向
+GitHub 的版本发布；手动从 GitHub Releases 下载或用 `WINER_DOWNLOAD_SOURCE=github` 运行安装脚本一直可用。
 
-验收时从自定义域名读取清单，确认两个平台 URL、安装包摘要、签名和 GitHub 源一致。用 `Origin: https://firlab.app` 分别发 GET 与 HEAD 核对 CORS 和缓存头。工作流回读的是存储桶，不能替代公网域名验收。若需要停用，清空 `WINER_R2_BUCKET` 可以停止后续自动同步，已发布的 URL 和对象仍保留。镜像异常时可让安装脚本使用 `WINER_DOWNLOAD_SOURCE=github`。
+## 发布后的验收
 
-本地验证无需真实存储桶、发布密钥或联网。
+- GitHub 的 `releases/latest/download/latest.json` 两个平台都指向 R2，`sha256` 等于安装包摘要。
+- R2 的 `winer/latest.json` 与它逐字节相同，`winer/install.ps1` 与 GitHub 资产相同。
+- 版本目录的对象是 `immutable`，两个稳定入口是 `no-store`。
+- 用 `Origin: https://firlab.app` 分别发 GET 和 HEAD，核对 CORS。工作流读回的是存储桶，gate 读的是公网域名，两者都不
+  替代发布后的这一步。
+
+## 本地验证
+
+不需要真实的存储桶、发布密钥或网络：
 
 ```bash
 python3 -B .github/scripts/test_mirror_r2.py
+python3 -B .github/scripts/test_tauri_release.py
+pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1
 actionlint .github/workflows/{ci,release,mirror-r2}.yml
 ```
