@@ -177,7 +177,7 @@ home:
         detail: 配装推荐的公开统计，只读取对局页上显示的英雄；可以关闭。
       - name: ARAM.GG、download.firlab.app 与 GitHub
         sends: 普通的网页请求
-        detail: 获取海克斯符文的效果说明（可以关闭），检查和下载更新。download.firlab.app 是 FirLab 的下载域名，由 Cloudflare R2 提供。
+        detail: 获取海克斯符文的效果说明（可以关闭），检查和下载更新。download.firlab.app 是 FirLab 的下载域名。
       - name: jsDelivr 与 GitHub
         sends: 普通的网页请求
         detail: 只在你点了下载时，下载快捷喊话用的在线语录。
@@ -249,7 +249,7 @@ Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/inst
 
 :::
 
-默认先从 `download.firlab.app`（Cloudflare R2）下载，连接失败时改用 GitHub。脚本按同一来源、同一版本的 `SHA256SUMS`
+默认先从 `download.firlab.app` 下载，连接或下载失败时改用 GitHub。脚本按同一来源、同一版本的 `SHA256SUMS`
 校验，通过后才静默安装。也可以在
 [GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe` 双击安装。
 [安装指南](/guide/install)介绍了校验、更新和卸载。

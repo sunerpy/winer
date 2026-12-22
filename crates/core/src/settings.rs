@@ -235,8 +235,6 @@ pub struct General {
     pub details_mode: DetailsMode,
     /// 赛后战报: the report of each game just ended, in a small window of winer's own.
     pub post_game: PostGameSettings,
-    /// 下载源: where update checks and downloads go, by hand and on their own.
-    pub update_source: UpdateSource,
 }
 
 impl Default for General {
@@ -251,19 +249,8 @@ impl Default for General {
             details_hotkey: None,
             details_mode: DetailsMode::Hold,
             post_game: PostGameSettings::default(),
-            update_source: UpdateSource::default(),
         }
     }
-}
-
-/// Auto asks download.firlab.app (Cloudflare R2) first and GitHub after a failure; GitHub uses
-/// GitHub only.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum UpdateSource {
-    #[default]
-    Auto,
-    Github,
 }
 
 /// How the match details shortcut shows the panel.
@@ -2335,26 +2322,28 @@ mod tests {
     }
 
     #[test]
-    fn update_source_defaults_to_auto_and_persists_independently_of_auto_update() {
-        let source = |settings: &Settings| {
-            serde_json::to_value(settings).unwrap()["general"]["updateSource"].clone()
-        };
-        assert_eq!(source(&Settings::default()), "auto");
+    fn a_file_with_the_removed_download_source_loads_and_drops_it_on_save() {
+        // Test builds before 0.0.31 saved 设置 › 关于 › 下载源 as `general.updateSource`.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        fs::write(&path, br#"{"general":{"autoUpdate":false}}"#).unwrap();
-        let old = SettingsStore::open(&path).get();
-        assert_eq!(source(&old), "auto");
-        assert!(!old.general.auto_update);
-        for choice in ["github", "auto"] {
-            let mut input = serde_json::to_value(&old).unwrap();
-            input["general"]["updateSource"] = choice.into();
-            let store = SettingsStore::open(&path);
-            store.set(serde_json::from_value(input).unwrap()).unwrap();
-            let read = SettingsStore::open(&path).get();
-            assert_eq!(source(&read), choice);
-            assert!(!read.general.auto_update);
-        }
+        fs::write(
+            &path,
+            br#"{"general":{"autoUpdate":false,"closeToTray":false,"updateSource":"github"},"_moonThemeApplied":true}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::open(&path);
+        let read = store.get();
+        assert!(!read.general.auto_update, "the rest of the file is kept");
+        assert!(!read.general.close_to_tray);
+        assert!(
+            fs::read_to_string(&path).unwrap().contains("updateSource"),
+            "opening rewrites nothing"
+        );
+        store.set(read).unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["general"]["autoUpdate"], false);
+        assert!(saved["general"].get("updateSource").is_none(), "{saved}");
+        assert!(!SettingsStore::open(&path).get().general.auto_update);
     }
 
     #[test]

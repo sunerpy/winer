@@ -24,11 +24,7 @@ use tauri::{AppHandle, Emitter as _, Manager, Runtime};
 use tauri_plugin_updater::{Error as UpdateError, Update, UpdaterExt as _};
 use tokio::sync::Notify;
 use tracing::{info, warn};
-use winer_core::{
-    Service,
-    settings::UpdateSource,
-    view::{ErrorCode, IpcError, UpdateStatus},
-};
+use winer_core::view::{ErrorCode, IpcError, UpdateStatus};
 
 use self::source::{Source, invalid_signature};
 
@@ -43,7 +39,7 @@ const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 enum Pending {
     /// Found by a manifest check, not downloaded yet.
-    Available(Update, UpdateSource),
+    Available(Update),
     /// Downloaded and signature-verified. The bytes stay in memory until the user restarts.
     Ready { update: Update, bytes: Vec<u8> },
 }
@@ -128,14 +124,13 @@ impl Updater {
             Some(LastCheck { at: now_ms(), ok });
     }
 
-    /// A changed preference invalidates a cached manifest. An already verified installer
+    /// What the last check found, or what was downloaded since. An already verified installer
     /// remains usable offline and never triggers another request.
-    fn take_pending(&self, preference: UpdateSource) -> Option<Pending> {
+    fn take_pending(&self) -> Option<Pending> {
         self.pending
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take()
-            .filter(|cached| !matches!(cached, Pending::Available(_, previous) if *previous != preference))
     }
 
     fn begin(&self) -> Result<(), IpcError> {
@@ -170,30 +165,27 @@ impl Updater {
     }
 }
 
-/// Select exactly one endpoint per attempt. A plugin check only selects a manifest, so
-/// the installer can still fail independently later. The installer is pinned to the source that
-/// answered ([`Source::pin_installer`]): GitHub's manifest names R2's installer, and the GitHub
-/// preference still downloads from GitHub.
-async fn find<R: Runtime>(
-    app: &AppHandle<R>,
-    preference: UpdateSource,
-) -> Result<Option<Update>, UpdateError> {
-    Source::from(preference)
-        .request(|source| async move {
-            let found = app
-                .updater_builder()
-                .endpoints(vec![source.manifest().parse()?])?
-                .timeout(source.check_timeout())
-                .configure_client(source::configure)
-                .build()?
-                .check()
-                .await?;
-            let Some(update) = found else {
-                return Ok(None);
-            };
-            pinned(source, update).map(Some)
-        })
-        .await
+/// Select exactly one endpoint per attempt: download.firlab.app, then GitHub once after a
+/// failure ([`Source::request`]). A plugin check only selects a manifest, so the installer can
+/// still fail independently later. The installer is pinned to the source that answered
+/// ([`Source::pin_installer`]): GitHub's manifest names R2's installer, and a check that had to
+/// ask GitHub still downloads from GitHub.
+async fn find<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Update>, UpdateError> {
+    Source::request(|source| async move {
+        let found = app
+            .updater_builder()
+            .endpoints(vec![source.manifest().parse()?])?
+            .timeout(source.check_timeout())
+            .configure_client(source::configure)
+            .build()?
+            .check()
+            .await?;
+        let Some(update) = found else {
+            return Ok(None);
+        };
+        pinned(source, update).map(Some)
+    })
+    .await
 }
 
 /// An update `source`'s manifest announced, as `find` keeps it: signed, its installer pinned to
@@ -245,10 +237,9 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
     {
         return;
     }
-    let preference = app.state::<Service>().settings().general.update_source;
-    let known = updater.take_pending(preference);
+    let known = updater.take_pending();
     let update = match known {
-        Some(Pending::Available(update, _)) => update,
+        Some(Pending::Available(update)) => update,
         // Downloaded already: the restart is the user's.
         Some(ready @ Pending::Ready { .. }) => {
             *updater
@@ -262,7 +253,7 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
             info!("checking for updates on its own");
             let previous = updater.status();
             updater.publish(app, UpdateStatus::Checking);
-            let found = find(app, preference).await;
+            let found = find(app).await;
             updater.checked(found.is_ok());
             match found {
                 Ok(Some(update)) => {
@@ -315,7 +306,7 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
                 .pending
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                Some(Pending::Available(update, preference));
+                Some(Pending::Available(update));
             updater.finish(app, status);
         }
     }
@@ -335,7 +326,8 @@ async fn download<R: Runtime>(
         .await
 }
 
-/// Where `download` starts: the source `find` pinned the installer to, never the preference.
+/// Where `download` starts: the source `find` pinned the installer to, GitHub when the check had
+/// to ask GitHub.
 fn first_source(update: &Update) -> Result<Source, UpdateError> {
     Source::of_installer(&update.download_url, &update.version)
 }
@@ -394,8 +386,7 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take();
     updater.publish(app, UpdateStatus::Checking);
-    let preference = app.state::<Service>().settings().general.update_source;
-    let found = find(app, preference).await;
+    let found = find(app).await;
     updater.checked(found.is_ok());
     let status = match found {
         Ok(Some(update)) => {
@@ -405,7 +396,7 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
                 .pending
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                Some(Pending::Available(update, preference));
+                Some(Pending::Available(update));
             status
         }
         Ok(None) => UpdateStatus::UpToDate {
@@ -434,15 +425,14 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
 pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcError> {
     let updater = app.state::<Updater>();
     updater.begin()?;
-    let preference = app.state::<Service>().settings().general.update_source;
-    let pending = updater.take_pending(preference);
+    let pending = updater.take_pending();
     if pending.is_none() {
         updater.publish(app, UpdateStatus::Checking);
     }
     let pending = match pending {
         Some(pending) => pending,
-        None => match find(app, preference).await {
-            Ok(Some(update)) => Pending::Available(update, preference),
+        None => match find(app).await {
+            Ok(Some(update)) => Pending::Available(update),
             Ok(None) => {
                 updater.finish(
                     app,
@@ -467,7 +457,7 @@ pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcErr
 
     let (update, bytes) = match pending {
         Pending::Ready { update, bytes } => (update, bytes),
-        Pending::Available(update, _) => {
+        Pending::Available(update) => {
             let version = update.version.clone();
             let bytes = match download(app, &updater, &update).await {
                 Ok(bytes) => bytes,
@@ -804,25 +794,23 @@ mod tests {
         assert_eq!(attempt.version, "9.9.9");
     }
 
-    /// `find` for `preference`, each source asked answering with the next of `replies`, then
-    /// `download`'s first source: (the sources asked, the installer kept, the first source).
+    /// `find`, each source asked answering with the next of `replies`, then `download`'s first
+    /// source: (the sources asked, the installer kept, the first source).
     fn found(
-        preference: super::UpdateSource,
         replies: Vec<Result<tauri_plugin_updater::Update, super::UpdateError>>,
     ) -> (Vec<super::Source>, super::Url, super::Source) {
         let mut replies = replies.into_iter();
         let mut asked = vec![];
-        let update =
-            tauri::async_runtime::block_on(super::Source::from(preference).request(|source| {
-                asked.push(source);
-                std::future::ready(
-                    replies
-                        .next()
-                        .unwrap()
-                        .and_then(|update| super::pinned(source, update)),
-                )
-            }))
-            .expect("the update is kept");
+        let update = tauri::async_runtime::block_on(super::Source::request(|source| {
+            asked.push(source);
+            std::future::ready(
+                replies
+                    .next()
+                    .unwrap()
+                    .and_then(|update| super::pinned(source, update)),
+            )
+        }))
+        .expect("the update is kept");
         let first = super::first_source(&update).expect("a pinned installer has a source");
         (asked, update.download_url, first)
     }
@@ -831,23 +819,14 @@ mod tests {
     fn find_pins_the_installer_and_download_starts_at_the_source_that_answered() {
         use super::{
             Source::{Cloudflare, Github},
-            UpdateError, UpdateSource,
+            UpdateError,
         };
         let r2 = Cloudflare.installer("9.9.9").unwrap();
         let github = Github.installer("9.9.9").unwrap();
         // GitHub's manifest names R2's installer since releases point it there.
         let cases = [
             (
-                "the github preference",
-                UpdateSource::Github,
-                vec![Ok(announced(r2.as_str()))],
-                vec![Github],
-                &github,
-                Github,
-            ),
-            (
-                "auto after a failed R2 manifest",
-                UpdateSource::Auto,
+                "after a failed R2 manifest",
                 vec![
                     Err(UpdateError::ReleaseNotFound),
                     Ok(announced(r2.as_str())),
@@ -857,28 +836,22 @@ mod tests {
                 Github,
             ),
             (
-                "auto answered by R2",
-                UpdateSource::Auto,
+                "answered by R2",
                 vec![Ok(announced(r2.as_str()))],
                 vec![Cloudflare],
                 &r2,
                 Cloudflare,
             ),
             (
-                "auto answered by R2, naming GitHub's installer",
-                UpdateSource::Auto,
+                "answered by R2, naming GitHub's installer",
                 vec![Ok(announced(github.as_str()))],
                 vec![Cloudflare],
                 &r2,
                 Cloudflare,
             ),
         ];
-        for (case, preference, replies, asked, installer, first) in cases {
-            assert_eq!(
-                found(preference, replies),
-                (asked, installer.clone(), first),
-                "{case}"
-            );
+        for (case, replies, asked, installer, first) in cases {
+            assert_eq!(found(replies), (asked, installer.clone(), first), "{case}");
         }
         // An unsigned update is refused, from either source.
         for source in [Cloudflare, Github] {

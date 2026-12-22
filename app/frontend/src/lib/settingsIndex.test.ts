@@ -41,7 +41,7 @@ describe("settings registry", () => {
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
     // Each feature's settings on its page: 5 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
-    // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 18 in the dialog (外观 7, 通用 4, 评级 3, 关于 4).
+    // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 17 in the dialog (外观 7, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
       live: 5,
       history: 4,
@@ -50,26 +50,7 @@ describe("settings registry", () => {
       plugin: 10,
       comeback: 19,
       marks: 4,
-      settings: 18,
-    });
-  });
-
-  it("finds the download source in About and shows the selected source", () => {
-    for (const query of ["下载源", "Cloudflare", "GitHub"]) {
-      expect(searchSettings(query, zh).map((hit) => hit.entry.id)).toContain("about.updateSource");
-    }
-    expect(pathOf("about.updateSource", zh)).toEqual(["设置", "关于", "下载源"]);
-    expect(valueOf("about.updateSource", DEFAULT_SETTINGS, zh)).toEqual({
-      kind: "text",
-      text: "自动（Cloudflare 优先）",
-    });
-    const manual = settingsWith((value) => ({
-      ...value,
-      general: { ...value.general, updateSource: "github" },
-    }));
-    expect(valueOf("about.updateSource", manual, english)).toEqual({
-      kind: "text",
-      text: "GitHub",
+      settings: 17,
     });
   });
 

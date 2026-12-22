@@ -142,14 +142,14 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 需要 64 位 Windows 10 或 11（系统自带 WebView2）。安装只装到当前用户，不需要管理员权限。
 
-**在 PowerShell 中安装**。默认先从 `download.firlab.app`（FirLab 的下载域名，由 Cloudflare R2 提供）下载，
-连接失败时改用 GitHub。安装包通过同一来源、同一版本的 `SHA256SUMS` 校验后才会静默安装。
+**在 PowerShell 中安装**。默认先从 `download.firlab.app`（FirLab 的下载域名）下载，连接或下载失败时改用
+GitHub。安装包通过同一来源、同一版本的 `SHA256SUMS` 校验后才会静默安装。
 
 ```powershell
 try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
-若要直接使用 GitHub，在新的 PowerShell 窗口中运行以下命令。下载源设置在该窗口内有效。
+若要直接使用 GitHub，在新的 PowerShell 窗口中运行以下命令。这个环境变量只在该窗口内有效。
 
 ```powershell
 $env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
@@ -161,7 +161,7 @@ $env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sune
 $env:WINER_VERSION = "0.0.1"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
-**手动下载**。前往 [FirLab 下载页](https://firlab.app/winer/guide/install) 选择下载源，也可从
+**手动下载**。前往 [FirLab 下载页](https://firlab.app/winer/guide/install) 下载，也可从
 [GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe`，双击运行。
 安装包没有代码签名证书，SmartScreen 会提示「已保护你的电脑」，点「更多信息 → 仍要运行」。原因和校验办法见
 [`docs/accepted-tradeoffs.md`](docs/accepted-tradeoffs.md)；每个发布文件都可以对照 `SHA256SUMS`，或用
@@ -178,9 +178,9 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 重启一次），Pengu 自己的弹窗不会出现；启动后和运行期间自动检查更新，有新版本就在后台下载，下载完成后点标题栏的
 「重启以更新」即可升级（可在设置里关闭）。
 
-**设置 › 关于 › 下载源** 默认为 **自动（Cloudflare 优先）**：先连接 `download.firlab.app`，检查失败、下载中断或
-安装包签名校验未通过时改用 GitHub 再试一次。选 **GitHub** 后检查和下载都只用 GitHub。签名仍校验不通过时停止更新，
-不会安装。0.0.30 及更早的版本没有这项设置，它们从 GitHub 读取版本清单，再从 `download.firlab.app` 下载安装包。
+检查和下载更新时先连接 `download.firlab.app`。连不上或读不到版本信息时改问 GitHub，并从 GitHub 下载；安装包下载
+失败或签名校验未通过时，从 GitHub 重新下载同一版本一次。签名仍校验不通过时停止更新，不会安装。0.0.30 及更早的版本
+从 GitHub 读取版本清单，再从 `download.firlab.app` 下载安装包。
 
 ## 功能
 

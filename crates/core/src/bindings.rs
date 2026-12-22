@@ -110,7 +110,6 @@ pub fn typescript() -> String {
         settings::Accent,
         settings::Density,
         settings::General,
-        settings::UpdateSource,
         settings::DetailsMode,
         settings::PostGameSettings,
         settings::Language,

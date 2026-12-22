@@ -1,7 +1,6 @@
 // The settings dialog: winer's own settings (外观, 通用, 关于) and 评级, the one feature setting it
 // keeps; 通用's shortcut, which takes no other shortcut's combination; and the line for whoever
 // looks there for what moved to the pages in 0.0.28.
-import type { UpdateStatus } from "@winer/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -62,61 +61,12 @@ describe("settings › 外观", () => {
   });
 });
 
-describe("settings › 关于 › 下载源", () => {
-  it("saves the source independently of automatic checks and keeps a verified download", async () => {
-    const { call, store, dialog } = await openGeneral("about");
-    const source = within(within(dialog).getByRole("radiogroup", { name: "下载源" }));
-    const auto = source.getByRole("radio", { name: "自动（Cloudflare 优先）" });
-    const github = source.getByRole("radio", { name: "GitHub" });
-    expect(auto).toBeChecked();
-    expect(dialog).toHaveTextContent(/签名校验未通过时，改从 GitHub 再试一次.*仍未通过时停止更新/);
-    const toggle = within(dialog).getByRole("switch", { name: zhCN["settings.autoUpdate"] });
-    fireEvent.click(toggle);
-    fireEvent.click(github);
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith("set_settings", {
-        settings: expect.objectContaining({
-          general: expect.objectContaining({ autoUpdate: false, updateSource: "github" }),
-        }),
-      }),
-    );
-    expect(github).toBeChecked();
-    const ready = { state: "ready", version: "0.0.31" } as const;
-    act(() => store.update.set(ready));
-    fireEvent.keyDown(github, { key: "ArrowLeft" });
-    await waitFor(() => expect(store.settings.get()?.general.updateSource).toBe("auto"));
-    expect(store.update.get()).toEqual(ready);
-    expect(toggle).not.toBeChecked();
-    expect(call).not.toHaveBeenCalledWith("check_update");
-    expect(call).not.toHaveBeenCalledWith("install_update");
-  });
-
-  it("locks the source only while an update is in progress", async () => {
+describe("settings › 关于 › 检查更新", () => {
+  it("explains a signature failure in the update line instead of the raw message", async () => {
     const { store, dialog } = await openGeneral("about");
-    const radios = within(within(dialog).getByRole("radiogroup", { name: "下载源" })).getAllByRole(
-      "radio",
+    act(() =>
+      store.update.set({ state: "failed", message: "update signature verification failed" }),
     );
-    const version = "0.0.31";
-    const locked: UpdateStatus[] = [
-      { state: "checking" },
-      { state: "downloading", version, received: 4, total: 10 },
-      { state: "installing", version },
-    ];
-    for (const status of locked) {
-      act(() => store.update.set(status));
-      for (const radio of radios) expect(radio, status.state).toBeDisabled();
-    }
-    const unlocked: UpdateStatus[] = [
-      { state: "idle" },
-      { state: "upToDate", version, checkedAt: 1 },
-      { state: "available", version, current: "0.0.30", date: null, notes: null },
-      { state: "ready", version },
-      { state: "failed", message: "update signature verification failed" },
-    ];
-    for (const status of unlocked) {
-      act(() => store.update.set(status));
-      for (const radio of radios) expect(radio, status.state).toBeEnabled();
-    }
     expect(dialog).toHaveTextContent("更新包签名校验失败");
     expect(dialog).not.toHaveTextContent("update signature verification failed");
   });

@@ -27,17 +27,17 @@
 5. **publish-release**：r2 模式下必须等 r2-stage 成功。`mirror_r2.py gate` 不需要凭据，由清单内容驱动：清单指向 R2 时，
    经公网逐个读取五个版本目录 URL（不跟随重定向，限制大小），字节与 `SHA256SUMS` 一致才继续；清单指向 GitHub 时只读
    R2 的稳定入口 `https://download.firlab.app/winer/latest.json`（同样不跟随重定向、限制大小），它返回 404 或写的正是
-   这个版本才继续，否则失败并提示按「回退」第 2 步删除桶里的 `winer/latest.json` 和 `winer/install.ps1`：选「自动」的
-   副本把 R2 给出的「没有更新」当作最终结果，R2 上留着的旧清单会让它们看不到这次发布。读不到时（网络错误、5xx、重定向）
-   也失败，宁可不发布。GitHub 上的资产由下一步核对；混合来源或其他主机一律失败。之后才翻转草稿、标为最新版。
+   这个版本才继续，否则失败并提示按「回退」第 2 步删除桶里的 `winer/latest.json` 和 `winer/install.ps1`：0.0.30 之后的
+   副本先读 R2，把 R2 给出的「没有更新」当作最终结果，R2 上留着的旧清单会让它们看不到这次发布。读不到时（网络错误、
+   5xx、重定向）也失败，宁可不发布。GitHub 上的资产由下一步核对；混合来源或其他主机一律失败。之后才翻转草稿、标为最新版。
 6. **r2-promote**：调用 `mirror-r2.yml`。它从已发布的 GitHub Release 下载五个资产并核对 GitHub 摘要、`SHA256SUMS`、
    构建证明和签名，然后在唯一带凭据的步骤里依次把版本目录用同样的字节改写为 `public, max-age=31536000, immutable`，
    写 `winer/install.ps1`，最后写 `winer/latest.json`（已发布 `latest.json` 的逐字节副本）。写稳定入口前都确认 GitHub
    最新版仍是这个标签、发布 ID 未变，且 R2 上没有更高的版本。
 
 r2-stage 或 gate 失败时草稿保持未发布，`releases/latest` 仍是上一版，任何已安装的副本都读不到新清单。r2-promote 失败时
-运行变红，GitHub 上的发布已经完整，0.0.30 及更早的副本从已经核对过的版本目录更新；新版本选「自动」的副本仍读 R2 上
-旧的稳定清单，在补发之前认为已是最新。
+运行变红，GitHub 上的发布已经完整，0.0.30 及更早的副本从已经核对过的版本目录更新；0.0.30 之后的副本仍读 R2 上旧的
+稳定清单，在补发之前认为已是最新。
 
 ## 开关和凭据
 
@@ -89,8 +89,8 @@ r2-stage 或 gate 失败时草稿保持未发布，`releases/latest` 仍是上�
 ## 信任
 
 应用内更新用 winer 内置的 minisign 公钥校验安装包签名，R2 或 GitHub 上的字节被替换都只会验签失败、什么都不装。
-一行安装命令不同：在 `auto` 下，`install.ps1`、`SHA256SUMS` 和安装包都来自 R2，所以经 HTTPS 提供的这个桶就是它的信任
-锚，和 `github` 模式下 GitHub 的地位相同。能写这个桶的人可以替换 `winer/install.ps1`，因此令牌只授权一个桶、只放在
+一行安装命令不同：`WINER_DOWNLOAD_SOURCE` 为默认的 `auto` 时，`install.ps1`、`SHA256SUMS` 和安装包都来自 R2，
+所以经 HTTPS 提供的这个桶就是它的信任锚，和 `github` 模式下 GitHub 的地位相同。能写这个桶的人可以替换 `winer/install.ps1`，因此令牌只授权一个桶、只放在
 只允许 `main` 的环境里、只进两个步骤、90 天到期，并且可以在控制台随时撤销。
 
 FirLab 下载页（firlab 仓库的 `download.ts`）读取 R2 上的 `winer/latest.json`，要求有 `sha256` 字段且安装包 URL 等于 R2
@@ -112,8 +112,8 @@ FirLab 下载页（firlab 仓库的 `download.ts`）读取 R2 上的 `winer/late
 
 1. 删除仓库变量 `WINER_R2_BUCKET`（`gh variable delete WINER_R2_BUCKET --repo sunerpy/winer`，由所有者决定）。三个 secret
    可以保留。下一次发布或重建的草稿重新指向 GitHub，r2-stage 和 r2-promote 跳过。
-2. 在 R2 控制台删除两个稳定入口 `winer/latest.json` 和 `winer/install.ps1`。不删的话，新版本选「自动」的副本会一直读到
-   R2 上旧的清单并认为已是最新。删除后这两个地址返回 404，客户端、一行安装命令和 FirLab 下载页都改用 GitHub。
+2. 在 R2 控制台删除两个稳定入口 `winer/latest.json` 和 `winer/install.ps1`。不删的话，0.0.30 之后的副本会一直读到 R2 上
+   旧的清单并认为已是最新。删除后这两个地址返回 404，客户端、一行安装命令和 FirLab 下载页都改用 GitHub。
    发布流程强制这一步：清单指向 GitHub 时，gate 要求 R2 的 `winer/latest.json` 返回 404 或写的正是这个版本，否则草稿
    不发布；删除后用 `gh run rerun <run-id> --failed --repo sunerpy/winer` 重跑。
 3. 不要删除版本目录。已经发布、指向 R2 的清单不可变，只要其中一个仍是 GitHub 的最新版，0.0.30 及更早的副本就从

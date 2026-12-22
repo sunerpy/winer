@@ -1,12 +1,4 @@
-import type {
-  Accent,
-  Appearance,
-  Language,
-  Settings,
-  Theme,
-  TierSet,
-  UpdateSource,
-} from "@winer/shared";
+import type { Accent, Appearance, Language, Settings, Theme, TierSet } from "@winer/shared";
 import {
   ArrowUpRight,
   Ban,
@@ -737,7 +729,6 @@ function AboutSection({
   const relaunch = useRelaunch();
   const update = useUpdateStatus();
   const busy = update.state === "checking" || update.state === "installing";
-  const sourceLocked = busy || update.state === "downloading";
   const hasUpdate =
     update.state === "available" || update.state === "downloading" || update.state === "ready";
   const call = (command: "reveal_logs" | "open_releases") =>
@@ -822,24 +813,6 @@ function AboutSection({
             save((settings) => ({ ...settings, general: { ...settings.general, autoUpdate } }))
           }
           label={t("settings.autoUpdate")}
-        />
-      </Row>
-      <Row
-        setting="about.updateSource"
-        label={t("settings.updateSource")}
-        help={t("settings.updateSourceHint")}
-      >
-        <Segmented<UpdateSource>
-          size="sm"
-          label={t("settings.updateSource")}
-          value={general.updateSource}
-          options={[
-            { value: "auto", label: t("settings.updateSource.auto"), disabled: sourceLocked },
-            { value: "github", label: t("settings.updateSource.github"), disabled: sourceLocked },
-          ]}
-          onChange={(updateSource) =>
-            save((settings) => ({ ...settings, general: { ...settings.general, updateSource } }))
-          }
         />
       </Row>
       <CommunityRow />

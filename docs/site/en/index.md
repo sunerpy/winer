@@ -177,7 +177,7 @@ home:
         detail: Public statistics for the build panel, for the champion on the Live game page only; can be turned off.
       - name: ARAM.GG, download.firlab.app and GitHub
         sends: plain web requests
-        detail: What Hextech ARAM's augments do (can be turned off), and checking for and downloading updates. download.firlab.app is FirLab's download domain, served by Cloudflare R2.
+        detail: What Hextech ARAM's augments do (can be turned off), and checking for and downloading updates. download.firlab.app is FirLab's download domain.
       - name: jsDelivr and GitHub
         sends: a plain web request
         detail: Only when you press download, the online library quick chat can use.
@@ -257,8 +257,8 @@ Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/inst
 
 :::
 
-The default command downloads from `download.firlab.app` (Cloudflare R2) first and falls back to
-GitHub on connection errors. The script checks the installer against the `SHA256SUMS` of the same
+The default command downloads from `download.firlab.app` first and falls back to GitHub when the
+connection or a download fails. The script checks the installer against the `SHA256SUMS` of the same
 release from the same source and installs silently only when it matches. You can also download `winer_<version>_x64-setup.exe` from
 [GitHub Releases](https://github.com/sunerpy/winer/releases) and run it.
 [Install](/en/guide/install) covers verifying, updating and uninstalling.

@@ -821,13 +821,7 @@ detailsMode: DetailsMode,
 /**
  * 赛后战报: the report of each game just ended, in a small window of winer's own.
  */
-postGame: PostGameSettings, 
-/**
- * 下载源: where update checks and downloads go, by hand and on their own.
- */
-updateSource: UpdateSource, };
-
-export type UpdateSource = "auto" | "github";
+postGame: PostGameSettings, };
 
 export type DetailsMode = "hold" | "toggle";
 

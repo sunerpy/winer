@@ -6,8 +6,8 @@ administrator rights to install.
 
 ## One command
 
-Run this in PowerShell. It downloads from `download.firlab.app` (FirLab's download domain, served
-by Cloudflare R2) first and uses GitHub if the connection fails.
+Run this in PowerShell. It downloads from `download.firlab.app` (FirLab's download domain) first
+and uses GitHub if the connection or a download fails.
 
 ```powershell
 try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
@@ -17,8 +17,8 @@ The script downloads the latest installer, checks its SHA-256 against the `SHA25
 release from the same source and installs silently only when it matches; otherwise it stops and
 installs nothing.
 
-To use GitHub directly, run this in a new PowerShell window. The choice applies to that session
-and leaves the app's update preference unchanged.
+To use GitHub directly, run this in a new PowerShell window. The variable applies to that window
+only.
 
 ```powershell
 $env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
@@ -33,7 +33,7 @@ Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/inst
 
 ## Installer
 
-Choose a download source on this page or get `winer_<version>_x64-setup.exe` directly from
+Use the download buttons on this page or get `winer_<version>_x64-setup.exe` directly from
 [GitHub Releases](https://github.com/sunerpy/winer/releases) and run it.
 
 The installer has no code-signing certificate, so Windows shows "Windows protected your PC": choose
@@ -59,17 +59,15 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 
 ## Update
 
-**Settings › About › Download source** sets where updates come from. The default, **Auto
-(Cloudflare first)**, checks for a new version and downloads the installer from
-`download.firlab.app`. If the check fails, winer asks GitHub; if the download is interrupted or the
-installer fails its signature check, winer downloads the same version from GitHub once. With
-**GitHub**, checks and downloads use GitHub only. Either way the installer is checked against the
-public key built into winer, and if the signature still fails the update stops and nothing is
-installed. Changing sources keeps an installer that is already verified and waiting for a restart.
+winer checks for and downloads updates from `download.firlab.app` first. If it cannot be reached or
+its version information cannot be read, winer asks GitHub and downloads from GitHub; if the
+installer download fails or the installer fails its signature check, winer downloads the same
+version from GitHub once. From either host the installer is checked against the public key built
+into winer, and if the signature still fails the update stops and nothing is installed.
 
-Version 0.0.30 and earlier have no such setting: they read the version manifest from GitHub and
-download the installer from `download.firlab.app`, as the manifest says. If that download fails, get
-the installer on this page and run it manually.
+Version 0.0.30 and earlier read the version manifest from GitHub and download the installer from
+`download.firlab.app`, as the manifest says. If that download fails, get the installer on this page
+and run it manually.
 
 winer checks for updates 20 seconds after it starts and every 6 hours while it runs. When there is
 a new version, it downloads it in the background and verifies its signature, with the progress at

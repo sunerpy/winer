@@ -1,16 +1,16 @@
 //! The two approved origins publish the same signed Windows installer: download.firlab.app
-//! (Cloudflare R2) and GitHub. A manifest from either may name either origin's installer of its
-//! own version (GitHub's names R2 since the release that added the download source); winer
-//! downloads it from the origin that answered the manifest, so the GitHub preference never
-//! contacts R2. A failed transfer, or an R2 installer whose signature does not verify, moves the
-//! download to GitHub once, never the version or the signature.
+//! (Cloudflare R2) and GitHub. winer asks download.firlab.app's manifest first and GitHub's once
+//! after a failure. A manifest from either may name either origin's installer of its own version
+//! (GitHub's names R2 since releases are staged there); winer downloads it from the origin that
+//! answered the manifest, so a check that had to ask GitHub downloads from GitHub too. A failed
+//! transfer, or an R2 installer whose signature does not verify, moves the download to GitHub
+//! once, never the version or the signature.
 
 use std::time::Duration;
 
 use reqwest::{ClientBuilder, Url, redirect};
 use tauri_plugin_updater::{Error, Result};
 use tracing::{info, warn};
-use winer_core::settings::UpdateSource;
 
 /// download.firlab.app's winer directory. `mirror_r2.ORIGIN`, release.yml's `R2_PUBLIC_BASE`
 /// and install.ps1 use the same address (`test_mirror_r2.py` checks).
@@ -20,15 +20,6 @@ const R2_ORIGIN: &str = "https://download.firlab.app/winer";
 pub(super) enum Source {
     Cloudflare,
     Github,
-}
-
-impl From<UpdateSource> for Source {
-    fn from(setting: UpdateSource) -> Self {
-        match setting {
-            UpdateSource::Auto => Self::Cloudflare,
-            UpdateSource::Github => Self::Github,
-        }
-    }
 }
 
 impl Source {
@@ -84,15 +75,16 @@ impl Source {
         }
     }
 
-    /// The manifest stage. A valid no-update result is final. Signature and URL failures are
-    /// final too.
-    pub(super) async fn request<T, F, Fut>(self, mut send: F) -> Result<T>
+    /// The manifest stage: download.firlab.app first, GitHub once after a failure of the
+    /// connection or the answer. A valid no-update result is final. Signature and URL failures
+    /// are final too.
+    pub(super) async fn request<T, F, Fut>(mut send: F) -> Result<T>
     where
         F: FnMut(Self) -> Fut,
         Fut: Future<Output = Result<T>>,
     {
-        match send(self).await {
-            Err(error) if self == Self::Cloudflare && transient(&error) => {
+        match send(Self::Cloudflare).await {
+            Err(error) if transient(&error) => {
                 warn!("the update check on download.firlab.app failed, asking GitHub");
                 send(Self::Github).await
             }
@@ -205,20 +197,19 @@ mod tests {
     async fn healthy_mirrors_including_no_update_never_contact_github() {
         for available in [None, Some("0.0.31")] {
             let mut calls = vec![];
-            let answer = Source::from(UpdateSource::default())
-                .request(|source| {
-                    calls.push(source);
-                    ready(Ok(available))
-                })
-                .await
-                .unwrap();
+            let answer = Source::request(|source| {
+                calls.push(source);
+                ready(Ok(available))
+            })
+            .await
+            .unwrap();
             assert_eq!(calls, [Cloudflare]);
             assert_eq!(answer, available);
         }
     }
 
     #[tokio::test]
-    async fn a_failed_manifest_or_transfer_retries_once_but_manual_github_never_uses_r2() {
+    async fn a_failed_manifest_asks_github_once() {
         for first_error in [
             Error::ReleaseNotFound,
             Error::Network("timeout".into()),
@@ -226,31 +217,24 @@ mod tests {
         ] {
             let mut replies = [Err(first_error), Ok(31)].into_iter();
             let mut calls = vec![];
-            let answer = Cloudflare
-                .request(|source| {
-                    calls.push(source);
-                    ready(replies.next().unwrap())
-                })
-                .await
-                .unwrap();
+            let answer = Source::request(|source| {
+                calls.push(source);
+                ready(replies.next().unwrap())
+            })
+            .await
+            .unwrap();
             assert_eq!(calls, [Cloudflare, Github]);
             assert_eq!(answer, 31);
         }
-        for start in [UpdateSource::Auto, UpdateSource::Github] {
-            let mut calls = vec![];
-            let result = Source::from(start)
-                .request(|source| {
-                    calls.push(source);
-                    ready(Err::<(), _>(Error::Network("unavailable".into())))
-                })
-                .await;
-            assert!(result.is_err());
-            if start == UpdateSource::Auto {
-                assert_eq!(calls, [Cloudflare, Github]);
-            } else {
-                assert_eq!(calls, [Github]);
-            }
-        }
+        // GitHub's failure is final: no third request.
+        let mut calls = vec![];
+        let result = Source::request(|source| {
+            calls.push(source);
+            ready(Err::<(), _>(Error::Network("unavailable".into())))
+        })
+        .await;
+        assert!(result.is_err());
+        assert_eq!(calls, [Cloudflare, Github]);
     }
 
     #[tokio::test]
@@ -262,12 +246,11 @@ mod tests {
         ] {
             let mut calls = vec![];
             let mut one = Some(error);
-            let result = Cloudflare
-                .request(|source| {
-                    calls.push(source);
-                    ready(Err::<(), _>(one.take().unwrap()))
-                })
-                .await;
+            let result = Source::request(|source| {
+                calls.push(source);
+                ready(Err::<(), _>(one.take().unwrap()))
+            })
+            .await;
             assert!(result.is_err());
             assert_eq!(calls, [Cloudflare]);
         }
@@ -319,7 +302,7 @@ mod tests {
     fn pin_installer_keeps_the_source_that_answered_the_manifest() {
         let r2 = Cloudflare.installer(VERSION).unwrap();
         let github = Github.installer(VERSION).unwrap();
-        // GitHub's latest.json names R2 since the release that added the download source.
+        // GitHub's latest.json names R2 since releases are staged there.
         for named in [&r2, &github] {
             assert_eq!(Github.pin_installer(named, VERSION).unwrap(), github);
             assert_eq!(Cloudflare.pin_installer(named, VERSION).unwrap(), r2);
@@ -352,23 +335,19 @@ mod tests {
     }
 
     /// The manifest stage as `find` runs it: each source asked returns `named`, pinned.
-    async fn checked(
-        start: Source,
-        mut replies: impl Iterator<Item = Result<Url>>,
-    ) -> (Vec<Source>, Url) {
+    async fn checked(mut replies: impl Iterator<Item = Result<Url>>) -> (Vec<Source>, Url) {
         let mut asked = vec![];
-        let pinned = start
-            .request(|source| {
-                asked.push(source);
-                ready(
-                    replies
-                        .next()
-                        .unwrap()
-                        .and_then(|named| source.pin_installer(&named, VERSION)),
-                )
-            })
-            .await
-            .unwrap();
+        let pinned = Source::request(|source| {
+            asked.push(source);
+            ready(
+                replies
+                    .next()
+                    .unwrap()
+                    .and_then(|named| source.pin_installer(&named, VERSION)),
+            )
+        })
+        .await
+        .unwrap();
         (asked, pinned)
     }
 
@@ -389,12 +368,16 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_github_preference_never_contacts_r2_even_when_the_manifest_names_it() {
-        let names_r2 = Cloudflare.installer(VERSION);
-        let (asked, pinned) =
-            checked(Source::from(UpdateSource::Github), [names_r2].into_iter()).await;
-        assert_eq!(asked, [Github]);
+    async fn after_a_failed_r2_manifest_the_installer_comes_from_github_only() {
+        // GitHub's manifest names R2's installer.
+        let replies = [Err(Error::ReleaseNotFound), Cloudflare.installer(VERSION)];
+        let (asked, pinned) = checked(replies.into_iter()).await;
+        assert_eq!(asked, [Cloudflare, Github]);
         assert_eq!(pinned, Github.installer(VERSION).unwrap());
+        let (attempts, result) = downloaded(&pinned, [Ok(1)].into_iter()).await;
+        assert_eq!(result.unwrap(), 1);
+        assert_eq!(attempts, [(Github, "github.com".to_owned())]);
+        // A failed GitHub download is final: R2 is not asked again.
         for error in [
             Error::Network("unavailable".into()),
             Error::SignatureUtf8("bad".into()),
@@ -406,18 +389,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn auto_after_a_failed_r2_manifest_downloads_from_github() {
-        let replies = [Err(Error::ReleaseNotFound), Cloudflare.installer(VERSION)];
-        let (asked, pinned) = checked(Cloudflare, replies.into_iter()).await;
-        assert_eq!(asked, [Cloudflare, Github]);
-        let (attempts, result) = downloaded(&pinned, [Ok(1)].into_iter()).await;
-        assert_eq!(result.unwrap(), 1);
-        assert_eq!(attempts, [(Github, "github.com".to_owned())]);
-    }
-
-    #[tokio::test]
-    async fn auto_downloads_from_r2_when_r2_answered() {
-        let (asked, pinned) = checked(Cloudflare, [Github.installer(VERSION)].into_iter()).await;
+    async fn the_installer_comes_from_r2_when_r2_answered() {
+        let (asked, pinned) = checked([Github.installer(VERSION)].into_iter()).await;
         assert_eq!(asked, [Cloudflare]);
         let (attempts, result) = downloaded(&pinned, [Ok(1)].into_iter()).await;
         assert_eq!(result.unwrap(), 1);

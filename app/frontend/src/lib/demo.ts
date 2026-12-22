@@ -1105,7 +1105,6 @@ export const DEFAULT_SETTINGS: Settings = {
     titles: true,
     hotkey: "Alt+Backquote",
     autoUpdate: true,
-    updateSource: "auto",
     detailsHotkey: null,
     detailsMode: "hold",
     postGame: { enabled: true, hideAfter: 15 },

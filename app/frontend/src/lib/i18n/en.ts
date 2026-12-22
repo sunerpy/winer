@@ -1190,11 +1190,6 @@ export const en: Record<MessageKey, string> = {
   "settings.autoUpdate": "Check for updates automatically",
   "settings.autoUpdateHint":
     "winer checks 20 seconds after startup and every 6 hours after that. It downloads and verifies updates in the background. Click Restart to update in the title bar to install. Turn this off to check and download manually.",
-  "settings.updateSource": "Download source",
-  "settings.updateSource.auto": "Auto (Cloudflare first)",
-  "settings.updateSource.github": "GitHub",
-  "settings.updateSourceHint":
-    "Auto connects to download.firlab.app (Cloudflare R2) first. If the check fails, the download is interrupted or the installer fails its signature check, winer tries GitHub once. Choose GitHub to check and download from GitHub only. If the signature check still fails, the update stops and nothing is installed.",
   "settings.releases": "Releases",
   "settings.community": "Community",
   "settings.communityHint":
@@ -2334,8 +2329,6 @@ export const en: Record<MessageKey, string> = {
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
-  "search.syn.updateSource":
-    "update upgrade download source Cloudflare R2 download.firlab.app GitHub",
   "search.syn.wechat": "wechat official account follow qr code FirLab 公众号 微信 关注 二维码",
   "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
   "search.syn.postGameReport": "post-game popup end of game report score share MVP SVP",
