@@ -70,6 +70,9 @@ Choose a name to open that player's history.
 - **Enemies in ranked champ select**: the client hides them, so the right column shows only what is
   known: the champion picked, the lane where there is one and "Hidden player", with no history to
   open; winer does not try to tell who they are. Until any enemy shows, only your team is listed.
+- **A teammate missing in the game**: once the game starts, the client's list of your team can lack
+  a player; where winer was connected in champ select, it adds them to **My team** from their seat
+  there, with their history and tier as usual, and adds no one to **Enemy team**.
 - **Player marks**: every seat whose player can be told apart, but yours, has a bookmark at its
   end, to give that player a [mark](/en/guide/settings#player-marks); a teammate whose name ranked
   champ select hides has one too. The players the alert names get a stripe in their mark's colour,
