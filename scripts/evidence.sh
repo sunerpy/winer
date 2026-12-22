@@ -42,6 +42,16 @@ run pnpm-format pnpm format:check
 run pnpm-lint pnpm lint
 run pnpm-typecheck pnpm typecheck
 run pnpm-test pnpm test
+# The release scripts and the install script, offline (docs/r2-mirror.md).
+run mirror-r2-test python3 -B .github/scripts/test_mirror_r2.py
+run tauri-release-test python3 -B .github/scripts/test_tauri_release.py
+if command -v pwsh > /dev/null; then
+  run install-test pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1
+else
+  # Without pwsh the step is logged as skipped, never as passed.
+  echo "pwsh not found: scripts/test-install.ps1 was not run" > "$dir/install-test.log"
+  echo "install-test skipped (pwsh not found)"
+fi
 # The statistics server, a Cargo workspace of its own (server/README.md).
 run server-fmt cargo fmt --manifest-path server/Cargo.toml --check
 run server-clippy cargo clippy --manifest-path server/Cargo.toml --all-targets -- -D warnings
