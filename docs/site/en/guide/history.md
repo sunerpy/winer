@@ -346,6 +346,8 @@ dialog here, the game selected, even before the list has read the game.
 
 ### What each card shows
 
+<ScreenFigure src="/screens/share.webp" width="1080" height="900" alt="The top half of a saved full-game card, with the mode, time and version over the champion art, the result and kills/deaths/assists, the MVP grade crest, the title and its reason, the quip, two feats, the six figures of Performance with their places, and Both sides. The two teams' scoreboard below is left out." caption="The top half of a full-game card." />
+
 - **Personal**: the champion's art at the top, with the mode, the start time and the patch; then
   the result, the champion, its level, the game's length and both sides' kills; the grade crest
   (MVP or SVP on top), the title and what earned it, the quip; the kills/deaths/assists, KDA and

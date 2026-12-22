@@ -121,11 +121,15 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 <table>
   <tr>
-    <td width="30%">
-      <img src="./docs/site/public/screens/share-card.webp" alt="保存下来的全场卡：本人的评级徽章、称号和评语，本局表现、双方对比和两队每个人，没有印玩家名字" />
-      <p align="center">分享：保存下来的全场卡</p>
+    <td width="33%">
+      <img src="./docs/site/public/screens/share.webp" alt="一张保存下来的全场卡的上半部分：英雄原画上写着模式、时间和版本，胜利和击杀/死亡/助攻，MVP 评级徽章，称号峡谷公务员和来由、评语，三杀和杀人最多两个成就，本局表现的六项排名，以及双方对比" />
+      <p align="center">分享：全场卡的上半部分</p>
     </td>
-    <td width="70%">
+    <td width="33%">
+      <img src="./docs/site/public/screens/postgame.webp" alt="赛后战报小窗：胜利、海克斯大乱斗、时长和双方击杀；本队五人的英雄、击杀/死亡/助攻、评级和评分，MVP 标在本人那一行；下面是复制图片、发到微信、发到 QQ 和更多，以及这张卡的设置" />
+      <p align="center">赛后战报：一局结束后弹出，一键复制或发到微信、QQ</p>
+    </td>
+    <td width="33%">
       <img src="./docs/site/public/screens/rating.webp" alt="设置 › 评级：七种评级方案和毒舌称号开关" />
       <p align="center">评级：峡谷五档、峡谷八档、马系或自己写的档位</p>
     </td>

@@ -127,6 +127,8 @@ The panel and its rules:
 
 ## Post-game report
 
+<ScreenFigure src="/screens/postgame.webp" width="465" height="390" alt="The post-game report, with the result, Hextech ARAM, the length and both teams' kills; your team's five players with champion, kills/deaths/assists, grade and score, the MVP marked on your row; below, Copy image, Send to WeChat, Send to QQ and More, and the card's settings. Player names are covered." caption="The post-game report at the bottom right of the client's screen after a game." />
+
 After each matchmade game, as the client reaches its end screen, winer shows a small window at the
 bottom right of the client's screen: your team's five scores and the MVP or SVP, with the share card
 a click away. Its settings are in the **Post-game report** panel of **Live game settings** near

@@ -32,7 +32,9 @@ winer's pills and figures stay. One file serves both site themes: a home shot na
 file's own.
 
 - `history`, `overview`: the History page with an MVP game selected, and the overview (1920 × 1035).
-- `share-card`: a saved full-game card with names turned off (1080 × 1920).
+- `share`: the top half of a saved full-game card with names turned off, cut below Both sides,
+  the side frame faded out over the last rows (1080 × 900).
+- `postgame`: the post-game report (465 × 390).
 - `rating`: Settings › Rating, cropped to the dialog's border (1126 × 823).
 - `pick-card`, `pick-recent`, `pick-tags`: champ select with a player's card and the runes panel, the
   card's last 10 games, and the pills with the callout in the chat (1600 × 901).
