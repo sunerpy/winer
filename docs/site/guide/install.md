@@ -5,25 +5,31 @@
 
 ## 一行命令
 
-在 PowerShell 里运行：
+在 PowerShell 里运行以下命令。默认先从 Cloudflare 下载，连接失败时会自动尝试 GitHub。
 
 ```powershell
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
 脚本会下载最新版本的安装包，按同一个版本里的 `SHA256SUMS` 校验 SHA-256，校验通过后才静默安装；不通过就停下，
 什么都不装。
 
-固定一个版本时，先设置 `WINER_VERSION`，并使用那个版本自带的脚本：
+若要直接使用 GitHub，请在新开的 PowerShell 窗口中运行以下命令。该选择在当前窗口内生效，不影响应用内的下载源。
+
+```powershell
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
+```
+
+若要安装指定版本，请设置 `WINER_VERSION` 并使用对应的脚本。
 
 ```powershell
 $env:WINER_VERSION = "0.0.1"
-irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
 ## 安装包
 
-在 [GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe`，双击运行。
+可在本页选择下载源，也可以直接在 [GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe`，双击运行。
 
 安装包没有代码签名证书，所以 Windows 会显示「Windows 已保护你的电脑」：点 **更多信息**，再点 **仍要运行**。
 部分杀毒软件可能误报，原因是 winer 会读取另一个程序（客户端）的本地接口。
@@ -44,6 +50,12 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 ```
 
 ## 更新
+
+在 **设置 › 关于 › 下载源** 中选择更新方式。默认的 **自动（Cloudflare 优先）** 先通过 Cloudflare 检查版本。
+网络或服务异常时改用 GitHub。若下载中断，winer 会从 GitHub 重新下载同一版本。选择 **GitHub** 可让
+检查和下载都直接使用 GitHub。签名校验失败会停止更新。切换来源不影响已经验签、等待重启的安装包。
+
+旧版本首次升级到支持下载源选择的版本时仍通过 GitHub 获取更新。无法连接时，可以在此页下载安装包手动升级。
 
 winer 启动 20 秒后检查一次更新，运行期间每 6 小时再检查一次。发现新版本就在后台下载并校验签名，窗口标题栏右侧显示
 下载进度；下载完成后显示 **重启以更新**，点一下 winer 就会静默安装并重新打开。不点时，新版本一直等到你点它为止，

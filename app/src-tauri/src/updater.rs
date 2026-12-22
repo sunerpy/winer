@@ -7,6 +7,8 @@
 //! restart, and only the user's click installs. A check by hand that finds an update downloads it
 //! the same way while the switch is on. Off, winer asks the update server only when the user checks.
 
+mod source;
+
 use std::{
     sync::{
         Mutex,
@@ -18,10 +20,16 @@ use std::{
 #[cfg(any(windows, test))]
 use tauri::utils::config::{BundleType, PluginConfig};
 use tauri::{AppHandle, Emitter as _, Manager, Runtime};
-use tauri_plugin_updater::{Update, UpdaterExt as _};
+use tauri_plugin_updater::{Error as UpdateError, Update, UpdaterExt as _};
 use tokio::sync::Notify;
 use tracing::{info, warn};
-use winer_core::view::{ErrorCode, IpcError, UpdateStatus};
+use winer_core::{
+    Service,
+    settings::UpdateSource,
+    view::{ErrorCode, IpcError, UpdateStatus},
+};
+
+use self::source::Source;
 
 use crate::{VERSION, events};
 
@@ -34,7 +42,7 @@ const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 
 enum Pending {
     /// Found by a manifest check, not downloaded yet.
-    Available(Update),
+    Available(Update, UpdateSource),
     /// Downloaded and signature-verified. The bytes stay in memory until the user restarts.
     Ready { update: Update, bytes: Vec<u8> },
 }
@@ -119,6 +127,16 @@ impl Updater {
             Some(LastCheck { at: now_ms(), ok });
     }
 
+    /// A changed preference invalidates a cached manifest. An already verified installer
+    /// remains usable offline and never triggers another request.
+    fn take_pending(&self, preference: UpdateSource) -> Option<Pending> {
+        self.pending
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+            .filter(|cached| !matches!(cached, Pending::Available(_, previous) if *previous != preference))
+    }
+
     fn begin(&self) -> Result<(), IpcError> {
         if self.busy.swap(true, Ordering::AcqRel) {
             return Err(IpcError {
@@ -151,18 +169,30 @@ impl Updater {
     }
 }
 
+/// Select exactly one endpoint per attempt. A plugin check only selects a manifest, so
+/// the installer can still fail independently later.
 async fn find<R: Runtime>(
     app: &AppHandle<R>,
-) -> Result<Option<Update>, tauri_plugin_updater::Error> {
-    // The plugin sets no timeouts of its own; a host that goes quiet would hang the check.
-    app.updater_builder()
-        .configure_client(|client| {
-            client
-                .connect_timeout(Duration::from_secs(15))
-                .read_timeout(Duration::from_secs(30))
+    preference: UpdateSource,
+) -> Result<Option<Update>, UpdateError> {
+    Source::from(preference)
+        .request(|source| async move {
+            let found = app
+                .updater_builder()
+                .endpoints(vec![source.manifest().parse()?])?
+                .timeout(source.check_timeout())
+                .configure_client(source::configure)
+                .build()?
+                .check()
+                .await?;
+            if let Some(update) = &found
+                && (update.download_url != source.installer(&update.version)?
+                    || update.signature.trim().is_empty())
+            {
+                return Err(UpdateError::InvalidUpdaterFormat);
+            }
+            Ok(found)
         })
-        .build()?
-        .check()
         .await
 }
 
@@ -204,13 +234,10 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
     {
         return;
     }
-    let known = updater
-        .pending
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .take();
+    let preference = app.state::<Service>().settings().general.update_source;
+    let known = updater.take_pending(preference);
     let update = match known {
-        Some(Pending::Available(update)) => update,
+        Some(Pending::Available(update, _)) => update,
         // Downloaded already: the restart is the user's.
         Some(ready @ Pending::Ready { .. }) => {
             *updater
@@ -222,7 +249,9 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
         }
         None => {
             info!("checking for updates on its own");
-            let found = find(app).await;
+            let previous = updater.status();
+            updater.publish(app, UpdateStatus::Checking);
+            let found = find(app, preference).await;
             updater.checked(found.is_ok());
             match found {
                 Ok(Some(update)) => {
@@ -241,8 +270,8 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
                     return;
                 }
                 Err(error) => {
-                    warn!(error = %describe(&error), "background update check failed");
-                    updater.busy.store(false, Ordering::Release);
+                    warn!(error = %update_message(&error), "background update check failed");
+                    updater.finish(app, previous);
                     return;
                 }
             }
@@ -260,13 +289,22 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
             updater.finish(app, UpdateStatus::Ready { version });
         }
         Err(error) => {
-            warn!(%version, error = %describe(&error), "background update download failed");
+            warn!(%version, error = %update_message(&error), "background update download failed");
+            if invalid_signature(&error) {
+                updater.finish(
+                    app,
+                    UpdateStatus::Failed {
+                        message: update_message(&error),
+                    },
+                );
+                return;
+            }
             let status = available(&update);
             *updater
                 .pending
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                Some(Pending::Available(update));
+                Some(Pending::Available(update, preference));
             updater.finish(app, status);
         }
     }
@@ -278,6 +316,28 @@ async fn download<R: Runtime>(
     updater: &Updater,
     update: &Update,
 ) -> Result<Vec<u8>, tauri_plugin_updater::Error> {
+    // A failed manifest lookup may have already selected GitHub. Reuse that choice and
+    // pin retries to the same installer and the original Tauri signature.
+    let first = if update.download_url == Source::Cloudflare.installer(&update.version)? {
+        Source::Cloudflare
+    } else {
+        Source::Github
+    };
+    first
+        .request(|source| async move {
+            let mut attempt = update.clone();
+            attempt.download_url = source.installer(&attempt.version)?;
+            attempt.timeout = Some(Duration::from_secs(300));
+            download_once(app, updater, &attempt).await
+        })
+        .await
+}
+
+async fn download_once<R: Runtime>(
+    app: &AppHandle<R>,
+    updater: &Updater,
+    update: &Update,
+) -> Result<Vec<u8>, UpdateError> {
     let version = update.version.clone();
     let (mut received, mut published) = (0u64, 0u64);
     updater.publish(
@@ -318,7 +378,8 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take();
     updater.publish(app, UpdateStatus::Checking);
-    let found = find(app).await;
+    let preference = app.state::<Service>().settings().general.update_source;
+    let found = find(app, preference).await;
     updater.checked(found.is_ok());
     let status = match found {
         Ok(Some(update)) => {
@@ -328,7 +389,7 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
                 .pending
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-                Some(Pending::Available(update));
+                Some(Pending::Available(update, preference));
             status
         }
         Ok(None) => UpdateStatus::UpToDate {
@@ -336,9 +397,9 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
             checked_at: now_ms(),
         },
         Err(error) => {
-            warn!(error = %describe(&error), "update check failed");
+            warn!(error = %update_message(&error), "update check failed");
             UpdateStatus::Failed {
-                message: describe(&error),
+                message: update_message(&error),
             }
         }
     };
@@ -357,16 +418,15 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<UpdateStatus
 pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcError> {
     let updater = app.state::<Updater>();
     updater.begin()?;
-    let pending = updater
-        .pending
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .take();
-
+    let preference = app.state::<Service>().settings().general.update_source;
+    let pending = updater.take_pending(preference);
+    if pending.is_none() {
+        updater.publish(app, UpdateStatus::Checking);
+    }
     let pending = match pending {
         Some(pending) => pending,
-        None => match find(app).await {
-            Ok(Some(update)) => Pending::Available(update),
+        None => match find(app, preference).await {
+            Ok(Some(update)) => Pending::Available(update, preference),
             Ok(None) => {
                 updater.finish(
                     app,
@@ -381,7 +441,7 @@ pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcErr
                 updater.finish(
                     app,
                     UpdateStatus::Failed {
-                        message: describe(&error),
+                        message: update_message(&error),
                     },
                 );
                 return Ok(());
@@ -391,7 +451,7 @@ pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcErr
 
     let (update, bytes) = match pending {
         Pending::Ready { update, bytes } => (update, bytes),
-        Pending::Available(update) => {
+        Pending::Available(update, _) => {
             let version = update.version.clone();
             let bytes = match download(app, &updater, &update).await {
                 Ok(bytes) => bytes,
@@ -399,7 +459,7 @@ pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcErr
                     updater.finish(
                         app,
                         UpdateStatus::Failed {
-                            message: describe(&error),
+                            message: update_message(&error),
                         },
                     );
                     return Ok(());
@@ -429,7 +489,7 @@ pub(crate) async fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), IpcErr
         Ok(Err(error)) => updater.finish(
             app,
             UpdateStatus::Failed {
-                message: describe(&error),
+                message: update_message(&error),
             },
         ),
         Err(error) => updater.finish(
@@ -473,6 +533,27 @@ pub(crate) fn set_windows_install_mode(plugins: &mut PluginConfig, mode: &str) {
         .as_object_mut()
         .expect("windows updater config is an object")
         .insert("installMode".into(), mode.into());
+}
+
+fn invalid_signature(error: &UpdateError) -> bool {
+    matches!(
+        error,
+        UpdateError::Minisign(_) | UpdateError::Base64(_) | UpdateError::SignatureUtf8(_)
+    )
+}
+
+// An error from the GitHub CDN can include a signed URL. Keep it out of the UI and logs.
+fn update_message(error: &UpdateError) -> String {
+    match error {
+        _ if invalid_signature(error) => "update signature verification failed".into(),
+        UpdateError::Reqwest(e) if e.is_timeout() => "update request timed out".into(),
+        UpdateError::Reqwest(e) if e.is_connect() => {
+            "could not connect to the update server".into()
+        }
+        UpdateError::Reqwest(e) if e.is_decode() => "invalid update response".into(),
+        UpdateError::Reqwest(_) => "update request failed".into(),
+        _ => describe(error),
+    }
 }
 
 /// The whole cause chain: the plugin's own message is only its outermost line.
@@ -613,6 +694,15 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_signature_has_a_stable_message_without_the_signature_bytes() {
+        let error = super::UpdateError::SignatureUtf8("untrusted signature".into());
+        assert_eq!(
+            super::update_message(&error),
+            "update signature verification failed"
+        );
+    }
+
+    #[test]
     fn the_cause_chain_is_kept() {
         assert_eq!(
             describe(&Outer(Inner)),
@@ -624,6 +714,19 @@ mod tests {
         assert_eq!(windows_install_mode(Some(BundleType::Nsis)), "quiet");
         assert_eq!(windows_install_mode(Some(BundleType::Msi)), "passive");
         assert_eq!(windows_install_mode(None), "passive");
+    }
+
+    #[test]
+    fn cloudflare_and_github_are_the_only_configured_update_endpoints_in_that_order() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["plugins"]["updater"]["endpoints"],
+            serde_json::json!([
+                super::Source::Cloudflare.manifest(),
+                super::Source::Github.manifest()
+            ])
+        );
     }
 
     #[test]

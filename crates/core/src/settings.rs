@@ -235,6 +235,8 @@ pub struct General {
     pub details_mode: DetailsMode,
     /// 赛后战报: the report of each game just ended, in a small window of winer's own.
     pub post_game: PostGameSettings,
+    // Source for both manual and automatic update checks and downloads.
+    pub update_source: UpdateSource,
 }
 
 impl Default for General {
@@ -249,8 +251,18 @@ impl Default for General {
             details_hotkey: None,
             details_mode: DetailsMode::Hold,
             post_game: PostGameSettings::default(),
+            update_source: UpdateSource::default(),
         }
     }
+}
+
+/// Auto tries Cloudflare first. GitHub always uses the official release directly.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdateSource {
+    #[default]
+    Auto,
+    Github,
 }
 
 /// How the match details shortcut shows the panel.
@@ -2319,6 +2331,29 @@ mod tests {
             false,
             "written as the window reads it"
         );
+    }
+
+    #[test]
+    fn update_source_defaults_to_auto_and_persists_independently_of_auto_update() {
+        let source = |settings: &Settings| {
+            serde_json::to_value(settings).unwrap()["general"]["updateSource"].clone()
+        };
+        assert_eq!(source(&Settings::default()), "auto");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(&path, br#"{"general":{"autoUpdate":false}}"#).unwrap();
+        let old = SettingsStore::open(&path).get();
+        assert_eq!(source(&old), "auto");
+        assert!(!old.general.auto_update);
+        for choice in ["github", "auto"] {
+            let mut input = serde_json::to_value(&old).unwrap();
+            input["general"]["updateSource"] = choice.into();
+            let store = SettingsStore::open(&path);
+            store.set(serde_json::from_value(input).unwrap()).unwrap();
+            let read = SettingsStore::open(&path).get();
+            assert_eq!(source(&read), choice);
+            assert!(!read.general.auto_update);
+        }
     }
 
     #[test]

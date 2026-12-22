@@ -6,25 +6,32 @@ administrator rights to install.
 
 ## One command
 
-In PowerShell:
+Run this in PowerShell to try Cloudflare first and use GitHub if the connection fails.
 
 ```powershell
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
 The script downloads the latest installer, checks its SHA-256 against the same release's
 `SHA256SUMS` and installs silently only when it matches; otherwise it stops and installs nothing.
 
-To pin a version, set `WINER_VERSION` and use that version's own script:
+To use GitHub directly, run this in a new PowerShell window. The choice applies to that session
+and leaves the app's update preference unchanged.
+
+```powershell
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
+```
+
+To pin a version, set `WINER_VERSION` and use that version's own script.
 
 ```powershell
 $env:WINER_VERSION = "0.0.1"
-irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
 ## Installer
 
-Download `winer_<version>_x64-setup.exe` from
+Choose a download source on this page or get `winer_<version>_x64-setup.exe` directly from
 [GitHub Releases](https://github.com/sunerpy/winer/releases) and run it.
 
 The installer has no code-signing certificate, so Windows shows "Windows protected your PC": choose
@@ -49,6 +56,14 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 ```
 
 ## Update
+
+**Settings › About › Download source** defaults to **Auto (Cloudflare first)**. winer checks
+Cloudflare first and tries GitHub if the service is unavailable. If the download fails, winer
+retries the same version on GitHub. Select **GitHub** to use it directly for checks and downloads.
+A failed signature check stops the update. Changing sources keeps an already verified installer.
+
+Older versions still check GitHub for the update that adds this option. If GitHub is unreachable,
+download the installer on this page and run it manually.
 
 winer checks for updates 20 seconds after it starts and every 6 hours while it runs. When there is
 a new version, it downloads it in the background and verifies its signature, with the progress at

@@ -28,6 +28,8 @@ export function updateLine(status: UpdateStatus, t: Translate): string {
     case "installing":
       return t("update.installing", { version: status.version });
     case "failed":
+      if (status.message === "update signature verification failed")
+        return t("update.signatureFailed");
       return t("update.failed", { message: status.message });
   }
 }

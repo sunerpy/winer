@@ -668,7 +668,12 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       settings.general.augmentDetails,
       t("loadout.source.aramGg"),
     ),
-    network("about.autoUpdate", "settings.autoUpdate", settings.general.autoUpdate, "GitHub"),
+    network(
+      "about.autoUpdate",
+      "settings.autoUpdate",
+      settings.general.autoUpdate,
+      settings.general.updateSource === "github" ? "GitHub" : "Cloudflare · GitHub",
+    ),
   );
   return features;
 }

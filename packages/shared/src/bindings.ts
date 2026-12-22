@@ -821,7 +821,9 @@ detailsMode: DetailsMode,
 /**
  * 赛后战报: the report of each game just ended, in a small window of winer's own.
  */
-postGame: PostGameSettings, };
+postGame: PostGameSettings, updateSource: UpdateSource, };
+
+export type UpdateSource = "auto" | "github";
 
 export type DetailsMode = "hold" | "toggle";
 

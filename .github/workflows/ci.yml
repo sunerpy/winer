@@ -228,6 +228,12 @@ jobs:
       - name: Test the release fast lane's rules
         run: python3 .github/scripts/release-fast-lane.py --self-test
 
+      - name: Test installer source selection
+        run: pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1
+
+      - name: Test published release verification and mirror promotion offline
+        run: python3 -B .github/scripts/test_mirror_r2.py
+
       # The release's statistics key derivation against the vectors the Rust crate checks.
       - name: Test the statistics key derivation
         run: python3 .github/scripts/telemetry-key.py --self-test

@@ -1,0 +1,100 @@
+name: Mirror published release to R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Published stable tag to mirror, e.g. v0.0.30"
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      tag_name:
+        type: string
+        required: true
+      release_sha:
+        type: string
+        required: true
+    secrets:
+      R2_ACCOUNT_ID:
+        required: true
+      R2_ACCESS_KEY_ID:
+        required: true
+      R2_SECRET_ACCESS_KEY:
+        required: true
+
+permissions:
+  contents: read
+  attestations: read
+
+# Shared by post-release runs and manual backfills. Object preconditions also
+# protect against a stale writer that started before another successful upload.
+concurrency:
+  group: winer-r2-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag_name }}
+      WINER_R2_BUCKET: ${{ vars.WINER_R2_BUCKET }}
+    steps:
+      - name: Require the protected main branch and a configured bucket
+        env:
+          PROTECTED: ${{ github.ref_protected }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" != sunerpy/winer || "$GITHUB_REF" != refs/heads/main || "$PROTECTED" != true ]]; then
+            echo "::error::Run the mirror from the protected main branch of sunerpy/winer"
+            exit 1
+          fi
+          test -n "$WINER_R2_BUCKET" || { echo "::error::Set WINER_R2_BUCKET before a manual sync"; exit 1; }
+
+      - name: Checkout the workflow's trusted tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            app/src-tauri/tauri.conf.json
+          sparse-checkout-cone-mode: false
+
+      - name: Install signature verifier
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+
+      - name: Verify the published tag, five original assets, checksums and signatures
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.release_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha=$(bash .github/scripts/resolve-release-gate.sh --peel-tag "$TAG")
+          if [[ -n "$EXPECTED_SHA" && "$EXPECTED_SHA" != "$sha" ]]; then
+            echo "::error::The tag no longer points at the released commit"
+            exit 1
+          fi
+          python3 -I .github/scripts/mirror_r2.py prepare --tag "$TAG" --dir "$RUNNER_TEMP/release"
+
+      - name: Install the pinned S3 SDK
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/r2"
+          "$RUNNER_TEMP/r2/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/scripts/r2-requirements.txt
+
+      - name: Archive by tag and update the stable URLs if still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.verified.outputs.release_id }}
+          CHECKSUMS_SHA256: ${{ steps.verified.outputs.checksums_sha256 }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          "$RUNNER_TEMP/r2/bin/python" -I .github/scripts/mirror_r2.py upload --tag "$TAG" --dir "$RUNNER_TEMP/release"

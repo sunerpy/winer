@@ -142,19 +142,27 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 需要 64 位 Windows 10 或 11（系统自带 WebView2）。安装只装到当前用户，不需要管理员权限。
 
-**一行命令**（PowerShell）：下载最新版的安装包，按发布里的 `SHA256SUMS` 校验通过后静默安装。
+**在 PowerShell 中安装**。默认先从 Cloudflare 下载，连接失败时改用 GitHub。安装包通过同一版本的
+`SHA256SUMS` 校验后才会静默安装。
 
 ```powershell
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
-指定版本时设置 `WINER_VERSION`，脚本也取同一个版本里的那份：
+若要直接使用 GitHub，在新的 PowerShell 窗口中运行以下命令。下载源设置在该窗口内有效。
 
 ```powershell
-$env:WINER_VERSION = "0.0.1"; irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
 ```
 
-**安装包**：在 [Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe` 双击运行。
+如需指定版本，请设置 `WINER_VERSION` 并使用该版本的安装脚本。
+
+```powershell
+$env:WINER_VERSION = "0.0.1"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
+```
+
+**手动下载**。前往 [FirLab 下载页](https://firlab.app/winer/guide/install) 选择下载源，也可从
+[GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe`，双击运行。
 安装包没有代码签名证书，SmartScreen 会提示「已保护你的电脑」，点「更多信息 → 仍要运行」。原因和校验办法见
 [`docs/accepted-tradeoffs.md`](docs/accepted-tradeoffs.md)；每个发布文件都可以对照 `SHA256SUMS`，或用
 GitHub 的构建证明核对来源：
@@ -169,6 +177,9 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 （第一次激活要在客户端目录里创建链接，Windows 只允许管理员创建，winer 没有管理员权限时同样请求以管理员身份
 重启一次），Pengu 自己的弹窗不会出现；启动后和运行期间自动检查更新，有新版本就在后台下载，下载完成后点标题栏的
 「重启以更新」即可升级（可在设置里关闭）。
+
+**设置 › 关于 › 下载源** 默认为 **自动（Cloudflare 优先）**。版本检查或下载遇到网络故障时，winer 会尝试
+GitHub。也可以选 **GitHub** 直接使用官方发布源。签名校验失败时停止更新。
 
 ## 功能
 
@@ -261,6 +272,9 @@ cargo xwin build --release --target x86_64-pc-windows-msvc -p winer --features c
 release-please 维护：改动经 squash 合并进 `main` 后，它开出 `chore: release X.Y.Z` 的发布 PR，合并后
 `.github/workflows/release.yml` 在 Windows 上构建安装包，校验更新签名，生成 `latest.json`、`SHA256SUMS`
 和构建证明，全部核对无误才公开发布。0.1.0 之前每次只增加最后一位版本号。规则写在 `AGENTS.md`。
+
+启用 [R2 分发](docs/r2-mirror.md) 后，镜像作业在 GitHub 正式发布完成后同步已验证的文件，最后更新镜像清单。
+
 仓库 secret `TELEMETRY_MASTER_KEY` 和 `TELEMETRY_ENDPOINT` 都设置时，发布版发送使用统计（每个版本的密钥在构建前派生，
 master 不进构建）；都没有时发布版不发送；只设置一个时发布失败。
 

@@ -77,7 +77,9 @@ describe("what winer does on its own", () => {
     ]);
     expect(on[0]?.meta).toBe("等 1.5 秒 · 全部模式");
     expect(on[1]?.meta).toBe("心愿 3 个 · 全部模式");
-    expect(on[2]?.host).toBe("GitHub");
+    expect(on[2]?.host).toBe("Cloudflare · GitHub");
+    settings.general.updateSource = "github";
+    expect(byKey(facts(settings), "about.autoUpdate")?.host).toBe("GitHub");
     expect(needingAttention(on)).toEqual([]);
   });
 

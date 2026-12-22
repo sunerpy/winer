@@ -1227,6 +1227,15 @@ const SPECS = {
     kind: "switch",
     value: on((settings) => settings.general.autoUpdate),
   },
+  "about.updateSource": {
+    label: "settings.updateSource",
+    place: ABOUT,
+    section: "settings.about",
+    help: "settings.updateSourceHint",
+    synonyms: "search.syn.updateSource",
+    kind: "choice",
+    value: text(({ general }, t) => t(`settings.updateSource.${general.updateSource}`)),
+  },
   "action.community": {
     label: "settings.community",
     place: ABOUT,

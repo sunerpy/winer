@@ -1189,7 +1189,12 @@ export const en: Record<MessageKey, string> = {
   "settings.checkUpdate": "Check for updates",
   "settings.autoUpdate": "Check for updates automatically",
   "settings.autoUpdateHint":
-    "Checks 20 seconds after start, then every 6 hours. A new version is downloaded and verified in the background; once it is ready, click Restart to update in the title bar to install it. When off, winer connects only when you click Check for updates.",
+    "winer checks 20 seconds after startup and every 6 hours after that. It downloads and verifies updates in the background. Click Restart to update in the title bar to install. Turn this off to check and download manually.",
+  "settings.updateSource": "Download source",
+  "settings.updateSource.auto": "Auto (Cloudflare first)",
+  "settings.updateSource.github": "GitHub",
+  "settings.updateSourceHint":
+    "Auto falls back to GitHub if an update check fails or a network error interrupts the download. Choose GitHub to use it exclusively. A failed signature check stops the update.",
   "settings.releases": "Releases",
   "settings.community": "Community",
   "settings.communityHint":
@@ -1309,6 +1314,8 @@ export const en: Record<MessageKey, string> = {
   "update.checkingHint": "Connecting to the release service and reading the latest version.",
   "update.installing": "Installing {version}; winer will restart",
   "update.failed": "Update failed: {message}",
+  "update.signatureFailed":
+    "winer stopped the update because signature verification failed. No package was installed.",
   "update.install": "Update now",
   "update.current": "Current version {version}",
   "update.notes": "Release notes",
@@ -2327,6 +2334,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.cache": "cache clean disk space",
   "search.syn.historyStore": "history cache offline disk space limit 战绩缓存 本机 离线",
   "search.syn.update": "update upgrade version",
+  "search.syn.updateSource": "update upgrade download source Cloudflare GitHub",
   "search.syn.wechat": "wechat official account follow qr code FirLab 公众号 微信 关注 二维码",
   "search.syn.marks": "blacklist whitelist block note mark ace 黑名单 白名单 备注 标记",
   "search.syn.postGameReport": "post-game popup end of game report score share MVP SVP",
