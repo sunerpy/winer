@@ -53,7 +53,7 @@ r2-stage 或 gate 失败时草稿保持未发布，`releases/latest` 仍是上�
 
 - 名称 `winer-release-r2-20261222`，Cloudflare 账户令牌（Account API token，在 R2 › Account Details › API Tokens 管理）。
 - 权限 **Object Read & Write**，只作用于桶 `winer-releases`。读权限用于读回核对和条件写入。
-- 到期时间 **2027-03-22T00:00:00Z**（90 天）。不设 IP 过滤：GitHub 托管的 runner 没有固定出口地址。
+- 到期时间 **2027-03-21T16:00:00Z**（北京时间 2027-03-22 00:00，90 天）。不设 IP 过滤：GitHub 托管的 runner 没有固定出口地址。
 - S3 凭据由令牌得出：Access Key ID 是令牌 ID，Secret Access Key 是令牌值的 SHA-256 十六进制。
 
 令牌到期后 r2-stage 失败，草稿保持未发布，不会发出坏版本。到期前两周轮换：

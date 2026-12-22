@@ -193,11 +193,11 @@ scripts/windows/qa.sh log 40
   secrets, and reach one step of `r2-stage` and one of `mirror-r2.yml` (`test_mirror_r2.py`
   checks; no workflow uses `secrets: inherit`). Setting or removing the variable or the secrets is
   the owner's call; never print them. The token `winer-release-r2-20261222` (Object Read & Write
-  on `winer-releases` only) expires 2027-03-22T00:00:00Z: rotate it before then as
-  `docs/r2-mirror.md` says; an expired one fails `r2-stage` and leaves the draft unpublished.
-  Rolling back means deleting the variable and R2's two stable entries `winer/latest.json` and
-  `winer/install.ps1`. Never delete a version directory on R2 (published manifests name it
-  forever), and add no lifecycle rule on `winer/`.
+  on `winer-releases` only) expires 2027-03-21T16:00:00Z (00:00 on 2027-03-22, Beijing time):
+  rotate it before then as `docs/r2-mirror.md` says; an expired one fails `r2-stage` and leaves
+  the draft unpublished. Rolling back means deleting the variable and R2's two stable entries
+  `winer/latest.json` and `winer/install.ps1`. Never delete a version directory on R2 (published
+  manifests name it forever), and add no lifecycle rule on `winer/`.
 - **The updater key** (key id `F9ABD555ED709F50`) signs every update; its private half is the
   repository secret `TAURI_SIGNING_PRIVATE_KEY` (password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`)
   and the owner's copy. Losing it strands every installed copy (`docs/updater-key-management.md`).

@@ -569,8 +569,9 @@ jobs:
       attestations: read
     environment: release
     steps:
-      # First, before any write: a missing or expired credential fails here. Only compared to the
-      # empty string; the values never reach the shell.
+      # Before any write: a missing credential fails here, an expired one at the Stage step's
+      # first read (still before it writes). Only compared to the empty string; the values never
+      # reach the shell.
       - name: Require the bucket and the R2 credentials
         env:
           BUCKET: ${{ vars.WINER_R2_BUCKET }}
