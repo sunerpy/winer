@@ -17,10 +17,7 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 选人时看清每位队友的近期战绩和档位，按名称翻完任何人的战绩，在客户端里直接看配装、强化符文和队友战绩，
 把接受对局、选用英雄、符文和开局喊话交给它。只做 Windows 版，在腾讯客户端（国服）上实测。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/site/public/screens/live-dark.webp" />
-  <img src="./docs/site/public/screens/live-light.webp" alt="游戏中的对局分析：两队并排，按上单、打野、中单、下路、辅助排列，同一行就是对位；每人一张卡，写着档位、称号、段位、胜率、KDA 和所选英雄的熟练度，下面是最近的每一局" width="900" />
-</picture>
+<img src="./docs/site/public/screens/live.webp" alt="游戏中的对局分析（海克斯大乱斗，月辉主题）：两队并排，左边我方、右边敌方，同一行的两人放在一起比；每人一张卡，写着开黑、档位、称号、段位、近期胜率、KDA、连胜连败、WeGame 生涯、所选英雄的场次和熟练度，下面是最近的每一局" width="900" />
 
 </div>
 
@@ -135,7 +132,7 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
   </tr>
 </table>
 
-截图来自真实的客户端和 winer 窗口（0.0.30，月辉主题），玩家名字、#编号、好友列表和聊天里的名字、对局编号都已遮住；最上面的对局分析图暂时是演示数据。
+截图来自真实的客户端和 winer 窗口（0.0.30，月辉主题），玩家名字、#编号、好友列表和聊天里的名字、对局编号都已遮住。
 
 ## 安装
 
