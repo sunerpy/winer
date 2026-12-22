@@ -7,7 +7,7 @@ host facts in `docs/platform-notes.md`.
 ## Baseline commands
 
 ```bash
-cargo test --workspace        # lcu 14, winer (shell) 162, winer-core 707 (1 ignored), winer-telemetry 17 — all pass
+cargo test --workspace        # lcu 14, winer (shell) 163, winer-core 707 (1 ignored), winer-telemetry 17 — all pass
 pnpm test                     # shared 9, plugin 155, desktop 734 — all pass
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm lint && pnpm typecheck && pnpm format:check && cargo fmt --all --check

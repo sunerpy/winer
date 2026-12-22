@@ -188,16 +188,22 @@ async fn find<R: Runtime>(
                 .build()?
                 .check()
                 .await?;
-            let Some(mut update) = found else {
+            let Some(update) = found else {
                 return Ok(None);
             };
-            if update.signature.trim().is_empty() {
-                return Err(UpdateError::InvalidUpdaterFormat);
-            }
-            update.download_url = source.pin_installer(&update.download_url, &update.version)?;
-            Ok(Some(update))
+            pinned(source, update).map(Some)
         })
         .await
+}
+
+/// An update `source`'s manifest announced, as `find` keeps it: signed, its installer pinned to
+/// `source`.
+fn pinned(source: Source, mut update: Update) -> Result<Update, UpdateError> {
+    if update.signature.trim().is_empty() {
+        return Err(UpdateError::InvalidUpdaterFormat);
+    }
+    update.download_url = source.pin_installer(&update.download_url, &update.version)?;
+    Ok(update)
 }
 
 fn available(update: &Update) -> UpdateStatus {
@@ -322,11 +328,16 @@ async fn download<R: Runtime>(
     updater: &Updater,
     update: &Update,
 ) -> Result<Vec<u8>, tauri_plugin_updater::Error> {
-    Source::of_installer(&update.download_url, &update.version)?
+    first_source(update)?
         .download(&update.version, |_, url| async move {
             download_once(app, updater, &attempt(update, url)).await
         })
         .await
+}
+
+/// Where `download` starts: the source `find` pinned the installer to, never the preference.
+fn first_source(update: &Update) -> Result<Source, UpdateError> {
+    Source::of_installer(&update.download_url, &update.version)
 }
 
 /// `update` downloaded from `url`. The body has no total time limit, so a slow connection
@@ -791,6 +802,93 @@ mod tests {
         assert_eq!(attempt.download_url, github);
         assert_eq!(attempt.signature, update.signature);
         assert_eq!(attempt.version, "9.9.9");
+    }
+
+    /// `find` for `preference`, each source asked answering with the next of `replies`, then
+    /// `download`'s first source: (the sources asked, the installer kept, the first source).
+    fn found(
+        preference: super::UpdateSource,
+        replies: Vec<Result<tauri_plugin_updater::Update, super::UpdateError>>,
+    ) -> (Vec<super::Source>, super::Url, super::Source) {
+        let mut replies = replies.into_iter();
+        let mut asked = vec![];
+        let update =
+            tauri::async_runtime::block_on(super::Source::from(preference).request(|source| {
+                asked.push(source);
+                std::future::ready(
+                    replies
+                        .next()
+                        .unwrap()
+                        .and_then(|update| super::pinned(source, update)),
+                )
+            }))
+            .expect("the update is kept");
+        let first = super::first_source(&update).expect("a pinned installer has a source");
+        (asked, update.download_url, first)
+    }
+
+    #[test]
+    fn find_pins_the_installer_and_download_starts_at_the_source_that_answered() {
+        use super::{
+            Source::{Cloudflare, Github},
+            UpdateError, UpdateSource,
+        };
+        let r2 = Cloudflare.installer("9.9.9").unwrap();
+        let github = Github.installer("9.9.9").unwrap();
+        // GitHub's manifest names R2's installer since releases point it there.
+        let cases = [
+            (
+                "the github preference",
+                UpdateSource::Github,
+                vec![Ok(announced(r2.as_str()))],
+                vec![Github],
+                &github,
+                Github,
+            ),
+            (
+                "auto after a failed R2 manifest",
+                UpdateSource::Auto,
+                vec![
+                    Err(UpdateError::ReleaseNotFound),
+                    Ok(announced(r2.as_str())),
+                ],
+                vec![Cloudflare, Github],
+                &github,
+                Github,
+            ),
+            (
+                "auto answered by R2",
+                UpdateSource::Auto,
+                vec![Ok(announced(r2.as_str()))],
+                vec![Cloudflare],
+                &r2,
+                Cloudflare,
+            ),
+            (
+                "auto answered by R2, naming GitHub's installer",
+                UpdateSource::Auto,
+                vec![Ok(announced(github.as_str()))],
+                vec![Cloudflare],
+                &r2,
+                Cloudflare,
+            ),
+        ];
+        for (case, preference, replies, asked, installer, first) in cases {
+            assert_eq!(
+                found(preference, replies),
+                (asked, installer.clone(), first),
+                "{case}"
+            );
+        }
+        // An unsigned update is refused, from either source.
+        for source in [Cloudflare, Github] {
+            let mut unsigned = announced(r2.as_str());
+            unsigned.signature = " ".into();
+            assert!(matches!(
+                super::pinned(source, unsigned),
+                Err(UpdateError::InvalidUpdaterFormat)
+            ));
+        }
     }
 
     #[test]
