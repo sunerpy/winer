@@ -150,11 +150,11 @@ home:
       height: 1035
       alt: The History page in the Moonlight theme, with the profile strip and the filter bar on top; on the left the paged game list, each game with its result, MVP or SVP, mode, time, role, kills/deaths/assists, score and grade; on the right the selected Hextech ARAM game, an MVP as Caitlyn, where This game shows the grade crest, title, quip and six figures with their places in the game, followed by both sides compared and the scoreboard. Player names and the game ID are covered.
     share:
-      light: /screens/share-card.webp
-      dark: /screens/share-card.webp
+      light: /screens/share.webp
+      dark: /screens/share.webp
       width: 1080
-      height: 1920
-      alt: A saved full-game card, with the player's grade crest, title and quip, then Performance, Both sides and every player of both teams with champion, title, kills/deaths/assists, score, damage and gold. Names were turned off for this card, so it prints champions only.
+      height: 900
+      alt: The top half of a saved full-game card, with the mode, time and version over the champion art, the result and kills/deaths/assists, the MVP grade crest, the title and its reason, the quip, two feats, the six figures of Performance with their places, and Both sides. The two teams' scoreboard below is left out.
     rating:
       light: /screens/rating.webp
       dark: /screens/rating.webp

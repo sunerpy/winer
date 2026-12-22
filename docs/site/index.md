@@ -150,11 +150,11 @@ home:
       height: 1035
       alt: 战绩页（月辉主题）：上方是资料条和筛选栏；左边是分页的对局列表，每局写着胜负、MVP 或 SVP、模式、时间、职责、击杀/死亡/助攻、评分和评级；右边是选中的一局海克斯大乱斗，凯特琳拿了 MVP：本局表现里的评级徽章、称号、评语和六项数据的全场排名，双方对比，以及记分板。玩家名字和对局编号已经遮住。
     share:
-      light: /screens/share-card.webp
-      dark: /screens/share-card.webp
+      light: /screens/share.webp
+      dark: /screens/share.webp
       width: 1080
-      height: 1920
-      alt: 保存下来的全场卡：开头是本人的评级徽章、称号和评语，接着是本局表现、双方对比和两队每个人的英雄、称号、击杀/死亡/助攻、评分、伤害和经济。这张卡关掉了显示名字，所以只印英雄名。
+      height: 900
+      alt: 一张保存下来的全场卡的上半部分：英雄原画上写着模式、时间和版本，胜利和击杀/死亡/助攻，MVP 评级徽章，称号峡谷公务员和来由、评语，三杀和杀人最多两个成就，本局表现的六项排名，以及双方对比。下面的两队记分板没有截进来。
     rating:
       light: /screens/rating.webp
       dark: /screens/rating.webp
