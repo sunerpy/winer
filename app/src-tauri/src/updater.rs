@@ -17,6 +17,7 @@ use std::{
     time::Duration,
 };
 
+use reqwest::Url;
 #[cfg(any(windows, test))]
 use tauri::utils::config::{BundleType, PluginConfig};
 use tauri::{AppHandle, Emitter as _, Manager, Runtime};
@@ -29,7 +30,7 @@ use winer_core::{
     view::{ErrorCode, IpcError, UpdateStatus},
 };
 
-use self::source::Source;
+use self::source::{Source, invalid_signature};
 
 use crate::{VERSION, events};
 
@@ -170,7 +171,9 @@ impl Updater {
 }
 
 /// Select exactly one endpoint per attempt. A plugin check only selects a manifest, so
-/// the installer can still fail independently later.
+/// the installer can still fail independently later. The installer is pinned to the source that
+/// answered ([`Source::pin_installer`]): GitHub's manifest names R2's installer, and the GitHub
+/// preference still downloads from GitHub.
 async fn find<R: Runtime>(
     app: &AppHandle<R>,
     preference: UpdateSource,
@@ -185,13 +188,14 @@ async fn find<R: Runtime>(
                 .build()?
                 .check()
                 .await?;
-            if let Some(update) = &found
-                && (update.download_url != source.installer(&update.version)?
-                    || update.signature.trim().is_empty())
-            {
+            let Some(mut update) = found else {
+                return Ok(None);
+            };
+            if update.signature.trim().is_empty() {
                 return Err(UpdateError::InvalidUpdaterFormat);
             }
-            Ok(found)
+            update.download_url = source.pin_installer(&update.download_url, &update.version)?;
+            Ok(Some(update))
         })
         .await
 }
@@ -221,8 +225,9 @@ pub(crate) fn follow<R: Runtime>(app: &AppHandle<R>, on: bool) {
 
 /// One look on its own: the manifest is asked unless an update is known already, and what it finds
 /// is downloaded and verified, ending at [`UpdateStatus::Ready`]. A look never installs, and never
-/// interrupts a check or an install the user started. A failed check stays quiet; a failed
-/// download leaves the update found. The next look tries again.
+/// interrupts a check or an install the user started. While it asks, the window shows
+/// [`UpdateStatus::Checking`]; a failed check puts back the status from before and shows no error,
+/// and a failed download leaves the update found. The next look tries again.
 async fn look<R: Runtime>(app: &AppHandle<R>) {
     let updater = app.state::<Updater>();
     if matches!(
@@ -310,27 +315,27 @@ async fn look<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Downloads `update` and verifies its signature, publishing the progress on the way.
+/// Downloads `update` and verifies its signature, publishing the progress on the way. It starts
+/// at the source `find` pinned the installer to; a retry keeps the version and the signature.
 async fn download<R: Runtime>(
     app: &AppHandle<R>,
     updater: &Updater,
     update: &Update,
 ) -> Result<Vec<u8>, tauri_plugin_updater::Error> {
-    // A failed manifest lookup may have already selected GitHub. Reuse that choice and
-    // pin retries to the same installer and the original Tauri signature.
-    let first = if update.download_url == Source::Cloudflare.installer(&update.version)? {
-        Source::Cloudflare
-    } else {
-        Source::Github
-    };
-    first
-        .request(|source| async move {
-            let mut attempt = update.clone();
-            attempt.download_url = source.installer(&attempt.version)?;
-            attempt.timeout = Some(Duration::from_secs(300));
-            download_once(app, updater, &attempt).await
+    Source::of_installer(&update.download_url, &update.version)?
+        .download(&update.version, |_, url| async move {
+            download_once(app, updater, &attempt(update, url)).await
         })
         .await
+}
+
+/// `update` downloaded from `url`. The body has no total time limit, so a slow connection
+/// finishes as long as data keeps arriving; [`source::configure`] stops one that goes quiet.
+fn attempt(update: &Update, url: Url) -> Update {
+    let mut attempt = update.clone();
+    attempt.download_url = url;
+    attempt.timeout = None;
+    attempt
 }
 
 async fn download_once<R: Runtime>(
@@ -535,13 +540,6 @@ pub(crate) fn set_windows_install_mode(plugins: &mut PluginConfig, mode: &str) {
         .insert("installMode".into(), mode.into());
 }
 
-fn invalid_signature(error: &UpdateError) -> bool {
-    matches!(
-        error,
-        UpdateError::Minisign(_) | UpdateError::Base64(_) | UpdateError::SignatureUtf8(_)
-    )
-}
-
 // An error from the GitHub CDN can include a signed URL. Keep it out of the UI and logs.
 fn update_message(error: &UpdateError) -> String {
     match error {
@@ -727,6 +725,72 @@ mod tests {
                 super::Source::Github.manifest()
             ])
         );
+    }
+
+    /// An update as the plugin announces it, from a manifest served once on loopback.
+    fn announced(installer: &str) -> tauri_plugin_updater::Update {
+        use std::io::{Read as _, Write as _};
+        use tauri::test::{mock_builder, mock_context, noop_assets};
+        use tauri_plugin_updater::UpdaterExt as _;
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}/latest.json", listener.local_addr().unwrap());
+        let entry = serde_json::json!({ "url": installer, "signature": "c2lnbmF0dXJl" });
+        let body = serde_json::json!({
+            "version": "9.9.9",
+            "platforms": { "windows-x86_64": entry, "windows-x86_64-nsis": entry },
+        })
+        .to_string();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 4096];
+            let _ = stream.read(&mut request).unwrap();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                 Connection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        });
+        let mut context = mock_context(noop_assets());
+        context.config_mut().plugins.0.insert(
+            "updater".into(),
+            serde_json::json!({ "pubkey": "a2V5", "endpoints": [] }),
+        );
+        let app = mock_builder()
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .build(context)
+            .expect("a mock app with the updater builds");
+        let update = tauri::async_runtime::block_on(async {
+            app.updater_builder()
+                .endpoints(vec![endpoint.parse().unwrap()])
+                .unwrap()
+                .target("windows-x86_64")
+                .timeout(Duration::from_secs(10))
+                .build()
+                .unwrap()
+                .check()
+                .await
+        })
+        .expect("the loopback manifest is read")
+        .expect("9.9.9 is newer");
+        server.join().unwrap();
+        update
+    }
+
+    #[test]
+    fn an_installer_download_has_no_total_time_limit() {
+        let r2 = super::Source::Cloudflare.installer("9.9.9").unwrap();
+        let github = super::Source::Github.installer("9.9.9").unwrap();
+        let mut update = announced(r2.as_str());
+        // Whatever set it before, a 25 KB/s connection must still finish a 10 MB installer.
+        update.timeout = Some(Duration::from_secs(300));
+        let attempt = super::attempt(&update, github.clone());
+        assert_eq!(attempt.timeout, None);
+        assert_eq!(attempt.download_url, github);
+        assert_eq!(attempt.signature, update.signature);
+        assert_eq!(attempt.version, "9.9.9");
     }
 
     #[test]

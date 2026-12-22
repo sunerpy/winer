@@ -235,7 +235,7 @@ pub struct General {
     pub details_mode: DetailsMode,
     /// 赛后战报: the report of each game just ended, in a small window of winer's own.
     pub post_game: PostGameSettings,
-    // Source for both manual and automatic update checks and downloads.
+    /// 下载源: where update checks and downloads go, by hand and on their own.
     pub update_source: UpdateSource,
 }
 
@@ -256,7 +256,8 @@ impl Default for General {
     }
 }
 
-/// Auto tries Cloudflare first. GitHub always uses the official release directly.
+/// Auto asks download.firlab.app (Cloudflare R2) first and GitHub after a failure; GitHub uses
+/// GitHub only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateSource {

@@ -1,11 +1,20 @@
-//! The two approved origins publish the same signed Windows installer. A failed transfer
-//! may change the origin once, never the version, signature or installer.
+//! The two approved origins publish the same signed Windows installer: download.firlab.app
+//! (Cloudflare R2) and GitHub. A manifest from either may name either origin's installer of its
+//! own version (GitHub's names R2 since the release that added the download source); winer
+//! downloads it from the origin that answered the manifest, so the GitHub preference never
+//! contacts R2. A failed transfer, or an R2 installer whose signature does not verify, moves the
+//! download to GitHub once, never the version or the signature.
 
 use std::time::Duration;
 
 use reqwest::{ClientBuilder, Url, redirect};
 use tauri_plugin_updater::{Error, Result};
+use tracing::{info, warn};
 use winer_core::settings::UpdateSource;
+
+/// download.firlab.app's winer directory. `mirror_r2.ORIGIN`, release.yml's `R2_PUBLIC_BASE`
+/// and install.ps1 use the same address (`test_mirror_r2.py` checks).
+const R2_ORIGIN: &str = "https://download.firlab.app/winer";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Source {
@@ -40,12 +49,32 @@ impl Source {
             return Err(Error::InvalidUpdaterFormat);
         }
         let base = match self {
-            Self::Cloudflare => "https://download.firlab.app/winer",
+            Self::Cloudflare => R2_ORIGIN,
             Self::Github => "https://github.com/sunerpy/winer/releases/download",
         };
         Ok(Url::parse(&format!(
             "{base}/v{version}/winer_{version}_x64-setup.exe"
         ))?)
+    }
+
+    /// The installer a manifest from this source names, to be downloaded from this source. The
+    /// manifest may name either approved origin's installer of its own version; anything else
+    /// is refused.
+    pub(super) fn pin_installer(self, named: &Url, version: &str) -> Result<Url> {
+        for source in [Self::Cloudflare, Self::Github] {
+            if source.installer(version)? == *named {
+                return self.installer(version);
+            }
+        }
+        Err(Error::InvalidUpdaterFormat)
+    }
+
+    /// The source a pinned installer URL ([`Self::pin_installer`]) belongs to.
+    pub(super) fn of_installer(url: &Url, version: &str) -> Result<Self> {
+        [Self::Cloudflare, Self::Github]
+            .into_iter()
+            .find(|source| source.installer(version).is_ok_and(|own| own == *url))
+            .ok_or(Error::InvalidUpdaterFormat)
     }
 
     pub(super) fn check_timeout(self) -> Duration {
@@ -55,27 +84,76 @@ impl Source {
         }
     }
 
-    /// A valid no-update result is final. Signature and URL failures are final too.
+    /// The manifest stage. A valid no-update result is final. Signature and URL failures are
+    /// final too.
     pub(super) async fn request<T, F, Fut>(self, mut send: F) -> Result<T>
     where
         F: FnMut(Self) -> Fut,
         Fut: Future<Output = Result<T>>,
     {
         match send(self).await {
-            Err(
-                Error::Reqwest(_)
-                | Error::Network(_)
-                | Error::ReleaseNotFound
-                | Error::Serialization(_)
-                | Error::TargetsNotFound(_)
-                | Error::TargetNotFound(_),
-            ) if self == Self::Cloudflare => {
-                tracing::warn!("Cloudflare update request failed, retrying through GitHub");
+            Err(error) if self == Self::Cloudflare && transient(&error) => {
+                warn!("the update check on download.firlab.app failed, asking GitHub");
                 send(Self::Github).await
             }
             response => response,
         }
     }
+
+    /// The installer stage: `send` downloads and verifies this version's installer from the URL
+    /// it is given. From R2, a failed transfer or a signature that does not verify tries GitHub
+    /// once, with the same version and the manifest's signature.
+    pub(super) async fn download<T, F, Fut>(self, version: &str, mut send: F) -> Result<T>
+    where
+        F: FnMut(Self, Url) -> Fut,
+        Fut: Future<Output = Result<T>>,
+    {
+        let attempt = |source: Self| -> Result<Url> {
+            let url = source.installer(version)?;
+            // The host only: GitHub answers with a signed URL on its asset storage.
+            info!(
+                host = url.host_str().unwrap_or_default(),
+                %version,
+                "downloading the update installer"
+            );
+            Ok(url)
+        };
+        match send(self, attempt(self)?).await {
+            Err(error)
+                if self == Self::Cloudflare && (transient(&error) || invalid_signature(&error)) =>
+            {
+                let reason = if invalid_signature(&error) {
+                    "its signature did not verify"
+                } else {
+                    "the transfer failed"
+                };
+                warn!(%version, reason, "the installer from download.firlab.app failed, falling back to GitHub");
+                send(Self::Github, attempt(Self::Github)?).await
+            }
+            response => response,
+        }
+    }
+}
+
+/// A failure of the connection or the answer, as opposed to the update's signature or URL.
+fn transient(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Reqwest(_)
+            | Error::Network(_)
+            | Error::ReleaseNotFound
+            | Error::Serialization(_)
+            | Error::TargetsNotFound(_)
+            | Error::TargetNotFound(_)
+    )
+}
+
+/// The downloaded bytes do not match the manifest's signature under winer's own key.
+pub(super) fn invalid_signature(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_)
+    )
 }
 
 // R2 uses direct object URLs. Only GitHub needs redirects, to resolve releases/latest and
@@ -217,6 +295,165 @@ mod tests {
                 assert!(source.installer(invalid).is_err());
             }
         }
+    }
+
+    const VERSION: &str = "0.0.31";
+
+    fn url(text: &str) -> Url {
+        Url::parse(text).unwrap()
+    }
+
+    #[test]
+    fn the_r2_manifest_and_installers_are_under_one_origin() {
+        assert_eq!(Cloudflare.manifest(), format!("{R2_ORIGIN}/latest.json"));
+        assert!(
+            Cloudflare
+                .installer(VERSION)
+                .unwrap()
+                .as_str()
+                .starts_with(&format!("{R2_ORIGIN}/"))
+        );
+    }
+
+    #[test]
+    fn pin_installer_keeps_the_source_that_answered_the_manifest() {
+        let r2 = Cloudflare.installer(VERSION).unwrap();
+        let github = Github.installer(VERSION).unwrap();
+        // GitHub's latest.json names R2 since the release that added the download source.
+        for named in [&r2, &github] {
+            assert_eq!(Github.pin_installer(named, VERSION).unwrap(), github);
+            assert_eq!(Cloudflare.pin_installer(named, VERSION).unwrap(), r2);
+        }
+    }
+
+    #[test]
+    fn pin_installer_rejects_anything_else() {
+        let exe = "winer_0.0.31_x64-setup.exe";
+        for named in [
+            format!("https://example.com/winer/v0.0.31/{exe}"),
+            "https://download.firlab.app/winer/v0.0.32/winer_0.0.32_x64-setup.exe".into(),
+            format!("https://download.firlab.app/winer/v0.0.31/{exe}?x"),
+            format!("https://download.firlab.app/winer/v0.0.31/{exe}#x"),
+            format!("http://download.firlab.app/winer/v0.0.31/{exe}"),
+            format!("https://user@download.firlab.app/winer/v0.0.31/{exe}"),
+            format!("https://download.firlab.app.evil/winer/v0.0.31/{exe}"),
+            format!("https://github.com/other/winer/releases/download/v0.0.31/{exe}"),
+        ] {
+            for source in [Cloudflare, Github] {
+                assert!(
+                    matches!(
+                        source.pin_installer(&url(&named), VERSION),
+                        Err(Error::InvalidUpdaterFormat)
+                    ),
+                    "{named}"
+                );
+            }
+        }
+    }
+
+    /// The manifest stage as `find` runs it: each source asked returns `named`, pinned.
+    async fn checked(
+        start: Source,
+        mut replies: impl Iterator<Item = Result<Url>>,
+    ) -> (Vec<Source>, Url) {
+        let mut asked = vec![];
+        let pinned = start
+            .request(|source| {
+                asked.push(source);
+                ready(
+                    replies
+                        .next()
+                        .unwrap()
+                        .and_then(|named| source.pin_installer(&named, VERSION)),
+                )
+            })
+            .await
+            .unwrap();
+        (asked, pinned)
+    }
+
+    /// The installer stage as `download` runs it, every attempt answered by `replies`.
+    async fn downloaded(
+        pinned: &Url,
+        mut replies: impl Iterator<Item = Result<u8>>,
+    ) -> (Vec<(Source, String)>, Result<u8>) {
+        let mut attempts = vec![];
+        let result = Source::of_installer(pinned, VERSION)
+            .unwrap()
+            .download(VERSION, |source, url| {
+                attempts.push((source, url.host_str().unwrap_or_default().to_owned()));
+                ready(replies.next().unwrap())
+            })
+            .await;
+        (attempts, result)
+    }
+
+    #[tokio::test]
+    async fn the_github_preference_never_contacts_r2_even_when_the_manifest_names_it() {
+        let names_r2 = Cloudflare.installer(VERSION);
+        let (asked, pinned) =
+            checked(Source::from(UpdateSource::Github), [names_r2].into_iter()).await;
+        assert_eq!(asked, [Github]);
+        assert_eq!(pinned, Github.installer(VERSION).unwrap());
+        for error in [
+            Error::Network("unavailable".into()),
+            Error::SignatureUtf8("bad".into()),
+        ] {
+            let (attempts, result) = downloaded(&pinned, [Err(error)].into_iter()).await;
+            assert!(result.is_err());
+            assert_eq!(attempts, [(Github, "github.com".to_owned())]);
+        }
+    }
+
+    #[tokio::test]
+    async fn auto_after_a_failed_r2_manifest_downloads_from_github() {
+        let replies = [Err(Error::ReleaseNotFound), Cloudflare.installer(VERSION)];
+        let (asked, pinned) = checked(Cloudflare, replies.into_iter()).await;
+        assert_eq!(asked, [Cloudflare, Github]);
+        let (attempts, result) = downloaded(&pinned, [Ok(1)].into_iter()).await;
+        assert_eq!(result.unwrap(), 1);
+        assert_eq!(attempts, [(Github, "github.com".to_owned())]);
+    }
+
+    #[tokio::test]
+    async fn auto_downloads_from_r2_when_r2_answered() {
+        let (asked, pinned) = checked(Cloudflare, [Github.installer(VERSION)].into_iter()).await;
+        assert_eq!(asked, [Cloudflare]);
+        let (attempts, result) = downloaded(&pinned, [Ok(1)].into_iter()).await;
+        assert_eq!(result.unwrap(), 1);
+        assert_eq!(attempts, [(Cloudflare, "download.firlab.app".to_owned())]);
+    }
+
+    #[tokio::test]
+    async fn a_failed_or_unverified_r2_installer_is_downloaded_once_from_github() {
+        let r2 = Cloudflare.installer(VERSION).unwrap();
+        for first in [
+            Error::SignatureUtf8("bad".into()),
+            Error::Network("Download request failed with status: 404".into()),
+        ] {
+            let (attempts, result) = downloaded(&r2, [Err(first), Ok(2)].into_iter()).await;
+            assert_eq!(result.unwrap(), 2);
+            assert_eq!(
+                attempts,
+                [
+                    (Cloudflare, "download.firlab.app".to_owned()),
+                    (Github, "github.com".to_owned())
+                ]
+            );
+        }
+        // GitHub's answer is final: no third attempt.
+        let replies = [
+            Err(Error::SignatureUtf8("bad".into())),
+            Err(Error::SignatureUtf8("bad".into())),
+        ];
+        let (attempts, result) = downloaded(&r2, replies.into_iter()).await;
+        assert!(matches!(result, Err(Error::SignatureUtf8(_))));
+        assert_eq!(attempts.len(), 2);
+        // An unsafe installer is not a transfer failure.
+        let (attempts, result) =
+            downloaded(&r2, [Err(Error::InvalidUpdaterFormat)].into_iter()).await;
+        assert!(result.is_err());
+        assert_eq!(attempts.len(), 1);
     }
 
     #[test]

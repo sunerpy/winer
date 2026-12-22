@@ -672,7 +672,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
       "about.autoUpdate",
       "settings.autoUpdate",
       settings.general.autoUpdate,
-      settings.general.updateSource === "github" ? "GitHub" : "Cloudflare · GitHub",
+      settings.general.updateSource === "github" ? "GitHub" : "download.firlab.app · GitHub",
     ),
   );
   return features;

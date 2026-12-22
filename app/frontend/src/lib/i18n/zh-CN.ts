@@ -1141,7 +1141,7 @@ export const zhCN = {
   "settings.updateSource.auto": "自动（Cloudflare 优先）",
   "settings.updateSource.github": "GitHub",
   "settings.updateSourceHint":
-    "自动模式下，检查更新失败或下载遇到网络问题时会改用 GitHub。选 GitHub 后只用该来源。签名校验失败会停止更新。",
+    "自动模式先连接 download.firlab.app（Cloudflare R2）。检查失败、下载中断或安装包签名校验未通过时，改从 GitHub 再试一次。选 GitHub 后检查和下载都只用 GitHub。签名校验仍未通过时停止更新，不会安装。",
   "settings.releases": "发布页",
   "settings.community": "交流群",
   "settings.communityHint": "winer交流群 · 群号 {number}：反馈问题、交流使用",
@@ -2226,7 +2226,7 @@ export const zhCN = {
   "search.syn.cache": "缓存 清理 空间 磁盘",
   "search.syn.historyStore": "战绩缓存 本机 离线 磁盘 空间 上限 history cache offline disk",
   "search.syn.update": "更新 升级 版本",
-  "search.syn.updateSource": "更新源 下载地址 升级源 Cloudflare GitHub",
+  "search.syn.updateSource": "更新源 下载地址 升级源 Cloudflare R2 download.firlab.app GitHub",
   "search.syn.wechat": "公众号 微信 关注 二维码 订阅号 FirLab wechat official account qr",
   "search.syn.marks": "黑名单 白名单 拉黑 备注 大神 带不动 标记 blacklist whitelist note mark",
   "search.syn.postGameReport": "赛后 结算 战报 弹窗 右下角 评分 MVP SVP 分享",

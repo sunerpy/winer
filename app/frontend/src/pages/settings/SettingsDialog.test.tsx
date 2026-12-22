@@ -69,7 +69,7 @@ describe("settings › 关于 › 下载源", () => {
     const auto = source.getByRole("radio", { name: "自动（Cloudflare 优先）" });
     const github = source.getByRole("radio", { name: "GitHub" });
     expect(auto).toBeChecked();
-    expect(dialog).toHaveTextContent(/签名校验失败.*停止/);
+    expect(dialog).toHaveTextContent(/签名校验未通过时，改从 GitHub 再试一次.*仍未通过时停止更新/);
     const toggle = within(dialog).getByRole("switch", { name: zhCN["settings.autoUpdate"] });
     fireEvent.click(toggle);
     fireEvent.click(github);
