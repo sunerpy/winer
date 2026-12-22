@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.31](https://github.com/sunerpy/winer/compare/v0.0.30...v0.0.31) (2026-12-22)
+
+
+### 新功能
+
+* 为大陆网络配置了下载源：检查更新、下载安装包和一行命令安装默认先走这个下载源，连不上时自动改用 GitHub；从旧版本升级到这一版也会走它 ([#75](https://github.com/sunerpy/winer/issues/75)) ([46c02a0](https://github.com/sunerpy/winer/commit/46c02a09bb5918c4feb5fd84a25dd5037878b519))
+
+
+### 问题修复
+
+* 游戏开始后，客户端给出的我方名单少了队友时，按英雄选择阶段的座位把他补回对局分析，照常读取战绩、评定档位 ([#75](https://github.com/sunerpy/winer/issues/75)) ([46c02a0](https://github.com/sunerpy/winer/commit/46c02a09bb5918c4feb5fd84a25dd5037878b519))
+
 ## [0.0.30](https://github.com/sunerpy/winer/compare/v0.0.29...v0.0.30) (2026-12-20)
 
 
