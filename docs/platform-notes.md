@@ -45,6 +45,19 @@ for one client build or one privilege level, it says so.
   on a custom lobby's red team, 16.19 NJ100: `team: 2`). `cellId` is not a side: that player's cell
   was 0. During champ select `/lol-gameflow/v1/session` has empty `teamOne` and `teamTwo`; in the
   game the red player is in `teamTwo`.
+- **A game's session can list fewer of the user's team than champ select had** (an observation,
+  2026-12-22, winer 0.0.30, a Hextech ARAM game, queue 2400): the Live board showed four cards for
+  the user's team and five for the enemy's; a later game showed all ten. The board draws every
+  entry of `teamOne` and `teamTwo` and drops none on the way, so the session listed four. The
+  cause is not measured: no session of that game was captured, so which teammate was missing,
+  whether the client lists them later in the game, and whether a game entry can carry
+  `obfuscatedPuuid` with `nameVisibilityType` `HIDDEN` as champ select's do, are not known. winer
+  adds the missing teammates from the last champ select session (`live::complete_game`), taken
+  only where its `gameId` and `queueId` are the game's `gameData.gameId` and `queue.id`; that the
+  two ids are equal is assumed (the board's seat order and WeGame's request budget assume it
+  too), not captured. When it adds one, its log says
+  `teammates missing from the game's session, added from champ select`; when the ids differ,
+  `the champ select kept is not this game's`.
 - `/lol-game-data/assets/v1/champion-summary.json` (16.19, zh_CN) lists 173 champions and, beside
   them, 72 copies a mode uses: alias `Jade_<Champion>`, id 60000 + the champion's id, names equal
   to the champion's except for 13 still under an older title (`Jade_Galio` is 哨兵之殇). They are

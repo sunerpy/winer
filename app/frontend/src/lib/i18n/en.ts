@@ -1189,7 +1189,7 @@ export const en: Record<MessageKey, string> = {
   "settings.checkUpdate": "Check for updates",
   "settings.autoUpdate": "Check for updates automatically",
   "settings.autoUpdateHint":
-    "Checks 20 seconds after start, then every 6 hours. A new version is downloaded and verified in the background; once it is ready, click Restart to update in the title bar to install it. When off, winer connects only when you click Check for updates.",
+    "winer checks 20 seconds after startup and every 6 hours after that. It downloads and verifies updates in the background. Click Restart to update in the title bar to install. Turn this off to check and download manually.",
   "settings.releases": "Releases",
   "settings.community": "Community",
   "settings.communityHint":
@@ -1309,6 +1309,8 @@ export const en: Record<MessageKey, string> = {
   "update.checkingHint": "Connecting to the release service and reading the latest version.",
   "update.installing": "Installing {version}; winer will restart",
   "update.failed": "Update failed: {message}",
+  "update.signatureFailed":
+    "winer stopped the update because signature verification failed. No package was installed.",
   "update.install": "Update now",
   "update.current": "Current version {version}",
   "update.notes": "Release notes",

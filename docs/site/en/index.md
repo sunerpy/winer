@@ -135,8 +135,7 @@ home:
     title: From install to the first callout
     items:
       - title: Install
-        command: irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
-        body: Run it in PowerShell; the installer runs only once it matches SHA256SUMS. Or download the installer and run it.
+        body: Choose Download for Windows to get the installer, or copy the PowerShell command in Install below.
       - title: Connect
         body: Sign in to the client, then open winer. When the Tencent client runs as administrator, winer asks to restart the same way; choose Yes. The client plugin is set up next, by itself.
       - title: Enter champ select
@@ -176,9 +175,9 @@ home:
       - name: The Tencent League app, OP.GG and ARAM.GG
         sends: the champion, mode, lane and patch
         detail: Public statistics for the build panel, for the champion on the Live game page only; can be turned off.
-      - name: ARAM.GG and GitHub
+      - name: ARAM.GG, download.firlab.app and GitHub
         sends: plain web requests
-        detail: What Hextech ARAM's augments do (can be turned off), and checking for and downloading updates.
+        detail: What Hextech ARAM's augments do (can be turned off), and checking for and downloading updates. download.firlab.app is FirLab's download domain.
       - name: jsDelivr and GitHub
         sends: a plain web request
         detail: Only when you press download, the online library quick chat can use.
@@ -244,18 +243,23 @@ settings and in these pages; nothing is guesswork.
 ::: code-group
 
 ```powershell [One command]
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
+```
+
+```powershell [GitHub]
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
 ```
 
 ```powershell [A pinned version]
 $env:WINER_VERSION = "0.0.1"
-irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
 :::
 
-The script checks the installer against the same release's `SHA256SUMS` and installs silently only
-when it matches. You can also download `winer_<version>_x64-setup.exe` from
+The default command downloads from `download.firlab.app` first and falls back to GitHub when the
+connection or a download fails. The script checks the installer against the `SHA256SUMS` of the same
+release from the same source and installs silently only when it matches. You can also download `winer_<version>_x64-setup.exe` from
 [GitHub Releases](https://github.com/sunerpy/winer/releases) and run it.
 [Install](/en/guide/install) covers verifying, updating and uninstalling.
 

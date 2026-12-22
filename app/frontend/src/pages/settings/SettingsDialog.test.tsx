@@ -1,7 +1,7 @@
 // The settings dialog: winer's own settings (外观, 通用, 关于) and 评级, the one feature setting it
 // keeps; 通用's shortcut, which takes no other shortcut's combination; and the line for whoever
 // looks there for what moved to the pages in 0.0.28.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { demoBackend } from "../../lib/demo";
@@ -58,6 +58,17 @@ describe("settings › 外观", () => {
     expect(themes.getByRole("radio", { name: "青岚" })).toHaveFocus();
     fireEvent.change(client, { target: { value: "" } });
     await waitFor(() => expect(store.settings.get()?.appearance.clientTheme).toBeNull());
+  });
+});
+
+describe("settings › 关于 › 检查更新", () => {
+  it("explains a signature failure in the update line instead of the raw message", async () => {
+    const { store, dialog } = await openGeneral("about");
+    act(() =>
+      store.update.set({ state: "failed", message: "update signature verification failed" }),
+    );
+    expect(dialog).toHaveTextContent("更新包签名校验失败");
+    expect(dialog).not.toHaveTextContent("update signature verification failed");
   });
 });
 

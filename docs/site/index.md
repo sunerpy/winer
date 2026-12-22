@@ -135,8 +135,7 @@ home:
     title: 从安装到第一次喊话
     items:
       - title: 安装
-        command: irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
-        body: 在 PowerShell 里运行，安装包按 SHA256SUMS 校验通过后才会安装；也可以下载安装包双击运行。
+        body: 点「下载 Windows 版」获取安装包，或复制下方「安装」中的 PowerShell 命令。
       - title: 连接客户端
         body: 登录客户端后打开 winer。国服客户端以管理员身份运行时，winer 会请求以管理员身份重启，选「是」即可；客户端插件随后自动装好。
       - title: 进入英雄选择
@@ -176,9 +175,9 @@ home:
       - name: 腾讯掌上英雄联盟、OP.GG 与 ARAM.GG
         sends: 英雄、模式、分路和版本
         detail: 配装推荐的公开统计，只读取对局页上显示的英雄；可以关闭。
-      - name: ARAM.GG 与 GitHub
+      - name: ARAM.GG、download.firlab.app 与 GitHub
         sends: 普通的网页请求
-        detail: 获取海克斯符文的效果说明（可以关闭），检查和下载更新。
+        detail: 获取海克斯符文的效果说明（可以关闭），检查和下载更新。download.firlab.app 是 FirLab 的下载域名。
       - name: jsDelivr 与 GitHub
         sends: 普通的网页请求
         detail: 只在你点了下载时，下载快捷喊话用的在线语录。
@@ -236,17 +235,22 @@ home:
 ::: code-group
 
 ```powershell [一行命令]
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
+```
+
+```powershell [GitHub]
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
 ```
 
 ```powershell [指定版本]
 $env:WINER_VERSION = "0.0.1"
-irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
 :::
 
-脚本下载安装包后先按同一版本的 `SHA256SUMS` 校验，通过后才静默安装。也可以在
+默认先从 `download.firlab.app` 下载，连接或下载失败时改用 GitHub。脚本按同一来源、同一版本的 `SHA256SUMS`
+校验，通过后才静默安装。也可以在
 [GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe` 双击安装。
 [安装指南](/guide/install)介绍了校验、更新和卸载。
 

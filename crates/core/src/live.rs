@@ -1,11 +1,17 @@
 //! Champ select and the running game, as the window and the plugin draw them.
 
-use std::collections::HashMap;
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+};
 
 use crate::{
     analysis, automation,
     callout::{self, Ranking},
-    model::{ChampSelectPlayer, ChampSelectSession, GamePlayer, GameflowSession, Lobby},
+    model::{
+        ChampSelectPlayer, ChampSelectSession, ChampionSelection, GameData, GamePlayer,
+        GameflowSession, Lobby,
+    },
     rating,
     settings::MarkSettings,
     view::{
@@ -132,6 +138,206 @@ pub fn game_puuids(session: &GameflowSession) -> Vec<String> {
         .map(|player| player.puuid.clone())
         .filter(|puuid| !puuid.is_empty())
         .collect()
+}
+
+/// The user's team as champ select last showed it, kept for the game that follows: a game's
+/// session can list fewer of the team than champ select had (`docs/platform-notes.md`), and
+/// [`complete_game`] adds them back. Only the seats whose player is known (`stats_puuid`), in cell
+/// order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChampSelectTeam {
+    game_id: i64,
+    queue_id: i64,
+    seats: Vec<KeptSeat>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct KeptSeat {
+    puuid: String,
+    summoner_id: i64,
+    game_name: String,
+    tag_line: String,
+    champion_id: i64,
+    position: String,
+    spells: [i64; 2],
+}
+
+/// The user's team in champ select `session`, for the game it leads to.
+pub fn champ_select_team(session: &ChampSelectSession) -> ChampSelectTeam {
+    let mut players: Vec<&ChampSelectPlayer> = session.my_team.iter().collect();
+    players.sort_by_key(|player| player.cell_id);
+    ChampSelectTeam {
+        game_id: session.game_id,
+        queue_id: session.queue_id,
+        seats: players
+            .into_iter()
+            .filter_map(|player| {
+                Some(KeptSeat {
+                    puuid: stats_puuid(player)?,
+                    summoner_id: player.summoner_id,
+                    game_name: player.game_name.clone(),
+                    tag_line: player.tag_line.clone(),
+                    champion_id: player.champion_id,
+                    position: player.assigned_position.clone(),
+                    spells: [player.spell1_id, player.spell2_id],
+                })
+            })
+            .collect(),
+    }
+}
+
+impl ChampSelectTeam {
+    /// Whether this is the champ select of the game `data` holds: the same game id and queue. That
+    /// champ select's game id is the game's is assumed, not captured (`docs/platform-notes.md`),
+    /// hence the queue as well; a champ select without an id (a custom game's can be) is none.
+    pub fn leads_to(&self, data: &GameData) -> bool {
+        self.game_id != 0 && self.game_id == data.game_id && self.queue_id == data.queue.id
+    }
+
+    pub fn game_id(&self) -> i64 {
+        self.game_id
+    }
+}
+
+impl KeptSeat {
+    fn player(&self) -> GamePlayer {
+        GamePlayer {
+            puuid: self.puuid.clone(),
+            summoner_id: self.summoner_id,
+            champion_id: self.champion_id,
+            selected_position: self.position.clone(),
+            game_name: self.game_name.clone(),
+            tag_line: self.tag_line.clone(),
+            ..GamePlayer::default()
+        }
+    }
+}
+
+/// The game in `session` as the board draws it. Where `kept` is the champ select of this game
+/// ([`ChampSelectTeam::leads_to`]), the user's team gets every teammate it had: an entry is one of
+/// them by PUUID, or, having none, by the PUUID its anonymised one reverses to or by champion, and
+/// then takes the PUUID; a teammate the game lists nowhere is added where champ select had them.
+/// Nobody is listed twice, the client's order holds, and the other team is left as the game lists
+/// it: nothing is reversed there, nor anywhere without this game's champ select.
+pub fn complete_game(
+    mut session: GameflowSession,
+    kept: Option<&ChampSelectTeam>,
+) -> GameflowSession {
+    let data = &mut session.game_data;
+    let Some(kept) = kept.filter(|kept| kept.leads_to(data)) else {
+        return session;
+    };
+    let seats = &kept.seats;
+    let listed: HashSet<String> = data
+        .team_one
+        .iter()
+        .chain(&data.team_two)
+        .filter(|player| !player.puuid.is_empty())
+        .map(|player| player.puuid.clone())
+        .collect();
+    // The user's team is the one more of champ select's seats are found in.
+    let [one, two] = [&data.team_one, &data.team_two].map(|team| matches(team, seats, &listed));
+    let found = |matched: &[Option<usize>]| matched.iter().flatten().count();
+    let (team, mut matched) = match found(&one).cmp(&found(&two)) {
+        Ordering::Greater => (&mut data.team_one, one),
+        Ordering::Less => (&mut data.team_two, two),
+        Ordering::Equal => return session,
+    };
+    let mut adopted = Vec::new();
+    for (player, index) in team.iter_mut().zip(&matched) {
+        if let Some(index) = *index
+            && player.puuid.is_empty()
+        {
+            player.puuid = seats[index].puuid.clone();
+            adopted.push(index);
+        }
+    }
+    // A champion two of champ select's seats could be, for an entry the game lists without a
+    // player: which one it is is not known, so neither is taken or added.
+    let unsure: HashSet<i64> = team
+        .iter()
+        .zip(&matched)
+        .filter(|(player, index)| player.puuid.is_empty() && index.is_none())
+        .map(|(player, _)| player.champion_id)
+        .filter(|&champion| champion > 0)
+        .collect();
+    for (index, seat) in seats.iter().enumerate() {
+        if listed.contains(&seat.puuid)
+            || matched.contains(&Some(index))
+            || unsure.contains(&seat.champion_id)
+        {
+            continue;
+        }
+        // Before the first listed teammate champ select seated after this one.
+        let at = matched
+            .iter()
+            .position(|other| other.is_some_and(|other| other > index))
+            .unwrap_or(team.len());
+        team.insert(at, seat.player());
+        matched.insert(at, Some(index));
+        adopted.push(index);
+    }
+    // Their spells, where the game names none for the player.
+    for seat in adopted.into_iter().map(|index| &seats[index]) {
+        let selections = &mut data.player_champion_selections;
+        if !selections.iter().any(|known| known.puuid == seat.puuid) {
+            selections.push(ChampionSelection {
+                puuid: seat.puuid.clone(),
+                champion_id: seat.champion_id,
+                spell1_id: seat.spells[0],
+                spell2_id: seat.spells[1],
+            });
+        }
+    }
+    session
+}
+
+/// Which of champ select's `seats` each entry of `team` is: the one of its PUUID; else, for an
+/// entry without one, the seat its anonymised PUUID reverses to (as `stats_puuid` reverses a champ
+/// select seat's), else the only seat of its champion that the game (`listed`) and the team's
+/// other entries do not have. An entry two seats could be is none of them.
+fn matches(
+    team: &[GamePlayer],
+    seats: &[KeptSeat],
+    listed: &HashSet<String>,
+) -> Vec<Option<usize>> {
+    let mut matched: Vec<Option<usize>> = team
+        .iter()
+        .map(|player| {
+            seats
+                .iter()
+                .position(|seat| !player.puuid.is_empty() && seat.puuid == player.puuid)
+        })
+        .collect();
+    let free = |index: usize, matched: &[Option<usize>]| {
+        !listed.contains(&seats[index].puuid) && !matched.contains(&Some(index))
+    };
+    for (at, player) in team.iter().enumerate() {
+        if !player.puuid.is_empty() {
+            continue;
+        }
+        let reversed = reversed_game_puuid(player).and_then(|puuid| {
+            (0..seats.len()).find(|&index| seats[index].puuid == puuid && free(index, &matched))
+        });
+        matched[at] = reversed.or_else(|| {
+            let mut candidates = (0..seats.len()).filter(|&index| {
+                player.champion_id > 0
+                    && seats[index].champion_id == player.champion_id
+                    && free(index, &matched)
+            });
+            let first = candidates.next();
+            first.filter(|_| candidates.next().is_none())
+        });
+    }
+    matched
+}
+
+/// The PUUID of an entry the game's session anonymises, reversed as `stats_puuid` reverses a champ
+/// select seat's; `None` for any other entry.
+fn reversed_game_puuid(player: &GamePlayer) -> Option<String> {
+    (player.puuid.is_empty() && player.name_visibility_type.eq_ignore_ascii_case("HIDDEN"))
+        .then(|| deobfuscate_champ_select_puuid(&player.obfuscated_puuid))
+        .flatten()
 }
 
 /// Tencent's anonymous champ select XORs the PUUID's sixteen bytes with this fixed mask. The
@@ -1256,5 +1462,355 @@ mod tests {
             "no puuid in the game"
         );
         assert_eq!(view.teams[1][0].pick, None);
+    }
+
+    // ---- The game's session missing a teammate champ select had ----
+
+    /// The real PUUID behind `HIDDEN_SEAT`, as champ select's mask reverses it.
+    const HIDDEN_PLAYER: &str = "00112233-4455-6677-8899-aabbccddeeff";
+    const HIDDEN_SEAT: &str = "8161549a-b004-36ec-1d01-c2a8024cf918";
+
+    /// A Hextech ARAM champ select of game `game_id`: the user in cell 1, the teammate whose name
+    /// the client hides in cell 2, on champion 12.
+    fn hextech_champ_select(game_id: i64) -> ChampSelectSession {
+        serde_json::from_value(serde_json::json!({
+            "gameId": game_id,
+            "queueId": 2400,
+            "localPlayerCellId": 1,
+            "myTeam": [
+                {"cellId": 0, "puuid": "ann", "gameName": "Ann", "tagLine": "1", "championId": 10,
+                 "spell1Id": 4, "spell2Id": 32},
+                {"cellId": 1, "puuid": "me", "gameName": "Me", "tagLine": "2", "championId": 11,
+                 "spell1Id": 4, "spell2Id": 3},
+                {"cellId": 2, "puuid": "", "nameVisibilityType": "HIDDEN",
+                 "obfuscatedPuuid": HIDDEN_SEAT, "summonerId": 9, "championId": 12,
+                 "spell1Id": 4, "spell2Id": 7},
+                {"cellId": 3, "puuid": "cy", "gameName": "Cy", "tagLine": "3", "championId": 13,
+                 "spell1Id": 4, "spell2Id": 14},
+                {"cellId": 4, "puuid": "dee", "gameName": "Dee", "tagLine": "4", "championId": 14,
+                 "spell1Id": 4, "spell2Id": 21}
+            ]
+        }))
+        .unwrap()
+    }
+
+    /// Game `game_id` of queue `queue_id` (Hextech ARAM), the user's team `mine` on the blue side,
+    /// five enemies on the red; each player with a puuid has its spells.
+    fn hextech_game(game_id: i64, queue_id: i64, mine: serde_json::Value) -> GameflowSession {
+        let enemies = serde_json::json!([
+            {"puuid": "e1", "championId": 20}, {"puuid": "e2", "championId": 21},
+            {"puuid": "", "championId": 22}, {"puuid": "e4", "championId": 23},
+            {"puuid": "e5", "championId": 24}
+        ]);
+        let selections: Vec<serde_json::Value> = mine
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(enemies.as_array().unwrap())
+            .filter(|player| player["puuid"] != "")
+            .map(|player| serde_json::json!({"puuid": player["puuid"], "spell1Id": 4, "spell2Id": 1}))
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "phase": "InProgress",
+            "gameData": {
+                "gameId": game_id,
+                "queue": {"id": queue_id, "gameMode": "KIWI"},
+                "teamOne": mine,
+                "teamTwo": enemies,
+                "playerChampionSelections": selections
+            }
+        }))
+        .unwrap()
+    }
+
+    fn puuids(team: &[Seat]) -> Vec<Option<&str>> {
+        team.iter().map(|seat| seat.puuid.as_deref()).collect()
+    }
+
+    /// Each puuid's stats as a failure naming it: what a seat was looked up by.
+    fn named(puuid: &str) -> PlayerStats {
+        PlayerStats::Failed {
+            message: puuid.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_teammate_champ_select_had_and_the_game_does_not_list_is_added_where_champ_select_had_them()
+    {
+        let session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "ann", "championId": 10, "gameName": "Ann", "tagLine": "1"},
+                {"puuid": "me", "championId": 11, "gameName": "Me", "tagLine": "2"},
+                {"puuid": "cy", "championId": 13, "gameName": "Cy", "tagLine": "3"},
+                {"puuid": "dee", "championId": 14, "gameName": "Dee", "tagLine": "4"}
+            ]),
+        );
+        let kept = champ_select_team(&hextech_champ_select(77));
+        let completed = complete_game(session.clone(), Some(&kept));
+        let view = game_view(&completed, "me", named, &ranking()).unwrap();
+        assert_eq!(
+            puuids(&view.teams[0]),
+            [
+                Some("ann"),
+                Some("me"),
+                Some(HIDDEN_PLAYER),
+                Some("cy"),
+                Some("dee")
+            ],
+            "the hidden teammate, reversed as in champ select, in their cell's place"
+        );
+        let added = &view.teams[0][2];
+        assert_eq!(
+            added.stats,
+            named(HIDDEN_PLAYER),
+            "looked up like the others"
+        );
+        assert_eq!(
+            (added.champion_id, added.spells, added.name.as_ref()),
+            (12, [4, 7], None)
+        );
+        assert!(view.teams[0][1].is_self && !added.is_self);
+        assert!(
+            game_puuids(&completed).contains(&HIDDEN_PLAYER.to_owned()),
+            "its stats and mastery are read in the game"
+        );
+        assert_eq!(view.teams[1].len(), 5);
+    }
+
+    #[test]
+    fn a_teammate_the_game_lists_is_not_added_again_and_its_own_hidden_entry_is_reversed() {
+        // The client's order is not champ select's, and the hidden teammate's entry is anonymised
+        // as in champ select.
+        let session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "dee", "championId": 14},
+                {"puuid": "", "championId": 12, "nameVisibilityType": "HIDDEN",
+                 "obfuscatedPuuid": HIDDEN_SEAT},
+                {"puuid": "me", "championId": 11},
+                {"puuid": "cy", "championId": 13},
+                {"puuid": "ann", "championId": 10}
+            ]),
+        );
+        let kept = champ_select_team(&hextech_champ_select(77));
+        let completed = complete_game(session.clone(), Some(&kept));
+        let view = game_view(&completed, "me", named, &ranking()).unwrap();
+        assert_eq!(
+            puuids(&view.teams[0]),
+            [
+                Some("dee"),
+                Some(HIDDEN_PLAYER),
+                Some("me"),
+                Some("cy"),
+                Some("ann")
+            ],
+            "the client's order, nobody twice"
+        );
+        assert_eq!(view.teams[0][1].stats, named(HIDDEN_PLAYER));
+        // Without this game's champ select nothing is reversed: the entry stays hidden.
+        assert_eq!(complete_game(session.clone(), None), session);
+    }
+
+    #[test]
+    fn an_anonymised_entry_that_reverses_to_nobody_champ_select_had_is_matched_by_champion() {
+        // The game's anonymised PUUID is not champ select's: matched by champion all the same.
+        let session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "ann", "championId": 10},
+                {"puuid": "me", "championId": 11},
+                {"puuid": "", "championId": 12, "nameVisibilityType": "HIDDEN",
+                 "obfuscatedPuuid": "0123abcd-0000-1111-2222-333344445555"},
+                {"puuid": "cy", "championId": 13},
+                {"puuid": "dee", "championId": 14}
+            ]),
+        );
+        let kept = champ_select_team(&hextech_champ_select(77));
+        let view = game_view(
+            &complete_game(session, Some(&kept)),
+            "me",
+            named,
+            &ranking(),
+        )
+        .unwrap();
+        assert_eq!(
+            puuids(&view.teams[0]),
+            [
+                Some("ann"),
+                Some("me"),
+                Some(HIDDEN_PLAYER),
+                Some("cy"),
+                Some("dee")
+            ],
+            "five, not the entry and champ select's seat beside it"
+        );
+    }
+
+    #[test]
+    fn an_entry_two_of_champ_selects_seats_could_be_takes_neither() {
+        // One for All: two teammates champ select hid, both on champion 12; the game lists one of
+        // them without a player.
+        let mut select = hextech_champ_select(77);
+        select.my_team[0].puuid = String::new();
+        select.my_team[0].name_visibility_type = "HIDDEN".into();
+        select.my_team[0].obfuscated_puuid = "81707ea9-f451-509b-9598-6813ce9117e7".into();
+        select.my_team[0].champion_id = 12;
+        let kept = champ_select_team(&select);
+        assert_eq!(kept.seats.len(), 5);
+        let session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "", "championId": 12},
+                {"puuid": "me", "championId": 11},
+                {"puuid": "cy", "championId": 13},
+                {"puuid": "dee", "championId": 14}
+            ]),
+        );
+        let view = game_view(
+            &complete_game(session, Some(&kept)),
+            "me",
+            named,
+            &ranking(),
+        )
+        .unwrap();
+        assert_eq!(
+            puuids(&view.teams[0]),
+            [None, Some("me"), Some("cy"), Some("dee")],
+            "neither player taken for the entry, nor added beside it"
+        );
+    }
+
+    #[test]
+    fn an_anonymised_enemy_stays_hidden() {
+        let mut session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "ann", "championId": 10},
+                {"puuid": "me", "championId": 11},
+                {"puuid": "", "championId": 12, "nameVisibilityType": "HIDDEN",
+                 "obfuscatedPuuid": HIDDEN_SEAT},
+                {"puuid": "cy", "championId": 13},
+                {"puuid": "dee", "championId": 14}
+            ]),
+        );
+        session.game_data.team_two[2] = serde_json::from_value(serde_json::json!({
+            "puuid": "", "championId": 22, "nameVisibilityType": "HIDDEN",
+            "obfuscatedPuuid": "81707ea9-f451-509b-9598-6813ce9117e7"
+        }))
+        .unwrap();
+        let kept = champ_select_team(&hextech_champ_select(77));
+        for kept in [None, Some(&kept)] {
+            let completed = complete_game(session.clone(), kept);
+            assert_eq!(
+                completed.game_data.team_two, session.game_data.team_two,
+                "the enemy's anonymised entry is not reversed ({kept:?})"
+            );
+            let view = game_view(&completed, "me", named, &ranking()).unwrap();
+            assert_eq!(view.teams[1][2].stats, PlayerStats::Hidden);
+        }
+    }
+
+    #[test]
+    fn an_entry_without_a_puuid_is_champ_selects_seat_of_its_champion() {
+        let session = hextech_game(
+            77,
+            2400,
+            serde_json::json!([
+                {"puuid": "ann", "championId": 10},
+                {"puuid": "me", "championId": 11},
+                {"puuid": "", "championId": 12},
+                {"puuid": "cy", "championId": 13},
+                {"puuid": "dee", "championId": 14}
+            ]),
+        );
+        let kept = champ_select_team(&hextech_champ_select(77));
+        let completed = complete_game(session, Some(&kept));
+        let view = game_view(&completed, "me", named, &ranking()).unwrap();
+        assert_eq!(
+            view.teams[0].len(),
+            5,
+            "taken for the seat, not added beside it"
+        );
+        assert_eq!(view.teams[0][2].puuid.as_deref(), Some(HIDDEN_PLAYER));
+        assert_eq!(view.teams[0][2].stats, named(HIDDEN_PLAYER));
+        assert_eq!(
+            view.teams[0][2].spells,
+            [4, 7],
+            "champ select's spells, the game naming none for the player"
+        );
+        assert_eq!(
+            view.teams[1][2].stats,
+            PlayerStats::Hidden,
+            "an enemy without a puuid stays hidden"
+        );
+    }
+
+    #[test]
+    fn another_games_champ_select_adds_nobody() {
+        let four = serde_json::json!([
+            {"puuid": "ann", "championId": 10},
+            {"puuid": "me", "championId": 11},
+            {"puuid": "", "championId": 12},
+            {"puuid": "dee", "championId": 14}
+        ]);
+        let kept = champ_select_team(&hextech_champ_select(76));
+        for session in [
+            hextech_game(77, 2400, four.clone()),
+            // The same game id in another queue.
+            hextech_game(76, 450, four.clone()),
+        ] {
+            assert_eq!(complete_game(session.clone(), Some(&kept)), session);
+        }
+        // A champ select without a game id (a custom game's can be) is no game's.
+        let kept = champ_select_team(&hextech_champ_select(0));
+        let session = hextech_game(0, 2400, four);
+        assert_eq!(complete_game(session.clone(), Some(&kept)), session);
+    }
+
+    #[test]
+    fn the_enemy_team_is_left_as_the_game_lists_it() {
+        // The user's team on the red side, missing the hidden teammate; an enemy without a puuid
+        // plays that teammate's champion.
+        let mut session = hextech_game(77, 2400, serde_json::json!([]));
+        let data = &mut session.game_data;
+        data.team_two = serde_json::from_value(serde_json::json!([
+            {"puuid": "ann", "championId": 10},
+            {"puuid": "me", "championId": 11},
+            {"puuid": "cy", "championId": 13},
+            {"puuid": "dee", "championId": 14}
+        ]))
+        .unwrap();
+        data.team_one = serde_json::from_value(serde_json::json!([
+            {"puuid": "e1", "championId": 20},
+            {"puuid": "", "championId": 12},
+            {"puuid": "e3", "championId": 22},
+            {"puuid": "e4", "championId": 23},
+            {"puuid": "e5", "championId": 24}
+        ]))
+        .unwrap();
+        let kept = champ_select_team(&hextech_champ_select(77));
+        let completed = complete_game(session.clone(), Some(&kept));
+        assert_eq!(
+            completed.game_data.team_one, session.game_data.team_one,
+            "nothing carried into the enemy team"
+        );
+        let view = game_view(&completed, "me", named, &ranking()).unwrap();
+        assert_eq!(
+            puuids(&view.teams[1]),
+            [
+                Some("ann"),
+                Some("me"),
+                Some(HIDDEN_PLAYER),
+                Some("cy"),
+                Some("dee")
+            ]
+        );
+        assert_eq!(view.teams[0][1].stats, PlayerStats::Hidden);
     }
 }

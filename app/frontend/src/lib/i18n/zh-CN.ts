@@ -1136,7 +1136,7 @@ export const zhCN = {
   "settings.checkUpdate": "检查更新",
   "settings.autoUpdate": "自动检查更新",
   "settings.autoUpdateHint":
-    "启动 20 秒后检查，之后每 6 小时检查一次；发现新版本就在后台下载并校验，下载完成后点标题栏的“重启以更新”即可安装。关闭后只在你点“检查更新”时联网。",
+    "启动 20 秒后检查，之后每 6 小时检查一次。发现新版本会在后台下载并校验，点标题栏的“重启以更新”即可安装。关闭后需手动检查和下载。",
   "settings.releases": "发布页",
   "settings.community": "交流群",
   "settings.communityHint": "winer交流群 · 群号 {number}：反馈问题、交流使用",
@@ -1246,6 +1246,7 @@ export const zhCN = {
   "update.checkingHint": "正在连接发布服务并读取最新版本。",
   "update.installing": "正在安装 {version}，应用即将重启",
   "update.failed": "更新失败：{message}",
+  "update.signatureFailed": "更新包签名校验失败。winer 已停止更新，未安装此更新包。",
   "update.install": "立即更新",
   "update.current": "当前版本 {version}",
   "update.notes": "更新说明",

@@ -142,19 +142,27 @@ English documentation: [firlab.app/winer/en](https://firlab.app/winer/en/)
 
 需要 64 位 Windows 10 或 11（系统自带 WebView2）。安装只装到当前用户，不需要管理员权限。
 
-**一行命令**（PowerShell）：下载最新版的安装包，按发布里的 `SHA256SUMS` 校验通过后静默安装。
+**在 PowerShell 中安装**。默认先从 `download.firlab.app`（FirLab 的下载域名）下载，连接或下载失败时改用
+GitHub。安装包通过同一来源、同一版本的 `SHA256SUMS` 校验后才会静默安装。
 
 ```powershell
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
-指定版本时设置 `WINER_VERSION`，脚本也取同一个版本里的那份：
+若要直接使用 GitHub，在新的 PowerShell 窗口中运行以下命令。这个环境变量只在该窗口内有效。
 
 ```powershell
-$env:WINER_VERSION = "0.0.1"; irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
 ```
 
-**安装包**：在 [Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe` 双击运行。
+如需指定版本，请设置 `WINER_VERSION` 并使用该版本的安装脚本。
+
+```powershell
+$env:WINER_VERSION = "0.0.1"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
+```
+
+**手动下载**。前往 [FirLab 下载页](https://firlab.app/winer/guide/install) 下载，也可从
+[GitHub Releases](https://github.com/sunerpy/winer/releases) 下载 `winer_<版本>_x64-setup.exe`，双击运行。
 安装包没有代码签名证书，SmartScreen 会提示「已保护你的电脑」，点「更多信息 → 仍要运行」。原因和校验办法见
 [`docs/accepted-tradeoffs.md`](docs/accepted-tradeoffs.md)；每个发布文件都可以对照 `SHA256SUMS`，或用
 GitHub 的构建证明核对来源：
@@ -169,6 +177,10 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 （第一次激活要在客户端目录里创建链接，Windows 只允许管理员创建，winer 没有管理员权限时同样请求以管理员身份
 重启一次），Pengu 自己的弹窗不会出现；启动后和运行期间自动检查更新，有新版本就在后台下载，下载完成后点标题栏的
 「重启以更新」即可升级（可在设置里关闭）。
+
+检查和下载更新时先连接 `download.firlab.app`。连不上或读不到版本信息时改问 GitHub，并从 GitHub 下载；安装包下载
+失败或签名校验未通过时，从 GitHub 重新下载同一版本一次。签名仍校验不通过时停止更新，不会安装。0.0.30 及更早的版本
+从 GitHub 读取版本清单，再从 `download.firlab.app` 下载安装包。
 
 ## 功能
 
@@ -261,6 +273,11 @@ cargo xwin build --release --target x86_64-pc-windows-msvc -p winer --features c
 release-please 维护：改动经 squash 合并进 `main` 后，它开出 `chore: release X.Y.Z` 的发布 PR，合并后
 `.github/workflows/release.yml` 在 Windows 上构建安装包，校验更新签名，生成 `latest.json`、`SHA256SUMS`
 和构建证明，全部核对无误才公开发布。0.1.0 之前每次只增加最后一位版本号。规则写在 `AGENTS.md`。
+
+仓库变量 `WINER_R2_BUCKET` 设置后，发布版的 `latest.json` 把安装包指向 `download.firlab.app`（Cloudflare R2）：
+发布前先把这个版本的文件写进 R2，从公网读回一致才公开发布，发布后再更新 R2 上的稳定清单和安装脚本。R2 凭据是
+环境 `release` 的 secret，只进两个步骤。流程、重跑和回退见 [R2 分发](docs/r2-mirror.md)。
+
 仓库 secret `TELEMETRY_MASTER_KEY` 和 `TELEMETRY_ENDPOINT` 都设置时，发布版发送使用统计（每个版本的密钥在构建前派生，
 master 不进构建）；都没有时发布版不发送；只设置一个时发布失败。
 

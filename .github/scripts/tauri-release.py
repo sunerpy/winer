@@ -30,6 +30,8 @@ SEMVER = re.compile(
     r"(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$"
 )
 REPO_SLUG = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# An https origin with a plain path: no user, port, query, fragment or trailing slash.
+URL_BASE = re.compile(r"^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(/[A-Za-z0-9._~-]+)+$")
 
 MANIFEST_FIELDS = {
     "bundles",
@@ -605,12 +607,28 @@ def check_dist_against_evidence(dist: Path, evidence: list[dict]) -> None:
                 raise Failure(f"{name}: bytes differ from the evidence written on the build leg")
 
 
+def check_url_base(base: str, tag: str) -> str:
+    """The directory the manifest points its platforms at: this tag's own, over https."""
+    segments = base.split("/")[3:]
+    if not URL_BASE.fullmatch(base) or any(part in {".", ".."} for part in segments):
+        raise Failure(f"--url-base must be a plain https URL without a trailing slash: {base!r}")
+    if segments[-1] != tag:
+        raise Failure(f"--url-base must end with the tag {tag}: {base!r}")
+    return base
+
+
 def cmd_updater_json(args: argparse.Namespace) -> None:
     version = require_semver(args.version, "--version")
     if args.tag != f"v{version}":
         raise Failure(f"tag {args.tag!r} must equal v{version}")
     if not REPO_SLUG.fullmatch(args.repo):
         raise Failure(f"--repo must look like owner/name: {args.repo!r}")
+    # Without --url-base the URLs are this tag's GitHub release assets, as they always were.
+    base = (
+        check_url_base(args.url_base, args.tag)
+        if args.url_base is not None
+        else f"https://github.com/{args.repo}/releases/download/{args.tag}"
+    )
     evidence = load_evidence(args.evidence_dir)
     check_dist_against_evidence(args.dist, evidence)
 
@@ -618,15 +636,17 @@ def cmd_updater_json(args: argparse.Namespace) -> None:
     if args.targets_file is not None:
         expected_platforms = {entry["updater_platform"] for entry in load_targets(args.targets_file)}
 
+    installers: dict[str, str] = {}
+
     def platform_entry(key: str, name: str) -> dict:
         signature_path = args.dist / f"{name}.sig"
         if not signature_path.is_file():
             raise Failure(f"{key}: signature file {name}.sig is missing")
         decode_signature(signature_path)
+        installers[key] = name
         return {
             "signature": signature_path.read_text(encoding="utf-8").strip(),
-            "url": f"https://github.com/{args.repo}/releases/download/{args.tag}/"
-            + quote(name, safe=""),
+            "url": f"{base}/" + quote(name, safe=""),
         }
 
     platforms: dict[str, dict] = {}
@@ -675,6 +695,12 @@ def cmd_updater_json(args: argparse.Namespace) -> None:
         "pub_date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "version": version,
     }
+    # The installer's SHA-256 for readers other than the updater (the download page). Tauri ignores
+    # the field; one value can only describe one file.
+    if args.with_sha256:
+        if len(set(installers.values())) != 1:
+            raise Failure(f"--with-sha256 needs one installer for every platform: {installers}")
+        manifest["sha256"] = sha256(args.dist / next(iter(installers.values())))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as stream:
         json.dump(manifest, stream, indent=2, sort_keys=True)
@@ -729,6 +755,16 @@ def build_parser() -> argparse.ArgumentParser:
     updater.add_argument("--notes-file", default=None, type=Path)
     updater.add_argument("--targets-file", default=None, type=Path)
     updater.add_argument("--out", required=True, type=Path)
+    updater.add_argument(
+        "--url-base",
+        default=None,
+        help="https directory of this tag's assets (default: the tag's GitHub release)",
+    )
+    updater.add_argument(
+        "--with-sha256",
+        action="store_true",
+        help="add the installer's SHA-256 as a top-level sha256 field",
+    )
     updater.set_defaults(func=cmd_updater_json)
     return parser
 

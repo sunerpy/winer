@@ -102,6 +102,10 @@ pub struct GamePlayer {
     pub game_name: String,
     pub tag_line: String,
     pub summoner_name: String,
+    /// As on a champ select seat (`ChampSelectPlayer`): the real PUUID XORed with a fixed mask
+    /// where `name_visibility_type` is `HIDDEN` and `puuid` empty. Not seen in a game's session yet.
+    pub obfuscated_puuid: String,
+    pub name_visibility_type: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]

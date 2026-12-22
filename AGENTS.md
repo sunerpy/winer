@@ -7,10 +7,13 @@ host facts in `docs/platform-notes.md`.
 ## Baseline commands
 
 ```bash
-cargo test --workspace        # lcu 14, winer (shell) 147, winer-core 689 (1 ignored), winer-telemetry 17 — all pass
-pnpm test                     # shared 9, plugin 132, desktop 689 — all pass
+cargo test --workspace        # lcu 14, winer (shell) 162, winer-core 707 (1 ignored), winer-telemetry 17 — all pass
+pnpm test                     # shared 9, plugin 155, desktop 732 — all pass
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm lint && pnpm typecheck && pnpm format:check && cargo fmt --all --check
+python3 -B .github/scripts/test_mirror_r2.py      # 41: R2 staging, gate, promotion, secret scope
+python3 -B .github/scripts/test_tauri_release.py  # 6: latest.json writer
+pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1   # 13 install script cases
 scripts/evidence.sh           # all of the above plus the Windows check and the server, logged with the tree's hash
 cd server && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
@@ -179,6 +182,22 @@ scripts/windows/qa.sh log 40
   `scripts/install.ps1` ships as an asset of the same release. A failed run is rebuilt with
   `workflow_dispatch` and the draft's tag; a published release is immutable, so a broken one means
   a new version.
+- **The installer on R2** (`docs/r2-mirror.md`). The repository variable `WINER_R2_BUCKET`
+  (`winer-releases`) is the switch. Set, a stable release's `latest.json` names
+  `https://download.firlab.app/winer/vX.Y.Z/` for every installed copy, 0.0.30 and earlier
+  included: `r2-stage` writes the version directory before publication, `publish-release`'s gate
+  publishes only once the public URLs serve the same bytes, and `r2-promote` (`mirror-r2.yml`)
+  makes it immutable and moves R2's stable `winer/install.ps1` and `winer/latest.json`. Empty, the
+  manifest names GitHub and `preflight` warns. `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
+  `R2_SECRET_ACCESS_KEY` are secrets of environment `release` (main only), never repository
+  secrets, and reach one step of `r2-stage` and one of `mirror-r2.yml` (`test_mirror_r2.py`
+  checks; no workflow uses `secrets: inherit`). Setting or removing the variable or the secrets is
+  the owner's call; never print them. The token `winer-release-r2-20261222` (Object Read & Write
+  on `winer-releases` only) expires 2027-03-21T16:00:00Z (00:00 on 2027-03-22, Beijing time):
+  rotate it before then as `docs/r2-mirror.md` says; an expired one fails `r2-stage` and leaves
+  the draft unpublished. Rolling back means deleting the variable and R2's two stable entries
+  `winer/latest.json` and `winer/install.ps1`. Never delete a version directory on R2 (published
+  manifests name it forever), and add no lifecycle rule on `winer/`.
 - **The updater key** (key id `F9ABD555ED709F50`) signs every update; its private half is the
   repository secret `TAURI_SIGNING_PRIVATE_KEY` (password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`)
   and the owner's copy. Losing it strands every installed copy (`docs/updater-key-management.md`).

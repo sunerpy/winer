@@ -712,7 +712,7 @@ describe("the overview's summary", () => {
     const online = within(dialog).getByRole("group", { name: zhCN["search.network"] });
     expect(online).toHaveTextContent(zhCN["search.notCounted"]);
     expect(within(online).getByRole("option", { name: /^自动检查更新/ })).toHaveTextContent(
-      "GitHub",
+      "download.firlab.app · GitHub",
     );
     expect(within(online).getByRole("option", { name: /^配装推荐/ })).toHaveTextContent("OP.GG");
     await user.keyboard("{Enter}");

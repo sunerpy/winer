@@ -386,6 +386,11 @@ struct Live {
     phase: Phase,
     me: String,
     champ_select: Option<ChampSelectSession>,
+    /// The user's team as the last champ select showed it, kept after champ select for the game
+    /// it leads to (`live::complete_game`), until the client is back in the lobby or queues again.
+    champ_select_team: Option<live::ChampSelectTeam>,
+    /// The game's session as the client last sent it, completed with `champ_select_team`
+    /// (`live::complete_game`).
     gameflow: Option<GameflowSession>,
     /// The availability lists of one phase of one champ select; `None` inside while they are
     /// being fetched.
@@ -461,6 +466,13 @@ impl Live {
             joined_champ_select: true,
             ..Self::default()
         }
+    }
+
+    /// Forgets the last game and the champ select kept for it: the client is back in the lobby,
+    /// or queues again.
+    fn forget_game(&mut self) {
+        self.gameflow = None;
+        self.champ_select_team = None;
     }
 
     /// Forgets everything tied to one champ select.
@@ -1944,14 +1956,14 @@ impl Service {
                 self.claim_rewards_by_rule(client, true);
             }
             Phase::ReadyCheck => {
-                lock(&client.live).gameflow = None;
+                lock(&client.live).forget_game();
                 self.patch(Patch::Game(None));
                 // The phase is the reliable trigger. The resource event can be missed when winer
                 // connects or subscribes while the ready-check dialog is already opening.
                 self.schedule_accept(client, "gameflow-phase");
             }
             Phase::None | Phase::Lobby | Phase::Matchmaking => {
-                lock(&client.live).gameflow = None;
+                lock(&client.live).forget_game();
                 self.patch(Patch::Game(None));
             }
             _ => {}
@@ -2101,6 +2113,7 @@ impl Service {
             self.loadout_session(&session, live.joined_champ_select);
             let swapped = live.observe_bench(&session);
             live.watched_game = Some(session.game_id);
+            live.champ_select_team = Some(live::champ_select_team(&session));
             live.champ_select = Some(session.clone());
             swapped
         };
@@ -2131,8 +2144,35 @@ impl Service {
         let session = session.filter(|session| {
             !session.game_data.team_one.is_empty() || !session.game_data.team_two.is_empty()
         });
+        let seated = |session: &GameflowSession| {
+            session.game_data.team_one.len() + session.game_data.team_two.len()
+        };
+        let listed = session.as_ref().map_or(0, seated);
+        let session =
+            session.map(|session| live::complete_game(session, live.champ_select_team.as_ref()));
         if live.gameflow == session {
             return;
+        }
+        if let Some(session) = session.as_ref() {
+            let (data, added) = (&session.game_data, seated(session) - listed);
+            if added > 0 {
+                info!(
+                    game_id = data.game_id,
+                    listed,
+                    added,
+                    "teammates missing from the game's session, added from champ select"
+                );
+            } else if let Some(kept) = live
+                .champ_select_team
+                .as_ref()
+                .filter(|kept| !kept.leads_to(data))
+            {
+                info!(
+                    champ_select = kept.game_id(),
+                    game_id = data.game_id,
+                    "the champ select kept is not this game's"
+                );
+            }
         }
         live.gameflow = session.clone();
         // After the game its view keeps the records it has: read again now, all ten would compete
@@ -5410,6 +5450,53 @@ mod tests {
             "what the client holds there may be the player's own (`loadout`)"
         );
         assert!(!Live::default().joined_champ_select);
+    }
+
+    #[tokio::test]
+    async fn the_game_shows_every_teammate_its_champ_select_had_until_the_lobby() {
+        const HIDDEN_PLAYER: &str = "00112233-4455-6677-8899-aabbccddeeff";
+        let dir = tempfile::tempdir().unwrap();
+        let service = Service::new(dir.path().join("settings.json"), Handle::current());
+        let client = quiet_client(Phase::ChampSelect);
+        let champ_select: ChampSelectSession = serde_json::from_value(json!({
+            "gameId": 77,
+            "queueId": 2400,
+            "localPlayerCellId": 0,
+            "myTeam": [
+                {"cellId": 0, "puuid": "me", "championId": 11},
+                {"cellId": 1, "puuid": "", "nameVisibilityType": "HIDDEN",
+                 "obfuscatedPuuid": "8161549a-b004-36ec-1d01-c2a8024cf918", "championId": 12}
+            ]
+        }))
+        .unwrap();
+        service.on_champ_select(&client, Some(champ_select));
+        // Champ select ends and the game loads, its session missing the hidden teammate.
+        service.on_champ_select(&client, None);
+        lock(&client.live).phase = Phase::InProgress;
+        let game: GameflowSession = serde_json::from_value(json!({
+            "phase": "InProgress",
+            "gameData": {
+                "gameId": 77,
+                "queue": {"id": 2400, "gameMode": "KIWI"},
+                "teamOne": [{"puuid": "me", "championId": 11}],
+                "teamTwo": [{"puuid": "foe", "championId": 20}]
+            }
+        }))
+        .unwrap();
+        service.on_gameflow(&client, Some(game));
+        let teams = service.snapshot().game.expect("the game's view").teams;
+        let puuids: Vec<Vec<Option<&str>>> = teams
+            .iter()
+            .map(|team| team.iter().map(|seat| seat.puuid.as_deref()).collect())
+            .collect();
+        assert_eq!(
+            puuids,
+            [vec![Some("me"), Some(HIDDEN_PLAYER)], vec![Some("foe")]]
+        );
+
+        service.on_phase(&client, Phase::Lobby).await;
+        let live = lock(&client.live);
+        assert!(live.champ_select_team.is_none() && live.gameflow.is_none());
     }
 
     /// A connection whose client never answers (port 1): enough for what the views do with the

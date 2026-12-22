@@ -2322,6 +2322,31 @@ mod tests {
     }
 
     #[test]
+    fn a_file_with_the_removed_download_source_loads_and_drops_it_on_save() {
+        // Test builds before 0.0.31 saved 设置 › 关于 › 下载源 as `general.updateSource`.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        fs::write(
+            &path,
+            br#"{"general":{"autoUpdate":false,"closeToTray":false,"updateSource":"github"},"_moonThemeApplied":true}"#,
+        )
+        .unwrap();
+        let store = SettingsStore::open(&path);
+        let read = store.get();
+        assert!(!read.general.auto_update, "the rest of the file is kept");
+        assert!(!read.general.close_to_tray);
+        assert!(
+            fs::read_to_string(&path).unwrap().contains("updateSource"),
+            "opening rewrites nothing"
+        );
+        store.set(read).unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["general"]["autoUpdate"], false);
+        assert!(saved["general"].get("updateSource").is_none(), "{saved}");
+        assert!(!SettingsStore::open(&path).get().general.auto_update);
+    }
+
+    #[test]
     fn normalizing_clamps_and_deduplicates() {
         let mut settings = Settings::default();
         settings.appearance.font_size = 40;

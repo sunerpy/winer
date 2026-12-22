@@ -1,54 +1,84 @@
-# Installs winer on Windows: downloads a release's NSIS installer, checks it against the release's
-# SHA256SUMS and runs it silently for the current user (no administrator rights needed).
-#
-#   irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
-#
-# Pin a version with $env:WINER_VERSION (for example "0.0.1"). The script is ASCII on purpose:
-# Windows PowerShell 5.1 decodes a downloaded script without a charset as Latin-1.
+# Installs winer for the current Windows user without elevation. Keep this file ASCII
+# for Windows PowerShell 5.1. WINER_VERSION pins a release, e.g. "0.0.30".
+# WINER_DOWNLOAD_SOURCE=github uses GitHub only for the entire install.
 $ErrorActionPreference = "Stop"
-# Windows PowerShell 5.1 draws a progress bar that slows downloads by an order of magnitude.
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$Repo = "sunerpy/winer"
-$ChecksumFile = "SHA256SUMS"
-
-# x64 Windows, or Windows on ARM, which runs the x64 build.
 if ($env:PROCESSOR_ARCHITECTURE -notin @("AMD64", "ARM64")) {
   throw "winer needs 64-bit Windows; this is $env:PROCESSOR_ARCHITECTURE"
 }
-
-if ($env:WINER_VERSION) {
-  $Version = $env:WINER_VERSION -replace '^v', ''
-} else {
-  $Release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" `
-    -Headers @{ "User-Agent" = "winer-install" }
-  $Version = $Release.tag_name -replace '^v', ''
+if ($env:WINER_DOWNLOAD_SOURCE -and $env:WINER_DOWNLOAD_SOURCE -notin @("auto", "github")) {
+  throw "WINER_DOWNLOAD_SOURCE must be auto or github"
 }
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "not a version: $Version" }
 
-$Asset = "winer_${Version}_x64-setup.exe"
-$BaseUrl = "https://github.com/$Repo/releases/download/v$Version"
+$Mirror = "https://download.firlab.app/winer"
+$Releases = "https://github.com/sunerpy/winer/releases"
+$VersionPattern = '\A[0-9]+\.[0-9]+\.[0-9]+\z'
+$Version = $env:WINER_VERSION -replace '^v', ''
+if ($env:WINER_VERSION -and $Version -notmatch $VersionPattern) {
+  throw "invalid WINER_VERSION"
+}
+
+$Sources = @("github")
+if ($env:WINER_DOWNLOAD_SOURCE -ne "github") { $Sources = @("cloudflare", "github") }
 $TempDir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("winer-" + [Guid]::NewGuid()))
-
 try {
-  $Installer = Join-Path $TempDir $Asset
-  $Checksums = Join-Path $TempDir $ChecksumFile
-  Write-Host "Downloading winer $Version ..."
-  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$Asset" -OutFile $Installer
-  Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$ChecksumFile" -OutFile $Checksums
+  foreach ($Source in $Sources) {
+    $Cloudflare = $Source -eq "cloudflare"
+    $Manifest = "$Releases/latest/download/latest.json"
+    $Root = "$Releases/download"
+    $Options = @{UseBasicParsing = $true}
+    if ($Cloudflare) {
+      $Manifest = "$Mirror/latest.json"
+      $Root = $Mirror
+      $Options.MaximumRedirection = 0
+    }
 
-  $Line = Get-Content $Checksums | Where-Object { $_ -match ("\s\*?" + [Regex]::Escape($Asset) + "$") } |
-    Select-Object -First 1
-  if (-not $Line) { throw "$Asset is not listed in $ChecksumFile" }
-  $Expected = ($Line -split '\s+')[0].ToLowerInvariant()
-  $Actual = (Get-FileHash -Algorithm SHA256 -Path $Installer).Hash.ToLowerInvariant()
-  if ($Actual -ne $Expected) { throw "checksum mismatch for $Asset; nothing was installed" }
+    # Once selected, even a retry downloads exactly this version. Never use a URL
+    # supplied by a manifest as a command or an arbitrary download destination.
+    try {
+      if (!$Version) {
+        $Latest = Invoke-RestMethod -Uri $Manifest -TimeoutSec 10 @Options
+        if ($Latest.version -isnot [string] -or $Latest.version -notmatch $VersionPattern) {
+          throw "invalid release manifest"
+        }
+        $Version = $Latest.version
+      }
+      $Asset = "winer_${Version}_x64-setup.exe"
+      $BaseUrl = "$Root/v$Version"
+      $Installer = Join-Path $TempDir $Asset
+      $Checksums = Join-Path $TempDir "SHA256SUMS"
+      Write-Host "Downloading winer $Version from $(([uri]$Root).Host) ..."
+      Invoke-WebRequest -Uri "$BaseUrl/SHA256SUMS" -OutFile $Checksums -TimeoutSec 15 @Options
+    } catch {
+      if (!$Cloudflare) { throw }
+      Write-Warning "Could not reach the winer mirror. Trying GitHub."
+      continue
+    }
 
-  Write-Host "Checksum verified. Installing ..."
-  $Setup = Start-Process -FilePath $Installer -ArgumentList "/S" -Wait -PassThru
-  if ($Setup.ExitCode -ne 0) { throw "the installer exited with code $($Setup.ExitCode)" }
-  Write-Host "winer $Version is installed. Start it from the Start menu."
+    $Pattern = '^([0-9a-fA-F]{64})\s+\*?' + [Regex]::Escape($Asset) + '$'
+    $Entries = @(Get-Content -LiteralPath $Checksums | Where-Object { $_ -cmatch $Pattern })
+    if ($Entries.Count -ne 1) { throw "missing or ambiguous checksum for $Asset" }
+    $Expected = ($Entries[0] -split '\s+')[0]
+
+    try {
+      Invoke-WebRequest -Uri "$BaseUrl/$Asset" -OutFile $Installer -TimeoutSec 300 @Options
+    } catch {
+      if (!$Cloudflare) { throw }
+      Write-Warning "Installer download failed. Retrying the same version from GitHub."
+      continue
+    }
+    if ((Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash -ne $Expected) {
+      throw "checksum mismatch for $Asset; nothing was installed"
+    }
+
+    Write-Host "Checksum verified. Installing ..."
+    $Setup = Start-Process -FilePath $Installer -ArgumentList "/S" -Wait -PassThru
+    if ($Setup.ExitCode -ne 0) { throw "the installer exited with code $($Setup.ExitCode)" }
+    Write-Host "winer $Version is installed. Start it from the Start menu."
+    break
+  }
 } finally {
   Remove-Item -Recurse -Force $TempDir -ErrorAction SilentlyContinue
 }

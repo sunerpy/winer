@@ -6,25 +6,34 @@ administrator rights to install.
 
 ## One command
 
-In PowerShell:
+Run this in PowerShell. It downloads from `download.firlab.app` (FirLab's download domain) first
+and uses GitHub if the connection or a download fails.
 
 ```powershell
-irm https://github.com/sunerpy/winer/releases/latest/download/install.ps1 | iex
+try { $s = Invoke-RestMethod https://download.firlab.app/winer/install.ps1 -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop } catch { $s = Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop }; & ([scriptblock]::Create($s))
 ```
 
-The script downloads the latest installer, checks its SHA-256 against the same release's
-`SHA256SUMS` and installs silently only when it matches; otherwise it stops and installs nothing.
+The script downloads the latest installer, checks its SHA-256 against the `SHA256SUMS` of the same
+release from the same source and installs silently only when it matches; otherwise it stops and
+installs nothing.
 
-To pin a version, set `WINER_VERSION` and use that version's own script:
+To use GitHub directly, run this in a new PowerShell window. The variable applies to that window
+only.
+
+```powershell
+$env:WINER_DOWNLOAD_SOURCE = "github"; Invoke-RestMethod https://github.com/sunerpy/winer/releases/latest/download/install.ps1 -ErrorAction Stop | Invoke-Expression
+```
+
+To pin a version, set `WINER_VERSION` and use that version's own script.
 
 ```powershell
 $env:WINER_VERSION = "0.0.1"
-irm https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | iex
+Invoke-RestMethod https://github.com/sunerpy/winer/releases/download/v0.0.1/install.ps1 | Invoke-Expression
 ```
 
 ## Installer
 
-Download `winer_<version>_x64-setup.exe` from
+Use the download buttons on this page or get `winer_<version>_x64-setup.exe` directly from
 [GitHub Releases](https://github.com/sunerpy/winer/releases) and run it.
 
 The installer has no code-signing certificate, so Windows shows "Windows protected your PC": choose
@@ -49,6 +58,16 @@ gh attestation verify winer_0.0.1_x64-setup.exe --repo sunerpy/winer \
 ```
 
 ## Update
+
+winer checks for and downloads updates from `download.firlab.app` first. If it cannot be reached or
+its version information cannot be read, winer asks GitHub and downloads from GitHub; if the
+installer download fails or the installer fails its signature check, winer downloads the same
+version from GitHub once. From either host the installer is checked against the public key built
+into winer, and if the signature still fails the update stops and nothing is installed.
+
+Version 0.0.30 and earlier read the version manifest from GitHub and download the installer from
+`download.firlab.app`, as the manifest says. If that download fails, get the installer on this page
+and run it manually.
 
 winer checks for updates 20 seconds after it starts and every 6 hours while it runs. When there is
 a new version, it downloads it in the background and verifies its signature, with the progress at
