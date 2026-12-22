@@ -96,3 +96,7 @@ computer, with a token winer hands it. It reaches no outside address.
 
 firlab.app is a static site hosted on GitHub Pages. winer opens it in your browser and sends it
 nothing itself.
+
+This site's download button makes your browser connect to download.firlab.app only when you
+press it, and to api.github.com and github.com if that fails; showing a page connects to none of
+them.

@@ -76,3 +76,5 @@ winer 运行时还会在内存里缓存图标、战绩、玩家和配装数据�
 ## 文档站
 
 文档站 firlab.app 是静态页面，由 GitHub Pages 托管；winer 在浏览器里打开它，本身不向它发送任何数据。
+
+文档站上的下载按钮只在你按下时让浏览器连接 download.firlab.app，读不到时改连 api.github.com 和 github.com；打开页面时不连接这些地址。
