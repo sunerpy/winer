@@ -7,7 +7,8 @@ The order release.yml runs it in (docs/r2-mirror.md):
   stage           r2-stage, the one step with the credentials: winer/vX.Y.Z/ only, not cached,
                   rewritten only while GitHub still holds the release as a draft.
   gate            publish-release, no credentials: an R2 manifest is published only once
-                  download.firlab.app serves the same five files.
+                  download.firlab.app serves the same five files; a GitHub one only while R2's
+                  stable latest.json answers 404 or names the same version.
   prepare         mirror-r2.yml, no credentials: the published release's five files.
   promote         mirror-r2.yml, the one step with the credentials: the version directory becomes
                   immutable, then winer/install.ps1, then winer/latest.json, while still current.
@@ -296,8 +297,9 @@ def no_redirect_opener():
     return urllib.request.build_opener(NoRedirect)
 
 
-def fetch(url, size, opener, sleep, attempts=3):
-    """At most size + 1 bytes of a 200 answer; a failed read is retried, a wrong one is not."""
+def fetch(url, size, opener, sleep, attempts=3, missing=False):
+    """At most size + 1 bytes of a 200 answer; a failed read is retried, a wrong one is not.
+    With `missing`, a 404 is an answer: None."""
     request = urllib.request.Request(
         url, headers={"Cache-Control": "no-cache", "User-Agent": "winer-release-gate"}
     )
@@ -308,22 +310,62 @@ def fetch(url, size, opener, sleep, attempts=3):
                 return response.read(size + 1)
         except (urllib.error.URLError, OSError) as error:
             failure = getattr(error, "code", None) or type(error).__name__
+            if missing and failure == 404:
+                return None
             if attempt + 1 < attempts:
                 sleep(10)
     raise MirrorError(f"{url}: not readable ({failure})")
 
 
+# R2's stable winer/latest.json is a few hundred bytes.
+STABLE_LIMIT = 64 * 1024
+
+
+def check_stable(tag, opener, sleep):
+    """github mode: R2's stable winer/latest.json must answer 404 or name this version. A client
+    on 自动 takes R2's valid "no update" as final, so an older manifest left there would hide this
+    release from it (docs/r2-mirror.md, 回退 step 2). Fails closed: an answer it cannot read,
+    a network error, a 5xx or a redirect stops the publication too."""
+    url = f"{ORIGIN}/{LATEST}"
+    try:
+        body = fetch(url, STABLE_LIMIT, opener, sleep, missing=True)
+    except MirrorError as error:
+        raise MirrorError(
+            f"{error}: failing closed, since R2's stable latest.json must answer 404 or name {tag}"
+        ) from None
+    if body is None:
+        print(f"{url}: 404, clients on 自动 fall back to GitHub")
+        return
+    found = None
+    if len(body) <= STABLE_LIMIT:
+        try:
+            manifest = json.loads(body, object_pairs_hook=unique)
+        except ValueError:
+            manifest = None
+        if isinstance(manifest, dict):
+            found = manifest.get("version")
+    require(
+        found == tag[1:],
+        f"{url} names {found!r}, not {tag[1:]}: clients on 自动 would take it as final. Delete "
+        "winer/latest.json and winer/install.ps1 from the bucket (docs/r2-mirror.md, 回退), "
+        "then re-run this job",
+    )
+    print(f"{url} names {tag[1:]}")
+
+
 def gate(tag, directory, *, repo=REPO, opener=None, sleep=time.sleep):
     """publish-release's last check. A manifest that names R2 is published only once
-    download.firlab.app serves these exact five files; one that names GitHub needs nothing from
-    R2 and the next step checks GitHub's copies."""
+    download.firlab.app serves these exact five files; one that names GitHub needs only R2's
+    stable latest.json gone or naming this version (check_stable), and the next step checks
+    GitHub's copies."""
     files = read_files(directory, tag)
     verified_sums(files, tag)
     _, origin = check_manifest(files, tag, repo=repo)
-    if origin == "github":
-        print("latest.json names GitHub: nothing to read from R2")
-        return
     opener = opener or no_redirect_opener()
+    if origin == "github":
+        check_stable(tag, opener, sleep)
+        print("latest.json names GitHub: nothing else to read from R2")
+        return
     for name in names(tag):
         url = f"{ORIGIN}/{tag}/{quote(name, safe='')}"
         body = fetch(url, len(files[name]), opener, sleep)

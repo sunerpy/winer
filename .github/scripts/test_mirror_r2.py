@@ -469,10 +469,49 @@ class GateTests(unittest.TestCase):
             self.gate(files)
         self.assertEqual(self.public.requests, [])
 
-    def test_a_github_manifest_makes_no_request(self):
+    def test_a_github_manifest_reads_only_the_stable_manifest(self):
         _, github = release(origin="github")
         self.gate(github)
-        self.assertEqual(self.public.requests, [])
+        urls = [request.full_url for request in self.public.requests]
+        self.assertEqual(urls, [f"{mirror.ORIGIN}/latest.json"])
+
+    def test_a_github_manifest_needs_the_stable_manifest_gone_or_naming_it(self):
+        stable = f"{mirror.ORIGIN}/latest.json"
+        _, github = release(origin="github")
+        _, older = old_release()
+        for name, answer in {
+            "404": 404,
+            "same version": github["latest.json"],
+            "the R2 copy of it": mirror.verified_manifest(github, self.tag),
+        }.items():
+            self.public = Public({stable: answer})
+            with self.subTest(case=name):
+                self.gate(github)
+        for name, answer in {
+            "older": older["latest.json"],
+            "not JSON": b"<html>",
+            "no version": b"{}",
+            "oversized": b" " * (mirror.STABLE_LIMIT + 1) + github["latest.json"],
+        }.items():
+            self.public = Public({stable: answer})
+            with self.subTest(case=name), self.assertRaises(ValueError) as caught:
+                self.gate(github)
+            message = str(caught.exception)
+            self.assertIn("Delete winer/latest.json and winer/install.ps1 from the bucket", message)
+            self.assertIn("docs/r2-mirror.md", message)
+        for name, answer in {
+            "500": 500,
+            "503": 503,
+            "301": 301,
+            "302": 302,
+            "network": urllib.error.URLError("unreachable"),
+            "reset": ConnectionResetError(),
+        }.items():
+            self.public = Public({stable: answer})
+            with self.subTest(case=name), self.assertRaises(ValueError) as caught:
+                self.gate(github)
+            self.assertIn("failing closed", str(caught.exception))
+            self.assertEqual({r.full_url for r in self.public.requests}, {stable})
 
     def test_mixed_or_other_hosts_fail_without_a_request(self):
         exe = "winer_0.0.31_x64-setup.exe"

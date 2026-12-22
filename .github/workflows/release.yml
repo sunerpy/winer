@@ -686,7 +686,10 @@ jobs:
 
       # Driven by the manifest, not by a flag: one that names R2 is published only once
       # download.firlab.app serves the same five files (no redirects, compared byte for byte).
-      # One that names GitHub needs nothing from R2. No credentials.
+      # One that names GitHub is published only while R2's stable winer/latest.json answers 404
+      # or names this version, since a client on 自动 takes R2's "no update" as final; otherwise
+      # delete winer/latest.json and winer/install.ps1 from the bucket (docs/r2-mirror.md,
+      # 回退) and re-run. A network error, a 5xx or a redirect fails it too. No credentials.
       - name: Gate on the installer the manifest names
         if: needs.release-please.outputs.prerelease == 'false'
         env:

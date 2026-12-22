@@ -11,7 +11,7 @@ cargo test --workspace        # lcu 14, winer (shell) 162, winer-core 707 (1 ign
 pnpm test                     # shared 9, plugin 155, desktop 734 — all pass
 cargo clippy --workspace --all-targets -- -D warnings
 pnpm lint && pnpm typecheck && pnpm format:check && cargo fmt --all --check
-python3 -B .github/scripts/test_mirror_r2.py      # 40: R2 staging, gate, promotion, secret scope
+python3 -B .github/scripts/test_mirror_r2.py      # 41: R2 staging, gate, promotion, secret scope
 python3 -B .github/scripts/test_tauri_release.py  # 6: latest.json writer
 pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1   # 13 install script cases
 scripts/evidence.sh           # all of the above plus the Windows check and the server, logged with the tree's hash

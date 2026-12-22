@@ -25,8 +25,11 @@
    `Cache-Control: no-store, max-age=0`；新对象带 `If-None-Match: *`，已有对象只在 GitHub 的 REST 标签接口仍返回 404
    （草稿）时用 `If-Match` 覆盖；每个对象写完都读回比对。这一步从不写 `winer/latest.json` 和 `winer/install.ps1`。
 5. **publish-release**：r2 模式下必须等 r2-stage 成功。`mirror_r2.py gate` 不需要凭据，由清单内容驱动：清单指向 R2 时，
-   经公网逐个读取五个版本目录 URL（不跟随重定向，限制大小），字节与 `SHA256SUMS` 一致才继续；清单指向 GitHub 时不发
-   请求，GitHub 上的资产由下一步核对；混合来源或其他主机一律失败。之后才翻转草稿、标为最新版。
+   经公网逐个读取五个版本目录 URL（不跟随重定向，限制大小），字节与 `SHA256SUMS` 一致才继续；清单指向 GitHub 时只读
+   R2 的稳定入口 `https://download.firlab.app/winer/latest.json`（同样不跟随重定向、限制大小），它返回 404 或写的正是
+   这个版本才继续，否则失败并提示按「回退」第 2 步删除桶里的 `winer/latest.json` 和 `winer/install.ps1`：选「自动」的
+   副本把 R2 给出的「没有更新」当作最终结果，R2 上留着的旧清单会让它们看不到这次发布。读不到时（网络错误、5xx、重定向）
+   也失败，宁可不发布。GitHub 上的资产由下一步核对；混合来源或其他主机一律失败。之后才翻转草稿、标为最新版。
 6. **r2-promote**：调用 `mirror-r2.yml`。它从已发布的 GitHub Release 下载五个资产并核对 GitHub 摘要、`SHA256SUMS`、
    构建证明和签名，然后在唯一带凭据的步骤里依次把版本目录用同样的字节改写为 `public, max-age=31536000, immutable`，
    写 `winer/install.ps1`，最后写 `winer/latest.json`（已发布 `latest.json` 的逐字节副本）。写稳定入口前都确认 GitHub
@@ -111,6 +114,8 @@ FirLab 下载页（firlab 仓库的 `download.ts`）读取 R2 上的 `winer/late
    可以保留。下一次发布或重建的草稿重新指向 GitHub，r2-stage 和 r2-promote 跳过。
 2. 在 R2 控制台删除两个稳定入口 `winer/latest.json` 和 `winer/install.ps1`。不删的话，新版本选「自动」的副本会一直读到
    R2 上旧的清单并认为已是最新。删除后这两个地址返回 404，客户端、一行安装命令和 FirLab 下载页都改用 GitHub。
+   发布流程强制这一步：清单指向 GitHub 时，gate 要求 R2 的 `winer/latest.json` 返回 404 或写的正是这个版本，否则草稿
+   不发布；删除后用 `gh run rerun <run-id> --failed --repo sunerpy/winer` 重跑。
 3. 不要删除版本目录。已经发布、指向 R2 的清单不可变，只要其中一个仍是 GitHub 的最新版，0.0.30 及更早的副本就从
    R2 下载。要让它们立刻不再依赖 R2，关掉开关后再发一个版本。
 4. 需要立即切断写权限时，在控制台撤销令牌。
