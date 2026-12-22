@@ -28,11 +28,11 @@ home:
 
   visual:
     desktop:
-      light: /screens/live-light.webp
-      dark: /screens/live-dark.webp
-      width: 1440
-      height: 900
-      alt: The game analysis during a game, both teams side by side in lane order from top to support, so each row is a matchup; each player's card shows tier, title, rank, win rate, KDA and mastery of the champion, with every recent game below.
+      light: /screens/live.webp
+      dark: /screens/live.webp
+      width: 1920
+      height: 1035
+      alt: The game analysis during a Hextech ARAM game in the Moonlight theme, both teams side by side, my team on the left and the enemy on the right, so the two players of a row are set against each other; each player's card shows premade, tier, title, rank, recent win rate, KDA, streak, WeGame career, games and mastery on the chosen champion, with every recent game below. Player names are covered.
 
   index:
     title: What winer does

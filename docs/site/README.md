@@ -24,7 +24,7 @@ build time by firlab's `winer/src/.vitepress/theme/data/home-schema.ts`: `facts`
 
 ## Screenshots
 
-`public/screens/*.webp`. Every capture except `live` is real: the owner's own client and winer
+`public/screens/*.webp`. Every capture is real: the owner's own client and winer
 window on 0.0.30, in the default Moonlight theme. Every player name, Riot ID, `#tag`, friend-list name,
 the name on a chat line and the game ID is covered with an opaque bar, never blurred or pixelated; champions,
 winer's pills and figures stay. One file serves both site themes: a home shot names the same path for
@@ -38,12 +38,8 @@ file's own.
   card's last 10 games, and the pills with the callout in the chat (1600 × 901).
 - `lobby-members`: a lobby with the Lobby panel (1600 × 901).
 
-`live-light.webp` and `live-dark.webp` are still demo captures, until a real game with both teams side
-by side is captured. They were taken from the demo client (`pnpm dev`) at a 1440 × 900 viewport (DPR 1),
-WebP quality 80, the light theme for light and Hextech for dark: the Live page during a game with both
-teams side by side, which the demo shows with `?ingame` (dev only, every seat of both teams with its
-lane), then 并排对比 chosen in the board's header, which opens on 单排, as
-`app/frontend/src/whats-new/images/SHOTS.md` describes for `side-by-side`.
+- `live`: the hero, the Live page in a Hextech ARAM game with 并排对比 chosen, all ten players
+  (1920 × 1035).
 
 ## Publishing
 

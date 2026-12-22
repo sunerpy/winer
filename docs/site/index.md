@@ -28,11 +28,11 @@ home:
 
   visual:
     desktop:
-      light: /screens/live-light.webp
-      dark: /screens/live-dark.webp
-      width: 1440
-      height: 900
-      alt: 游戏中的对局分析：两队并排，按上单、打野、中单、下路、辅助排列，同一行就是对位；每人一张卡，写着档位、称号、段位、胜率、KDA 和所选英雄的熟练度，下面是最近的每一局。
+      light: /screens/live.webp
+      dark: /screens/live.webp
+      width: 1920
+      height: 1035
+      alt: 游戏中的对局分析（海克斯大乱斗，月辉主题）：两队并排，左边我方、右边敌方，同一行的两人放在一起比；每人一张卡，写着开黑、档位、称号、段位、近期胜率、KDA、连胜连败、WeGame 生涯、所选英雄的场次和熟练度，下面是最近的每一局。玩家名字已经遮住。
 
   index:
     title: winer 能做什么
