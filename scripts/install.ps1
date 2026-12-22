@@ -1,6 +1,6 @@
 # Installs winer for the current Windows user without elevation. Keep this file ASCII
 # for Windows PowerShell 5.1. WINER_VERSION pins a release, e.g. "0.0.30".
-# WINER_DOWNLOAD_SOURCE=github disables Cloudflare for the entire install.
+# WINER_DOWNLOAD_SOURCE=github uses GitHub only for the entire install.
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -49,7 +49,7 @@ try {
       $BaseUrl = "$Root/v$Version"
       $Installer = Join-Path $TempDir $Asset
       $Checksums = Join-Path $TempDir "SHA256SUMS"
-      Write-Host "Downloading winer $Version from $Source ..."
+      Write-Host "Downloading winer $Version from $(([uri]$Root).Host) ..."
       Invoke-WebRequest -Uri "$BaseUrl/SHA256SUMS" -OutFile $Checksums -TimeoutSec 15 @Options
     } catch {
       if (!$Cloudflare) { throw }

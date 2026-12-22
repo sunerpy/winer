@@ -323,7 +323,7 @@ STABLE_LIMIT = 64 * 1024
 
 def check_stable(tag, opener, sleep):
     """github mode: R2's stable winer/latest.json must answer 404 or name this version. A client
-    on 自动 takes R2's valid "no update" as final, so an older manifest left there would hide this
+    after 0.0.30 takes R2's valid "no update" as final, so an older manifest left there would hide this
     release from it (docs/r2-mirror.md, 回退 step 2). Fails closed: an answer it cannot read,
     a network error, a 5xx or a redirect stops the publication too."""
     url = f"{ORIGIN}/{LATEST}"
@@ -334,7 +334,7 @@ def check_stable(tag, opener, sleep):
             f"{error}: failing closed, since R2's stable latest.json must answer 404 or name {tag}"
         ) from None
     if body is None:
-        print(f"{url}: 404, clients on 自动 fall back to GitHub")
+        print(f"{url}: 404, clients after 0.0.30 fall back to GitHub")
         return
     found = None
     if len(body) <= STABLE_LIMIT:
@@ -346,7 +346,7 @@ def check_stable(tag, opener, sleep):
             found = manifest.get("version")
     require(
         found == tag[1:],
-        f"{url} names {found!r}, not {tag[1:]}: clients on 自动 would take it as final. Delete "
+        f"{url} names {found!r}, not {tag[1:]}: clients after 0.0.30 would take it as final. Delete "
         "winer/latest.json and winer/install.ps1 from the bucket (docs/r2-mirror.md, 回退), "
         "then re-run this job",
     )
