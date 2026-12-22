@@ -3,8 +3,7 @@
 # Topology (identical to the Go, Rust and Node profiles): release-please owns
 # the version, the tag and a DRAFT Release; every job below runs in the same
 # workflow run gated on release_created. publish-release verifies the assets and
-# flips the draft. An optional job then mirrors the published files to R2.
-# Nothing listens on `push: tags` or `release:`:
+# flips the draft. Nothing listens on `push: tags` or `release:`:
 # release-please writes with the release app's token, whose tag and draft would
 # start such a workflow, and the jobs after it keep GITHUB_TOKEN.
 #
@@ -24,6 +23,16 @@
 #   bundle leg derives this release's key from the master in a step of its own and hands the build
 #   that key and the address (app/src-tauri/build.rs); the master never reaches the build. Neither
 #   set, the release sends nothing and `preflight` warns; one alone fails `preflight`.
+#
+# - Installer origin (docs/r2-mirror.md): with the repository variable WINER_R2_BUCKET set, a
+#   stable release's latest.json names the installer on download.firlab.app (Cloudflare R2), the
+#   one every installed copy, 0.0.30 and earlier included, then downloads. r2-stage writes the
+#   version directory before publication; publish-release's gate publishes only once the public
+#   URLs serve the same bytes, so no copy can read a manifest whose installer is not there;
+#   r2-promote (mirror-r2.yml) then makes it immutable and moves R2's stable install.ps1 and
+#   latest.json. The three R2 credentials are secrets of environment `release` (main only) and
+#   reach one step of r2-stage and one of mirror-r2.yml. Unset, the manifest names GitHub and
+#   preflight warns.
 #
 # Out of scope: app stores, other platforms, certificate procurement,
 # and candidate promotion (deferred until the same-run
@@ -61,6 +70,8 @@ env:
   RELEASE_TARGETS_FILE: .github/release-targets.json
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # The installer origin in r2 mode: mirror_r2.ORIGIN, source.rs and install.ps1 use the same.
+  R2_PUBLIC_BASE: https://download.firlab.app/winer
 
 jobs:
   release-please:
@@ -136,6 +147,7 @@ jobs:
       updater_enabled: ${{ steps.config.outputs.updater_enabled }}
       pubkey: ${{ steps.config.outputs.pubkey }}
       product_name: ${{ steps.config.outputs.product_name }}
+      download_origin: ${{ steps.origin.outputs.download_origin }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,6 +207,31 @@ jobs:
             echo "::error::set both TELEMETRY_MASTER_KEY and TELEMETRY_ENDPOINT, or neither"
             exit 1
           fi
+
+      # Where latest.json sends every installed copy for the installer. The R2 credentials live in
+      # environment `release`, which this job does not use: r2-stage checks them at its first step,
+      # before any write, and its failure leaves the draft unpublished.
+      - name: Resolve the installer origin
+        id: origin
+        env:
+          BUCKET: ${{ vars.WINER_R2_BUCKET }}
+          PRERELEASE: ${{ needs.release-please.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BUCKET" ]; then
+            echo "::warning::WINER_R2_BUCKET is not set: latest.json names GitHub for the installer"
+            origin=github
+          elif ! [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]; then
+            echo "::error::WINER_R2_BUCKET is not a bucket name"
+            exit 1
+          elif [ "$PRERELEASE" != false ]; then
+            echo "A prerelease names GitHub for the installer; R2 holds stable versions only."
+            origin=github
+          else
+            origin=r2
+          fi
+          echo "Installer origin: $origin"
+          echo "download_origin=$origin" >>"$GITHUB_OUTPUT"
 
       - name: Render the bundle matrix
         id: matrix
@@ -426,23 +463,49 @@ jobs:
 
       # Single writer: one latest.json after all legs, URLs pinned to this tag
       # (never releases/latest/download, which would point at whatever is
-      # published next), every manifest platform required.
+      # published next), every manifest platform required. In r2 mode both URLs
+      # name this tag's directory on download.firlab.app; sha256 is the
+      # installer's, for the download page.
       - name: Build latest.json
         if: needs.preflight.outputs.updater_enabled == 'true'
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
           VERSION: ${{ needs.release-please.outputs.version }}
+          ORIGIN: ${{ needs.preflight.outputs.download_origin }}
+        run: |
+          set -euo pipefail
+          case "$ORIGIN" in
+            r2) base="$R2_PUBLIC_BASE/$TAG" ;;
+            github) base="https://github.com/$REPO/releases/download/$TAG" ;;
+            *) echo "::error::unknown installer origin '$ORIGIN'"; exit 1 ;;
+          esac
+          python3 .github/scripts/tauri-release.py updater-json \
+            --dist bundle/dist \
+            --evidence-dir bundle/evidence \
+            --repo "$REPO" \
+            --tag "$TAG" \
+            --version "$VERSION" \
+            --notes-file body.md \
+            --targets-file "$RELEASE_TARGETS_FILE" \
+            --url-base "$base" \
+            --with-sha256 \
+            --out bundle/dist/latest.json
+
+      # Before SHA256SUMS and the attestation, so a manifest that names the wrong
+      # installer is never attested. Stable tags only (preflight gives a prerelease
+      # GitHub URLs, and R2 holds stable versions only).
+      - name: Check latest.json against the installer and the origin
+        if: >-
+          needs.preflight.outputs.updater_enabled == 'true' &&
+          needs.release-please.outputs.prerelease == 'false'
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          ORIGIN: ${{ needs.preflight.outputs.download_origin }}
         run: >-
-          python3 .github/scripts/tauri-release.py updater-json
-          --dist bundle/dist
-          --evidence-dir bundle/evidence
-          --repo "$REPO"
-          --tag "$TAG"
-          --version "$VERSION"
-          --notes-file body.md
-          --targets-file "$RELEASE_TARGETS_FILE"
-          --out bundle/dist/latest.json
+          python3 -I .github/scripts/mirror_r2.py check-manifest
+          --tag "$TAG" --dir bundle/dist --origin "$ORIGIN" --repo "$REPO"
 
       - name: Generate SHA256SUMS
         working-directory: bundle/dist
@@ -479,18 +542,130 @@ jobs:
           bash .github/scripts/publish-release-draft.sh --verify-only
           --checksums bundle/dist/SHA256SUMS --asset bundle/dist/SHA256SUMS --exact
 
-      - name: Upload checksums for the publish job
+      # The five attested files for r2-stage and the gate. Kept three days, so a
+      # failed r2-stage or gate can be re-run with the same bytes
+      # (gh run rerun --failed) instead of rebuilding the draft.
+      - name: Upload the release files for r2-stage and the publish job
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: checksums
-          path: bundle/dist/SHA256SUMS
+          name: release-files
+          path: bundle/dist/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
+
+  # r2 mode only: this version's directory on R2 before anything is published. The draft stays
+  # a draft when this job fails or is skipped in r2 mode, so no installed copy can read a manifest
+  # whose installer is missing. The credentials are environment `release`'s (main only).
+  r2-stage:
+    name: Stage the installer on R2
+    needs: [release-please, preflight, updater]
+    if: >-
+      needs.release-please.outputs.build_artifacts == 'true' &&
+      needs.preflight.outputs.download_origin == 'r2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    environment: release
+    steps:
+      # First, before any write: a missing or expired credential fails here. Only compared to the
+      # empty string; the values never reach the shell.
+      - name: Require the bucket and the R2 credentials
+        env:
+          BUCKET: ${{ vars.WINER_R2_BUCKET }}
+          ACCOUNT_SET: ${{ secrets.R2_ACCOUNT_ID != '' }}
+          KEY_ID_SET: ${{ secrets.R2_ACCESS_KEY_ID != '' }}
+          SECRET_SET: ${{ secrets.R2_SECRET_ACCESS_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]; then
+            echo "::error::WINER_R2_BUCKET is not a bucket name"
+            exit 1
+          fi
+          if [ "$ACCOUNT_SET" != true ] || [ "$KEY_ID_SET" != true ] || [ "$SECRET_SET" != true ]; then
+            echo "::error::set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in environment release, or clear WINER_R2_BUCKET"
+            exit 1
+          fi
+
+      - name: Checkout release tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Verify the tag still resolves to the released commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          RELEASE_SHA: ${{ needs.release-please.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          sha=$(bash .github/scripts/resolve-release-gate.sh --peel-tag "$TAG")
+          if [ "$sha" != "$RELEASE_SHA" ]; then
+            echo "::error::$TAG no longer points at the release commit $RELEASE_SHA"
+            exit 1
+          fi
+
+      - name: Download the release files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+
+      - name: Install minisign
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y minisign
+
+      # Without credentials: exactly the five files, SHA256SUMS line by line, a manifest that names
+      # R2 with the installer's sha256, the updater signature and SHA256SUMS's attestation.
+      - name: Verify the five files, the attestation and the signatures
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          PUBKEY: ${{ needs.preflight.outputs.pubkey }}
+        run: >-
+          python3 -I .github/scripts/mirror_r2.py stage-verify
+          --tag "$TAG" --dir "$RUNNER_TEMP/release" --pubkey "$PUBKEY"
+
+      - name: Install the pinned S3 SDK
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/r2"
+          "$RUNNER_TEMP/r2/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/scripts/r2-requirements.txt
+
+      # The one step of this workflow with the R2 credentials. Writes winer/vX.Y.Z/ only, not
+      # cached, rewriting an object only while GitHub still holds the release as a draft, and
+      # reads every object back. Never winer/latest.json or winer/install.ps1.
+      - name: Stage this version's directory on R2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+          CHECKSUMS_SHA256: ${{ steps.verified.outputs.checksums_sha256 }}
+          WINER_R2_BUCKET: ${{ vars.WINER_R2_BUCKET }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: >-
+          "$RUNNER_TEMP/r2/bin/python" -I .github/scripts/mirror_r2.py stage
+          --tag "$TAG" --dir "$RUNNER_TEMP/release"
 
   publish-release:
     name: Publish Release
-    needs: [release-please, updater]
-    if: needs.release-please.outputs.build_artifacts == 'true'
+    needs: [release-please, preflight, updater, r2-stage]
+    # r2-stage is skipped in github mode; in r2 mode it must have succeeded.
+    if: >-
+      !cancelled() &&
+      needs.release-please.outputs.build_artifacts == 'true' &&
+      needs.updater.result == 'success' &&
+      (needs.r2-stage.result == 'success' ||
+      (needs.r2-stage.result == 'skipped' && needs.preflight.outputs.download_origin == 'github'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -503,10 +678,21 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Download checksums
+      - name: Download the release files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: checksums
+          name: release-files
+          path: release
+
+      # Driven by the manifest, not by a flag: one that names R2 is published only once
+      # download.firlab.app serves the same five files (no redirects, compared byte for byte).
+      # One that names GitHub needs nothing from R2. No credentials.
+      - name: Gate on the installer the manifest names
+        if: needs.release-please.outputs.prerelease == 'false'
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: python3 -I .github/scripts/mirror_r2.py gate --tag "$TAG" --dir release --repo "$REPO"
 
       # Re-verifies every remote asset (name, size, sha256 digest), then flips
       # draft=false and adds --latest unless the release is a prerelease.
@@ -517,16 +703,19 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: >-
           bash .github/scripts/publish-release-draft.sh --publish
-          --checksums SHA256SUMS --asset SHA256SUMS --exact
+          --checksums release/SHA256SUMS --asset release/SHA256SUMS --exact
 
-  # Never mirror a draft, prerelease or an ordinary push. A failed sync is
-  # retried independently in mirror-r2.yml, without rebuilding or re-signing.
-  mirror-r2:
-    needs: [release-please, publish-release]
+  # r2 mode, after publication: the version directory becomes immutable, then R2's stable
+  # install.ps1 and latest.json (a byte copy of the published one) move, each only while GitHub's
+  # latest release is this one. A failure turns the run red; re-run with mirror-r2.yml. The called
+  # job declares environment `release` itself (a caller job cannot); GitHub still needs the caller
+  # to pass the secrets by name, which resolves them from that environment.
+  r2-promote:
+    name: Promote on R2
+    needs: [release-please, preflight, publish-release]
     if: >-
       needs.publish-release.result == 'success' &&
-      needs.release-please.outputs.prerelease == 'false' &&
-      vars.WINER_R2_BUCKET != ''
+      needs.preflight.outputs.download_origin == 'r2'
     permissions:
       contents: read
       attestations: read

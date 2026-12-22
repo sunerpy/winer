@@ -231,8 +231,11 @@ jobs:
       - name: Test installer source selection
         run: pwsh -NoProfile -NonInteractive -File scripts/test-install.ps1
 
-      - name: Test published release verification and mirror promotion offline
+      - name: Test the R2 staging, gate and promotion, and the workflows' secret scope, offline
         run: python3 -B .github/scripts/test_mirror_r2.py
+
+      - name: Test the latest.json writer
+        run: python3 -B .github/scripts/test_tauri_release.py
 
       # The release's statistics key derivation against the vectors the Rust crate checks.
       - name: Test the statistics key derivation

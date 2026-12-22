@@ -1,3 +1,7 @@
+# After a release is published on GitHub: its version directory on R2 becomes immutable, then R2's
+# stable winer/install.ps1 and winer/latest.json move to it (docs/r2-mirror.md). release.yml's
+# r2-promote calls it; run it by hand from main to re-run a failed promotion or to put an older
+# published release on R2. It never rebuilds, signs or changes a release, and never deletes.
 name: Mirror published release to R2
 
 on:
@@ -15,6 +19,8 @@ on:
       release_sha:
         type: string
         required: true
+    # Secrets of environment `release`: the caller passes them by name and the job below declares
+    # the environment, which is where GitHub resolves them from.
     secrets:
       R2_ACCOUNT_ID:
         required: true
@@ -37,20 +43,33 @@ jobs:
   mirror:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Main only; holds the three R2 credentials.
+    environment: release
     env:
       TAG: ${{ inputs.tag_name }}
       WINER_R2_BUCKET: ${{ vars.WINER_R2_BUCKET }}
     steps:
-      - name: Require the protected main branch and a configured bucket
+      # First, before any write. The credentials are only compared to the empty string here.
+      - name: Require the protected main branch, the bucket and the R2 credentials
         env:
           PROTECTED: ${{ github.ref_protected }}
+          ACCOUNT_SET: ${{ secrets.R2_ACCOUNT_ID != '' }}
+          KEY_ID_SET: ${{ secrets.R2_ACCESS_KEY_ID != '' }}
+          SECRET_SET: ${{ secrets.R2_SECRET_ACCESS_KEY != '' }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REPOSITORY" != sunerpy/winer || "$GITHUB_REF" != refs/heads/main || "$PROTECTED" != true ]]; then
             echo "::error::Run the mirror from the protected main branch of sunerpy/winer"
             exit 1
           fi
-          test -n "$WINER_R2_BUCKET" || { echo "::error::Set WINER_R2_BUCKET before a manual sync"; exit 1; }
+          if ! [[ "$WINER_R2_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]; then
+            echo "::error::Set WINER_R2_BUCKET to the bucket's name first"
+            exit 1
+          fi
+          if [[ "$ACCOUNT_SET" != true || "$KEY_ID_SET" != true || "$SECRET_SET" != true ]]; then
+            echo "::error::Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in environment release"
+            exit 1
+          fi
 
       - name: Checkout the workflow's trusted tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,6 +83,7 @@ jobs:
 
       - name: Install signature verifier
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y minisign
 
@@ -88,7 +108,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/r2"
           "$RUNNER_TEMP/r2/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/scripts/r2-requirements.txt
 
-      - name: Archive by tag and update the stable URLs if still current
+      # The one step with the R2 credentials: the version directory immutable, then the stable
+      # script, then the stable manifest last, each only while GitHub's latest is this release.
+      - name: Make the version immutable and move the stable URLs if still current
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.verified.outputs.release_id }}
@@ -97,4 +119,4 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          "$RUNNER_TEMP/r2/bin/python" -I .github/scripts/mirror_r2.py upload --tag "$TAG" --dir "$RUNNER_TEMP/release"
+          "$RUNNER_TEMP/r2/bin/python" -I .github/scripts/mirror_r2.py promote --tag "$TAG" --dir "$RUNNER_TEMP/release"

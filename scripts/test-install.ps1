@@ -15,6 +15,10 @@ function Invoke-RestMethod {
         if ($Case -eq "bad-manifest") { return @{version = "../other"} }
     } elseif ($Uri -ne "$Hub/latest/download/latest.json") {
         throw "unexpected URL $Uri"
+    } elseif ($Case -eq "github-names-r2") {
+        # GitHub's latest.json since releases point the installer at R2: only .version is read.
+        $Entry = @{url = "$Cloud/v0.0.31/$File"; signature = "sig"}
+        return @{version = "0.0.31"; sha256 = $Digest; platforms = @{"windows-x86_64" = $Entry; "windows-x86_64-nsis" = $Entry}}
     }
     return @{version = "0.0.31"}
 }
@@ -71,6 +75,7 @@ try {
     $GFiles = @("$Hub/download/v0.0.31/SHA256SUMS", "$Hub/download/v0.0.31/$File")
     Test-Download "default" (@($C) + $CFiles + "install")
     Test-Download "github" (@($G) + $GFiles + "install") -Source "github"
+    Test-Download "github-names-r2" (@($G) + $GFiles + "install") -Source "github"
     Test-Download "pin" ($CFiles + "install") -Pin "v0.0.31"
     Test-Download "pin-github" ($GFiles + "install") -Pin "0.0.31" -Source "github"
     Test-Download "check-error" (@($C,$G) + $GFiles + "install")
