@@ -968,13 +968,25 @@ pub enum LibraryLevel {
     Both,
 }
 
-/// ARAM: take a champion off the shared bench as soon as one higher on the wishlist appears.
+/// When the ARAM wishlist may act. A missing setting keeps the established swap policy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BenchTiming {
+    #[default]
+    Earliest,
+    /// Require an explicit indication that this player can take this champion. Without it,
+    /// suggest the champion for a manual choice instead of sending a swap request.
+    WhenAvailable,
+}
+
+/// ARAM: prefer a champion on the shared bench to a lower-ranked champion in hand.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct BenchRule {
     pub enabled: bool,
     /// Best first.
     pub champions: Vec<i64>,
+    pub timing: BenchTiming,
 }
 
 impl BenchRule {
@@ -1801,6 +1813,41 @@ mod tests {
         changed.appearance.theme = Theme::Light;
         store.set(changed.clone()).unwrap();
         assert_eq!(SettingsStore::open(&path).get(), changed);
+    }
+
+    #[test]
+    fn bench_timing_keeps_existing_choices_and_round_trips_the_opt_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let old = serde_json::json!({
+            "_moonThemeApplied": true,
+            "automation": {
+                "bench": { "enabled": true, "champions": [22, 10] },
+                "scopes": { "bench": ["hextech"] }
+            }
+        });
+        let bytes = serde_json::to_vec(&old).unwrap();
+        fs::write(&path, &bytes).unwrap();
+        let store = SettingsStore::open(&path);
+        let mut settings = store.get();
+        let bench = serde_json::to_value(&settings.automation.bench).unwrap();
+        assert_eq!(
+            bench["timing"], "earliest",
+            "missing timing preserves the old rule"
+        );
+        assert!(settings.automation.bench.enabled);
+        assert_eq!(settings.automation.bench.champions, [22, 10]);
+        assert_eq!(settings.automation.scopes.bench, [Mode::Hextech]);
+        assert_eq!(fs::read(&path).unwrap(), bytes, "no timing migration write");
+        assert!(!Settings::default().automation.bench.enabled);
+
+        let mut opt_in = bench;
+        opt_in["timing"] = serde_json::json!("whenAvailable");
+        settings.automation.bench = serde_json::from_value(opt_in.clone()).unwrap();
+        store.set(settings).unwrap();
+        let saved = SettingsStore::open(&path).get().automation;
+        assert_eq!(serde_json::to_value(saved.bench).unwrap(), opt_in);
+        assert_eq!(saved.scopes.bench, [Mode::Hextech]);
     }
 
     #[test]

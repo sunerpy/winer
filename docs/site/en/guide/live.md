@@ -460,9 +460,8 @@ position swaps, send nothing.
 
 In ARAM and Hextech ARAM the champions on the bench are listed at the top of the page: choose one
 and you swap; while it is still on its cooldown, winer keeps trying until it comes free. While rerolls remain, **Reroll** sits on the
-right. With a wishlist set in **Automation › Bench**, a wishlist champion that ranks above the one
-you hold is taken by itself, until you change your champion yourself; wishlist champions carry a
-star.
+right. Wishlist champions carry a star. With **Take wishlist champions** enabled under **Automation › Bench**, winer tries to take a better wish early by default.
+With **Wait for the client**, this version only suggests the best remaining wish here. The suggestion does not mean the cooldown is over. You decide whether and when to click the portrait. Your own change of champion takes precedence for the rest of champ select.
 
 ## Pick suggestions
 

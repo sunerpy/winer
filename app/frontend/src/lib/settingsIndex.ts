@@ -5,7 +5,7 @@
 // lines on a row that say what keeps it from working, and the Ctrl K search all point into it, so
 // they land on the same row. Every id here marks its row
 // with `data-setting="<id>"` on its page, and every such mark is an id here (a test checks both).
-import type { NoteTag, Settings } from "@winer/shared";
+import type { BenchTiming, NoteTag, Settings } from "@winer/shared";
 
 import type { ComebackTab, Page, SettingsSection } from "../shell/navigation";
 import type { MessageKey, Translate } from "./i18n";
@@ -78,6 +78,11 @@ const count = (get: (settings: Settings) => number) => (settings: Settings) =>
 const hotkey = (get: (settings: Settings) => string | null) => (settings: Settings) =>
   ({ kind: "hotkey", combo: get(settings) }) as const;
 const seconds = (ms: number, t: Translate) => t("common.seconds", { n: (ms / 1000).toFixed(1) });
+
+/** With no reliable availability signal, waiting is a manual suggestion, never an automatic swap. */
+export function benchLabel(timing: BenchTiming) {
+  return timing === "whenAvailable" ? "auto.benchManual" : "auto.bench";
+}
 
 /** Where a rule acts, in a few words: every mode, the modes picked, or none. */
 export function modesText(settings: Settings, rule: ScopedRule, t: Translate): string {
@@ -529,6 +534,15 @@ const SPECS = {
     value: on((settings) => settings.automation.bench.enabled),
   },
   "automation.bench.modes": modes("bench", "auto.section.bench"),
+  "automation.bench.timing": {
+    label: "auto.benchTiming",
+    place: AUTOMATION,
+    section: "auto.section.bench",
+    help: "auto.benchTimingHint",
+    synonyms: "search.syn.benchTiming",
+    kind: "choice",
+    value: text((settings, t) => t(`auto.benchTiming.${settings.automation.bench.timing}`)),
+  },
   "automation.bench.champions": {
     label: "auto.wishlist",
     place: AUTOMATION,

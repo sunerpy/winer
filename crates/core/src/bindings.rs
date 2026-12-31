@@ -122,6 +122,7 @@ pub fn typescript() -> String {
         settings::CalloutDelivery,
         settings::TierSet,
         settings::BenchRule,
+        settings::BenchTiming,
         settings::Scopes,
         settings::Mode,
         settings::ChampionPool,

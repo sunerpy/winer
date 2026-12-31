@@ -839,6 +839,7 @@ mod tests {
             their_bans: Vec::new(),
             bench_enabled: false,
             bench: Vec::new(),
+            manual_bench_wish: None,
             rerolls_remaining: 0,
             callout: Vec::new(),
             side: None,

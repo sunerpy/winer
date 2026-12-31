@@ -414,28 +414,25 @@ A live preview shows what one press types, with your own recent form.
 
 ## Bench
 
-- **Take wishlist champions**: in ARAM and Hextech ARAM, winer watches the bench from the start of
-  champ select and takes a champion that ranks above the one you hold on the wishlist; a better one
-  coming meanwhile takes its place, and when someone else takes it, the next goes at once. The
-  **Wishlist** holds up to 20 champions, the earlier the better; while you hold a champion that is
-  not on it, any wishlist champion is better.
-  - Cooldowns: a champion that came onto the bench just now (rerolled or swapped there), and you after a
+- **Take wishlist champions**: in ARAM and Hextech ARAM, winer watches the bench for champions that rank above the one you hold. The **Wishlist** holds up to 20 champions, best first. If you hold a champion that is not on it, any wishlist champion ranks higher.
+  - **Swap timing › Try early** (default): as in earlier versions, winer tries to swap as soon as it spots a better wish. If someone else takes it, winer looks for the next one. Upgrading keeps your switch, modes and list.
+  - **Swap timing › Wait for the client**: the current client data does not reliably tell winer whether you can take a specific champion now. In this mode winer sends no automatic swap requests. **Live › Bench** suggests your highest-ranked remaining wish that outranks the champion you hold. The suggestion changes or clears when someone takes it. It does not mean the cooldown is over. Clicking the portrait still requests a swap immediately.
+  - Cooldowns in **Try early**: a champion that came onto the bench just now (rerolled or swapped there), and you after a
     swap of your own, wait 3 s; with champion cards, a teammate's card stays theirs while the cards
     are revealed, and the bench is held 3 s more after that (Riot's rules, not measured on the
     Chinese servers). Meanwhile the client answers OK and moves nothing, so winer times its
     requests: one a second before, every 0.15 s for 1.5 s as the cooldown ends, then every half
     second; a swap counts once the session shows the champion in your hand. At most 40 requests a
     champion and 100 a champ select, none in the last second of a phase.
-  - While the cards are revealed, a champion still not taken after 3 requests past its cooldown
+  - In **Try early**, while the cards are revealed, a champion still not taken after 3 requests past its cooldown
     (perhaps a teammate's card) waits while the next on the wishlist is tried, and is tried again
     once finalization begins.
   - Your choice wins: nothing is taken before you are dealt a champion; once you change the one you
     hold yourself (a reroll, a bench click in winer or the client, a trade), winer takes no more
     wishlist champions for the rest of that champ select. With champion cards, picking one of your
-    own cards while they are revealed does not count, and a card higher on the wishlist is still
-    taken.
+    own cards while they are revealed does not count; your wishlist still applies.
 - **Bench clicks at any time in the client** (under **Clicking the bench in the client**): in ARAM, a
   click on a bench champion in the client swaps it in; still on its cooldown, winer keeps trying
   until it comes free. It ignores the modes above and acts only where there is a bench; it needs
   [In-client](/en/guide/client) on, and while In-client is off or the loader is not active, the row
-  says why and links to **In-client › Status**. Up to 0.0.27 it was on the In-client page.
+  says why and links to **In-client › Status**. This separate switch can hide the client’s cooldown overlay. Turn it off before champ select if you want to see the original indicator and use the client’s own controls. Up to 0.0.27 it was on the In-client page.

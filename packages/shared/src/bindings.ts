@@ -74,7 +74,7 @@ loadout?: LoadoutView,
  * client hides among them; empty while the alert is off. Never an enemy: the alert waits for
  * the game to load for those, and the plugin draws this list in the client.
  */
-marked: Array<MarkedPlayer>, };
+marked: Array<MarkedPlayer>, manualBenchWish?: number, };
 
 export type TimerView = { phase: string, 
 /**
@@ -967,7 +967,9 @@ export type BenchRule = { enabled: boolean,
 /**
  * Best first.
  */
-champions: Array<number>, };
+champions: Array<number>, timing: BenchTiming, };
+
+export type BenchTiming = "earliest" | "whenAvailable";
 
 export type Scopes = { accept: Array<Mode>, pick: Array<Mode>, ban: Array<Mode>, 
 /**

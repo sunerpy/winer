@@ -9,7 +9,7 @@ import type {
   Scopes,
 } from "@winer/shared";
 import { TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { ChampionList, ChampionPoolEditor } from "../game/ChampionPoolEditor";
 import { errorMessage } from "../lib/backend";
@@ -17,6 +17,7 @@ import { GAME_LINE_LIMIT } from "../lib/callout";
 import { cx } from "../lib/cx";
 import { useLanguage, useT } from "../lib/i18n";
 import { APPLICABLE, MODES, MODE_LABEL, type ScopedRule, everywhere, toggled } from "../lib/modes";
+import { benchLabel } from "../lib/settingsIndex";
 import { useLive, useSettings, useStore } from "../lib/store";
 import { useAsync } from "../lib/useAsync";
 import { useShell } from "../shell/navigation";
@@ -140,7 +141,11 @@ function ModeSummary({ automation, mode }: { automation: Automation; mode: Mode 
     { rule: "pick", label: t("auto.pick"), on: automation.pick.enabled },
     { rule: "ban", label: t("auto.ban"), on: automation.ban.enabled },
     { rule: "callout", label: t("auto.calloutAuto"), on: automation.callout.auto },
-    { rule: "bench", label: t("auto.bench"), on: automation.bench.enabled },
+    {
+      rule: "bench",
+      label: t(benchLabel(automation.bench.timing)),
+      on: automation.bench.enabled,
+    },
     { rule: "playAgain", label: t("auto.playAgain"), on: automation.playAgain },
     { rule: "loadout", label: t("loadout.rule"), on: automation.loadout.applyMine },
     { rule: "itemSets", label: t("loadout.itemSets"), on: automation.itemSets },
@@ -545,6 +550,8 @@ export function AutomationPage() {
   const store = useStore();
   const automation = useSettings().automation;
   const [focus, setFocus] = useState<Mode | null>(null);
+  const benchTimingHelp = useId();
+  const benchTitle = t(benchLabel(automation.bench.timing));
   // A jump to one of the page's settings shows every mode's sections again, so its row is drawn.
   const { route } = useShell();
   useEffect(() => {
@@ -754,7 +761,7 @@ export function AutomationPage() {
       {shown("bench") && (
         <Panel eyebrow={eyebrow(t("auto.section.bench"), "bench")} className="col-span-12">
           <Row
-            label={t("auto.bench")}
+            label={benchTitle}
             help={t("auto.benchHint")}
             spot="automation.bench"
             setting="automation.bench"
@@ -764,10 +771,29 @@ export function AutomationPage() {
               onChange={(enabled) =>
                 save((value) => ({ ...value, bench: { ...value.bench, enabled } }))
               }
-              label={t("auto.bench")}
+              label={benchTitle}
             />
           </Row>
           {scope("bench")}
+          <Row
+            setting="automation.bench.timing"
+            label={t("auto.benchTiming")}
+            help={<span id={benchTimingHelp}>{t("auto.benchTimingHint")}</span>}
+          >
+            <Segmented
+              size="sm"
+              label={t("auto.benchTiming")}
+              aria-describedby={benchTimingHelp}
+              value={automation.bench.timing}
+              options={[
+                { value: "earliest", label: t("auto.benchTiming.earliest") },
+                { value: "whenAvailable", label: t("auto.benchTiming.whenAvailable") },
+              ]}
+              onChange={(timing) =>
+                save((value) => ({ ...value, bench: { ...value.bench, timing } }))
+              }
+            />
+          </Row>
           <Card padding="sm" className="mt-3 bg-inset/50" data-setting="automation.bench.champions">
             <AttentionLine id="automation.bench.champions" className="mb-2" />
             <ChampionList

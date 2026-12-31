@@ -81,10 +81,20 @@ describe("what winer does on its own", () => {
     expect(needingAttention(on)).toEqual([]);
   });
 
+  it("lists waiting for a wishlist champion as a manual suggestion", () => {
+    const settings = quiet();
+    settings.automation.bench = {
+      ...settings.automation.bench,
+      enabled: true,
+      timing: "whenAvailable",
+    };
+    expect(byKey(facts(settings), "automation.bench")?.label).toBe("提示手动换心愿英雄");
+  });
+
   it("says why an automation does nothing and where to fix it", () => {
     const settings = quiet();
     settings.automation.itemSets = true;
-    settings.automation.bench = { enabled: true, champions: [] };
+    settings.automation.bench = { ...settings.automation.bench, enabled: true, champions: [] };
     settings.automation.accept.enabled = true;
     settings.automation.scopes.accept = [];
     settings.automation.loadout = { applyMine: false, recommended: true };

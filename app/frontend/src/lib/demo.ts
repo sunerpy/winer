@@ -1149,7 +1149,7 @@ export const DEFAULT_SETTINGS: Settings = {
       gameTeams: "enemies",
       style: "rich",
     },
-    bench: { enabled: true, champions: [103, 99, 22] },
+    bench: { enabled: true, timing: "earliest", champions: [103, 99, 22] },
     scopes: defaultScopes(),
     loadout: { applyMine: true, recommended: true },
     itemSets: false,

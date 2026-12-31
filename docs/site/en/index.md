@@ -61,7 +61,7 @@ home:
             status: experimental
             link: /en/guide/live#champ-select-phrases
           - title: ARAM bench
-            body: Swap to a bench champion in one click, taken as its cooldown ends, or let a wishlist do it.
+            body: Try to take a better wishlist champion early, or get a suggestion and choose for yourself.
             status: available
             link: /en/guide/live#aram-bench
           - title: Builds

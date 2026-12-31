@@ -55,6 +55,29 @@ function demoWith(answers: Partial<Record<CommandName, (args: never) => unknown>
   };
 }
 
+/** The demo client, with the core's events in the test's hand. */
+function demoWithEvents(): { backend: Backend; push: (event: Event) => Promise<void> } {
+  const base = demoBackend();
+  const handlers = new Set<(event: Event) => void>();
+  return {
+    backend: {
+      ...base,
+      onEvent: (handler) => {
+        handlers.add(handler);
+        const off = base.onEvent(handler);
+        return () => {
+          handlers.delete(handler);
+          off();
+        };
+      },
+    },
+    push: (event) =>
+      act(async () => {
+        handlers.forEach((handler) => handler(event));
+      }),
+  };
+}
+
 /** A window whose page body is `width` px wide: the History page measures it, and below 932px it
  *  is one column (jsdom lays nothing out, which reads as the widest). */
 function contentWidth(width: number) {
@@ -396,6 +419,65 @@ describe("App", () => {
     await waitFor(() => expect(reroll).toBeEnabled());
     await user.click(reroll);
     expect(call).toHaveBeenCalledWith("reroll");
+  });
+
+  it("suggests only the bench champion named by the core and waits for a manual click", async () => {
+    const { backend, push } = demoWithEvents();
+    const settings = await backend.call("get_settings");
+    await backend.call("set_settings", {
+      settings: {
+        ...settings,
+        plugin: { ...settings.plugin, benchNoCooldown: true },
+        automation: {
+          ...settings.automation,
+          bench: { enabled: true, timing: "whenAvailable", champions: [99, 22] },
+        },
+      },
+    });
+    const { rev, champSelect } = await backend.call("get_snapshot");
+    if (!champSelect) throw new Error("the demo client should be in champ select");
+    const call = vi.spyOn(backend, "call");
+    const { user, nav } = await renderApp(backend);
+    await user.click(within(nav).getByRole("button", { name: zhCN["nav.live"] }));
+    const star = await screen.findByRole("button", { name: /换成 拉克丝.*心愿英雄/ });
+    // Being on the bench and wishlist does not tell the UI what to suggest.
+    expect(screen.queryByText(/建议手动换成/)).toBeNull();
+    const status = screen.getByRole("status", { name: zhCN["live.wished"] });
+    expect(status).toBeEmptyDOMElement();
+    await push({
+      type: "update",
+      data: {
+        rev: rev + 1,
+        patch: { key: "champSelect", value: { ...champSelect, manualBenchWish: 99 } },
+      },
+    });
+    // In-client bench clicks can hide the cooldown mask; neither its appearance nor this hint
+    // establishes that this champion is unlocked.
+    expect(status).toHaveTextContent(
+      "建议手动换成 拉克丝。提示不代表冷却已结束；点头像会立即尝试换人。",
+    );
+    const waiting = await backend.call("get_settings");
+    await push({
+      type: "settings",
+      data: { ...waiting, general: { ...waiting.general, language: "en" } },
+    });
+    expect(await screen.findByText(/^Suggested swap:/)).toHaveTextContent(
+      "The cooldown may still be active. Click the portrait to try the swap now.",
+    );
+    expect(call.mock.calls.filter(([kind]) => kind === "bench_swap")).toHaveLength(0);
+    act(() => star.focus());
+    await user.keyboard("{Enter}");
+    expect(call.mock.calls.filter(([kind]) => kind === "bench_swap")).toEqual([
+      ["bench_swap", { championId: 99 }],
+    ]);
+    // On manual takeover the core withdraws its suggestion, even if the champion is still listed.
+    await push({
+      type: "update",
+      data: { rev: rev + 2, patch: { key: "champSelect", value: champSelect } },
+    });
+    expect(screen.getByRole("status", { name: en["live.wished"] })).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+    expect(star).toBeInTheDocument();
   });
 
   it("sets up the in-client features by itself, and turns them off and on", async () => {
@@ -1147,29 +1229,6 @@ describe("Tools: profile", () => {
 });
 
 describe("social", () => {
-  /** The demo client, with the core's events in the test's hand. */
-  function demoWithEvents(): { backend: Backend; push: (event: Event) => Promise<void> } {
-    const base = demoBackend();
-    const handlers = new Set<(event: Event) => void>();
-    return {
-      backend: {
-        ...base,
-        onEvent: (handler) => {
-          handlers.add(handler);
-          const off = base.onEvent(handler);
-          return () => {
-            handlers.delete(handler);
-            off();
-          };
-        },
-      },
-      push: (event) =>
-        act(async () => {
-          handlers.forEach((handler) => handler(event));
-        }),
-    };
-  }
-
   async function openGeneralSettings(user: ReturnType<typeof userEvent.setup>) {
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     const dialog = screen.getByRole("dialog", { name: zhCN["settings.title"] });

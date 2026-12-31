@@ -152,7 +152,13 @@ export const en: Record<MessageKey, string> = {
   "auto.benchClientHint": "It ignores the modes above, and needs In-client switched on.",
   "auto.bench": "Take wishlist champions",
   "auto.benchHint":
-    "Watches the bench from the start of champ select and takes a champion higher on the wishlist as its cooldown ends.",
+    "Only considers champions higher on your wishlist than the one you hold. Choose whether to try automatically or suggest manual wishlist swaps.",
+  "auto.benchManual": "Suggest manual wishlist swaps",
+  "auto.benchTiming": "Swap timing",
+  "auto.benchTiming.earliest": "Try early",
+  "auto.benchTiming.whenAvailable": "Wait for the client",
+  "auto.benchTimingHint":
+    "Try early sends swap requests automatically. winer cannot reliably tell when a specific champion unlocks, so Wait for the client only suggests a champion on the Live game page. You decide when to click.",
   "auto.wishlist": "Wishlist",
   "auto.wishlistHint": "Higher comes first; anything on the list beats a champion that is not.",
   "auto.poolAny": "Any",
@@ -259,7 +265,10 @@ export const en: Record<MessageKey, string> = {
     "Read from recent games: at least two lately on one team together. It can be wrong.",
   "live.statsFailed": "Stats unavailable",
   "live.bench": "Bench",
-  "live.benchHint": "Click to swap; still on its cooldown, winer keeps trying until it comes free.",
+  "live.benchHint":
+    "Stars mark wishlist champions. Click a portrait to request a swap; winer retries if the champion is on cooldown.",
+  "live.manualBenchWish":
+    "Suggested swap: {champion}. The cooldown may still be active. Click the portrait to try the swap now.",
   "live.swap": "Take {champion}",
   "live.reroll": "Reroll ({n} left)",
   "live.wished": "On the wishlist",
@@ -2303,6 +2312,7 @@ export const en: Record<MessageKey, string> = {
   "search.syn.hotkey": "shortcut hotkey keybind key",
   "search.syn.inGame": "in-game type typing administrator",
   "search.syn.bench": "swap bench reroll wishlist aram",
+  "search.syn.benchTiming": "wishlist cooldown early available wait manual",
   "search.syn.presence": "invisible offline online status away mobile",
   "search.syn.restartUi": "restart stuck blank reload",
   "search.syn.rewards": "rewards claim pass gift",
