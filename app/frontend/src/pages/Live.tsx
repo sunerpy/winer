@@ -47,12 +47,13 @@ function BanRow({ label, ids }: { label: string; ids: number[] }) {
   );
 }
 
-/** ARAM's bench: every champion is a button; winer keeps asking for it until its cooldown lets it go. */
+/** Every bench champion keeps its manual swap button. A wishlist suggestion never presses it. */
 function Bench({ view }: { view: ChampSelectView }) {
   const t = useT();
   const store = useStore();
   const catalog = useCatalog();
   const wishlist = useSettings().automation.bench.champions;
+  const nameOf = (id: number) => catalog?.champions.get(id)?.shortName ?? `#${id}`;
   const [busy, setBusy] = useState<number | "reroll" | null>(null);
   const run = async (target: number | "reroll") => {
     setBusy(target);
@@ -74,9 +75,7 @@ function Bench({ view }: { view: ChampSelectView }) {
       <ul className="flex min-h-9 flex-wrap items-center gap-1.5">
         {view.bench.map((id) => {
           const wished = wishlist.includes(id);
-          const label = t("live.swap", {
-            champion: catalog?.champions.get(id)?.shortName ?? `#${id}`,
-          });
+          const label = t("live.swap", { champion: nameOf(id) });
           return (
             <li key={id}>
               <button
@@ -113,6 +112,14 @@ function Bench({ view }: { view: ChampSelectView }) {
           {t("live.reroll", { n: view.rerollsRemaining })}
         </Button>
       )}
+      <p
+        role="status"
+        aria-label={t("live.wished")}
+        className="basis-full text-[12px] leading-4 text-fg empty:sr-only"
+      >
+        {view.manualBenchWish !== undefined &&
+          t("live.manualBenchWish", { champion: nameOf(view.manualBenchWish) })}
+      </p>
     </Card>
   );
 }

@@ -35,6 +35,7 @@ import { type Translate, useLanguage, useT } from "../lib/i18n";
 import {
   SETTINGS,
   type SettingId,
+  benchLabel,
   isSettingId,
   pageName,
   isSetting,
@@ -111,12 +112,26 @@ function labelOf(id: SettingId, t: Translate, label: ReactNode): ReactNode {
   );
 }
 
+/** Match the current behaviour of the bench switch while still accepting its original search name. */
+function currentLabel(id: SettingId, settings: Settings, t: Translate): string {
+  return t(
+    id === "automation.bench"
+      ? benchLabel(settings.automation.bench.timing)
+      : settingEntry(id).label,
+  );
+}
+
 function resultOption(hit: SettingMatch, settings: Settings, t: Translate): Option {
   const help = hit.entry.help ? t(hit.entry.help) : null;
+  const label = currentLabel(hit.entry.id, settings, t);
   return {
     key: hit.entry.id,
     target: hit.entry.id,
-    label: labelOf(hit.entry.id, t, <Marked text={hit.label} ranges={hit.labelRanges} />),
+    label: labelOf(
+      hit.entry.id,
+      t,
+      label === hit.label ? <Marked text={hit.label} ranges={hit.labelRanges} /> : label,
+    ),
     sub: (
       <>
         <Marked text={hit.path} ranges={hit.pathRanges} />
@@ -176,7 +191,7 @@ function SearchPanel({
       if (!links.link) return [];
       const target = links.link.target;
       const failure = isFailure(notice.kind);
-      const label = isSettingId(target) ? t(settingEntry(target).label) : pageName(target, t);
+      const label = isSettingId(target) ? currentLabel(target, settings, t) : pageName(target, t);
       return [
         {
           key: `notice-${notice.id}`,
@@ -219,7 +234,7 @@ function SearchPanel({
         ];
       }
       const target = blocked.fix.target;
-      const label = isSettingId(target) ? t(settingEntry(target).label) : pageName(target, t);
+      const label = isSettingId(target) ? currentLabel(target, settings, t) : pageName(target, t);
       return [
         {
           key: `attention-${feature.key}`,

@@ -16,6 +16,7 @@ export interface SegmentedProps<V extends string> {
   value: V | null;
   onChange: (value: V) => void;
   label: string;
+  "aria-describedby"?: string;
   size?: "sm" | "md";
 }
 
@@ -48,6 +49,7 @@ export function Segmented<V extends string>({
   value,
   onChange,
   label,
+  "aria-describedby": descriptionId,
   size = "md",
 }: SegmentedProps<V>) {
   const enabled = options.filter((option) => !option.disabled).map((option) => option.value);
@@ -55,6 +57,7 @@ export function Segmented<V extends string>({
     <div
       role="radiogroup"
       aria-label={label}
+      aria-describedby={descriptionId}
       onKeyDown={(event) => onRadioKeys(event, enabled, value, onChange)}
       className={cx(
         "inline-flex shrink-0 items-center rounded-6 bg-inset p-0.5 hairline",

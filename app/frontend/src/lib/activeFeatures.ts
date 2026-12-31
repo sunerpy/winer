@@ -11,7 +11,7 @@ import { type ReactNode, createContext, createElement, useContext, useMemo } fro
 
 import { noticeSource, type NoticeFix } from "../shell/noticeSource";
 import { type MessageKey, type Translate, useT } from "./i18n";
-import { marksText, modesText, type SettingId } from "./settingsIndex";
+import { benchLabel, marksText, modesText, type SettingId } from "./settingsIndex";
 import type { ScopedRule } from "./modes";
 import { namedStatus } from "./presence";
 import {
@@ -308,7 +308,7 @@ export function activeFeatures(facts: Facts, t: Translate): Feature[] {
     feature({
       id: "automation.bench",
       group: "match",
-      label: "auto.bench",
+      label: benchLabel(automation.bench.timing),
       on: automation.bench.enabled,
       meta: join(
         t("active.wishlist", { n: automation.bench.champions.length }),

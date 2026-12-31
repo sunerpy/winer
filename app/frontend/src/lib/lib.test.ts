@@ -75,7 +75,7 @@ const SETTINGS = {
       gameTeams: "enemies",
       style: "rich",
     },
-    bench: { enabled: false, champions: [] },
+    bench: { enabled: false, timing: "earliest", champions: [] },
     scopes: defaultScopes(),
     loadout: { applyMine: true, recommended: false },
     itemSets: false,

@@ -275,6 +275,10 @@ pub struct ChampSelectView {
     /// client hides among them; empty while the alert is off. Never an enemy: the alert waits for
     /// the game to load for those, and the plugin draws this list in the client.
     pub marked: Vec<MarkedPlayer>,
+    // The wish suggested for manual selection; its presence does not mean it is unlocked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub manual_bench_wish: Option<i64>,
 }
 
 /// A champion worth considering, and why (`recommend::suggest`).

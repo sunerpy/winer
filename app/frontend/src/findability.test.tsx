@@ -190,7 +190,7 @@ describe("the settings search (Ctrl K)", () => {
     expect(fix).toHaveTextContent("自动写入装备方案：配装推荐关着，这项不会写入");
     expect(fix, "the first result, chosen").toHaveAttribute("aria-selected", "true");
     expect(
-      within(dialog).getByText(translate("zh-CN", "search.total", { n: 114 })),
+      within(dialog).getByText(translate("zh-CN", "search.total", { n: 115 })),
     ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -257,6 +257,49 @@ describe("the settings search (Ctrl K)", () => {
     await waitFor(() => expect(toggle).toHaveFocus());
     // Going there changes nothing.
     expect(call.mock.calls.filter(([command]) => command === "set_settings")).toEqual([]);
+  });
+
+  it("finds bench swap timing and saves either choice with the arrow keys", async () => {
+    const { backend, base } = await demo();
+    const before = await base.call("get_settings");
+    const { user } = await renderApp(backend);
+    await search(user, "等客户端确认可换");
+    const option = screen.getByRole("option", { name: /^换人时机/ });
+    expect(option).toHaveTextContent("自动化 › 备选席");
+    await user.keyboard("{Enter}");
+    const row = await lit("automation.bench.timing");
+    expect(row).toHaveTextContent("只在对局页提示，不会自动换人");
+    const group = within(row).getByRole("radiogroup", { name: "换人时机" });
+    expect(group).toHaveAccessibleDescription(zhCN["auto.benchTimingHint"]);
+    const early = within(group).getByRole("radio", { name: "尽早尝试" });
+    const wait = within(group).getByRole("radio", { name: "等客户端确认可换" });
+    expect(early).toBeChecked();
+    expect(early).toHaveAttribute("tabindex", "0");
+    await waitFor(() => expect(early).toHaveFocus());
+    await user.keyboard("{ArrowRight}");
+    expect(wait).toHaveFocus();
+    expect(wait).toBeChecked();
+    await waitFor(async () => {
+      const after = await base.call("get_settings");
+      expect(after.automation.bench).toEqual({
+        ...before.automation.bench,
+        timing: "whenAvailable",
+      });
+      expect(after.plugin.benchNoCooldown).toBe(before.plugin.benchNoCooldown);
+    });
+    expect(screen.getByRole("switch", { name: "提示手动换心愿英雄" })).toBeChecked();
+    await search(user, "自动换心愿英雄");
+    const manual = screen.getByRole("option", { name: /^提示手动换心愿英雄/ });
+    expect(manual).toHaveTextContent("自动化 › 备选席");
+    expect(within(manual).getByText(zhCN["search.on"])).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(wait).toHaveFocus());
+    await user.keyboard("{ArrowLeft}");
+    expect(early).toHaveFocus();
+    expect(screen.getByRole("switch", { name: "自动换心愿英雄" })).toBeChecked();
+    await waitFor(async () =>
+      expect((await base.call("get_settings")).automation.bench.timing).toBe("earliest"),
+    );
   });
 
   it("reads each result with its place and its value, so results of one name differ", async () => {
@@ -543,8 +586,8 @@ describe("the settings search (Ctrl K)", () => {
       within(elsewhere)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["对局5", "战绩4", "自动化46", "工具9", "客户端增强10", "快捷喊话19", "玩家标记4"]);
-    await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*46/ }));
+    ).toEqual(["对局5", "战绩4", "自动化47", "工具9", "客户端增强10", "快捷喊话19", "玩家标记4"]);
+    await user.click(within(elsewhere).getByRole("button", { name: /自动化\s*47/ }));
     expect(screen.queryByRole("dialog", { name: zhCN["settings.title"] })).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(zhCN["nav.automation"]);
   });

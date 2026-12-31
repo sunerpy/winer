@@ -40,12 +40,12 @@ describe("settings registry", () => {
       // A row that may be missing says why a jump landed above it.
       if (entry.shown || entry.parent) expect(entry.when, entry.id).toBeDefined();
     }
-    // Each feature's settings on its page: 5 on 对局, 4 on 战绩, 46 on 自动化, 9 on 工具, 10 on
+    // Each feature's settings on its page: 5 on 对局, 4 on 战绩, 47 on 自动化, 9 on 工具, 10 on
     // 客户端增强, 19 on 快捷喊话, 4 on 玩家标记; 17 in the dialog (外观 7, 通用 4, 评级 3, 关于 3).
     expect(Object.fromEntries(countsByPage())).toEqual({
       live: 5,
       history: 4,
-      automation: 46,
+      automation: 47,
       tools: 9,
       plugin: 10,
       comeback: 19,
@@ -157,11 +157,27 @@ describe("settings registry", () => {
   it("reads each row's current value from the settings", () => {
     const settings = settingsWith((value) => ({
       ...value,
-      automation: { ...value.automation, bench: { enabled: true, champions: [1, 2, 3] } },
+      automation: {
+        ...value.automation,
+        bench: {
+          ...value.automation.bench,
+          enabled: true,
+          timing: "whenAvailable",
+          champions: [1, 2, 3],
+        },
+      },
       comeback: { ...value.comeback, hotkey: "Ctrl+Shift+Digit1" },
     }));
     expect(valueOf("automation.bench", settings, zh)).toEqual({ kind: "switch", on: true });
     expect(valueOf("automation.bench.champions", settings, zh)).toEqual({ kind: "count", n: 3 });
+    expect(valueOf("automation.bench.timing", settings, zh)).toEqual({
+      kind: "text",
+      text: "等客户端确认可换",
+    });
+    expect(valueOf("automation.bench.timing", DEFAULT_SETTINGS, english)).toEqual({
+      kind: "text",
+      text: "Try early",
+    });
     expect(valueOf("comeback.hotkey", settings, zh)).toEqual({
       kind: "hotkey",
       combo: "Ctrl+Shift+Digit1",
@@ -263,6 +279,8 @@ describe("settings search", () => {
 
   it("finds a setting by the words people use for it", () => {
     expect(ids("秒接")).toContain("automation.accept");
+    expect(ids("冷却")).toContain("automation.bench.timing");
+    expect(ids("cooldown", english)).toContain("automation.bench.timing");
     expect(ids("托盘")).toContain("general.closeToTray");
     expect(ids("隐身")).toContain("tools.presence");
     expect(ids("骂人")).toEqual(expect.arrayContaining(["comeback.lines", "comeback.library.use"]));
@@ -288,7 +306,7 @@ describe("settings search", () => {
   it("finds nothing for an empty query, a page's own name alone, or a word it does not hold", () => {
     expect(searchSettings("   ", zh)).toEqual([]);
     expect(ids("不存在的设置")).toEqual([]);
-    // 自动化 is the page of 46 rows: its name alone finds none of them by their section.
+    // 自动化 is the page of 47 rows: its name alone finds none of them by their section.
     expect(searchSettings("自动化", zh).filter((hit) => hit.rank === RANK.section)).toEqual([]);
   });
 

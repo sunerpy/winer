@@ -521,6 +521,7 @@ pub fn champ_select_view(
             .map(|bench| bench.champion_id)
             .filter(|&id| id > 0)
             .collect(),
+        manual_bench_wish: None,
         rerolls_remaining: session.rerolls_remaining.max(0),
         callout: Vec::new(),
         side: session
