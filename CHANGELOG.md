@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.32](https://github.com/sunerpy/winer/compare/v0.0.31...v0.0.32) (2026-12-31)
+
+
+### 新功能
+
+* 大乱斗心愿英雄新增「换人时机」：默认仍尽早尝试，也可只看备选席提示、自己点换 ([#77](https://github.com/sunerpy/winer/issues/77)) ([2440b3f](https://github.com/sunerpy/winer/commit/2440b3f285346ad14fd4dd1b54fb0ff9883148f3))
+
 ## [0.0.31](https://github.com/sunerpy/winer/compare/v0.0.30...v0.0.31) (2026-12-22)
 
 
